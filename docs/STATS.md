@@ -10,8 +10,8 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 | Milestone | What | State |
 | --- | --- | --- |
 | S0 | decomp hooks, the game side, the model and its equivalence test, this document | done |
-| S1 | compare panel and Special box: equip item list first; shop, arrange, equip info, pick-up through the same code | equip list done and tested; the others wired, not yet tested on their screens |
-| S2 | Soul Pod helper with a live preview; extended status page | |
+| S1 | compare panel and Special box on the equip item list, the shops (buy, trade, repair, confirm), the arrange lists and icons, the equip info (item list, and More figures beside the figure page), and the pick-up card in play | done, each screen tested headless |
+| S2 | Soul Pod helper with a live preview; extended status page (its first part, More figures, came with S1) | |
 | S3 | consumable, spell and key lines; ailment lines; the F1 "Guide" tab | |
 | S4 | creature book: weaknesses (Weak / Strong, numbers on hover), live vs book HP, hits to kill | |
 | S5 | polish: 4:3 placement, controller toggle, scaling, playtest fixes | |
@@ -41,7 +41,7 @@ Units: weight as the game shows it (the record's weight * 100 / 454, with tenths
 
 | Layer | File | What |
 | --- | --- | --- |
-| decomp hooks | decomp PR acranon/port-hooks-stats | `KF_PORT_HOOK(menu_focus, screen, id)` in the item screens' draw functions; `ground_item_held(c)` / `ground_item_released(take)` around `ground_item_pick_up`'s hold. Retail-empty: the 43 images are unchanged |
+| decomp hooks | decomp PR acranon/port-hooks-stats (#35) | `KF_PORT_HOOK(menu_focus, screen, id)` in the item screens' draw functions (the arrange screens: the list view, the icon caption and the detail panels); `ground_item_held(c)` / `ground_item_released(take)` around `ground_item_pick_up`'s hold. Retail-empty: the 43 images are unchanged |
 | hook header | `port/include/port/stats.h` | the `PORT_FOCUS_*` names the decomp passes (only the port defines them: retail drops the arguments with the hook), the snapshot struct, the settings and test API |
 | game side | `game/st_stats.c` | the hooks record the focus and the vblank; `st_stats_read` copies the viewer, the equipment, the 314 item records and the spells' element power, read only, at the vblank; the `--stats-test` steps |
 | model | `port/stats/stats_model.c` | pure C, no game header: `stats_derive` mirrors `player_sum_equipment_bonuses` + `player_compute_derived_stats(0)` integer for integer; `stats_put` the equip screen's slot rules; damage, repair and weight helpers |
@@ -56,6 +56,11 @@ off, a new ring clears that hand's magic) and derives the figures with and witho
 Which slot an item is compared in: on the equip screen, the slot being changed (`equip_menu_state.slot`); on the
 other screens, the first slot of its category (right hand for weapons, right ring, right bracelet).
 
+The screens: the equip screen's item lists; the shops' BUY, TRADE and REPAIR lists and their confirm box; the
+arrange lists and icon grid; the equip info's item list; the equip info's figure page (More figures, below); in play,
+an item held up by a pick-up (the card sits lower there, under the HUD's HP and MP). A screen with nothing under its
+cursor (an empty slot's "none", an empty list) shows nothing.
+
 ### What the panels show
 
 Compare: max HP and MP, the three weapon attacks (slash, smash, pierce), the element attack a swing really adds,
@@ -68,6 +73,15 @@ wear (regeneration per second below half, double damage chance, light, ailment s
 its element and what that element does from this slot (armour pieces and bracelets: element defence; a shield:
 defence while raised; a weapon: what a swing really gains; rings and amulets: nothing), the max HP and MP its
 attributes give, durability and the repair price in HP.
+
+More figures (the equip info's figure page, which shows HP, MP, the attack range, the magic attacks, the defences,
+the speeds and the weights): the three weapon attacks, the element attack, the six element defences, the shield's
+element while raised, the true spell levels, and at spoiler level 1 what the gear worn adds up to (regeneration,
+double damage, drain, ailment time, light, seal).
+
+Above Special, the number carried; for what is not worn, its weight and that carried items weigh nothing (only
+the equipment counts against the limit). With the compare panel off or not shown, Special starts with the item's
+name.
 
 The panels show true numbers and do not talk about retail bugs; where retail's own screens show a different
 figure (the status page's magic attack) the panels use the figure the damage code uses.
@@ -145,10 +159,17 @@ in the style of the input hooks) or a port override of one function:
 | `stats_equiv` (disc) | `--stats-test 400:equiv:3000:7`: 3000 random equipment sets (any item anywhere now and then, random base attributes, SLOW and CURSED, random leftovers in the slots the game leaves alone); for each the game's own `player_sum_equipment_bonuses` + `player_compute_derived_stats(0)` against the model, every viewer figure; the viewer and the scratchpad put back after each. 0 differ (also 2 x 5000 sets, seeds 1 and 12345) |
 | `stats_duration` (disc) | an item's timer measured: item 290's runs 600 ticks (twice its peak of 300), 1800 vblanks |
 | `stats_panel` (disc, SDL3) | `tools/kbm/stats_equip_events.txt` through the menu to the right hand's list, paging it with three items given; the panel lines logged (`--stats-log`) and pictures (`--stats-shot`) |
+| `stats_shop` (disc, SDL3) | Cunes given, `--teleport 400:44:1`: the shop opens after its keeper's line; S x9 down the BUY list to the first weapon; its compare and Special |
+| `stats_trade` (disc, SDL3) | `--teleport 400:45:1`: the TRADE list's first item, a weapon given |
+| `stats_repair` (disc, SDL3) | `--teleport 400:47:1`: the REPAIR list, S to a worn weapon; its durability and the repair price the list shows (507 HP) |
+| `stats_equip_info` (disc, SDL3) | the figure page's More figures, then the attribute page, the right hand's list and Right through it (items given out of the bag: `V:own:ID`) |
+| `stats_arrange` (disc, SDL3) | the arrange lists, S down to a helmet: compared against no helmet |
+| `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, F: the pick-up card |
 
-`--stats-test` steps (each at its vblank, in play): `V:equiv:N[:SEED]`, `V:give:ID`, `V:equip:SLOT:ID` (as the
-equip screen puts it, then `player_recalc_stats`), `V:use:ID` (and when each status timer it started runs out),
-`V:report`. `--stats-log` logs the screens' focus, the pick-ups and each panel's lines when they change.
+`--stats-test` steps (each at its vblank, in play): `V:equiv:N[:SEED]`, `V:give:ID`, `V:own:ID` (given and out of
+the bag: the equip info lists only items out of it), `V:equip:SLOT:ID` (as the equip screen puts it, then
+`player_recalc_stats`), `V:use:ID` (and when each status timer it started runs out), `V:report` (also the viewer's
+place and the area's items on the ground, for the pick-up test). `--stats-log` logs the screens' focus, the pick-ups and each panel's lines when they change.
 `--stats-shot V[,...]` writes the window's picture with the panels as `DIR/stats_VVVVVV.png` (`--ui-shot-dir`).
 
 ## Measurements (S0)

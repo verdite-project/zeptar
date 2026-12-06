@@ -1018,6 +1018,49 @@ if(ST_SDL3)
     set_tests_properties(stats_panel PROPERTIES PASS_REGULAR_EXPRESSION
         "panel equip 7: [^|]+ \\| against [^|]+ \\| Max HP 754 \\+2 .*[A-Z]+ 72: adds nothing to a swing.*panel equip 23: [^|]+ .*[A-Z]+ atk 56 \\+56 .*Drains MP: 5%.*Repair: 1248 HP.*stats_000980.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # the other screens with the panels (tools/kbm/stats_*_events.txt): the shops (area 44's BUY list walked down to a
+    # piece of equipment; area 45's TRADE list; area 47's REPAIR list, its price), the equip info (the figure page's
+    # More figures, then a weapon from the right hand's list), the arrange lists, a pick-up in play (area 1's floor)
+    set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
+        --stats-log)
+    foreach(screen shop trade repair equip_info arrange pickup)
+        file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
+    endforeach()
+    st_disc_test(stats_shop COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
+        --stats-test 300:give:266,301:give:7 --teleport 400:44:1
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_shop_events.txt --stats-shot 1440)
+    set_tests_properties(stats_shop PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel shop_buy 18: [^|]+ \\| against [^|]+ \\| Max HP .*Special .*stats_001440.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_trade COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/trade --max-vblanks 1180
+        --stats-test 300:give:266,301:give:23,302:give:7 --teleport 400:45:1 --stats-shot 1140)
+    set_tests_properties(stats_trade PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel shop_trade 7: [^|]+ \\| against [^|]+ \\| Max HP 754 \\+2 .*stats_001140.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_repair COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/repair --max-vblanks 1100
+        --stats-test 300:give:23,301:give:7 --teleport 400:47:1
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_repair_events.txt --stats-shot 1060)
+    set_tests_properties(stats_repair PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel shop_repair 7: .*Durability 2 / 15 \\| Repair: 507 HP.*stats_001060.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_equip_info COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/equip_info --max-vblanks 1120
+        --stats-test 300:own:23,301:own:7,302:own:8,303:own:77
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_equip_info_events.txt --stats-shot 700,1060)
+    set_tests_properties(stats_equip_info PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel status -1: More figures \\| [A-Z]+ atk 33 .*stats_000700.png.*panel equip_info_item 7: [^|]+ \\| against [^|]+ \\| Max HP 754 \\+2 .*stats_001060.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_arrange COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/arrange --max-vblanks 840
+        --stats-test 300:give:23,301:give:7,302:give:77,304:give:284
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_arrange_events.txt --stats-shot 800)
+    set_tests_properties(stats_arrange PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel arrange 77: [^|]+ \\| against nothing worn \\| Max HP 811 \\+59 .*stats_000800.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_pickup COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup --max-vblanks 820
+        --auto-key-test 400:warp:1:287744:261044:260300:2048
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
+    set_tests_properties(stats_pickup PROPERTIES PASS_REGULAR_EXPRESSION
+        "holding item 77 .*panel pick-up 77: [^|]+ \\| against nothing worn .*stats_000780.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
 endif()
 # a save state round trip across the same events (saved before them; the loaded run replays them from its vblank)
 st_state_test(kbm 280 700 "--skip-frontend;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/kbm_events.txt")

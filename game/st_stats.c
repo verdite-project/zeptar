@@ -58,7 +58,7 @@ void port_hook_menu_focus(int screen, int id) {
         return;
     }
     if (focus_screen != screen || focus_id != id || port_vblank_count - focus_vblank > FOCUS_VBLANKS) {
-        LOG("[stats] focus %s %d\n", focus_names[screen], id);
+        LOG("[stats] focus %s %d at vblank %u\n", focus_names[screen], id, port_vblank_count);
     }
     focus_screen = screen;
     focus_id = id;
@@ -70,7 +70,7 @@ void port_hook_ground_item_held(void *ground_item) {
     const GroundItem *c = (const GroundItem *)ground_item;
 
     held_item = c->item < ITEM_TYPES ? c->item : -1;
-    LOG("[stats] holding item %d\n", held_item);
+    LOG("[stats] holding item %d at vblank %u\n", held_item, port_vblank_count);
 }
 
 void port_hook_ground_item_released(int take) {
@@ -99,6 +99,7 @@ static void copy_items(PortStatsGame *out) {
         out->items[i].durability = r->durability;
         out->items[i].price = r->price;
         out->items[i].repair_price = r->repair_price;
+        out->items[i].carried = inventory.counts[i].count;
     }
 }
 
@@ -388,6 +389,18 @@ static void report(void) {
             port_log("[stats] report: slot %d item %d %s\n", i, viewer.equipment[i], name != NULL ? name : "");
         }
     }
+    port_log("[stats] report: viewer at %d %d %d facing %d\n", (int)viewer.position.vx, (int)viewer.position.vy,
+        (int)viewer.position.vz, (int)viewer.rotation.vy);
+    /* the area's items on the ground (the pick-up tests warp beside one) */
+    for (i = 0; i < 64; i++) {
+        const GroundItem *c = &vis_table_c.entries[i];
+
+        if (c->state != 0 && c->state != 4 && c->item < ITEM_TYPES) {
+            port_log("[stats] report: ground %d item %d category %d at %d %d %d area %d\n", i, c->item,
+                vis_table_c.types[c->item].category, (int)c->position.vx, (int)c->position.vy,
+                (int)c->position.vz, c->area);
+        }
+    }
 }
 
 /* the durations: item_use's timers counted down in main-loop frames (ticks) and vblanks */
@@ -436,7 +449,11 @@ void st_stats_frame(void) {
             break;
         case PORT_STATS_GIVE:
             item_add(s.arg[0]);
-            port_log("[stats] test: gave item %d (x%d)\n", s.arg[0], (int)inventory.counts[s.arg[0]].count);
+            if (s.arg[1]) {
+                inventory.counts[s.arg[0]].in_bag = 0; /* own: as if arranged out of the bag (equip info lists it) */
+            }
+            port_log("[stats] test: gave item %d (x%d%s)\n", s.arg[0], (int)inventory.counts[s.arg[0]].count,
+                s.arg[1] ? ", out of the bag" : "");
             break;
         case PORT_STATS_EQUIP:
             model_items_from_game();

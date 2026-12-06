@@ -148,6 +148,8 @@ struct Focus {
     int slot = -1;      // the slot it would go to (compare), -1 none
     bool compare = false;
     bool take_off = false; // the equip list's "none": the slot emptied
+    bool status = false;   // the equip info's figure page: the figures it does not show
+    bool pick_up = false;  // in play, an item held up to take or put back
     const char *where = "";
 };
 
@@ -170,6 +172,10 @@ Focus focus_now() {
             f.slot = s;
         }
         break;
+    case PORT_FOCUS_STATUS:
+        f.where = "status";
+        f.status = true;
+        break;
     case PORT_FOCUS_SHOP_BUY:
     case PORT_FOCUS_SHOP_TRADE:
     case PORT_FOCUS_SHOP_REPAIR:
@@ -183,6 +189,7 @@ Focus focus_now() {
         if (g.held_item >= 0) {
             f.where = "pick-up";
             f.item = g.held_item;
+            f.pick_up = true;
         }
         break;
     }
@@ -206,7 +213,7 @@ bool want_now(Focus *out) {
     if (out != nullptr) {
         *out = f;
     }
-    return f.item >= 0 || f.take_off;
+    return f.item >= 0 || f.take_off || f.status;
 }
 
 // ---- drawing ----------------------------------------------------------------------------------------------------
@@ -401,11 +408,19 @@ void compare_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
 }
 
 // what an item does that no screen shows: our words, from its record
-void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived &with, const StatsDerived &without) {
+void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived &with, const StatsDerived &without,
+                   bool named) {
     const StatsItem &it = items[f.item];
     begin_panel(p, fs);
+    if (!named) { // (no compare panel names it)
+        title(item_name(f.item));
+        log_line("%s", item_name(f.item));
+    }
     title("Special");
     log_line("Special");
+    if (game.items[f.item].carried != 0) {
+        note("You carry %d.", game.items[f.item].carried);
+    }
     int shown = 0;
     int spoilers = port_stats_option("stats_spoilers");
     int cat = it.category;
@@ -490,6 +505,9 @@ void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
     if (shown == 0) {
         note(equipment ? "Nothing hidden." : "Not something you wear.");
     }
+    if (!equipment && it.weight != 0) {
+        line("Weight %s (carried, it weighs nothing: only what you wear counts).", weight_text(it.weight).c_str());
+    }
     if (it.max_durability != 0) {
         ImGui::Separator();
         line("Durability %d / %d", it.durability, it.max_durability);
@@ -499,6 +517,93 @@ void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
     } else if (equipment) {
         ImGui::Separator();
         note("Never wears out.");
+    }
+    end_panel();
+}
+
+// the equip info's figure page shows HP, MP, the attack range, the magic attacks, the defences, the speeds and the
+// weights: this is the rest of what the game works out for the gear worn
+void status_panel(const Panel &p, float fs, const StatsDerived &now) {
+    const StatsRetail &x = now.retail;
+    begin_panel(p, fs);
+    title("More figures");
+    log_line("More figures");
+    ImGui::Separator();
+    if (ImGui::BeginTable("status", 2, ImGuiTableFlags_SizingFixedFit)) {
+        ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthFixed);
+        auto figure = [](const char *label, int v) {
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::TextColored(c_dim, "%s", label);
+            ImGui::TableSetColumnIndex(1);
+            ImGui::Text("%d", v);
+            log_line("%s %d", label, v);
+        };
+        char label[48];
+        for (int i = 0; i < 3; i++) {
+            std::snprintf(label, sizeof label, "%s atk", attribute_short(4 + i));
+            figure(label, x.weapon_attack[i]);
+        }
+        if (x.weapon_element_attack[0] != 0) {
+            std::snprintf(label, sizeof label, "%s atk", element_name(0));
+            figure(label, x.weapon_element_attack[0]);
+        }
+        for (int e = 0; e < 6; e++) {
+            std::snprintf(label, sizeof label, "%s def", element_name(e));
+            figure(label, x.element_defence[e]);
+        }
+        if (now.truth.magic_attack_right != 0) {
+            figure("Magic (right)", now.truth.magic_attack_right);
+        }
+        if (now.truth.magic_attack_left != 0) {
+            figure("Magic (left)", now.truth.magic_attack_left);
+        }
+        ImGui::EndTable();
+    }
+    if (now.truth.shield_element >= 0 && now.truth.shield_element_amount / 2 != 0) {
+        line("Shield raised: %s def +%d.", element_name(now.truth.shield_element), now.truth.shield_element_amount / 2);
+    }
+    if (port_stats_option("stats_spoilers") >= 1) {
+        bool any = false;
+        auto head = [&any]() {
+            if (!any) {
+                ImGui::Separator();
+                any = true;
+            }
+        };
+        if (x.hp_regen_interval != 0) {
+            head();
+            line("HP: 1 back every %s while below half.", seconds(x.hp_regen_interval).c_str());
+        }
+        if (x.mp_regen_interval != 0) {
+            head();
+            line("MP: 1 back every %s while below half.", seconds(x.mp_regen_interval).c_str());
+        }
+        if (x.double_damage_chance != 0) {
+            head();
+            line("Double damage: %d%% a hit.", x.double_damage_chance);
+        }
+        if (x.hp_drain_percent != 0) {
+            head();
+            line("Drains HP: %d%% of the damage you deal.", x.hp_drain_percent);
+        }
+        if (x.mp_drain_percent != 0) {
+            head();
+            line("Drains MP: %d%% of the damage you deal.", x.mp_drain_percent);
+        }
+        if (now.truth.ailment_shorten_sum != 0) {
+            head();
+            line("Ailments last %d%% of their time.", x.status_time_scale);
+        }
+        if (x.equipment_light != 0) {
+            head();
+            line(x.equipment_light < 0 ? "Your gear darkens what you see." : "Your gear lights what you see.");
+        }
+        if (x.blocks_magic != 0) {
+            head();
+            line("Magic sealed by your gear.");
+        }
     }
     end_panel();
 }
@@ -547,7 +652,7 @@ void stats_view_draw(int w, int h, float ui_scale) {
     } else if (side == 2) {
         left_x = right_x;
     }
-    float top = (float)h * 0.06f;
+    float top = (float)h * (f.pick_up ? 0.2f : 0.06f); // (in play: below the HUD's HP and MP)
 
     StatsInput in;
     StatsDerived now, with;
@@ -574,6 +679,9 @@ void stats_view_draw(int w, int h, float ui_scale) {
         stats_derive(&in, &without);
     }
 
+    if (f.status) {
+        status_panel(Panel{right_x, top, pw, "##stats_status"}, fs, now);
+    }
     bool compare = f.compare && port_stats_option("stats_compare");
     if (compare) {
         compare_panel(Panel{right_x, top, pw, "##stats_compare"}, fs, f, now, with);
@@ -584,7 +692,7 @@ void stats_view_draw(int w, int h, float ui_scale) {
             ImGuiWindow *cw = ImGui::FindWindowByName("##stats_compare");
             y = cw != nullptr ? top + cw->Size.y + pad : (float)h * 0.6f;
         }
-        special_panel(Panel{left_x, y, pw, "##stats_special"}, fs, f, with, without);
+        special_panel(Panel{left_x, y, pw, "##stats_special"}, fs, f, with, without, compare);
     }
     if (port_stats_logging()) {
         std::string all = std::string(f.where) + " " + std::to_string(f.item) + ": ";

@@ -128,8 +128,9 @@ static int parse_step(const char *text, PortStatsStep *s) {
         s->arg[1] = 1;
         return sscanf(text, ":%d:%d", &s->arg[0], &s->arg[1]) >= 1 && s->arg[0] > 0 ? 0 : -1;
     }
-    if (strcmp(op, "give") == 0 || strcmp(op, "use") == 0) {
-        s->op = op[0] == 'g' ? PORT_STATS_GIVE : PORT_STATS_USE;
+    if (strcmp(op, "give") == 0 || strcmp(op, "own") == 0 || strcmp(op, "use") == 0) {
+        s->op = op[0] == 'u' ? PORT_STATS_USE : PORT_STATS_GIVE;
+        s->arg[1] = op[0] == 'o';
         return sscanf(text, ":%d", &s->arg[0]) == 1 && s->arg[0] >= 0 && s->arg[0] < 314 ? 0 : -1;
     }
     if (strcmp(op, "equip") == 0) {
@@ -183,5 +184,6 @@ const char *port_stats_usage(void) {
            "  --stats-test STEP[,...]  steps in play from their vblank: V:equiv:N[:SEED] (the model against the\n"
            "                    game's own stat functions on N random equipment sets), V:give:ID, V:equip:SLOT:ID,\n"
            "                    V:use:ID (and the durations of what it starts), V:report\n"
+           "                    V:own:ID (give, out of the bag: the equip info's lists show it)\n"
            "  --stats-log       log the item screens' focus, the pick-ups and the panels' lines\n";
 }

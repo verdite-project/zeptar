@@ -61,6 +61,7 @@ typedef struct {
         unsigned char kind[3], amount[3];
         unsigned short weight;
         unsigned char category, max_durability, durability, price, repair_price;
+        unsigned char carried; /* inventory.counts[id].count */
     } items[314];
     unsigned short spell_mp[18];
     unsigned short spell_element_damage[18][6];
@@ -83,6 +84,7 @@ int port_stats_option(const char *key); /* a key's value (0 for an unknown key) 
  *   V:equiv:N[:SEED]  N random equipment sets: the game's own player_sum_equipment_bonuses and
  *                     player_compute_derived_stats(0) against the model, every figure; the game's memory put back
  *   V:give:ID         item_add(ID)
+ *   V:own:ID          item_add(ID), out of the bag (inventory in_bag clear: the equip info's lists show it)
  *   V:equip:SLOT:ID   put ID in SLOT as the equip screen does, and recompute as it does
  *   V:use:ID          item_use(ID), then log when each status timer it started runs out (the durations)
  *   V:report          log the viewer's figures and the model's
