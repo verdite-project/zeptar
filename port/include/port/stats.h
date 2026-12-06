@@ -29,6 +29,7 @@ enum {
     PORT_FOCUS_USE_ITEM,        /* menu_use_item_draw: the item under the cursor */
     PORT_FOCUS_SOUL_POD,        /* menu_attribute_points_draw: the attribute selected (0..13) */
     PORT_FOCUS_BOOK_ENTRY,      /* menu_creature_book_draw_entry: the creature kind */
+    PORT_FOCUS_RING_MAGIC,      /* menu_equip_info_draw_magic: the ring's spell grid, id = the spell under the cursor */
     PORT_FOCUS_COUNT
 };
 
@@ -44,7 +45,9 @@ const char *port_stats_focus_name(int screen);
 typedef struct {
     int ready;        /* ST.EXE runs and the viewer is set up */
     int screen, id;   /* the focus drawn in the last few vblanks (PORT_FOCUS_NONE: none) */
-    int slot;         /* PORT_FOCUS_EQUIP_ITEM: the equipment slot being changed (0..20), else -1 */
+    int slot;         /* PORT_FOCUS_EQUIP_ITEM: the equipment slot being changed (0..20); the spells: the magic
+                       * slot (6 right, 12 left); else -1 */
+    int spell_known;  /* PORT_FOCUS_RING_MAGIC: the ring can cast the spell under the cursor (1) or not (0); -1 */
     int held_item;    /* the item a pick-up holds, else -1 */
     unsigned short equipment[21];
     unsigned short base_attributes[14];

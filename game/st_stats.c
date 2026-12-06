@@ -46,7 +46,7 @@ static unsigned int hook_calls[PORT_FOCUS_COUNT];
 
 static const char *const focus_names[PORT_FOCUS_COUNT] = {
     "none", "equip_item", "equip_slot", "equip_magic", "shop_buy", "shop_trade", "shop_repair", "shop_confirm",
-    "arrange", "equip_info_item", "status", "use_item", "soul_pod", "book_entry",
+    "arrange", "equip_info_item", "status", "use_item", "soul_pod", "book_entry", "ring_magic",
 };
 
 const char *port_stats_focus_name(int screen) {
@@ -108,6 +108,7 @@ void st_stats_read(PortStatsGame *out) {
 
     memset(out, 0, sizeof *out);
     out->slot = -1;
+    out->spell_known = -1;
     out->held_item = -1;
     if (port_program_current != 3 || viewer.max_hp == 0) {
         return;
@@ -116,6 +117,18 @@ void st_stats_read(PortStatsGame *out) {
     if (focus_screen != PORT_FOCUS_NONE && port_vblank_count - focus_vblank <= FOCUS_VBLANKS) {
         out->screen = focus_screen;
         out->id = focus_id;
+        if (focus_screen == PORT_FOCUS_EQUIP_MAGIC && equip_menu_state.slot != NULL) {
+            int s = (int)(equip_menu_state.slot - viewer.equipment);
+
+            out->slot = s == 6 || s == 12 ? s : -1;
+        }
+        if (focus_screen == PORT_FOCUS_RING_MAGIC) {
+            /* the equip info's grid cursor: 6 the right ring, 13 the left */
+            out->slot = MENU_SCRATCH->cursor == 13 ? 12 : 6;
+            if (MENU_SCRATCH->ring_magic != NULL && focus_id >= 0 && focus_id < 18) {
+                out->spell_known = (*MENU_SCRATCH->ring_magic >> focus_id) & 1;
+            }
+        }
         if (focus_screen == PORT_FOCUS_EQUIP_ITEM && equip_menu_state.slot != NULL) {
             int s = (int)(equip_menu_state.slot - viewer.equipment);
 

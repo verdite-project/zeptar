@@ -88,6 +88,13 @@ const char *element_name(int e) { // FIRE .. DARK (member 0, 26..31)
     return s != nullptr && s[0] != 0 ? s : fallback[e];
 }
 
+// a spell's name as the equip screen shows it (STAT.T member 0, MSG_MAGIC_NAMES 916 + magic_name_messages[kind])
+const char *spell_name(int kind) {
+    static const int message[18] = {0, 1, -1, 2, 3, -1, 4, 5, -1, 6, 7, -1, 8, 9, -1, 10, 11, -1};
+    const char *s = kind >= 0 && kind < 18 && message[kind] >= 0 ? st_names_message(0, 916 + message[kind]) : nullptr;
+    return s != nullptr && s[0] != 0 ? s : "?";
+}
+
 const char *item_name(int id) {
     const char *s = id >= 0 && id < STATS_ITEMS ? st_names_item(id) : nullptr;
     return s != nullptr ? s : "?";
@@ -150,6 +157,9 @@ struct Focus {
     bool take_off = false; // the equip list's "none": the slot emptied
     bool status = false;   // the equip info's figure page: the figures it does not show
     bool pick_up = false;  // in play, an item held up to take or put back
+    int soul_attr = -1;    // the Soul Pod's attribute screen: the attribute selected (0..13)
+    int spell = -1;        // the equip screen's magic list, the ring's spell grid: the spell (0..17)
+    int spell_slot = -1;   // its magic slot (6 right, 12 left), -1 unknown
     const char *where = "";
 };
 
@@ -171,6 +181,18 @@ Focus focus_now() {
             f.item = g.equipment[s] != STATS_NONE ? g.equipment[s] : -1;
             f.slot = s;
         }
+        break;
+    case PORT_FOCUS_EQUIP_MAGIC:
+    case PORT_FOCUS_RING_MAGIC:
+        f.where = port_stats_focus_name(g.screen);
+        if (g.id >= 0 && g.id < 18) {
+            f.spell = g.id;
+            f.spell_slot = g.slot;
+        }
+        break;
+    case PORT_FOCUS_SOUL_POD:
+        f.where = "soul pod";
+        f.soul_attr = g.id >= 0 && g.id < 14 ? g.id : 0;
         break;
     case PORT_FOCUS_STATUS:
         f.where = "status";
@@ -213,7 +235,7 @@ bool want_now(Focus *out) {
     if (out != nullptr) {
         *out = f;
     }
-    return f.item >= 0 || f.take_off || f.status;
+    return f.item >= 0 || f.take_off || f.status || f.spell >= 0 || f.soul_attr >= 0;
 }
 
 // ---- drawing ----------------------------------------------------------------------------------------------------
@@ -521,6 +543,199 @@ void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
     end_panel();
 }
 
+// ---- the Soul Pod's attribute screen (menu_attribute_points_run) ----
+// what a point in each attribute does (port/stats/stats_model.c, player_hands.c, player_damage.c), our words
+const char *const attribute_blurb[14] = {
+    "+5 max HP.",                                                         // STR
+    "+1 max HP. Swings and bow draws faster (+1% per 16).",               // SPD
+    "+1 max HP. Defence +1 per 4.",                                       // DEF
+    "+1 max HP. Shorter stagger when hit (+1 impact per 16).",            // BAL
+    "+1 max HP. A weapon's slash attack counts only your gear's SLA.",    // SLA
+    "+1 max HP. A weapon's smash attack counts only your gear's SMH.",    // SMH
+    "+1 max HP. A weapon's pierce attack counts only your gear's PIR.",   // PIR
+    "+5 max MP.",                                                         // SPR
+    "+1 max MP. Magic speed figure +1 per 8.",                            // FOC
+    "+1 max MP. Magic defence +1 per 4.",                                 // HAM
+    "+1 max MP. Ailments end sooner (+1 recovery per 16).",               // PUR
+    "+1 max MP. Fire and cold: spell level +1 per 6, defence +1 per 28.", // PAR
+    "+1 max MP. Poison and acid: spell level +1 per 6, defence +1 per 28; resist poison +3% per 80.", // MEL
+    "+1 max MP. Holy and dark: spell level +1 per 6, defence +1 per 28; resist paralysis, darkness, slow "
+    "and curse +3% per 80.", // SOL
+};
+
+// the figures a point changes, as "Max HP +5, ..." (only those that change)
+std::string figure_changes(const StatsDerived &a, const StatsDerived &b) {
+    std::string out;
+    auto add = [&out](const char *label, int u, int v) {
+        if (u != v) {
+            char buf[64];
+            std::snprintf(buf, sizeof buf, "%s%s %+d", out.empty() ? "" : ", ", label, v - u);
+            out += buf;
+        }
+    };
+    const StatsRetail &x = a.retail, &y = b.retail;
+    add("Max HP", x.max_hp, y.max_hp);
+    add("Max MP", x.max_mp, y.max_mp);
+    for (int i = 0; i < 3; i++) {
+        char label[32];
+        std::snprintf(label, sizeof label, "%s atk", attribute_short(4 + i));
+        add(label, x.weapon_attack[i], y.weapon_attack[i]);
+    }
+    add("Defence", x.armour_defence, y.armour_defence);
+    add("Magic def", x.magic_defence, y.magic_defence);
+    for (int e = 0; e < 6; e++) {
+        char label[32];
+        std::snprintf(label, sizeof label, "%s def", element_name(e));
+        add(label, x.element_defence[e], y.element_defence[e]);
+    }
+    add("Magic (right)", a.truth.magic_attack_right, b.truth.magic_attack_right);
+    add("Magic (left)", a.truth.magic_attack_left, b.truth.magic_attack_left);
+    add("Impact", x.impact_resistance, y.impact_resistance);
+    add("Recovery", x.status_recovery, y.status_recovery);
+    add("Attack speed", x.attack_speed, y.attack_speed);
+    add("Magic speed", x.magic_speed, y.magic_speed);
+    if (x.equip_weight_limit != y.equip_weight_limit) {
+        int tenths = (int)(y.equip_weight_limit * 1000 / 454) - (int)(x.equip_weight_limit * 1000 / 454);
+        char buf[64];
+        std::snprintf(buf, sizeof buf, "%sweight limit %+.1f", out.empty() ? "" : ", ", tenths / 10.0);
+        out += buf;
+    }
+    return out.empty() ? "nothing shown" : out;
+}
+
+void soul_pod_panels(const Panel &left, const Panel &right, float fs, int attr) {
+    StatsInput in;
+    StatsDerived now, after, next;
+    input_from(in, game.equipment);
+    stats_derive(&in, &now);
+    int placed = 0;
+    for (int i = 0; i < 14; i++) {
+        in.base_attributes[i] = (uint16_t)(in.base_attributes[i] + game.sp_placed[i]);
+        placed += game.sp_placed[i];
+    }
+    stats_derive(&in, &after);
+    in.base_attributes[attr] = (uint16_t)(in.base_attributes[attr] + 1);
+    stats_derive(&in, &next);
+
+    begin_panel(left, fs);
+    title(attribute_short(attr));
+    log_line("%s", attribute_short(attr));
+    line("%s", attribute_blurb[attr]);
+    if (game.sp_left > 0) {
+        ImGui::Separator();
+        line("Next point: %s.", figure_changes(after, next).c_str());
+    }
+    end_panel();
+
+    begin_panel(right, fs);
+    char head[64];
+    std::snprintf(head, sizeof head, "%d placed, %d left", placed, game.sp_left);
+    title(head);
+    log_line("%s", head);
+    ImGui::Separator();
+    if (ImGui::BeginTable("pod", 3, ImGuiTableFlags_SizingFixedFit)) {
+        ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("d", ImGuiTableColumnFlags_WidthFixed);
+        const StatsRetail &x = now.retail, &y = after.retail;
+        row("Max HP", x.max_hp, y.max_hp);
+        row("Max MP", x.max_mp, y.max_mp);
+        row("Defence", x.armour_defence, y.armour_defence);
+        row("Magic def", x.magic_defence, y.magic_defence);
+        for (int e = 0; e < 6; e++) {
+            char label[32];
+            std::snprintf(label, sizeof label, "%s def", element_name(e));
+            row(label, x.element_defence[e], y.element_defence[e]);
+        }
+        if (now.truth.magic_attack_right != 0) {
+            row("Magic (right)", now.truth.magic_attack_right, after.truth.magic_attack_right);
+        }
+        if (now.truth.magic_attack_left != 0) {
+            row("Magic (left)", now.truth.magic_attack_left, after.truth.magic_attack_left);
+        }
+        row("Impact", x.impact_resistance, y.impact_resistance);
+        row("Recovery", x.status_recovery, y.status_recovery);
+        ImGui::EndTable();
+    }
+    {
+        int tenths = (int)(after.retail.equip_weight_limit * 1000 / 454) -
+                     (int)(now.retail.equip_weight_limit * 1000 / 454);
+        std::string wt = weight_text(after.retail.equip_weight_limit);
+        ImGui::TextColored(c_dim, "Weight limit");
+        ImGui::SameLine();
+        ImGui::TextUnformatted(wt.c_str());
+        if (tenths != 0) {
+            ImGui::SameLine();
+            ImGui::TextColored(c_good, "%+.1f", tenths / 10.0);
+        }
+        log_line("Weight limit %s %+.1f", wt.c_str(), tenths / 10.0);
+    }
+    end_panel();
+}
+
+// an item's effect time in ticks, as measured (--stats-test V:use:ID), 0 unknown or none
+int item_duration_ticks(int item) {
+    switch (item) {
+    case 268:
+        return 6000;
+    case 290:
+    case 293:
+        return 600;
+    case 292:
+        return 1200;
+    default:
+        return 0;
+    }
+}
+
+// the shots a cast fires (player_cast_magic, player_fire_magic_shot), 0: not a spell anyone casts
+int spell_shots(int kind) {
+    static const int shots[18] = {1, 1, 0, 4, 1, 0, 1, 2, 0, 3, 1, 0, 2, 1, 0, 1, 1, 0};
+    return kind >= 0 && kind < 18 ? shots[kind] : 0;
+}
+
+// ticks from a cast to the gauge full again (player_start_cast, player_update_cast: both hands' runs each tick,
+// a 30-run delay, then (FOC / (FOC + 1000) x 36 + 36) x 2 a run up to 5120; fix_focus_speed multiplies first)
+int spell_recast_ticks(int focus) {
+    int add = port_stats_option("fix_focus_speed") ? (focus * 36 / (focus + 1000) + 36) * 2 : 72;
+    int runs = 30 + (5120 + add - 1) / add;
+    return (runs + 1) / 2;
+}
+
+// a spell: what the game's list does not say (it shows the name and the MP)
+void spell_panel(const Panel &p, float fs, const Focus &f, const StatsDerived &now) {
+    int k = f.spell, e = k / 3, attr = 11 + k / 6; // element: fire .. dark; PARTICLE, MELTING, SOUL
+    const StatsRetail &x = now.retail;
+    begin_panel(p, fs);
+    title(spell_name(k));
+    log_line("%s", spell_name(k));
+    if (game.spell_known == 0) {
+        note("Not on this ring");
+    }
+    ImGui::Separator();
+    int power = game.spell_element_damage[k][e];
+    int a = game.attributes[attr] < 0 ? 0 : game.attributes[attr] > 999 ? 999 : game.attributes[attr];
+    int level = x.magic_base + power + a / 6;
+    line("%s, %d MP, %d shot%s", element_name(e), game.spell_mp[k], spell_shots(k), spell_shots(k) == 1 ? "" : "s");
+    line("Level %d, x3 on a hit", level);
+    note("base %d + spell %d + %s %d / 6", x.magic_base, power, attribute_short(attr), a);
+    line("+1 level: %s %d or max MP %d", attribute_short(attr), (a / 6 + 1) * 6, (x.max_mp / 80 + 1) * 80);
+    int ring = f.spell_slot == 12 ? STATS_SLOT_LEFT_RING : f.spell_slot == 6 ? STATS_SLOT_RIGHT_RING : -1;
+    int ring_item = ring >= 0 ? game.equipment[ring] : STATS_NONE;
+    if (ring_item != STATS_NONE) {
+        line("Ring wear 1 a cast (%d / %d)", game.items[ring_item].durability, game.items[ring_item].max_durability);
+    } else {
+        line("Ring wear 1 a cast");
+    }
+    line("Recast %s", seconds(spell_recast_ticks(game.attributes[8])).c_str());
+    if (x.blocks_magic) {
+        ImGui::PushStyleColor(ImGuiCol_Text, c_bad);
+        line("Sealed by your gear");
+        ImGui::PopStyleColor();
+    }
+    end_panel();
+}
+
 // the equip info's figure page shows HP, MP, the attack range, the magic attacks, the defences, the speeds and the
 // weights: this is the rest of what the game works out for the gear worn
 void status_panel(const Panel &p, float fs, const StatsDerived &now) {
@@ -679,6 +894,13 @@ void stats_view_draw(int w, int h, float ui_scale) {
         stats_derive(&in, &without);
     }
 
+    if (f.soul_attr >= 0) {
+        soul_pod_panels(Panel{left_x, top, pw, "##stats_pod_attr"}, Panel{right_x, top, pw, "##stats_pod"}, fs,
+                        f.soul_attr);
+    }
+    if (f.spell >= 0) {
+        spell_panel(Panel{right_x, top, pw, "##stats_spell"}, fs, f, now);
+    }
     if (f.status) {
         status_panel(Panel{right_x, top, pw, "##stats_status"}, fs, now);
     }
@@ -686,7 +908,18 @@ void stats_view_draw(int w, int h, float ui_scale) {
     if (compare) {
         compare_panel(Panel{right_x, top, pw, "##stats_compare"}, fs, f, now, with);
     }
-    if (f.item >= 0 && port_stats_option("stats_special")) {
+    // what is not worn: the game's own description says it; only an effect's duration, which no screen gives
+    // (measured: an item's timer runs twice its peak, docs/STATS.md), gets a line
+    if (f.item >= 0 && !is_equipment(items[f.item].category)) {
+        int ticks = item_duration_ticks(f.item);
+        if (ticks > 0 && port_stats_option("stats_special") && port_stats_option("stats_spoilers") >= 1) {
+            begin_panel(Panel{left_x, top, pw, "##stats_special"}, fs);
+            title(item_name(f.item));
+            log_line("%s", item_name(f.item));
+            line("Lasts %s", seconds(ticks).c_str());
+            end_panel();
+        }
+    } else if (f.item >= 0 && port_stats_option("stats_special")) {
         float y = top;
         if (left_x == right_x && compare) {
             ImGuiWindow *cw = ImGui::FindWindowByName("##stats_compare");

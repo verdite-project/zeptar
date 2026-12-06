@@ -1023,7 +1023,7 @@ if(ST_SDL3)
     # More figures, then a weapon from the right hand's list), the arrange lists, a pick-up in play (area 1's floor)
     set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
         --stats-log)
-    foreach(screen shop trade repair equip_info arrange pickup)
+    foreach(screen shop trade repair equip_info arrange pickup spell ring_magic soul_pod)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
     endforeach()
     st_disc_test(stats_shop COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
@@ -1060,6 +1060,27 @@ if(ST_SDL3)
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
     set_tests_properties(stats_pickup PROPERTIES PASS_REGULAR_EXPRESSION
         "holding item 77 .*panel pick-up 77: [^|]+ \\| against nothing worn .*stats_000780.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # the spell card: the equip screen's magic list (a fire ring worn) and the equip info's ring grid (a spell the
+    # ring cannot cast)
+    st_disc_test(stats_spell COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/spell
+        --max-vblanks 960 --stats-test 300:give:196,301:equip:0:196
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_spell_events.txt --stats-shot 920)
+    set_tests_properties(stats_spell PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel equip_magic -1: [^|]+ \\| [A-Z]+, 30 MP, 1 shot \\| Level 69, x3 on a hit \\| .*Ring wear 1 a cast \\(18 / 18\\) \\| Recast 2.5 s.*stats_000920.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # the Soul Pod's attribute screen: the attribute's blurb, the next point, the points placed so far
+    st_disc_test(stats_soul_pod COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/soul_pod
+        --max-vblanks 940 --stats-test 300:give:310
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_soul_pod_events.txt --stats-shot 900)
+    set_tests_properties(stats_soul_pod PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel soul pod -1: [^|]+ \| [^|]+ \| Next point: Max HP \+1\. \| 3 placed, 2 left \| Max HP 763 \+11 .*stats_000900.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_ring_magic COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/ring_magic
+        --max-vblanks 1020 --stats-test 300:give:196,301:equip:0:196
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_ring_magic_events.txt --stats-shot 980)
+    set_tests_properties(stats_ring_magic PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel ring_magic -1: [^|]+ \\| Not on this ring \\| [A-Z]+, 39 MP, 4 shots .*stats_000980.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
 endif()
 # a save state round trip across the same events (saved before them; the loaded run replays them from its vblank)

@@ -11,7 +11,8 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 | --- | --- | --- |
 | S0 | decomp hooks, the game side, the model and its equivalence test, this document | done |
 | S1 | compare panel and Special box on the equip item list, the shops (buy, trade, repair, confirm), the arrange lists and icons, the equip info (item list, and More figures beside the figure page), and the pick-up card in play | done, each screen tested headless |
-| S2 | Soul Pod helper with a live preview; extended status page (its first part, More figures, came with S1) | |
+| S1b | spell card on the equip screen's magic list and the equip info's ring grid; consumables: no panel (the game's description says it) except an effect's duration | done |
+| S2 | Soul Pod helper with a live preview; extended status page (its first part, More figures, came with S1) | Soul Pod done; More figures as in S1 |
 | S3 | consumable, spell and key lines; ailment lines; the F1 "Guide" tab | |
 | S4 | creature book: weaknesses (Weak / Strong, numbers on hover), live vs book HP, hits to kill | |
 | S5 | polish: 4:3 placement, controller toggle, scaling, playtest fixes | |
@@ -82,6 +83,22 @@ double damage, drain, ailment time, light, seal).
 Above Special, the number carried; for what is not worn, its weight and that carried items weigh nothing (only
 the equipment counts against the limit). With the compare panel off or not shown, Special starts with the item's
 name.
+
+Spell card (the equip screen's magic list, the equip info's ring grid; the game shows the name and MP): element,
+MP, shots a cast (`player_cast_magic`: 4, 3, 2 or 1; the dual one fires 2 at once), the level a hit carries (magic
+base + the spell's element power + PARTICLE / MELTING / SOUL / 6, x3 against a creature) and its parts, the next
+attribute or max MP value that adds a level, the ring's wear (1 durability a cast; a broken ring casts nothing),
+the recast time (the gauge: 15 ticks' wait, then 72 a run, two runs a tick, up to 5120: 51 ticks; with
+`fix_focus_speed` FOCUS shortens it), and on the ring grid whether this ring can cast it.
+
+Soul Pod (`menu_attribute_points_run`; each CROSS spends a point at once, there is no taking it back): left, the
+selected attribute in our words (what a point does, from the formulas above and `player_hands.c` /
+`player_damage.c`) and what the next point would change; right, the points placed so far against the figures
+before the pod (max HP and MP, defence, magic defence, the element defences, the spell levels, impact, recovery,
+the weight limit). The points reach `viewer.base_attributes` when the last one is spent.
+
+Consumables: no panel; the game's description says what they do. Only an effect's duration, which no screen
+gives, gets a line (spoiler level 1): the measured items below.
 
 The panels show true numbers and do not talk about retail bugs; where retail's own screens show a different
 figure (the status page's magic attack) the panels use the figure the damage code uses.
@@ -164,6 +181,9 @@ in the style of the input hooks) or a port override of one function:
 | `stats_repair` (disc, SDL3) | `--teleport 400:47:1`: the REPAIR list, S to a worn weapon; its durability and the repair price the list shows (507 HP) |
 | `stats_equip_info` (disc, SDL3) | the figure page's More figures, then the attribute page, the right hand's list and Right through it (items given out of the bag: `V:own:ID`) |
 | `stats_arrange` (disc, SDL3) | the arrange lists, S down to a helmet: compared against no helmet |
+| `stats_spell` (disc, SDL3) | a fire ring given and worn; EQUIP's right magic list: the spell card (level 69, 30 MP, ring wear, recast 2.5 s) |
+| `stats_ring_magic` (disc, SDL3) | EQUIP INFO's ring grid: a spell this ring cannot cast |
+| `stats_soul_pod` (disc, SDL3) | USE ITEM, the 5-point Soul Pod: two points in STR, one in SPD, the panels after each |
 | `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, F: the pick-up card |
 
 `--stats-test` steps (each at its vblank, in play): `V:equiv:N[:SEED]`, `V:give:ID`, `V:own:ID` (given and out of
