@@ -19,12 +19,13 @@
 900 wheel down
 930 wheel down
 960 wheel down
-# right-click goes back; a click on OPTIONS (row 5) and hover its row 2
+# right-click goes back; a click on OPTIONS (row 5) as the pointer gets there (the cursor steps there, then
+# confirms); hover its row 2
 1060 button down Mouse Right
 1064 button up Mouse Right
 1140 move 865 531
-1150 button down Mouse Left
-1154 button up Mouse Left
+1140 button down Mouse Left
+1144 button up Mouse Left
 1300 move 403 384
 1400 button down Mouse Right
 1404 button up Mouse Right
