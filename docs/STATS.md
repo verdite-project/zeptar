@@ -13,7 +13,7 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 | S1 | compare panel and Special box on the equip item list, the shops (buy, trade, repair, confirm), the arrange lists and icons, the equip info (item list, and More figures beside the figure page), and the pick-up card in play | done, each screen tested headless |
 | S1b | spell card on the equip screen's magic list and the equip info's ring grid; consumables: no panel (the game's description says it) except an effect's duration | done |
 | S2 | Soul Pod helper with a live preview; extended status page (its first part, More figures, came with S1) | Soul Pod done; More figures as in S1 |
-| S3 | consumable, spell and key lines; ailment lines; the F1 "Guide" tab | |
+| S3 | consumable, spell and key lines; ailment lines; the F1 "Guide" tab | Guide done (ailments are in it); spells and consumables as in S1b |
 | S4 | creature book: weaknesses (Weak / Strong, numbers on hover), live vs book HP, hits to kill, drops | done |
 | S5 | polish: 4:3 placement, controller toggle, scaling, playtest fixes | |
 | fixes | optional gameplay fixes, default off: `fix_weapon_element`, `fix_focus_speed`, `fix_magic_attack_display` | planned (below) |
@@ -99,6 +99,11 @@ the weight limit). The points reach `viewer.base_attributes` when the last one i
 
 Consumables: no panel; the game's description says what they do. Only an effect's duration, which no screen
 gives, gets a line (spoiler level 1): the measured items below.
+
+Guide (an F1 tab between Map and Tools): how the game works, in short points with the true numbers, one heading
+each (attributes, damage, elements, durability and repair, weight, regeneration, ailments, gauges and recast, double
+damage, Soul Pods and kills). It describes the game as it runs, odd parts included (a weapon's element always hits
+as the first element; FOCUS does not shorten the recast). Attribute and element names come off the disc.
 
 Creature book (the entry page; the book shows type, HP, Soul Points, size, attack and defence ranges, traits and
 the kill bonuses): what each damage kind does to it, from its record's weights (`creature_calc_damage`: a level L
@@ -196,6 +201,7 @@ in the style of the input hooks) or a port override of one function:
 | `stats_soul_pod` (disc, SDL3) | USE ITEM, the 5-point Soul Pod: two points in STR, one in SPD, the panels after each |
 | `stats_book` (disc, SDL3) | `V:killed:2`, the book's first entry: Weak / Strong with the weights, a full swing and the hits it takes |
 | `stats_book_here` (disc, SDL3) | `V:seen:4`, `--teleport 250:26:1`: a kind seen, not killed, whose record here differs from the book: the HP line only |
+| `stats_guide` (disc, SDL3) | `--ui-shot guide@500`: the Guide tab drawn |
 | `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, F: the pick-up card |
 
 `--stats-test` steps (each at its vblank, in play): `V:equiv:N[:SEED]`, `V:give:ID`, `V:own:ID` (given and out of

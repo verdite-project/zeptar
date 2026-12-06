@@ -12,5 +12,7 @@ bool stats_view_has_shots();
 // a picture due now: its file name stem ("stats_VBLANK"), else nullptr; then done
 const char *stats_view_shot_due();
 void stats_view_shot_done();
+// the F1 menu's Guide tab: how the game works, with the true numbers
+void stats_guide_tab();
 
 #endif

@@ -381,6 +381,7 @@ const Tab tabs[] = {
     {"gameplay", "Gameplay", gameplay_rows, COUNT(gameplay_rows), nullptr},
     {"controls", "Controls", nullptr, 0, controls_tab},
     {"map", "Map", map_rows, COUNT(map_rows), nullptr},
+    {"guide", "Guide", nullptr, 0, stats_guide_tab},
     {"tools", "Tools", nullptr, 0, tools_tab},
 };
 const int TAB_COUNT = COUNT(tabs);
@@ -1049,7 +1050,7 @@ extern "C" int menu_parse_option(int argc, char **argv, int *i) {
     }
     if (std::strcmp(arg, "--ui-open") == 0) {
         if (tab_index(next) < 0) {
-            std::fprintf(stderr, "--ui-open: no tab %s (display, graphics, framerate, audio, controls, map, tools)\n", next);
+            std::fprintf(stderr, "--ui-open: no tab %s (display, graphics, framerate, audio, controls, map, guide, tools)\n", next);
             std::exit(1);
         }
         open_tab_at_start = next;
@@ -1069,7 +1070,7 @@ extern "C" int menu_parse_option(int argc, char **argv, int *i) {
                 *end = 0;
             }
             if (tab_index(item) < 0) {
-                std::fprintf(stderr, "--ui-shot: no tab %s (display, graphics, framerate, audio, controls, map, tools)\n",
+                std::fprintf(stderr, "--ui-shot: no tab %s (display, graphics, framerate, audio, controls, map, guide, tools)\n",
                              item);
                 std::exit(1);
             }
