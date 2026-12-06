@@ -1640,6 +1640,12 @@ static double picture_aspect(int target_w, int target_h) {
     return a < 4.0 / 3.0 ? 4.0 / 3.0 : a > 32.0 / 9.0 ? 32.0 / 9.0 : a;
 }
 
+void render_window_to_screen(int win_w, int win_h, double x, double y, int screen_w, int screen_h, double *sx,
+    double *sy) {
+    render_map_point(win_w > 0 && win_h > 0 ? picture_aspect(win_w, win_h) : 4.0 / 3.0, win_w, win_h, x, y, screen_w,
+        screen_h, sx, sy);
+}
+
 /* M2h: the picture log's tagged part: the first part of the creature in the lowest slot, and its pose */
 static int log_tag(double world[3], double screen[2], int *slot) {
     const RFrame *cur = pic_ctx.cur;

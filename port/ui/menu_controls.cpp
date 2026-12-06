@@ -56,6 +56,13 @@ void mouse_settings() {
     }
     ImGui::TextColored(colour_dim, "Mouse lead: the picture turns with the mouse at once, before the game's next tick.");
     ImGui::TextColored(colour_dim, "F8 lets the mouse go; a click takes it back.");
+    bool menus = port_controls_menu_mouse() != 0;
+    if (ImGui::Checkbox("Mouse in menus", &menus)) {
+        port_controls_set_menu_mouse(menus);
+        save();
+    }
+    ImGui::TextColored(colour_dim, "In the game's menus the pointer is free: hover moves the cursor, a click confirms the");
+    ImGui::TextColored(colour_dim, "entry under it, the wheel scrolls, right-click goes back. Off: clicks confirm, back.");
 }
 
 // the other actions `name` is also bound to (in any of their slots, the settings file's too), comma-separated
@@ -156,6 +163,8 @@ int controls_apply(const char *key, const char *value) {
         port_controls_set_mouse_invert_y(std::atoi(value) != 0);
     } else if (std::strcmp(key, "mouse_lead") == 0) {
         port_controls_set_mouse_lead(std::atoi(value) != 0);
+    } else if (std::strcmp(key, "menu_mouse") == 0) {
+        port_controls_set_menu_mouse(std::atoi(value) != 0);
     } else {
         int a = 0;
         while (a < port_controls_action_count() && std::strcmp(port_controls_action_id(a), key) != 0) {

@@ -1,0 +1,55 @@
+# The mouse in menus (CMakeLists.txt, kbm_menu_mouse; docs/CONTROLS.md, "Mouse in menus"). The pointer moves in a
+# 1280x720 window (--kbm-window): the 320x240 screen is the 4:3 box from x 160 to 1120 (3 window units a screen
+# pixel), a 640-wide page's 1.5 a pixel. From area 0's start (--skip-frontend):
+# Escape opens the main menu; hover row 4 (EQUIP INFO, y 90 + 16 * 4) then row 1 (EQUIP): the cursor follows.
+300 key down Escape
+304 key up Escape
+400 move 865 483
+520 move 865 339
+# a click beside the rows confirms nothing
+600 move 300 600
+610 button down Mouse Left
+614 button up Mouse Left
+# a click on EQUIP opens it; hover the slot list's row 2 (y 44 + 36 * 2), then the wheel down three notches
+# (rows 3, 4, then the list scrolls one)
+660 move 865 339
+670 button down Mouse Left
+674 button up Mouse Left
+800 move 640 399
+900 wheel down
+930 wheel down
+960 wheel down
+# right-click goes back; a click on OPTIONS (row 5) as the pointer gets there (the cursor steps there, then
+# confirms); hover its row 2
+1060 button down Mouse Right
+1064 button up Mouse Right
+1140 move 865 531
+1140 button down Mouse Left
+1144 button up Mouse Left
+1300 move 403 384
+1400 button down Mouse Right
+1404 button up Mouse Right
+# a click on EQUIP INFO (row 4, a 640-wide page) and hover the helmet (its rectangle {130, 40, 56, 28}): the
+# cursor goes there by the slot grid's own moves (0 -> 6 -> 7 -> 8)
+1480 move 865 483
+1490 button down Mouse Left
+1494 button up Mouse Left
+1800 move 397 162
+2000 button down Mouse Right
+2004 button up Mouse Right
+# Space (TRIANGLE) opens the area list's first page: a click on its arrow (right, {296, 130}) shows the list
+# (R1), the wheel scrolls it twice, a click on the left arrow goes back (L1); Backspace closes it, Escape the menu
+2100 key down Space
+2104 key up Space
+2200 move 1048 390
+2210 button down Mouse Left
+2214 button up Mouse Left
+2300 wheel down
+2330 wheel down
+2400 move 232 390
+2410 button down Mouse Left
+2414 button up Mouse Left
+2500 key down Backspace
+2504 key up Backspace
+2600 key down Escape
+2604 key up Escape
