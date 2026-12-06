@@ -79,6 +79,8 @@ typedef struct {
     int ssao;             /* 0..100: ambient occlusion on the world (corners, pillar bases); 0: off */
     int vignette;         /* 0..100: darker picture corners */
     int film_grain;       /* 0..100: animated grain */
+    int fov;              /* horizontal field of view in degrees, measured at 4:3 (FOV_MIN..FOV_MAX);
+                             FOV_DEFAULT keeps the original projection exactly */
     /* retail quirks (docs/M2_2D.md); the PS1 look restores retail */
     int message_dim;      /* the screen stays dimmed while an inscription's text shows, as behind a spoken line's
                              (1, default); 0: retail's (bright behind the text, a dark flash as it closes) */
@@ -88,6 +90,13 @@ typedef struct {
 } RenderSettings;
 
 extern RenderSettings render_settings;
+
+/* The game projects with H = 300 on a 320-pixel-wide screen: 2 atan(160 / 300), about 56.1 degrees. */
+#define FOV_MIN 40
+#define FOV_MAX 110
+#define FOV_DEFAULT 56
+/* the GTE's H scale (stgte_h_scale) for a field of view; exactly 1.0 for FOV_DEFAULT */
+double render_fov_scale(int fov);
 
 /* main.c: --renderer, --render-scale, --ps1-look, --render-debug, --render-compare, --draw-only, ...
  * 1: taken (advances *i) */

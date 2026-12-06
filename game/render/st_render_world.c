@@ -131,7 +131,7 @@ void port_hook_world_draw(const void *trans_arg) {
         n = VIS_MAX;
     }
     /* the projection and the depth cue (the record's, for every R_SPACE_VIEW / R_PRIM_FOG item) */
-    proj.h = (float)(stgte_cfc2(26) & 0xffff);
+    proj.h = (float)stgte.h; /* unscaled: the renderer applies the field of view when drawing */
     proj.ofs_x = (float)(int)stgte_cfc2(24) / 65536.0f;
     proj.ofs_y = (float)(int)stgte_cfc2(25) / 65536.0f;
     render_rec_projection(&proj);
@@ -210,7 +210,7 @@ void port_hook_world_draw(const void *trans_arg) {
         copy_matrix(w->quarter[k], world_state.view_quarter_turns[k].m);
         copy_matrix(w->llm[k], light->light[k].m);
     }
-    w->h = (int)(stgte_cfc2(26) & 0xffff);
+    w->h = (int)stgte.h; /* unscaled, like proj.h */
     w->ofx = (int)stgte_cfc2(24);
     w->ofy = (int)stgte_cfc2(25);
     for (k = 0; k < 9; k++) {

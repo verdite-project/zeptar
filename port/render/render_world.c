@@ -26,6 +26,7 @@
 
 #include <port/render_world.h>
 #include "render_mesh.h"
+#include "../gte/gte.h"
 
 /* ---- the record ------------------------------------------------------------------------------- */
 
@@ -145,7 +146,7 @@ static void ps_world(const World *o, const RFrame *frame, RDrawList *out) {
     f.path = R_PATH_WORLD;
     f.layer = R_LAYER_SCENE;
     f.gouraud = 1;
-    f.x.h = (unsigned)w->h;
+    f.x.h = stgte_scaled_h((uint16_t)w->h); /* the field of view */
     f.x.ofx = w->ofx;
     f.x.ofy = w->ofy;
     f.ofs_x = frame != NULL ? frame->draw_ofs_x : 0;
@@ -421,7 +422,8 @@ static int block_in_view(const World *o, const RCamera *cam, const RWorldBlock *
     const RWorldMesh *m = &o->meshes[b->mesh];
     const double (*q)[3] = cam->q[b->turn & 3];
     double lo[3] = { 1e9, 1e9, 1e9 }, hi[3] = { -1e9, -1e9, -1e9 }, c[3], d[3], t[3], r = 0.0;
-    double h = w->h > 0 ? (double)w->h : 300.0, ox = (double)w->ofx / 65536.0, oy = (double)w->ofy / 65536.0;
+    double h = w->h > 0 ? (double)stgte_scaled_h((uint16_t)w->h) : 300.0;
+    double ox = (double)w->ofx / 65536.0, oy = (double)w->ofy / 65536.0;
     double sx[2], sy[2];
     int k, a;
 
@@ -484,7 +486,8 @@ static int block_seen(const RWorldBlock *b) {
 static int select_blocks(const World *o, const World *po, const RCamera *cam, int moved, float draw_distance,
     float wide) {
     const RWorldView *w = o->w;
-    int more = draw_distance > 1.0f || wide > 1.0001f || moved;
+    /* a wider field of view (scale below 1) also sees past retail's wedge */
+    int more = draw_distance > 1.0f || wide > 1.0001f || moved || stgte_h_scale < 1.0;
     int total = w->n_blocks + (more ? w->n_extra : 0), n = 0, i, pass;
     long r, range;
 

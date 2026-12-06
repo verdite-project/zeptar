@@ -21,6 +21,7 @@
 #include <port/savestate.h>
 #include "../gpu/gpu.h"
 #include "render.h"
+#include "../gte/gte.h"
 #include "render_png.h"
 #include "../platform/osd.h"
 #include "../platform/data_dir.h"
@@ -101,6 +102,7 @@ RenderSettings render_settings = {
     SSAO_DEFAULT, /* ssao */
     VIGNETTE_DEFAULT, /* vignette */
     FILM_GRAIN_DEFAULT, /* film_grain */
+    FOV_DEFAULT,   /* fov */
     1,             /* message_dim: modern */
     1,             /* auto_key: on */
 };
@@ -356,6 +358,14 @@ static int set_option(const char *key, const char *value) {
         return percent(value, &render_settings.vignette);
     } else if (strcmp(key, "film_grain") == 0) {
         return percent(value, &render_settings.film_grain);
+    } else if (strcmp(key, "fov") == 0) {
+        char *end;
+        long n = strtol(value, &end, 10);
+
+        if (end == value || *end != 0 || n < FOV_MIN || n > FOV_MAX) {
+            return -1;
+        }
+        render_settings.fov = (int)n;
     } else if (strcmp(key, "message_dim") == 0) {
         return on_off(value, &render_settings.message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
@@ -375,7 +385,7 @@ static const char *const option_names[] = {
     "filter_picture", "draw_distance", "debug", "interpolate", "vsync", "frame_cap", "extrapolate_camera",
     "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
-    "message_dim", "auto_key",
+    "fov", "message_dim", "auto_key",
 };
 static int print_settings; /* --print-settings 1 (render_settings_print) */
 #define OPTION_COUNT ((int)(sizeof option_names / sizeof option_names[0]))
@@ -392,6 +402,13 @@ static int option_index(const char *key) {
     return -1;
 }
 
+/* passes the field of view to the GTE; the oracle and the PS1 look always use the original */
+static void apply_fov(void) {
+    int original = render_settings.mode != RENDER_NATIVE || render_settings.ps1_look;
+
+    stgte_h_scale = render_fov_scale(original ? FOV_DEFAULT : render_settings.fov);
+}
+
 int render_set_option(const char *key, const char *value) {
     int i = option_index(key);
 
@@ -399,6 +416,7 @@ int render_set_option(const char *key, const char *value) {
         return -1;
     }
     option_changed[i] = 1;
+    apply_fov();
     return 0;
 }
 
@@ -493,6 +511,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->vignette);
     } else if (strcmp(key, "film_grain") == 0) {
         snprintf(out, (size_t)size, "%d", s->film_grain);
+    } else if (strcmp(key, "fov") == 0) {
+        snprintf(out, (size_t)size, "%d", s->fov);
     } else if (strcmp(key, "message_dim") == 0) {
         snprintf(out, (size_t)size, "%d", s->message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
@@ -532,7 +552,7 @@ static const struct {
     { "--texture-aa", "texture_aa" }, { "--sharpness", "sharpness" },
     { "--smooth-shading", "smooth_shading" }, { "--texture-deband", "texture_deband" }, { "--dither", "dither" },
     { "--fog-shape", "fog_shape" }, { "--darkness", "darkness" }, { "--ssao", "ssao" }, { "--vignette", "vignette" },
-    { "--film-grain", "film_grain" }, { "--message-dim", "message_dim" },
+    { "--film-grain", "film_grain" }, { "--fov", "fov" }, { "--message-dim", "message_dim" },
     { "--auto-key", "auto_key" },
 };
 
@@ -639,6 +659,8 @@ const char *render_usage(void) {
            "  --darkness N      native, modern: deeper shadows, 0..100 (default " DARKNESS_DEFAULT_NAME ")\n"
            "  --ssao N          native, modern: ambient occlusion on the world, 0 (off)..100 (default " SSAO_DEFAULT_NAME ")\n"
            "  --vignette N, --film-grain N  native, modern: 0 (off)..100 (default " VIGNETTE_DEFAULT_NAME ", " FILM_GRAIN_DEFAULT_NAME ")\n"
+           "  --fov N           native, modern: horizontal field of view in degrees, measured at 4:3, 40..110\n"
+           "                    (default 56, the PS1's)\n"
            "  --msaa N          native: multisampling of the 3D, 0 (off), 2, 4 (default) or 8\n"
            "  --supersample N   native: draw at N times the window and filter down (1..4; default 1: off)\n"
            "  --aspect A        native: the picture's shape: auto (default: the window's, Hor+, when wider\n"
@@ -693,6 +715,9 @@ static const char settings_template[] =
     "filter_picture = bilinear\n"
     "# 1 (retail's fog and map range) .. 16: the fog and the map's range extend N times\n"
     "draw_distance = 1\n"
+    "# horizontal field of view in degrees, measured at 4:3 (wider screens see more at the sides),\n"
+    "# 40 .. 110; 56 is the PS1's\n"
+    "fov = 56\n"
     "# 3D textures averaged over a pixel's footprint on distant and oblique faces (no shimmer):\n"
     "# 1 (off), 2, 4, 8, 16 samples at most\n"
     "texture_aa = " TEXTURE_AA_DEFAULT_NAME "\n"
@@ -1109,6 +1134,7 @@ int render_options_done(void) {
 #endif
         }
     }
+    apply_fov();
     render_records_init();
     render_frame_close_hook = close_hook;
     return 0;
@@ -1389,6 +1415,7 @@ static void draw_prims(const RenderSettings *s, const RFrame *cur, const RFrame 
     u.screen_h = cur != NULL ? (float)cur->screen_h : 240.0f;
     if (cur != NULL) {
         u.proj = cur->proj;
+        u.proj.h = (float)stgte_scaled_h((uint16_t)cur->proj.h); /* the field of view */
     } else {
         u.proj.h = 300.0f;
         u.proj.ofs_x = 160.0f;
@@ -1624,6 +1651,7 @@ static int log_tag(double world[3], double screen[2], int *slot) {
     const RFrame *cur = pic_ctx.cur;
     const RChunk *best = NULL;
     RPose cam, w;
+    double h;
     int ok = 0;
     r_u32 i;
 
@@ -1644,8 +1672,9 @@ static int log_tag(double world[3], double screen[2], int *slot) {
     world[0] = w.t[0];
     world[1] = w.t[1];
     world[2] = w.t[2];
-    screen[0] = cam.t[2] > 1.0 ? cur->proj.ofs_x + cur->proj.h * cam.t[0] / cam.t[2] : 0.0;
-    screen[1] = cam.t[2] > 1.0 ? cur->proj.ofs_y + cur->proj.h * cam.t[1] / cam.t[2] : 0.0;
+    h = stgte_scaled_h((uint16_t)cur->proj.h); /* the field of view, as drawn */
+    screen[0] = cam.t[2] > 1.0 ? cur->proj.ofs_x + h * cam.t[0] / cam.t[2] : 0.0;
+    screen[1] = cam.t[2] > 1.0 ? cur->proj.ofs_y + h * cam.t[1] / cam.t[2] : 0.0;
     return 1;
 }
 
