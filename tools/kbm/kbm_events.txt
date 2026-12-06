@@ -1,6 +1,7 @@
 # The headless keyboard-and-mouse test (CMakeLists.txt, kbm_*; docs/CONTROLS.md): synthetic SDL events pushed into
 # SDL's queue at these vblanks (--kbm-events), from area 0's start (--skip-frontend: in play from vblank ~197).
-# <vblank> key down|up NAME | button down|up NAME | motion DX DY | wheel up|down | focus lost|gained
+# <vblank> key down|up NAME | button down|up NAME | pad down|up NAME (Pad y, ...) | motion DX DY | wheel up|down |
+# focus lost|gained
 300 key down W
 360 key up W
 400 motion 100 0

@@ -46,6 +46,7 @@
 #endif
 
 #include <port/asan.h>
+#include <port/automap.h>
 #include <port/controls.h>
 #include <port/host.h>
 #include <port/images.h>
@@ -385,6 +386,7 @@ static void sync_all(StateBuffer *b) {
     PART(b, "spu", port_spu_state(io));
     PART(b, "xa", port_xa_state(io));
     PART(b, "audio", port_audio_state(io));
+    PART(b, "amap", port_automap_state(io)); /* the automap's fog: host data, not the game's (automap.c) */
 #ifdef PORT_STATE_COMPARE
     PART(b, "input", port_input_state(io));
     PART(b, "timing", port_timing_state(io));
@@ -625,6 +627,7 @@ static void service(void) {
 /* the host's work at the end of each vblank */
 static void host_vblank(void) {
     audio_device_vblank();
+    port_automap_vblank(); /* the automap's poll: reads the game, before the picture (port/automap/automap.c) */
     platform_vblank();
     port_keys_vblank(); /* --press (port/platform/keys.c) */
     port_quick_vblank(); /* quick saves: move a request on (port/platform/quicksave.c) */

@@ -26,13 +26,12 @@
 #include <game/cd/archives.h>
 #include <game/world/vis.h>
 #include <game/world/world_ids.h>
-#include <port/disc.h>
+#include <port/automap.h>
 #include <port/host.h>
 #include <port/overlays.h>
 #include <port/quicksave.h>
 #include <port/savestate.h>
 
-extern int port_program_current; /* game/st_overlay.c */
 
 #define AREAS 48
 #define MAX_PLACES 24
@@ -42,6 +41,7 @@ extern int port_program_current; /* game/st_overlay.c */
 #define AREA_TYPES 32
 #define MAX_MEMBER (256 * 1024)
 #define FALLBACK_PLACES 6
+#define STEP_AWAY 768 /* a fallback place: this far from its object */
 
 static PortTeleportPlace places[AREAS][MAX_PLACES];
 static int place_count[AREAS];
@@ -49,37 +49,11 @@ static int scanned;
 
 /* the places are read once from ST.EXE's archive table, then known everywhere (the front end too) */
 int st_teleport_ready(void) {
-    return scanned || (port_program_current == 3 && cd_state.archives[ARCHIVE_FDAT].sectors != NULL);
+    return scanned || st_fdat_ready();
 }
 
 static unsigned int le32(const u8 *p) {
     return p[0] | p[1] << 8 | p[2] << 16 | (unsigned int)p[3] << 24;
-}
-
-/* FDAT.T member `member` into buf (at most `max` bytes); its size, or -1 */
-static int read_member(int member, u8 *buf, int max) {
-    static unsigned int fdat_lba, fdat_size;
-    StArchive *a = &cd_state.archives[ARCHIVE_FDAT];
-    unsigned int first = a->sectors[member];
-    int sectors = a->sectors[member + 1] - a->sectors[member];
-    unsigned char raw[2340];
-    int i;
-
-    /* cd_archive_open's path (src/game/cd/cd_file.c) */
-    if (fdat_lba == 0 && port_disc_find("\\ST\\COM\\FDAT.T", &fdat_lba, &fdat_size) != 0) {
-        port_log("[teleport] no ST\\COM\\FDAT.T on the disc\n");
-        return -1;
-    }
-    if (sectors <= 0 || sectors * 2048 > max) {
-        return -1;
-    }
-    for (i = 0; i < sectors; i++) {
-        if (port_disc_read_raw(fdat_lba + first + i, raw) != 0) {
-            return -1;
-        }
-        memcpy(buf + i * 2048, raw + 12, 2048);
-    }
-    return sectors * 2048;
 }
 
 static void add_place(int area, const PortTeleportPlace *p) {
@@ -100,7 +74,7 @@ static void add_place(int area, const PortTeleportPlace *p) {
 
 /* the object records of `area`'s member, and its own types' kinds */
 static const u8 *area_objects(int area, u8 *buf, const u8 **types) {
-    int size = read_member(area * 10 + 3, buf, MAX_MEMBER);
+    int size = st_fdat_read_member(area * 10 + 3, buf, MAX_MEMBER);
     unsigned int at = 0;
     int chunk;
 
@@ -132,8 +106,29 @@ static int kind_of(unsigned int type, const u8 *types) {
     return -1;
 }
 
+/* a map block of `records` (member area * 10 + 1, vis_records: cell x, y, z at 8-10, x 255 unused) in cell (x, z)
+ * within a cell of height y */
+static int has_block(const u8 *records, int records_size, int x, int y, int z) {
+    int r;
+
+    for (r = 0; r < 512 && (r + 1) * 12 <= records_size; r++) {
+        const u8 *b = records + r * 12;
+
+        if (b[8] != 255 && b[8] == x && b[10] == z && b[9] - y <= 1 && y - b[9] <= 1) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* the cell a block-relative offset falls in (a block's origin is its centre, -2048 .. 2048 around it) */
+static int offset_cell(int cell, int offset) {
+    return cell + (offset + 2048 + 4096 * 8) / 4096 - 8;
+}
+
 static void scan(void) {
     static u8 buf[MAX_MEMBER];
+    static u8 records[MAX_MEMBER];
     int i, r;
 
     scanned = 1;
@@ -182,6 +177,8 @@ static void scan(void) {
         int area = port_overlays[i].area;
         int pass;
 
+        int records_size = place_count[area] == 0 ? st_fdat_read_member(area * 10 + 1, records, MAX_MEMBER) : 0;
+
         for (pass = 0; pass < 3 && place_count[area] == 0; pass++) {
             const u8 *types = NULL;
             const u8 *rec = area_objects(area, buf, &types);
@@ -211,8 +208,31 @@ static void scan(void) {
                 p.dx = (short)(rec[8] | rec[9] << 8);
                 p.dy = (short)((short)(rec[10] | rec[11] << 8) - 1600);
                 p.dz = (short)(rec[12] | rec[13] << 8);
-                p.yaw = (unsigned short)(((rec[6] | rec[7] << 8) + 2048) & 0xfff); /* facing away from it */
+                p.yaw = (unsigned short)(((rec[6] | rec[7] << 8) + 2048) & 0xfff); /* away from it */
                 p.from_area = -2;
+                /* not on the object itself (a save point's or a door's own collision holds the player still): a step
+                 * away from it, then turned to face it (forward is (-sin, cos) of the heading; the objects stand at
+                 * quarter turns) */
+                {
+                    static const short away_x[4] = { 0, -STEP_AWAY, 0, STEP_AWAY };
+                    static const short away_z[4] = { STEP_AWAY, 0, -STEP_AWAY, 0 };
+                    int q = ((p.yaw + 512) >> 10) & 3;
+
+                    p.dx = (short)(p.dx + away_x[q]);
+                    p.dz = (short)(p.dz + away_z[q]);
+                    p.yaw = (unsigned short)((p.yaw + 2048) & 0xfff);
+                }
+                /* an exit stands on its block's edge, its offset reaching past it (area 4's doors: 2560), often
+                 * into a cell with no block, where the player would fall to his death: then the point is
+                 * brought back inside the object's own block, and an object outside any block is left out */
+                if (records_size > 0 &&
+                    !has_block(records, records_size, offset_cell(p.x, p.dx), p.y, offset_cell(p.z, p.dz))) {
+                    p.dx = (short)(p.dx > 1536 ? 1536 : p.dx < -1536 ? -1536 : p.dx);
+                    p.dz = (short)(p.dz > 1536 ? 1536 : p.dz < -1536 ? -1536 : p.dz);
+                    if (!has_block(records, records_size, p.x, p.y, p.z)) {
+                        continue;
+                    }
+                }
                 add_place(area, &p);
             }
         }

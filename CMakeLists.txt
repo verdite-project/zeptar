@@ -383,6 +383,8 @@ add_library(st_sdk STATIC
     game/st_programs.c
     game/st_quicksave.c
     game/st_teleport.c
+    game/st_fdat.c
+    game/st_automap.c
     game/st_controls.c
     game/st_menu_mouse.c
     game/st_auto_key.c
@@ -479,6 +481,12 @@ target_include_directories(st_render PUBLIC port/include)
 target_compile_options(st_render PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 add_library(st_platform STATIC
+    port/automap/automap.c
+    port/automap/automap_fog.c
+    port/automap/automap_guide.c
+    port/automap/automap_markers.c
+    port/automap/automap_plan.c
+    port/automap/automap_tower.c
     port/platform/data_dir.c
     port/platform/disc.c
     port/platform/fiber.c
@@ -520,8 +528,10 @@ if(ST_SDL3)
     target_link_libraries(st_imgui PUBLIC SDL3::SDL3)
     set_target_properties(st_imgui PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_imgui PRIVATE -fno-exceptions -fno-rtti)
-    target_sources(st_platform PRIVATE port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/stats_view.cpp)
-    set_source_files_properties(port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/stats_view.cpp PROPERTIES
+    target_sources(st_platform PRIVATE port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp
+        port/ui/stats_view.cpp)
+    set_source_files_properties(port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp
+        port/ui/stats_view.cpp PROPERTIES
         COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
     target_link_libraries(st_platform PUBLIC st_imgui)
     if(WIN32)
@@ -594,6 +604,17 @@ add_executable(st_state_tool tools/state_tool.c port/platform/state_file.c port/
 target_include_directories(st_state_tool PRIVATE port/include)
 target_compile_options(st_state_tool PRIVATE -Wall -Wextra)
 # the on-screen line the save states' messages use (port/platform/osd.c)
+# the automap's floor plan builder on synthetic collision parts (docs/AUTOMAP.md, "Tests")
+add_executable(st_automap_test port/automap/tests/test_plan.c port/automap/tests/test_fog.c
+    port/automap/tests/test_markers.c port/automap/tests/test_tower.c port/automap/tests/test_guide.c
+    port/automap/automap_plan.c port/automap/automap_fog.c port/automap/automap_markers.c
+    port/automap/automap_tower.c port/automap/automap_guide.c)
+target_include_directories(st_automap_test PRIVATE port/include port/automap)
+target_compile_options(st_automap_test PRIVATE -Wall -Wextra)
+if(NOT WIN32)
+    target_link_libraries(st_automap_test PRIVATE m)
+endif()
+add_test(NAME st_automap_test COMMAND st_automap_test)
 add_executable(st_osd_test port/platform/tests/test_osd.c port/platform/osd.c)
 target_include_directories(st_osd_test PRIVATE port/include)
 add_test(NAME st_osd_test COMMAND st_osd_test)
@@ -839,6 +860,197 @@ if(ST_SDL3)
             -DDISC=${ST_TEST_DISC} -DSRC=${CMAKE_SOURCE_DIR}/tools/state_tests/menu_settings.ini
             -P ${CMAKE_SOURCE_DIR}/cmake/menu_settings.cmake)
 endif()
+# the automap's floor plans (docs/AUTOMAP.md, "Tests"): every area's plan from the disc, the player's from memory
+st_disc_test(automap_dump
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${CMAKE_BINARY_DIR}/test_automap/dump
+        -DDISC=${ST_TEST_DISC} -DEXPECTED=${CMAKE_SOURCE_DIR}/tools/automap/expected_counts.tsv
+        -P ${CMAKE_SOURCE_DIR}/cmake/automap_dump.cmake)
+# the automap's pictures (docs/AUTOMAP.md, "Tests"): the full map and the minimap in area 12, over either renderer
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/oracle)
+if(ST_SDL3)
+    st_disc_test(automap_shot_native COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 1200 --renderer native --window 1280x720 --automap
+        --automap-shot full@900,mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap)
+    set_tests_properties(automap_shot_native PROPERTIES PASS_REGULAR_EXPRESSION
+        "automap. area 12: plan [^
+]*.*1280x720, [^
+]*amap_full_000900.png.*1280x720, [^
+]*amap_mini_001000.png")
+    st_disc_test(automap_shot_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 1200 --window 800x600 --automap --automap-level 1
+        --automap-shot full@900,mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/oracle)
+    set_tests_properties(automap_shot_oracle PROPERTIES PASS_REGULAR_EXPRESSION
+        "800x600, [^
+]*amap_full_000900.png.*800x600, [^
+]*amap_mini_001000.png")
+    # off by default: no plan is built, the map never opens
+    st_disc_test(automap_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 1000 --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap)
+    set_tests_properties(automap_off PROPERTIES PASS_REGULAR_EXPRESSION "Teleported: area 12"
+        FAIL_REGULAR_EXPRESSION "automap. area|amap_full")
+    # its keys (tools/kbm/automap_events.txt): M, and the controller's Y bound to the map in the settings file, open
+    # the full map; Escape, B and F5 close it; W while it is open does not walk (the player stays where he arrived,
+    # 768 in front of area 12's save point: game/st_teleport.c)
+    configure_file(tools/kbm/automap_settings.ini ${CMAKE_BINARY_DIR}/test_automap/automap_settings.ini COPYONLY)
+    st_disc_test(automap_keys COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --render-settings ${CMAKE_BINARY_DIR}/test_automap/automap_settings.ini
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/automap_events.txt --kbm-log --max-vblanks 950
+        --automap-shot mini@450 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap)
+    set_tests_properties(automap_keys PROPERTIES PASS_REGULAR_EXPRESSION
+        "full map open .vblank 500.*vblank 59[0-9] look yaw 1024 pitch 0 pos 204544 264640 294912.*full map closed .vblank 600.*full map open .vblank 700.*full map closed .vblank 760.*full map open .vblank 800.*full map closed .vblank 840")
+    # (F5 saves a state in slot 1: a data folder of the test's own)
+    set_tests_properties(automap_keys PROPERTIES ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_automap/keys_data")
+    # the fog of war and where it is kept (cmake/automap_fog.cmake): a walk, a quick save and its load in a new game,
+    # a save state, a card save at a save point and its load from the pause menu
+    # the trail's modes (cmake/automap_trail.cmake): off, recent and full over the same walk, their pictures
+    st_disc_test(automap_trail COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower>
+        -DDIR=${CMAKE_BINARY_DIR}/test_automap/trail -DDISC=${ST_TEST_DISC} -DKBM=${CMAKE_SOURCE_DIR}/tools/kbm
+        -P ${CMAKE_SOURCE_DIR}/cmake/automap_trail.cmake)
+    st_disc_test(automap_fog COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower>
+        -DDIR=${CMAKE_BINARY_DIR}/test_automap/fog -DDISC=${ST_TEST_DISC} -DKBM=${CMAKE_SOURCE_DIR}/tools/kbm
+        -P ${CMAKE_SOURCE_DIR}/cmake/automap_fog.cmake)
+    # area 4 (SOLITARY REGION): its arrival points are off the doors it is entered by (game/st_teleport.c), so a
+    # teleport there lands on a floor and the map opens
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/area4)
+    st_disc_test(automap_area4 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 4:1 --max-vblanks 1000 --automap --automap-shot full@900
+        --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area4)
+    set_tests_properties(automap_area4 PROPERTIES PASS_REGULAR_EXPRESSION
+        "Teleported: area 4.*automap. area 4: plan.*full map open .vblank 900" FAIL_REGULAR_EXPRESSION "HP 0/")
+    # a door opened in play (M7): from a quick save facing area 5's shut side door (object 14; a save of one's own,
+    # ST_TEST_DOOR_SAVE: no save ships), the door is examined (tools/kbm/automap_door_open.txt); its part swap builds
+    # the plan again, and its marker turns "Open" with a floor through its doorway (the view's cells made again: the
+    # plan's version is new, never one the fog gave the old plan)
+    set(ST_TEST_DOOR_SAVE "" CACHE FILEPATH "a quick save facing area 5's side door (object 14), for automap_door_open")
+    if(ST_TEST_DOOR_SAVE AND EXISTS "${ST_TEST_DOOR_SAVE}")
+        file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/door_open)
+        st_disc_test(automap_door_open COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+            --render-settings none --skip-frontend --quick-load ${ST_TEST_DOOR_SAVE} --max-vblanks 1000 --automap
+            --automap-cheat ids --automap-markers-log --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/automap_door_open.txt)
+        set_tests_properties(automap_door_open PROPERTIES ENVIRONMENT
+            "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_automap/door_open" PASS_REGULAR_EXPRESSION
+            "object 14, kind 0[^\n]*: Door / [(]object #14 in area 5[)]\n.*automap. area 5: plan.*object 14, kind 0[^\n]*: Door / Open / [(]object #14 in area 5[)] .the plan: a floor through its doorway.")
+    else()
+        add_test(NAME automap_door_open COMMAND ${CMAKE_COMMAND} -E echo "SKIP: needs ST_TEST_DOOR_SAVE")
+        set_tests_properties(automap_door_open PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: needs ST_TEST_DOOR_SAVE")
+    endif()
+    # the markers and their hover labels (M4) in area 12, every marker shown (the reveal cheat): the markers counted
+    # as on the disc, and the mouse put on the first way out labels it with the area it leads to, the game's own
+    # name (not the "Area N" of an area with none)
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/hover)
+    st_disc_test(automap_hover COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 1000 --renderer native --window 1280x720 --automap --automap-cheat reveal
+        --automap-hover exit --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/hover)
+    set_tests_properties(automap_hover PROPERTIES PASS_REGULAR_EXPRESSION
+        "area 12 markers: 2 doors .0 locked., 2 exits, 0 save points, 0 healing points, 1 message stones.*hover: To [A-Z][A-Z' ]+[|]A passage.*amap_full_000900.png"
+        FAIL_REGULAR_EXPRESSION "hover: To Area ")
+    # with every cheat, over the oracle: the creatures, and a creature's label (not in the creature book of a new game:
+    # no name, its HP)
+    st_disc_test(automap_hover_creature COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+        --skip-frontend --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-cheats
+        --automap-hover creature --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/oracle)
+    set_tests_properties(automap_hover_creature PROPERTIES PASS_REGULAR_EXPRESSION
+        "area 12 markers: [^|]* 28 creatures, 0 secrets.*hover: [A-Z][A-Z' ]+[|]Not here now: it may appear here[|]Not in your creature book yet[|][^|]*[(]creature #0 in area 12[)]"
+        FAIL_REGULAR_EXPRESSION "hover: Creature[|]")
+    # the cheats (M6): the ids cheat (with reveal) shows the door's table entry and nothing else
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/cheats)
+    st_disc_test(automap_hover_ids COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 1000 --renderer native --window 1280x720 --automap --automap-cheat reveal,ids
+        --automap-hover door --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/cheats)
+    set_tests_properties(automap_hover_ids PROPERTIES PASS_REGULAR_EXPRESSION
+        "area 12 markers: 2 doors .0 locked., 2 exits, 0 save points, 0 healing points, 1 message stones, [0-9]+ items, 0 people, 0 creatures, 0 secrets.*hover: Door[|][(]object #2 in area 12[)].*amap_full_000900.png")
+    # a hint from the test's hints file (tools/automap/test_hints.txt, not the shipped table) on that door; the ids
+    # cheat from the settings file, the hints cheat off there and on from the command line (it wins)
+    configure_file(tools/automap/cheat_settings.ini ${CMAKE_BINARY_DIR}/test_automap/cheat_settings.ini COPYONLY)
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/cheats/oracle)
+    st_disc_test(automap_hover_hint COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 1000 --window 800x600
+        --render-settings ${CMAKE_BINARY_DIR}/test_automap/cheat_settings.ini --automap-cheat reveal,hints
+        --automap-hints ${CMAKE_SOURCE_DIR}/tools/automap/test_hints.txt --automap-hover door --automap-shot full@900
+        --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/cheats/oracle)
+    set_tests_properties(automap_hover_hint PROPERTIES PASS_REGULAR_EXPRESSION
+        "1 hints from .*hover: Door[|]TEST HINT: THE FIXTURE'S[|]SECOND LINE[|][(]object #2 in area 12[)].*amap_full_000900.png")
+    # the Map tab with its cheat rows
+    st_disc_test(automap_menu_cheats COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 700 --renderer native --window 1280x960 --automap-cheat secrets,hints --ui-shot map@450,map:end@500
+        --ui-shot-dir ${CMAKE_BINARY_DIR}/test_automap/cheats)
+    set_tests_properties(automap_menu_cheats PROPERTIES PASS_REGULAR_EXPRESSION "ui_map_000450.png.*ui_map_end_000500.png")
+    # the map browser (M5) from area 12 with the reveal cheat: its way into POISONOUS CAVERN (27) shows that area's
+    # title and plan off the disc; area 12 built as a browsed area is the live plan cell for cell ("self"); the
+    # shop beside the arrival point, with no cheat, shows its title only
+    foreach(d browse browse/shop browse/tower browse/tower_cheats)
+        file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/${d})
+    endforeach()
+    st_disc_test(automap_browse COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 1100 --renderer native --window 1280x720 --automap --automap-cheat reveal
+        --automap-browse 27,self,27/back --automap-shot full@900,full@950,full@1000
+        --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/browse)
+    set_tests_properties(automap_browse PROPERTIES PASS_REGULAR_EXPRESSION
+        "browse: area 27 .[A-Z][A-Z' ]+.: plan [1-9][0-9]* x [1-9][0-9]* cells .[1-9][0-9]* blocks., [1-9][0-9]* markers.*amap_full_000900.png.*browse self: area 12: [0-9]+ cells, 0 differ from the live plan; seen: 0 floors lost.*browse: home"
+        FAIL_REGULAR_EXPRESSION "browse: area 27 .Area|cannot be read|cannot be shown|no way into")
+    st_disc_test(automap_browse_shop COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-browse 47 --automap-shot full@900
+        --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/browse/shop)
+    set_tests_properties(automap_browse_shop PROPERTIES PASS_REGULAR_EXPRESSION
+        "browse: area 47 .SHOP [^)]*..: no map, the title only.*amap_full_000900.png")
+    # the Tower view (M5): with no cheat, area 12's neighbours not visited yet are "???"; with the reveal cheat they
+    # are named; the oracle and the native renderer
+    st_disc_test(automap_tower COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-browse point:12
+        --automap-shot tower@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/browse/tower)
+    set_tests_properties(automap_tower PROPERTIES PASS_REGULAR_EXPRESSION
+        "tower: [A-Z][A-Z' ]+: to [?][?][?], [?][?][?].*amap_tower_000900.png")
+    st_disc_test(automap_tower_cheats COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 1000 --renderer native --window 1280x720 --automap --automap-cheats
+        --automap-browse point:12,tower/27 --automap-shot tower@900,full@950
+        --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/browse/tower_cheats)
+    set_tests_properties(automap_tower_cheats PROPERTIES PASS_REGULAR_EXPRESSION
+        "tower: [A-Z][A-Z' ]+: to [A-Z][A-Z' ]+, SHOP .*amap_tower_000900.png.*browse: area 27 .[A-Z][A-Z' ]+.: plan.*amap_full_000950.png"
+        FAIL_REGULAR_EXPRESSION "tower: [^|]*[?][?][?]")
+    # the stairwell (M7): areas 0, 40 and 41 mapped; from area 0 its tabs show 40 and 41 (no way joins them), back to
+    # 0 and its way out into SOLITARY REGION (4); its levels are its landings, the last one said (a level asked for
+    # past the top); the Tower view opens a section
+    foreach(d stairwell stairwell/tower hazard secret secret/cheat)
+        file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/${d})
+    endforeach()
+    st_disc_test(automap_stairwell COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 0:1 --max-vblanks 1100 --renderer native --window 1280x720 --automap --automap-cheat reveal
+        --automap-level 9 --automap-browse 40/41/0/4 --automap-shot full@900,full@1000
+        --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/stairwell)
+    set_tests_properties(automap_stairwell PROPERTIES PASS_REGULAR_EXPRESSION
+        "area 0: plan [1-9][0-9]* x [1-9][0-9]* cells.*browse: area 40 .SHADOW TOWER.: plan [1-9][0-9]* x [1-9][0-9]* cells.*browse: area 41 .SHADOW TOWER.: plan [1-9][0-9]* x [1-9][0-9]* cells.*browse: home.*browse: area 4 .[A-Z][A-Z' ]+.: plan.*amap_full_000900.png.*level 0: height [0-9]+ .the top..*amap_full_001000.png"
+        FAIL_REGULAR_EXPRESSION "cannot be read|cannot be shown|no way into|no map, the title only")
+    st_disc_test(automap_stairwell_tower COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+        --skip-frontend --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-cheats
+        --automap-browse tower/41 --automap-shot tower@900
+        --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/stairwell/tower)
+    set_tests_properties(automap_stairwell_tower PROPERTIES PASS_REGULAR_EXPRESSION
+        "browse: area 41 .SHADOW TOWER.: plan [1-9][0-9]* x [1-9][0-9]* cells.*amap_tower_000900.png"
+        FAIL_REGULAR_EXPRESSION "no map, the title only")
+    # area 6's death pit (block 68): a hazard marker labelled on hover; the body that falls over when examined
+    # (object #14, the owner's notes: scenery) has no marker, even with every cheat
+    st_disc_test(automap_hazard COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 6:1 --max-vblanks 1000 --renderer native --window 1280x720 --automap --automap-cheats
+        --automap-markers-log --automap-hover hazard --automap-shot full@900
+        --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/hazard)
+    set_tests_properties(automap_hazard PROPERTIES PASS_REGULAR_EXPRESSION
+        "area 6 markers: [^\n]*, 1 hazards.*[(]object #13 in area 6[)].*hover: Deadly drop[|]Instant death.*amap_full_000900.png"
+        FAIL_REGULAR_EXPRESSION "[(]object #14 in area 6[)]")
+    # area 11's secret doors (the owner's notes, objects #0..#2): no marker without the secrets cheat, even with the
+    # reveal cheat; a faint one with it
+    st_disc_test(automap_secret_door COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+        --skip-frontend --teleport 11:1 --max-vblanks 1000 --window 800x600 --automap --automap-cheat reveal,ids
+        --automap-markers-log --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/secret)
+    set_tests_properties(automap_secret_door PROPERTIES PASS_REGULAR_EXPRESSION
+        "area 11 markers: .*[(]object #[0-9]+ in area 11[)].*amap_full_000900.png"
+        FAIL_REGULAR_EXPRESSION "[(]object #[012] in area 11[)]|Secret door")
+    st_disc_test(automap_secret_door_cheat COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+        --skip-frontend --teleport 11:1 --max-vblanks 1000 --window 800x600 --automap
+        --automap-cheat reveal,ids,secrets --automap-markers-log --automap-shot full@900
+        --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/secret/cheat)
+    set_tests_properties(automap_secret_door_cheat PROPERTIES PASS_REGULAR_EXPRESSION
+        "Secret door / Looks like the wall: not found yet / [(]object #1 in area 11[)].*amap_full_000900.png")
+endif()
 # texture sharpness (docs/M2_TEXTURES.md): play with the sharp filter and 16 texture AA samples; the defaults'
 # line (bicubic, texture AA 4)
 st_disc_test(render_native_dump_texture COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
@@ -958,6 +1170,18 @@ if(ST_SDL3)
         "--skip-frontend;--renderer;native")
     st_state_test(menu_oracle 1000 2000 "--skip-frontend;--ui-shot;graphics@1100;--ui-shot-dir;${state_dir}" start
         "--skip-frontend")
+endif()
+# the automap open (its full map and minimap, with every cheat shown: host reads only) changes nothing in the game:
+# the run that loads the first state without it reaches the same second state
+if(ST_SDL3)
+    st_state_test(automap 600 1200
+        "--skip-frontend;--teleport;12:1;--automap;--automap-cheats;--automap-shot;full@700,mini@900;--automap-shot-dir;${state_dir}"
+        start "--skip-frontend")
+    # and its keys: every press while the full map is open is the map's, so the run that loads the first state
+    # without the map or the presses reaches the same second state
+    st_state_test(automap_keys 450 900
+        "--skip-frontend;--teleport;12:1;--render-settings;${CMAKE_BINARY_DIR}/test_automap/automap_settings.ini;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/automap_events.txt;--automap-shot;mini@460;--automap-shot-dir;${state_dir}"
+        start "--skip-frontend")
 endif()
 # the boot movie's first frames, in the opening movie with its XA, in the title
 st_state_test(from_boot 1000 2000 "--skip-frontend" 5 "")

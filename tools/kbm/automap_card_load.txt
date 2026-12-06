@@ -1,0 +1,16 @@
+# The automap's card sidecar test (cmake/automap_fog.cmake): a new game (in play from vblank ~200), the pause menu
+# (Escape: SELECT), up twice to LOAD DATA, then memory card slot 1, the save, and YES.
+400 key down Escape
+404 key up Escape
+494 key down Up
+498 key up Up
+510 key down Up
+514 key up Up
+544 key down F
+548 key up F
+668 key down F
+672 key up F
+872 key down F
+876 key up F
+1000 key down F
+1004 key up F
