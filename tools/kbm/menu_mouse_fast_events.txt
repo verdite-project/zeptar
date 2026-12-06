@@ -1,0 +1,46 @@
+# The mouse in menus, the speed (CMakeLists.txt, kbm_menu_mouse_fast; docs/CONTROLS.md, "Mouse in menus"). The
+# pointer moves in a 1280x720 window (--kbm-window): a 320-wide screen's x is 160 + 3x, a 640-wide page's
+# 160 + 1.5x; y is 3y. From area 0's start (--skip-frontend):
+# Escape opens the main menu; hover its top row (0), the bottom one (7: one step UP, the rows wrap) and back.
+300 key down Escape
+304 key up Escape
+400 move 865 291
+450 move 865 627
+520 move 865 291
+# EQUIP (row 1): hover its slot list's row 0, row 4 (four steps) and back
+600 move 865 339
+610 button down Mouse Left
+614 button up Mouse Left
+700 move 640 183
+760 move 640 615
+840 move 640 183
+900 button down Mouse Right
+904 button up Mouse Right
+# ARRANGE ITEMS (row 2) opens its list: hover the hand list's row 0, row 10 (ten steps) and back
+980 move 865 387
+990 button down Mouse Left
+994 button up Mouse Left
+1100 move 400 123
+1150 move 400 603
+1250 move 400 123
+# five fast wheel notches down (15 rows: one step, a page L2 of 11 rows, three steps), then five up
+1350 wheel down
+1351 wheel down
+1352 wheel down
+1353 wheel down
+1354 wheel down
+1500 wheel up
+1501 wheel up
+1502 wheel up
+1503 wheel up
+1504 wheel up
+# back; the creature book (row 3, empty on a new game) opens and closes
+1650 button down Mouse Right
+1654 button up Mouse Right
+1750 move 865 435
+1760 button down Mouse Left
+1764 button up Mouse Left
+1900 move 400 123
+1950 wheel down
+2000 button down Mouse Right
+2004 button up Mouse Right

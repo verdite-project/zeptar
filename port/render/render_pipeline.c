@@ -31,6 +31,32 @@ static int record_has_world(const RFrame *f) {
     return 0;
 }
 
+void render_map_point(double aspect, int win_w, int win_h, double x, double y, int screen_w, int screen_h, double *sx,
+    double *sy) {
+    double vw, vh, box_w, left, top;
+
+    if (aspect < 4.0 / 3.0) {
+        aspect = 4.0 / 3.0;
+    }
+    if (win_w <= 0 || win_h <= 0) {
+        *sx = *sy = -1.0;
+        return;
+    }
+    /* the picture fitted into the window (render_present), then the 4:3 screen in its middle */
+    if ((double)win_w > (double)win_h * aspect) {
+        vh = win_h;
+        vw = (double)win_h * aspect;
+    } else {
+        vw = win_w;
+        vh = (double)win_w / aspect;
+    }
+    box_w = vh * 4.0 / 3.0;
+    left = ((double)win_w - vw) / 2.0 + (vw - box_w) / 2.0;
+    top = ((double)win_h - vh) / 2.0;
+    *sx = (x - left) * (double)screen_w / box_w;
+    *sy = (y - top) * (double)screen_h / vh;
+}
+
 int render_record_pillar(const RFrame *f, int last, int saved) {
     if (f == NULL || f->front_end || f->base == R_BASE_VRAM || f->screen_w != 320) {
         return 1;

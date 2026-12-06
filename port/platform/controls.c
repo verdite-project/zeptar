@@ -77,6 +77,20 @@ enum {
 #define PLAY_VBLANKS 9       /* in play while player_update_look ran in the last 9 vblanks (3 ticks) */
 #define PAGES_VBLANKS 6      /* on a two-page screen while its loop passed menu_page_flip in the last 6 vblanks */
 #define MAX_PENDING 1000.0   /* movement waiting for the game, at most (units; a quarter turn is 1024) */
+/* the mouse in menus */
+#define MENU_VBLANKS 10      /* a menu screen is up while its draw function ran in the last 10 vblanks */
+#define MENU_FREE_VBLANKS 90 /* the pointer stays free this long after it (a screen's CD reads stall its loop) */
+/* a press is held until the game has used it, then let go for one vblank: pad_read sees every vblank, the menus'
+ * loops run every 3 (gfx_flip's VSync(3)) and use one move a loop, so a step a loop, the most a menu takes */
+#define MM_HOLD_MIN 1        /* a press lasts at least this long, */
+#define MM_HOLD_MAX 20       /* and at most this (the game's auto-repeat starts at 30) */
+#define MM_RELEASE_MIN 1     /* the gap between two presses */
+#define MM_RELEASE_MAX 20
+#define MM_STEP_TRIES 3      /* steps that did not move the cursor before the hover gives up (until the next move) */
+#define MM_CLICK_VBLANKS 240 /* a click waits for the cursor to reach its entry at most this long */
+#define MM_IGNORE_VBLANKS 3  /* motion just after the pointer was freed is SDL's, not the player's */
+#define MM_WHEEL_RUN_MAX 400 /* wheel steps waiting, at most (the longest list, the arrange list's 304 rows) */
+#define MM_SYNTH_ID 0x4d4d4d4du /* --kbm-events' `move` lines: an absolute pointer position (motion.which) */
 /* 1.0: 0.15 degrees a count (KF4 holyland's RADIANS_PER_PIXEL), in the game's 4096ths of a turn */
 #define UNITS_PER_COUNT (4096.0 / 360.0 * 0.15)
 
@@ -123,10 +137,11 @@ static double sensitivity = DEFAULT_SENSITIVITY;
 static int invert_y;
 static int mouse_look = 1;
 static int mouse_lead = 1;
+static int menu_mouse = 1;
 
 /* the command line's mouse settings (over the file's): -1 not given */
 static double cl_sensitivity = -1.0;
-static int cl_invert_y = -1, cl_mouse_look = -1, cl_mouse_lead = -1;
+static int cl_invert_y = -1, cl_mouse_look = -1, cl_mouse_lead = -1, cl_menu_mouse = -1;
 
 static unsigned char held[CODE_COUNT];      /* down, from the events */
 static unsigned char swallowed[CODE_COUNT]; /* down across a change of mode (or a click that took the mouse
@@ -137,6 +152,7 @@ static SDL_Window *window;
 static int focused = 1;
 static int wants_capture = 1; /* the player has not let the mouse go (release_mouse) */
 static int captured;          /* SDL's relative mouse mode is on */
+static int freed;             /* the pointer is free in a menu (it would be held otherwise) */
 static int blocked;           /* the F1 menu is open */
 static int listen_action = -1, listen_slot;
 
@@ -150,6 +166,33 @@ static int look_seen;
 static unsigned int last_pages_vblank; /* KF_PORT_HOOK(menu_page_flip) */
 static int pages_seen;
 static int was_in_play = -1;
+
+/* the mouse in menus (docs/CONTROLS.md, "Mouse in menus"): KF_PORT_HOOK(menu_screen), the pointer, the presses */
+static int menu_screen;                /* PORT_MENU_*: the screen drawn last */
+static unsigned int menu_screen_vblank;
+static int menu_screen_seen;
+static double ptr_x, ptr_y;            /* the pointer, in the window's units (or --kbm-window's) */
+static int ptr_valid;
+static int virt_w = 1280, virt_h = 720; /* --kbm-window: the window the synthetic pointer moves in, headless */
+static unsigned int ignore_motion_until;
+static int hover_armed;                /* the pointer moved: the cursor follows it to the entry under it */
+static int hover_fails;
+static int click_request;              /* a left click in a menu, not yet looked at */
+static int left_down;                  /* the left button is down in a menu (dragging the slider) */
+enum { CLICK_NONE, CLICK_ENTRY, CLICK_BUTTON, CLICK_SLIDE };
+static int click_pending;
+static int click_target;
+static unsigned int click_bits, click_since;
+static float wheel_accum;              /* the wheel's movement not yet a whole notch (smooth wheels, touchpads) */
+static int wheel_notches;              /* notches not yet looked at: + up, - down */
+static int wheel_run;                  /* the screen's steps they make, waiting: + up, - down */
+static int wheel_no_page;              /* the page move did nothing (at the list's end): single steps for the rest */
+static int menu_blocked_now;           /* the screen takes any button as data (the button configuration waiting) */
+/* the press under way: 0 none, 1 held, 2 let go (waiting for the game to see it let go) */
+static int mm_stage, mm_seen, mm_was_step, mm_cursor_before, mm_scroll_before;
+static unsigned int mm_bit, mm_since;
+static StMenuMouse mm_logged;
+static int mm_logged_screen = -1;
 
 /* the combination keys (pad_read's two-press combinations, PAD_COMBO_*): the first button, then the hand */
 #define COMBOS 4
@@ -306,6 +349,7 @@ void port_controls_reset_defaults(void) {
     invert_y = 0;
     mouse_look = 1;
     mouse_lead = 1;
+    menu_mouse = 1;
 }
 
 double port_controls_mouse_sensitivity(void) {
@@ -340,6 +384,14 @@ void port_controls_set_mouse_lead(int on) {
     mouse_lead = on != 0;
 }
 
+int port_controls_menu_mouse(void) {
+    return menu_mouse;
+}
+
+void port_controls_set_menu_mouse(int on) {
+    menu_mouse = on != 0;
+}
+
 void port_controls_listen(int action, int slot) {
     if (action >= 0 && action < PORT_ACT_COUNT && slot >= 0 && slot < PORT_CONTROLS_MAX_BINDS) {
         listen_action = action;
@@ -355,12 +407,36 @@ int port_controls_listening(void) {
 
 /* ---- the mouse held ------------------------------------------------------------------------------ */
 
+static int in_play(void);
+
+/* a menu screen with the mouse's entries is up (KF_PORT_HOOK(menu_screen) in the last MENU_VBLANKS) */
+static int menu_screen_up(unsigned int vblanks) {
+    return menu_mouse && menu_screen_seen && port_program_current == 3 &&
+           port_vblank_count - menu_screen_vblank <= vblanks && !in_play();
+}
+
+/* the pointer is free: a menu screen was up a moment ago, or the main menu or the pause screen is open */
+static int menu_wants_pointer(void) {
+    return menu_mouse && port_program_current == 3 && !in_play() &&
+           (menu_screen_up(MENU_FREE_VBLANKS) || st_controls_menu_open());
+}
+
 static void update_capture(void) {
-    int want = window != NULL && focused && wants_capture && !blocked && synth_path == NULL;
+    int hold = window != NULL && focused && wants_capture && !blocked && synth_path == NULL;
+    int want = hold && !menu_wants_pointer();
 
     if (want != captured && window != NULL) {
         SDL_SetWindowRelativeMouseMode(window, want);
         captured = want;
+        if (!want && hold) {
+            ignore_motion_until = port_vblank_count + MM_IGNORE_VBLANKS; /* (SDL's motion as the pointer shows) */
+        }
+    }
+    if (freed != (hold && !want)) {
+        freed = hold && !want;
+        if (port_controls_log) {
+            port_log("[mouse] vblank %u pointer %s\n", port_vblank_count, freed ? "free (menu)" : "held");
+        }
     }
 }
 
@@ -399,9 +475,9 @@ void port_controls_set_blocked(int b) {
     update_capture();
 }
 
-/* the mouse can play: held (or synthetic), not blocked */
+/* the mouse can play: held, free in a menu (or synthetic), not blocked */
 static int mouse_live(void) {
-    return (captured || synth_path != NULL) && !blocked;
+    return (captured || freed || synth_path != NULL) && !blocked;
 }
 
 /* in play: player_update_look ran in the last few vblanks (the player walks) and no menu is open */
@@ -495,11 +571,18 @@ int port_controls_event(const void *sdl_event) {
             }
             return 0;
         }
+        if (code == CODE_MOUSE + SDL_BUTTON_LEFT && menu_screen_up(MENU_VBLANKS)) {
+            click_request = 1; /* (looked at the next vblank, with the screen as it is then) */
+            left_down = 1;
+        }
         press(code);
         return 0;
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (e->button.button >= 1 && e->button.button <= 5) {
             release(CODE_MOUSE + e->button.button);
+        }
+        if (e->button.button == SDL_BUTTON_LEFT) {
+            left_down = 0;
         }
         return 0;
     case SDL_EVENT_MOUSE_WHEEL:
@@ -510,11 +593,37 @@ int port_controls_event(const void *sdl_event) {
         if (listen_action >= 0) {
             return listen_take(code);
         }
-        if (mouse_live()) {
+        if (mouse_live() && menu_screen_up(MENU_VBLANKS)) {
+            /* in a menu the wheel scrolls (the screen's own steps), whatever it is bound to */
+            if ((wheel_accum > 0.0f) != (e->wheel.y > 0.0f)) {
+                wheel_accum = 0.0f;
+            }
+            wheel_accum += e->wheel.y;
+            if (wheel_accum >= 1.0f || wheel_accum <= -1.0f) {
+                int n = (int)wheel_accum;
+
+                wheel_accum -= (float)n;
+                wheel_notches += n;
+            }
+        } else if (mouse_live()) {
             wheel_until[code - CODE_WHEEL_UP] = port_vblank_count + WHEEL_VBLANKS;
         }
         return 0;
     case SDL_EVENT_MOUSE_MOTION:
+        if (e->motion.which == MM_SYNTH_ID || (freed && mouse_live())) {
+            /* the pointer (free in a menu, or --kbm-events' `move`): where it is, in the window's units */
+            if (port_vblank_count >= ignore_motion_until || e->motion.which == MM_SYNTH_ID) {
+                ptr_x = e->motion.x;
+                ptr_y = e->motion.y;
+                ptr_valid = 1;
+                hover_armed = 1;
+                hover_fails = 0;
+                if (left_down && click_pending == CLICK_NONE) {
+                    click_request = 1; /* (dragging: the slider follows) */
+                }
+            }
+            return 0;
+        }
         if (mouse_live() && mouse_look && in_play()) {
             double k = UNITS_PER_COUNT * sensitivity;
 
@@ -595,8 +704,12 @@ static unsigned int code_bits(int code, int play, int casts) {
     unsigned int bits = 0;
     int a, s;
 
+    if (!play && code >= CODE_MOUSE + 1 && code <= CODE_MOUSE + 5 && menu_blocked_now) {
+        return 0; /* (the button configuration waits for a button: the mouse presses nothing) */
+    }
     if (!play && code == CODE_MOUSE + SDL_BUTTON_LEFT) {
-        return PAD_CROSS;
+        /* in a menu with the mouse's entries a click confirms only the entry under the pointer (menu_mouse_bits) */
+        return menu_screen_up(MENU_VBLANKS) ? 0 : PAD_CROSS;
     }
     if (!play && code == CODE_MOUSE + SDL_BUTTON_RIGHT) {
         return PAD_CIRCLE;
@@ -640,6 +753,12 @@ static unsigned int combo(int which, int play, int down) {
     unsigned int hand = st_controls_game_button(combos[which].hand);
     int *stage = &combo_stage[which];
 
+    if (play && combos[which].swap && st_controls_quick_items_open()) {
+        /* the quick items: the swap keys (the wheel) choose with the hand's button, as the hands do there (CROSS
+         * would use the item) */
+        *stage = 0;
+        return down ? hand : 0;
+    }
     if (!play || (!combos[which].swap && !down)) {
         *stage = 0;
         return 0;
@@ -681,6 +800,216 @@ static unsigned int combo(int which, int play, int down) {
     return *stage == 3 ? first | hand : *stage == 2 ? first : 0;
 }
 
+/* ---- the mouse in menus ------------------------------------------------------------------------------ */
+
+static const char *const menu_screen_names[PORT_MENU_COUNT] = { "none", "main", "use_item", "soul_pod", "area_info",
+    "options", "button_config", "end_game", "game_over", "save_prompt", "equip", "equip_info", "arrange_icons",
+    "arrange_list", "creature_book", "shop", "card" };
+
+static void mm_drop(void) {
+    hover_armed = 0;
+    click_pending = CLICK_NONE;
+    click_request = 0;
+    wheel_accum = 0.0f;
+    wheel_notches = 0;
+    wheel_run = 0;
+    mm_stage = 0;
+    mm_bit = 0;
+}
+
+/* starts a press of `bits` (a step, a click's confirm, a wheel notch); `step`: 1 a step towards an entry, 2 a
+ * wheel step (both should move the cursor or the scroll), 0 other */
+static unsigned int mm_press(unsigned int bits, const StMenuMouse *q, int step, const char *why) {
+    mm_stage = 1;
+    mm_seen = 0;
+    mm_bit = bits;
+    mm_since = port_vblank_count;
+    mm_was_step = step;
+    mm_cursor_before = q->cursor;
+    mm_scroll_before = q->scroll;
+    if (port_controls_log) {
+        port_log("[mouse] vblank %u press %04x %s\n", port_vblank_count, bits & 0xffff, why);
+    }
+    return bits;
+}
+
+/* the pointer in the screen's coordinates (far outside when there is none) */
+static void mm_point(int screen, int *x, int *y) {
+    double sx = -10000.0, sy = -10000.0;
+    int w = virt_w, h = virt_h;
+
+    if (window != NULL && synth_path == NULL) {
+        SDL_GetWindowSize(window, &w, &h);
+    }
+    if (ptr_valid) {
+        render_window_to_screen(w, h, ptr_x, ptr_y, st_menu_mouse_width(screen), 240, &sx, &sy);
+    }
+    *x = (int)floor(sx);
+    *y = (int)floor(sy);
+}
+
+/* each vblank out of play: the buttons the mouse presses in a menu with the mouse's entries. `keys`: the
+ * keyboard's (a key pressed takes over: the mouse's moves stop until it moves again) */
+static unsigned int menu_mouse_bits(unsigned int keys) {
+    StMenuMouse q;
+    int x, y;
+
+    if (!menu_screen_up(MENU_VBLANKS) || !mouse_live()) {
+        mm_drop();
+        return 0;
+    }
+    mm_point(menu_screen, &x, &y);
+    st_menu_mouse_query(menu_screen, x, y, &q);
+    if (port_controls_log && (menu_screen != mm_logged_screen || q.cursor != mm_logged.cursor ||
+                                 q.scroll != mm_logged.scroll || q.target != mm_logged.target || q.kind != mm_logged.kind)) {
+        port_log("[mouse] vblank %u screen %s cursor %d scroll %d target %d kind %d at %d %d\n", port_vblank_count,
+            menu_screen_names[menu_screen], q.cursor, q.scroll, q.target, q.kind, x, y);
+        mm_logged = q;
+        mm_logged_screen = menu_screen;
+    }
+    if (q.blocked) {
+        mm_drop();
+        return 0;
+    }
+    if (keys != 0) {
+        mm_drop();
+        return 0;
+    }
+    if (mm_stage == 1) {
+        /* held until the game has read it and acted (a step moved the cursor) or taken it (its loop clears what it
+         * uses), or long enough. Not longer: a release before the loop reads the press would lose it, a hold of 30
+         * vblanks would repeat it */
+        unsigned int t = port_vblank_count - mm_since;
+        int moved = mm_was_step && (q.cursor != mm_cursor_before || q.scroll != mm_scroll_before);
+        /* used: a move once the auto-repeat word lost it (the menus clear it as they take a move), anything else
+         * once neither word has it */
+        unsigned int left = mm_was_step ? st_controls_game_repeat() : st_controls_game_pressed();
+
+        if (st_controls_game_held() & mm_bit) {
+            mm_seen = 1;
+        }
+        if (t < MM_HOLD_MIN || (t < MM_HOLD_MAX && !moved && (!mm_seen || (left & mm_bit) != 0))) {
+            return mm_bit;
+        }
+        mm_stage = 2;
+        mm_since = port_vblank_count;
+    }
+    if (mm_stage == 2) {
+        unsigned int t = port_vblank_count - mm_since;
+
+        if (t < MM_RELEASE_MIN || (t < MM_RELEASE_MAX && (st_controls_game_held() & mm_bit) != 0)) {
+            return 0;
+        }
+        mm_stage = 0;
+        if (mm_was_step == 2 && q.cursor == mm_cursor_before && q.scroll == mm_scroll_before) {
+            /* a wheel step that moved nothing: a page move at the end falls back to single steps, a single step
+             * at the end ends the run */
+            if (mm_bit == q.page_up || mm_bit == q.page_down) {
+                wheel_no_page = 1;
+            } else {
+                wheel_run = 0;
+            }
+        } else if (mm_was_step == 1) {
+            /* a step the game did not take (a cursor at its edge, an input hold) is tried again, a few times */
+            if (q.cursor == mm_cursor_before && q.scroll == mm_scroll_before) {
+                if (++hover_fails >= MM_STEP_TRIES) {
+                    hover_armed = 0;
+                    click_pending = CLICK_NONE;
+                }
+            } else {
+                hover_fails = 0;
+            }
+        }
+    }
+    if (click_request) {
+        click_request = 0;
+        if (q.kind == ST_MM_ENTRY) {
+            click_pending = CLICK_ENTRY;
+            click_target = q.target;
+        } else if (q.kind == ST_MM_BUTTON && q.confirm != 0) {
+            click_pending = CLICK_BUTTON;
+            click_bits = q.confirm;
+        } else if (q.kind == ST_MM_SLIDE) {
+            click_pending = CLICK_SLIDE;
+        } /* (nowhere: nothing, no accidental confirm) */
+        click_since = port_vblank_count;
+        hover_fails = 0;
+    }
+    if (wheel_notches != 0) {
+        /* each notch: the screen's steps (several in a long list); a turn back drops the steps still waiting */
+        int add = wheel_notches * (q.wheel_steps > 0 ? q.wheel_steps : 1);
+
+        if (wheel_run != 0 && (wheel_run > 0) != (add > 0)) {
+            wheel_run = 0;
+        }
+        if (wheel_run == 0) {
+            wheel_no_page = 0;
+        }
+        wheel_run += add;
+        wheel_run = wheel_run > MM_WHEEL_RUN_MAX ? MM_WHEEL_RUN_MAX : wheel_run < -MM_WHEEL_RUN_MAX ? -MM_WHEEL_RUN_MAX : wheel_run;
+        wheel_notches = 0;
+    }
+    if (wheel_run != 0) {
+        int up = wheel_run > 0, n = up ? wheel_run : -wheel_run;
+        unsigned int page = up ? q.page_up : q.page_down, b = up ? q.wheel_up : q.wheel_down;
+
+        if (page != 0 && q.page_steps > 0 && n >= q.page_steps && !wheel_no_page) {
+            wheel_run += up ? -q.page_steps : q.page_steps;
+            return mm_press(page, &q, 2, "wheel page");
+        }
+        wheel_run += up ? -1 : 1;
+        if (b != 0) {
+            return mm_press(b, &q, q.cursor < 0 ? 0 : 2, "wheel");
+        }
+        wheel_run = 0;
+    }
+    if (click_pending != CLICK_NONE && port_vblank_count - click_since > MM_CLICK_VBLANKS) {
+        click_pending = CLICK_NONE;
+    }
+    switch (click_pending) {
+    case CLICK_BUTTON:
+        click_pending = CLICK_NONE;
+        return mm_press(click_bits, &q, 0, "button");
+    case CLICK_ENTRY:
+        if (q.kind != ST_MM_ENTRY || q.target != click_target) {
+            click_pending = CLICK_NONE; /* (the pointer left the entry clicked, or the screen changed) */
+        } else if (q.cursor == q.target) {
+            click_pending = CLICK_NONE;
+            hover_armed = 0;
+            if (q.confirm != 0) {
+                return mm_press(q.confirm, &q, 0, "confirm");
+            }
+        } else if (q.step != 0) {
+            return mm_press(q.step, &q, 1, "step (click)");
+        } else {
+            click_pending = CLICK_NONE;
+        }
+        break;
+    case CLICK_SLIDE:
+        if (q.kind != ST_MM_SLIDE) {
+            click_pending = CLICK_NONE;
+        } else if (q.cursor != q.target && q.step != 0) {
+            return mm_press(q.step, &q, 1, "step (slider)");
+        } else if (q.confirm != 0) {
+            return mm_press(q.confirm, &q, 0, "slider");
+        } else {
+            click_pending = CLICK_NONE; /* (at the value; a drag asks again as the pointer moves) */
+            hover_armed = 0;
+        }
+        break;
+    default:
+        break;
+    }
+    if (hover_armed && (q.kind == ST_MM_ENTRY || q.kind == ST_MM_SLIDE) && q.target >= 0) {
+        if (q.cursor == q.target || q.step == 0) {
+            hover_armed = 0; /* (there, or no way there: until the pointer moves again) */
+        } else {
+            return mm_press(q.step, &q, 1, "step (hover)");
+        }
+    }
+    return 0;
+}
+
 static unsigned int last_logged_bits;
 static int last_logged_play = -1;
 
@@ -704,8 +1033,17 @@ unsigned int port_controls_pad_buttons(void) {
         was_in_play = play;
         pending_yaw = pending_pitch = 0.0;
     }
+    update_capture(); /* (the pointer goes free as a menu opens, and is held again in play) */
     if (blocked || listen_action >= 0) {
+        mm_drop();
         return 0;
+    }
+    menu_blocked_now = 0;
+    if (!play && menu_screen_up(MENU_VBLANKS) && menu_screen == PORT_MENU_BUTTON_CONFIG) {
+        StMenuMouse q;
+
+        st_menu_mouse_query(menu_screen, -10000, -10000, &q);
+        menu_blocked_now = q.blocked;
     }
     for (c = 0; c < CODE_COUNT; c++) {
         if ((held[c] || c >= CODE_WHEEL_UP) && code_live(c)) {
@@ -716,6 +1054,11 @@ unsigned int port_controls_pad_buttons(void) {
         /* a screen whose only sideways input is its two pages, L1 and R1 (the area list, a creature's entry):
          * the left and right keys (A, D, Q, E, the arrows) flip them, as the arrow it draws suggests */
         bits = (bits & ~(PAD_LEFT | PAD_RIGHT)) | ((bits & PAD_LEFT) ? PAD_L1 : 0) | ((bits & PAD_RIGHT) ? PAD_R1 : 0);
+    }
+    if (!play) {
+        bits |= menu_mouse_bits(bits & 0xffff);
+    } else {
+        mm_drop();
     }
     for (c = 0; c < COMBOS; c++) {
         bits |= combo(c, play, action_held(combos[c].action));
@@ -733,6 +1076,14 @@ unsigned int port_controls_pad_buttons(void) {
 void port_hook_menu_page_flip(void) {
     last_pages_vblank = port_vblank_count;
     pages_seen = 1;
+}
+
+void port_hook_menu_screen(int screen) {
+    if (screen > PORT_MENU_NONE && screen < PORT_MENU_COUNT) {
+        menu_screen = screen;
+        menu_screen_vblank = port_vblank_count;
+        menu_screen_seen = 1;
+    }
 }
 
 void port_controls_take_look(int *yaw, int *pitch) {
@@ -796,6 +1147,9 @@ void port_controls_state_loaded(void) {
     swallow_all();
     look_seen = 0;
     pages_seen = 0;
+    menu_screen_seen = 0;
+    mm_drop();
+    left_down = 0;
     /* --kbm-events: the events before the state's vblank belong to the run that saved it */
     while (synth_next < synth_count && synth[synth_next].vblank <= port_vblank_count) {
         synth_next++;
@@ -815,7 +1169,7 @@ int port_controls_is_key(const char *key) {
     int a;
 
     if (strcmp(key, "mouse_sensitivity") == 0 || strcmp(key, "mouse_invert_y") == 0 || strcmp(key, "mouse_look") == 0
-        || strcmp(key, "mouse_lead") == 0) {
+        || strcmp(key, "mouse_lead") == 0 || strcmp(key, "menu_mouse") == 0) {
         return 1;
     }
     for (a = 0; a < PORT_ACT_COUNT; a++) {
@@ -844,6 +1198,10 @@ static void set_key(const char *path, const char *key, const char *value) {
     }
     if (strcmp(key, "mouse_lead") == 0) {
         mouse_lead = atoi(value) != 0;
+        return;
+    }
+    if (strcmp(key, "menu_mouse") == 0) {
+        menu_mouse = atoi(value) != 0;
         return;
     }
     for (a = 0; a < PORT_ACT_COUNT; a++) {
@@ -915,8 +1273,11 @@ void port_controls_write_section(void *file) {
                "# turn and look with the mouse\n"
                "mouse_look = %d\n"
                "# the picture turns with the mouse at once, before the game's next 20 Hz tick takes the turn\n"
-               "mouse_lead = %d\n",
-        PORT_CONTROLS_MAX_BINDS, sensitivity, invert_y, mouse_look, mouse_lead);
+               "mouse_lead = %d\n"
+               "# the mouse in the game's menus: the pointer is free, hover moves the cursor, a click confirms,\n"
+               "# the wheel scrolls\n"
+               "menu_mouse = %d\n",
+        PORT_CONTROLS_MAX_BINDS, sensitivity, invert_y, mouse_look, mouse_lead, menu_mouse);
     for (a = 0; a < PORT_ACT_COUNT; a++) {
         int n = 0;
 
@@ -987,6 +1348,12 @@ static int load_synthetic(const char *path) {
             s.e.type = SDL_EVENT_MOUSE_MOTION;
             s.e.motion.xrel = x;
             s.e.motion.yrel = y;
+        } else if (strcmp(kind, "move") == 0 && sscanf(line, " %*u %*s %f %f", &x, &y) == 2) {
+            /* the pointer to (x, y) of the window (--kbm-window's, headless), as it moves free in a menu */
+            s.e.type = SDL_EVENT_MOUSE_MOTION;
+            s.e.motion.which = MM_SYNTH_ID;
+            s.e.motion.x = x;
+            s.e.motion.y = y;
         } else if (strcmp(kind, "wheel") == 0) {
             s.e.type = SDL_EVENT_MOUSE_WHEEL;
             s.e.wheel.y = strcmp(a1, "up") == 0 ? 1.0f : -1.0f;
@@ -1029,6 +1396,12 @@ int port_controls_parse_option(int argc, char **argv, int *i) {
         synth_path = argv[++*i];
     } else if (strcmp(arg, "--kbm-log") == 0) {
         port_controls_log = 1;
+    } else if (*i + 1 < argc && strcmp(arg, "--kbm-window") == 0) {
+        if (sscanf(argv[++*i], "%dx%d", &virt_w, &virt_h) != 2 || virt_w <= 0 || virt_h <= 0) {
+            port_exit(1, "--kbm-window WxH");
+        }
+    } else if (*i + 1 < argc && strcmp(arg, "--menu-mouse") == 0) {
+        cl_menu_mouse = atoi(argv[++*i]) != 0;
     } else if (*i + 1 < argc && strcmp(arg, "--mouse-sensitivity") == 0) {
         cl_sensitivity = atof(argv[++*i]);
     } else if (*i + 1 < argc && strcmp(arg, "--mouse-invert-y") == 0) {
@@ -1048,9 +1421,12 @@ const char *port_controls_usage(void) {
            "  --mouse-sensitivity S  1.0: 0.15 degrees a mouse count (0.05 .. 20)\n"
            "  --mouse-invert-y 0|1, --mouse-look 0|1, --mouse-lead 0|1  (the picture turns with the mouse before\n"
            "                    the game's next tick takes the turn)\n"
+           "  --menu-mouse 0|1  the mouse in the game's menus: hover moves the cursor, a click confirms, the wheel\n"
+           "                    scrolls (default 1)\n"
            "  --kbm-events FILE synthetic keyboard and mouse events at given vblanks, headless too (tests):\n"
            "                    <vblank> key down|up NAME, button down|up Mouse Left, motion DX DY,\n"
-           "                    wheel up|down, focus lost|gained\n"
+           "                    move X Y (the pointer in a menu), wheel up|down, focus lost|gained\n"
+           "  --kbm-window WxH  the window `move` lines are in, headless (default 1280x720)\n"
            "  --kbm-log         a line per player_update_look: the view, the position, the buttons, the mouse's turn\n";
 }
 
@@ -1076,6 +1452,9 @@ void port_controls_init(void) {
     if (cl_mouse_lead >= 0) {
         mouse_lead = cl_mouse_lead;
     }
+    if (cl_menu_mouse >= 0) {
+        menu_mouse = cl_menu_mouse;
+    }
     /* a window's settings file (the data folder's, which the renderer writes when missing) gets the section */
     if (path != NULL && !has_section && !port_options.headless && render_settings_write_controls() == 0) {
         port_log("[controls] wrote the default controls to %s\n", path);
@@ -1083,6 +1462,6 @@ void port_controls_init(void) {
     if (synth_path != NULL && load_synthetic(synth_path) != 0) {
         port_exit(1, "--kbm-events");
     }
-    port_log("[controls] mouse: sensitivity %.3f, invert y %d, look %d, lead %d%s\n", sensitivity, invert_y,
-        mouse_look, mouse_lead, synth_path != NULL ? "; synthetic events" : "");
+    port_log("[controls] mouse: sensitivity %.3f, invert y %d, look %d, lead %d, menus %d%s\n", sensitivity, invert_y,
+        mouse_look, mouse_lead, menu_mouse, synth_path != NULL ? "; synthetic events" : "");
 }

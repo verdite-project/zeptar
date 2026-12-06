@@ -77,6 +77,10 @@ int port_controls_mouse_look(void);
 void port_controls_set_mouse_look(int on);
 int port_controls_mouse_lead(void);
 void port_controls_set_mouse_lead(int on);
+/* the mouse in the game's own menus (docs/CONTROLS.md, "Mouse in menus"; on by default): the pointer is free there,
+ * hovering moves the game's cursor to the entry under it, a click confirms it, the wheel scrolls */
+int port_controls_menu_mouse(void);
+void port_controls_set_menu_mouse(int on);
 
 /* writes the [controls] section of the settings file afresh (the rest of the file is kept, in its layout:
  * port/render/render.c, settings_write); 0, or -1 */
@@ -114,8 +118,8 @@ unsigned int port_controls_pad_buttons(void);
 int port_controls_synthetic(void);
 /* a save state was loaded: nothing held, no movement waiting */
 void port_controls_state_loaded(void);
-/* options: --kbm-events FILE, --kbm-log, --mouse-sensitivity S, --mouse-invert-y 0|1, --mouse-look 0|1,
- * --mouse-lead 0|1; 1 when taken */
+/* options: --kbm-events FILE, --kbm-log, --kbm-window WxH, --mouse-sensitivity S, --mouse-invert-y 0|1,
+ * --mouse-look 0|1, --mouse-lead 0|1, --menu-mouse 0|1; 1 when taken */
 int port_controls_parse_option(int argc, char **argv, int *i);
 const char *port_controls_usage(void);
 
@@ -153,6 +157,65 @@ int st_controls_menu_open(void);
  * hand then) */
 int st_controls_combo_open(void);
 int st_controls_hands_busy(void);
+/* (game side) the quick items are open (viewer.state VIEWER_STATE_QUICK_ITEM: the hands' buttons choose) */
+int st_controls_quick_items_open(void);
+/* (game side) the buttons pressed and not yet taken by the game (pad_state.pressed | pressed_repeat) */
+unsigned int st_controls_game_pressed(void);
+/* (game side) the auto-repeat word the menus read their moves from, and clear once they have used one */
+unsigned int st_controls_game_repeat(void);
+
+/* ---- the mouse in menus (game/st_menu_mouse.c) ----------------------------------------------------- */
+
+/* KF_PORT_HOOK(menu_screen, screen): the screens whose draw functions carry it (decomp branch
+ * acranon/port-hooks-menu-mouse; the decomp passes these names, only the port defines them) */
+enum {
+    PORT_MENU_NONE,
+    PORT_MENU_MAIN,          /* menu_main_draw: the pause menu */
+    PORT_MENU_USE_ITEM,      /* menu_use_item_draw */
+    PORT_MENU_SOUL_POD,      /* menu_attribute_points_draw: a Soul Pod's attribute points */
+    PORT_MENU_AREA_INFO,     /* menu_area_info_draw: the area list (TRIANGLE), two pages */
+    PORT_MENU_OPTIONS,       /* menu_options_draw */
+    PORT_MENU_BUTTON_CONFIG, /* menu_button_config_draw */
+    PORT_MENU_END_GAME,      /* menu_end_game_draw: END GAME's yes / no */
+    PORT_MENU_GAME_OVER,     /* menu_game_over_draw: NEW GAME / LOAD GAME */
+    PORT_MENU_SAVE_PROMPT,   /* menu_save_prompt_draw: the ending's save yes / no */
+    PORT_MENU_EQUIP,         /* menu_equip_draw: the slot list, an item list, the magic list */
+    PORT_MENU_EQUIP_INFO,    /* menu_equip_info_draw (640 wide): the slot grid, item paging, the ring magic grid */
+    PORT_MENU_ARRANGE_ICONS, /* menu_arrange_icons_draw (640 wide) */
+    PORT_MENU_ARRANGE_LIST,  /* menu_arrange_list_draw (640 wide) */
+    PORT_MENU_CREATURE_BOOK, /* menu_creature_book_draw (640 wide): the grid, an entry's two pages */
+    PORT_MENU_SHOP,          /* shop_draw: the list, the confirm */
+    PORT_MENU_CARD,          /* card_screen_draw: the slot choice, the file list, the yes / no questions */
+    PORT_MENU_COUNT
+};
+
+void port_hook_menu_screen(int screen);
+
+enum { ST_MM_NONE, ST_MM_ENTRY, ST_MM_BUTTON, ST_MM_SLIDE };
+
+/* what lies under the pointer on a screen, and how the game's cursor gets there */
+typedef struct {
+    int kind;             /* ST_MM_ENTRY: an entry the cursor can be on (target); ST_MM_BUTTON: a click presses
+                           * `confirm` (a page arrow, ON / OFF); ST_MM_SLIDE: a slider, `confirm` is the step to
+                           * the value under the pointer (0 there); ST_MM_NONE: nothing */
+    int target;           /* the entry under the pointer (in the numbering of `cursor`), -1 none */
+    int cursor;           /* the game's cursor now (the visible row of a scrolled list), -1 none */
+    int scroll;           /* a scrolled list's first row shown (logs) */
+    unsigned int step;    /* the button that moves the cursor one step towards target; 0 there or no way */
+    unsigned int confirm; /* what a click presses once the cursor is on target (CROSS mostly; 0 nothing) */
+    unsigned int wheel_up, wheel_down; /* what a wheel notch presses (0 nothing), */
+    int wheel_steps;                   /* that many times (a long list's notch moves several entries) */
+    unsigned int page_up, page_down;   /* the screen's own page move, when it has one (0 none): a fast spin's */
+    int page_steps;                    /* steps waiting take it as soon as they are this many */
+    int blocked;          /* the screen takes any button as data now (the button configuration waiting): the mouse
+                           * presses nothing */
+} StMenuMouse;
+
+/* the screen's logical width (320, or 640 for the equip info, arrange and creature book screens); 240 high */
+int st_menu_mouse_width(int screen);
+/* (x, y): the pointer in the screen's coordinates */
+void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q);
+
 /* (game side) --kbm-log: one line per player_update_look */
 extern int port_controls_log;
 
