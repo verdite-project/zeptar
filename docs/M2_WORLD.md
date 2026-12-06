@@ -8,7 +8,7 @@ The core it plugs into is [M2_CORE.md](M2_CORE.md); the design is
 **Status:** `--renderer native` shows the world (and the OSD); the models are M2d's
 ([M2_MODELS.md](M2_MODELS.md)), the 2D, frame operations and draw distance M2e's
 ([M2_2D.md](M2_2D.md)), where the frame-operation outliers of section 6 are fixed. The PS1 look matches the oracle on every schedule and in every area of the tour
-(section 6). The oracle is still the default.
+(section 6). The oracle was still the default then (native since 2026-12-06).
 
 ## 1. Files
 

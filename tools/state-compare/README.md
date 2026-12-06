@@ -33,7 +33,9 @@ emulator come from your machine.
 - **The port**, built with the comparison: `cmake --preset windows-clang-compare` (or
   `linux-clang-compare`; `-DST_STATE_COMPARE=ON`), so `out/windows-clang-compare` or
   `out/linux-clang-compare`. A normal build has no replay or capture (`docs/BUILDING.md`).
-  `run_case.sh` runs it with `--headless` (the comparison options imply it too): no window.
+  `run_case.sh` runs it with `--headless` (the comparison options imply it too): no window, and with
+  `--renderer oracle`: the native renderer is the port's default, the comparison's VRAM and frames are the
+  oracle's (`ST_PORT_ARGS="--renderer native"` comes after it and wins).
 
 PCSX-Redux runs headless and silent: `-no-ui -testmode`, `SDL_AUDIODRIVER=dummy`, no `DISPLAY`. It
 runs at about real speed (a 600-frame case takes a minute; `ST_SPEED=16` lifts the speed limit, and

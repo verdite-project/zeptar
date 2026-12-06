@@ -17,7 +17,7 @@ endforeach()
 file(MAKE_DIRECTORY ${DIR})
 set(ENV{ST_DATA_DIR} ${DIR}/data) # no settings file of the user's
 set(warp "200:warp:6:265315:260544:249564:2286")
-set(common --disc ${DISC} --headless --no-audio --skip-frontend --max-vblanks 800
+set(common --disc ${DISC} --headless --no-audio --renderer oracle --skip-frontend --max-vblanks 800
     --kbm-events ${SRC}/tools/state_tests/auto_key_events.txt)
 
 function(run name)

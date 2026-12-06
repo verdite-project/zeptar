@@ -14,8 +14,8 @@
 /* ---- settings ------------------------------------------------------------------------------- */
 
 typedef enum {
-    RENDER_ORACLE = 0, /* the M1 reference renderer is shown (default until the plan flips it) */
-    RENDER_NATIVE = 1, /* the native renderer is shown; the oracle never walks an OT */
+    RENDER_ORACLE = 0, /* the M1 reference renderer is shown (--renderer oracle: tests, comparisons) */
+    RENDER_NATIVE = 1, /* the native renderer is shown (the default); the oracle never walks an OT */
 } RenderMode;
 
 enum {
@@ -104,6 +104,9 @@ int render_parse_option(int argc, char **argv, int *i);
 const char *render_usage(void);
 /* after the options: reads the settings file, checks combinations; 0: fine */
 int render_options_done(void);
+/* after platform_init: the native renderer chosen but not started (no GL 3.3 / GLES 3.0 context: headless on a
+ * machine without one, ST_SDL3=OFF) shows the oracle instead, so that the run still draws; logged */
+void render_platform_ready(void);
 
 /* The F1 menu (port/ui/menu.cpp): a settings key set as the settings file sets it, and remembered as changed for
  * render_settings_save; 0: taken, -1: not a key or not one of its values */

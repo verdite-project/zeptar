@@ -11,7 +11,7 @@ exists, where, and how to plug into it.
 ([M2_FEATURES.md](M2_FEATURES.md)) and M2h's high frame rate ([M2_HIGHFPS.md](M2_HIGHFPS.md)) on top of
 it: `--renderer native` shows every picture the game makes (the world, the models and effects, the
 HUD, text, menus, shops, tints, the loading picture, the logos, the movies, the title and the
-ending) and the OSD, `--render-debug vram` shows the VRAM store live, and the oracle stays the default. The
+ending) and the OSD, `--render-debug vram` shows the VRAM store live, and since 2026-12-06 the native renderer is the default. The
 synthetic comparison (`st_render_test`) matches the oracle at 1x in the PS1 look on every case it
 draws (coverage exact on axis-aligned edges, colours within one 5-bit step).
 
@@ -183,7 +183,7 @@ per-picture work (most 2D).
 
 | Option | Default | |
 | --- | --- | --- |
-| `--renderer oracle\|native` | oracle | what is shown. Native: the oracle never walks an OT nor draws a DrawPrim (fills, clears and transfers still land in VRAM). The census still walks the OTs to count, drawing nothing |
+| `--renderer native\|oracle` | native (oracle until 2026-12-06) | what is shown. Native: the oracle never walks an OT nor draws a DrawPrim (fills, clears and transfers still land in VRAM). The census still walks the OTs to count, drawing nothing |
 | `--render-scale N` | 0 | internal resolution: the output's size, or N x 240 |
 | `--ps1-look` | off | 1x, snapped, affine, OT order, 15-bit with dither, nearest (the one switch of the plan, section 3) |
 | `--render-filter nearest\|bilinear\|3point` | bilinear | 3D texture filtering (3point: M2g) |
@@ -200,8 +200,13 @@ per-picture work (most 2D).
 `--dump-frames DIR` in native mode writes the native picture at its internal resolution (headless:
 640x480 unless `--render-scale`/`--ps1-look`), on the host's stack after the picture.
 
-The switch strategy is the plan's: the oracle stays the default until M2i. Each phase keeps
-`--renderer native` showing only what is native; nothing falls back to the oracle.
+The switch strategy was the plan's: the oracle stayed the default while the phases landed. Since
+2026-12-06 native is the default (the plan's M2i default flip, ahead of M2i's deletion of the oracle):
+the tests and the state comparison that rely on the oracle name it (`--renderer oracle`; the
+`--render-compare` harness always shows it). `--renderer native` shows only what is native; nothing
+falls back to the oracle while it runs. Only a native renderer that cannot start at all (no GL 3.3 /
+GLES 3.0 context: headless on a machine without one, CI's Windows runner, `ST_SDL3=OFF`) shows the
+oracle instead, logged (`render_platform_ready`), so that such a run still draws.
 
 ## 8. Comparison
 

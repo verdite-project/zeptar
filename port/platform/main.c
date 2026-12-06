@@ -280,6 +280,7 @@ int main(int argc, char **argv) {
     if (platform_init(port_options.headless ? PLATFORM_HEADLESS : 0) != 0) {
         return 1;
     }
+    render_platform_ready(); /* (native without a GL context: the oracle is shown) */
     /* SDL's audio subsystem beside the platform's SDL; none headless (--dump-audio still works) */
     if (port_options.headless) {
         audio_no_device();

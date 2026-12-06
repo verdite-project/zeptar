@@ -34,8 +34,9 @@ execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --skip-front
         --render-settings ${ini} --print-settings 1
     RESULT_VARIABLE r OUTPUT_VARIABLE out ERROR_VARIABLE out)
 string(REPLACE "\r" "" out "${out}")
-want_printed("${out}" "the broken file" "[settings] ssao = 75" "[settings] darkness = 60" "[settings] sharpness = 80"
-    "[settings] msaa = 4" "[settings] draw_distance = 2" "forward = W, Up" "back = S, Down")
+# (and its renderer = oracle, without settings_version: an earlier build's template line, read as native)
+want_printed("${out}" "the broken file" "[settings] renderer = native" "[settings] ssao = 75" "[settings] darkness = 60"
+    "[settings] sharpness = 80" "[settings] msaa = 4" "[settings] draw_distance = 2" "forward = W, Up" "back = S, Down")
 
 # 2. the menu's saves: render settings (each family), then the controls
 set(sets "100:msaa=8,115:filter=3point,130:volume=40,145:renderer=native,160:aspect=16:9,175:show_fps=1")
@@ -46,7 +47,7 @@ execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --skip-front
     RESULT_VARIABLE r OUTPUT_FILE ${DIR}/menu_settings_1.log ERROR_FILE ${DIR}/menu_settings_1.log)
 file(READ ${ini} text)
 string(REPLACE "\r" "" text "${text}")
-foreach(want "# the menu's test file" "msaa = 8  # a comment after the value" "filter = 3point\n" "renderer = native\n"
+foreach(want "# the menu's test file" "\nsettings_version = 2\n" "msaa = 8  # a comment after the value" "filter = 3point\n" "renderer = native\n"
         "not_a_key = 1" "not_a_key_either = 2" "draw_distance = 2" "volume = 40\n" "aspect = 16:9\n"
         "\nforward = I, Up\n" "\nmouse_sensitivity = 2.500\n" "\nback = S, Down\n")
     string(FIND "${text}" "${want}" at)

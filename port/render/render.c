@@ -2,9 +2,11 @@
  * The native renderer (M2): settings, options, presentation, native frame dumps and the in-game
  * comparison with the oracle. Host code; docs/M2_CORE.md.
  *
- * --renderer oracle (default until the plan's M2i flips it) shows the M1 reference renderer;
- * --renderer native shows this one, and the oracle then never walks an ordering table (a path
- * that is not native yet is simply missing: the census names it). --render-compare DIR keeps the
+ * --renderer native (the default) shows this one, and the oracle then never walks an ordering table
+ * (a path that is not native yet is simply missing: the census names it). --renderer oracle shows the
+ * M1 reference renderer: the tests and the state comparison ask for it by name; the plan's M2i deletes
+ * it. Without a GL context (headless where there is no GL 3.3) the native renderer cannot start, and the
+ * oracle is shown instead (render_platform_ready). --render-compare DIR keeps the
  * oracle on screen and draws the native picture beside it at 1x in the PS1 look, compares the two
  * per picture and writes the numbers (and the pictures over the limit) into DIR.
  */
@@ -64,9 +66,18 @@ extern int port_program_current; /* game/st_overlay.c: the running program (3 = 
 #define VIGNETTE_DEFAULT_NAME "0"
 #define FILM_GRAIN_DEFAULT 0
 #define FILM_GRAIN_DEFAULT_NAME "0"
+/* the settings file's format (settings_version; docs/M2_FEATURES.md, "The settings file"): 1 (no key) the files
+ * builds before 2026-12-06 wrote, whose template said renderer = oracle while the oracle was the default; 2 the
+ * native renderer the default, a renderer = oracle line meant */
+#define SETTINGS_VERSION 2
+#define SETTINGS_VERSION_NAME "2"
+/* the settings file's version as read (0: no file read), and the renderer it chose (after the migration; the
+ * command line not counted): settings_write keeps that renderer when it moves an older file to the current format */
+static int settings_file_version;
+static RenderMode settings_file_mode = RENDER_NATIVE;
 
 RenderSettings render_settings = {
-    RENDER_ORACLE, /* mode */
+    RENDER_NATIVE, /* mode: the native renderer (the oracle by name: --renderer oracle) */
     0,             /* scale: the output's size */
     0,             /* ps1_look */
     FILTER_3D_DEFAULT, /* filter_3d */
@@ -630,7 +641,8 @@ int render_parse_option(int argc, char **argv, int *i) {
 
 const char *render_usage(void) {
     return "the renderer (docs/M2_CORE.md):\n"
-           "  --renderer oracle|native  what is shown (default oracle: the M1 reference renderer)\n"
+           "  --renderer native|oracle  what is shown (default native; oracle: the M1 reference renderer, for\n"
+           "                    the tests and comparisons, and shown when the native renderer cannot start)\n"
            "  --render-scale N  native internal resolution N x 240 (default 0: the window's size)\n"
            "  --ps1-look        native: the PS1's picture (1x, snapped, affine, OT order, 15-bit, dither)\n"
            "  --render-filter nearest|bilinear|3point|sharp|bicubic  native: 3D texture filtering (default\n"
@@ -692,8 +704,10 @@ static const char settings_template[] =
     "# Shadow Tower PC: the renderer's settings (docs/M2_FEATURES.md). key = value; '#' starts a comment.\n"
     "# The command line's options (--msaa 8, --aspect 4:3, ...) win over this file.\n"
     "\n"
-    "# oracle (the reference renderer) or native (the PC renderer)\n"
-    "renderer = oracle\n"
+    "# the file's format, written by the game (leave it as it is)\n"
+    "settings_version = " SETTINGS_VERSION_NAME "\n"
+    "# native (the PC renderer) or oracle (the M1 reference renderer, kept for comparisons)\n"
+    "renderer = native\n"
     "# the PS1's own picture: 320x240, wobble, dither, 20 fps, 4:3; turns every feature below off\n"
     "ps1_look = 0\n"
     "# the window's first size, and fullscreen at start (F11 or Alt+Enter toggles)\n"
@@ -833,14 +847,33 @@ static int blank_line(const char *line) {
     return *line == 0;
 }
 
-/* line (a "key = ..." line of a changed key) with the key's current value, its comment after the value kept */
-static void changed_line(const char *line, const char *key, char *out, size_t size) {
-    char value[128];
+/* line (a "key = ..." line) with value, its comment after the value kept */
+static void value_line(const char *line, const char *key, const char *value, char *out, size_t size) {
     const char *eq = strchr(line, '=');
     const char *comment = eq != NULL ? strchr(eq, '#') : NULL;
 
-    render_get_option(key, value, sizeof value);
     snprintf(out, size, "%s = %s%s%s", key, value, comment != NULL ? "  " : "", comment != NULL ? comment : "\n");
+}
+
+/* line (a "key = ..." line of a changed key) with the key's current value, its comment after the value kept */
+static void changed_line(const char *line, const char *key, char *out, size_t size) {
+    char value[128];
+
+    render_get_option(key, value, sizeof value);
+    value_line(line, key, value, out, size);
+}
+
+/* s inserted into l before line at */
+static void lines_insert(Lines *l, int at, const char *s) {
+    int i;
+
+    lines_add(l, s);
+    for (i = l->n - 1; i > at; i--) {
+        char *t = l->v[i];
+
+        l->v[i] = l->v[i - 1];
+        l->v[i - 1] = t;
+    }
 }
 
 /* the comment lines right above key's line in the settings template, added to l */
@@ -941,12 +974,27 @@ static int settings_write(int with_controls) {
         }
     }
     /* the changed keys: every line of theirs in the general part (and a [render] section) takes the new value;
-     * a changed key the file lacks goes at the general part's end, under its template comment */
+     * a changed key the file lacks goes at the general part's end, under its template comment. A file older than
+     * settings_version 2 (the migration, read_settings) also has its renderer lines rewritten: with the renderer
+     * it was read as (a template's renderer = oracle becomes native), so that the line says what is read once the
+     * file is current */
     {
         unsigned char present[OPTION_COUNT];
         Lines *parts[2] = { &general, &tail };
-        int p;
+        int p, version = 1, version_at = -1, first_key = -1;
 
+        for (j = 0; j < general.n; j++) {
+            if (line_key(general.v[j], key)) {
+                if (strcmp(key, "settings_version") == 0) {
+                    const char *eq = strchr(general.v[j], '=');
+
+                    version = eq != NULL ? atoi(eq + 1) : 1;
+                    version_at = j;
+                } else if (first_key < 0) {
+                    first_key = j;
+                }
+            }
+        }
         memset(present, 0, sizeof present);
         for (p = 0; p < 2; p++) {
             int r = 0;
@@ -963,6 +1011,10 @@ static int settings_write(int with_controls) {
                     if (option_changed[k]) {
                         changed_line(parts[p]->v[j], key, out, sizeof out);
                         lines_set(parts[p], j, out);
+                    } else if (version < SETTINGS_VERSION && strcmp(key, "renderer") == 0) {
+                        value_line(parts[p]->v[j], key, settings_file_mode == RENDER_NATIVE ? "native" : "oracle",
+                            out, sizeof out);
+                        lines_set(parts[p], j, out);
                     }
                 }
             }
@@ -974,6 +1026,26 @@ static int settings_write(int with_controls) {
                 changed_line(line, option_names[i], out, sizeof out);
                 lines_add(&general, out);
             }
+        }
+        /* the format's version: its line set, else added above the first key (and its comment) */
+        if (version_at >= 0) {
+            value_line(general.v[version_at], "settings_version", SETTINGS_VERSION_NAME, out, sizeof out);
+            lines_set(&general, version_at, out);
+        } else {
+            Lines head = { 0 };
+
+            add_template_comment(&head, "settings_version");
+            lines_add(&head, "settings_version = " SETTINGS_VERSION_NAME "\n");
+            if (first_key < 0) {
+                first_key = general.n;
+            }
+            while (first_key > 0 && general.v[first_key - 1][0] == '#') {
+                first_key--; /* (above the first key's comment) */
+            }
+            for (i = head.n - 1; i >= 0; i--) {
+                lines_insert(&general, first_key, head.v[i]);
+            }
+            lines_free(&head);
         }
     }
     /* written beside, then over the file: one blank line before each section, none at the end */
@@ -1052,10 +1124,15 @@ void render_settings_print(void) {
     fflush(stdout);
 }
 
+/* the file's keys into render_settings. The migration (settings_version): a file without the key (or an older
+ * one) was written by a build whose template said renderer = oracle while the oracle was the default, so its
+ * renderer = oracle is not a choice: it is read as unset (native). renderer = native, and every other key, read
+ * as they are */
 static void read_settings(const char *path, int write_missing) {
     FILE *f = fopen(path, "r");
-    char line[256];
+    char line[256], renderer[16] = "";
     int section = 0; /* line_section's: 0 or 'r' (the general part), 'c' [controls], 'o' another */
+    int version = 1;
 
     if (f == NULL) {
         if (write_missing && (f = fopen(path, "w")) != NULL) {
@@ -1063,6 +1140,7 @@ static void read_settings(const char *path, int write_missing) {
             fclose(f);
             port_log("[render] wrote the default settings to %s\n", path);
         }
+        settings_file_version = 0;
         return; /* (no file: the defaults) */
     }
     while (fgets(line, sizeof line, f)) {
@@ -1085,11 +1163,29 @@ static void read_settings(const char *path, int write_missing) {
         if (section == 'o' || line[0] == '#' || sscanf(line, " %63[a-z_0-9] = %127[^ \t\r\n#]", key, value) != 2) {
             continue;
         }
+        if (strcmp(key, "settings_version") == 0) {
+            version = atoi(value);
+            continue;
+        }
+        if (strcmp(key, "renderer") == 0) {
+            snprintf(renderer, sizeof renderer, "%s", value); /* (applied below, once the version is known) */
+            continue;
+        }
         if (set_option(key, value) != 0) {
             port_log("[render] %s: ignoring %s = %s\n", path, key, value);
         }
     }
     fclose(f);
+    settings_file_version = version;
+    if (renderer[0] != 0) {
+        if (version < 2 && strcmp(renderer, "oracle") == 0) {
+            port_log("[render] %s: renderer = oracle read as the default, native (the file is older than "
+                     "settings_version 2, whose template wrote it; choose the oracle again to keep it)\n", path);
+        } else if (set_option("renderer", renderer) != 0) {
+            port_log("[render] %s: ignoring renderer = %s\n", path, renderer);
+        }
+    }
+    settings_file_mode = render_settings.mode;
 }
 
 static void compare_report(void);
@@ -1114,6 +1210,12 @@ int render_options_done(void) {
         strcat(path, "/settings.ini");
         render_settings.settings_path = path;
         read_settings(path, 1);
+        /* an older file moves to the current format now (settings_version and its renderer line: the migration,
+         * read_settings), so that what it says is what is read. Only the data folder's file: a file the
+         * command line names (the tests' fixtures) is only read */
+        if (settings_file_version > 0 && settings_file_version < SETTINGS_VERSION && settings_write(0) == 0) {
+            port_log("[render] %s: moved to settings_version %d\n", path, SETTINGS_VERSION);
+        }
     }
     for (i = 0; i < cmdline_n; i++) {
         set_option(cmdline[i].key, cmdline[i].value);
@@ -1138,6 +1240,14 @@ int render_options_done(void) {
     render_records_init();
     render_frame_close_hook = close_hook;
     return 0;
+}
+
+void render_platform_ready(void) {
+    if (render_settings.mode == RENDER_NATIVE && backend == NULL) {
+        port_log("[render] the native renderer did not start (no GL context): the oracle is shown instead\n");
+        render_settings.mode = RENDER_ORACLE;
+        apply_fov();
+    }
 }
 
 int render_oracle_draws(void) {

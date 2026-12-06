@@ -16,7 +16,7 @@ port/gpu/        TEMPORARY (M1): the reference renderer (the oracle), a software
 port/render/     the native renderer (M2, docs/M2_CORE.md): the VRAM store (the game's texture
                  memory, which the oracle draws into too), frame records filled by the decomp's
                  KF_PORT_HOOK sites, the record -> draw pipeline, the GL 3.3 / GLES 3.0 backend,
-                 the oracle comparison; --renderer native|oracle (oracle by default)
+                 the oracle comparison; --renderer native|oracle (native by default)
 port/ui/          the F1 menu (Dear ImGui over the picture: the settings live, save states, teleport;
                  docs/F1_MENU.md); third_party/imgui is Dear ImGui as released
 port/sdk/        the PsyQ SDK the game calls (LIBCD, LIBETC, LIBAPI, LIBGPU, LIBPAD, LIBSND, ...)
