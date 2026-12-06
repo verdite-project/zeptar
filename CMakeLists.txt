@@ -873,7 +873,7 @@ if(ST_SDL3)
 ]*.*1280x720, [^
 ]*amap_full_000900.png.*1280x720, [^
 ]*amap_mini_001000.png")
-    st_disc_test(automap_shot_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_shot_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1200 --window 800x600 --automap --automap-level 1
         --automap-shot full@900,mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/oracle)
     set_tests_properties(automap_shot_oracle PROPERTIES PASS_REGULAR_EXPRESSION
@@ -881,7 +881,7 @@ if(ST_SDL3)
 ]*amap_full_000900.png.*800x600, [^
 ]*amap_mini_001000.png")
     # off by default: no plan is built, the map never opens
-    st_disc_test(automap_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap)
     set_tests_properties(automap_off PROPERTIES PASS_REGULAR_EXPRESSION "Teleported: area 12"
         FAIL_REGULAR_EXPRESSION "automap. area|amap_full")
@@ -889,7 +889,7 @@ if(ST_SDL3)
     # the full map; Escape, B and F5 close it; W while it is open does not walk (the player stays where he arrived,
     # 768 in front of area 12's save point: game/st_teleport.c)
     configure_file(tools/kbm/automap_settings.ini ${CMAKE_BINARY_DIR}/test_automap/automap_settings.ini COPYONLY)
-    st_disc_test(automap_keys COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_keys COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --render-settings ${CMAKE_BINARY_DIR}/test_automap/automap_settings.ini
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/automap_events.txt --kbm-log --max-vblanks 950
         --automap-shot mini@450 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap)
@@ -909,7 +909,7 @@ if(ST_SDL3)
     # area 4 (SOLITARY REGION): its arrival points are off the doors it is entered by (game/st_teleport.c), so a
     # teleport there lands on a floor and the map opens
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/area4)
-    st_disc_test(automap_area4 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_area4 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 4:1 --max-vblanks 1000 --automap --automap-shot full@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area4)
     set_tests_properties(automap_area4 PROPERTIES PASS_REGULAR_EXPRESSION
@@ -921,7 +921,7 @@ if(ST_SDL3)
     set(ST_TEST_DOOR_SAVE "" CACHE FILEPATH "a quick save facing area 5's side door (object 14), for automap_door_open")
     if(ST_TEST_DOOR_SAVE AND EXISTS "${ST_TEST_DOOR_SAVE}")
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/door_open)
-        st_disc_test(automap_door_open COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+        st_disc_test(automap_door_open COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
             --render-settings none --skip-frontend --quick-load ${ST_TEST_DOOR_SAVE} --max-vblanks 1000 --automap
             --automap-cheat ids --automap-markers-log --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/automap_door_open.txt)
         set_tests_properties(automap_door_open PROPERTIES ENVIRONMENT
@@ -943,7 +943,7 @@ if(ST_SDL3)
         FAIL_REGULAR_EXPRESSION "hover: To Area ")
     # with every cheat, over the oracle: the creatures, and a creature's label (not in the creature book of a new game:
     # no name, its HP)
-    st_disc_test(automap_hover_creature COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(automap_hover_creature COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-cheats
         --automap-hover creature --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/oracle)
     set_tests_properties(automap_hover_creature PROPERTIES PASS_REGULAR_EXPRESSION
@@ -960,7 +960,7 @@ if(ST_SDL3)
     # cheat from the settings file, the hints cheat off there and on from the command line (it wins)
     configure_file(tools/automap/cheat_settings.ini ${CMAKE_BINARY_DIR}/test_automap/cheat_settings.ini COPYONLY)
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/cheats/oracle)
-    st_disc_test(automap_hover_hint COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_hover_hint COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --window 800x600
         --render-settings ${CMAKE_BINARY_DIR}/test_automap/cheat_settings.ini --automap-cheat reveal,hints
         --automap-hints ${CMAKE_SOURCE_DIR}/tools/automap/test_hints.txt --automap-hover door --automap-shot full@900
@@ -985,14 +985,14 @@ if(ST_SDL3)
     set_tests_properties(automap_browse PROPERTIES PASS_REGULAR_EXPRESSION
         "browse: area 27 .[A-Z][A-Z' ]+.: plan [1-9][0-9]* x [1-9][0-9]* cells .[1-9][0-9]* blocks., [1-9][0-9]* markers.*amap_full_000900.png.*browse self: area 12: [0-9]+ cells, 0 differ from the live plan; seen: 0 floors lost.*browse: home"
         FAIL_REGULAR_EXPRESSION "browse: area 27 .Area|cannot be read|cannot be shown|no way into")
-    st_disc_test(automap_browse_shop COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_browse_shop COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-browse 47 --automap-shot full@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/browse/shop)
     set_tests_properties(automap_browse_shop PROPERTIES PASS_REGULAR_EXPRESSION
         "browse: area 47 .SHOP [^)]*..: no map, the title only.*amap_full_000900.png")
     # the Tower view (M5): with no cheat, area 12's neighbours not visited yet are "???"; with the reveal cheat they
     # are named; the oracle and the native renderer
-    st_disc_test(automap_tower COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_tower COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-browse point:12
         --automap-shot tower@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/browse/tower)
     set_tests_properties(automap_tower PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1017,7 +1017,7 @@ if(ST_SDL3)
     set_tests_properties(automap_stairwell PROPERTIES PASS_REGULAR_EXPRESSION
         "area 0: plan [1-9][0-9]* x [1-9][0-9]* cells.*browse: area 40 .SHADOW TOWER.: plan [1-9][0-9]* x [1-9][0-9]* cells.*browse: area 41 .SHADOW TOWER.: plan [1-9][0-9]* x [1-9][0-9]* cells.*browse: home.*browse: area 4 .[A-Z][A-Z' ]+.: plan.*amap_full_000900.png.*level 0: height [0-9]+ .the top..*amap_full_001000.png"
         FAIL_REGULAR_EXPRESSION "cannot be read|cannot be shown|no way into|no map, the title only")
-    st_disc_test(automap_stairwell_tower COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(automap_stairwell_tower COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-cheats
         --automap-browse tower/41 --automap-shot tower@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/stairwell/tower)
@@ -1035,13 +1035,13 @@ if(ST_SDL3)
         FAIL_REGULAR_EXPRESSION "[(]object #14 in area 6[)]")
     # area 11's secret doors (the owner's notes, objects #0..#2): no marker without the secrets cheat, even with the
     # reveal cheat; a faint one with it
-    st_disc_test(automap_secret_door COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(automap_secret_door COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport 11:1 --max-vblanks 1000 --window 800x600 --automap --automap-cheat reveal,ids
         --automap-markers-log --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/secret)
     set_tests_properties(automap_secret_door PROPERTIES PASS_REGULAR_EXPRESSION
         "area 11 markers: .*[(]object #[0-9]+ in area 11[)].*amap_full_000900.png"
         FAIL_REGULAR_EXPRESSION "[(]object #[012] in area 11[)]|Secret door")
-    st_disc_test(automap_secret_door_cheat COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(automap_secret_door_cheat COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport 11:1 --max-vblanks 1000 --window 800x600 --automap
         --automap-cheat reveal,ids,secrets --automap-markers-log --automap-shot full@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/secret/cheat)
