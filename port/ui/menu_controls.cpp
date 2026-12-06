@@ -1,6 +1,6 @@
 // The F1 menu's Controls tab (port/ui/menu_rows.h, docs/F1_MENU.md): the keyboard and mouse controls
 // (port/include/port/controls.h, docs/CONTROLS.md). The mouse settings, then every action's bindings: click a
-// binding, then press the key or mouse button for it (Escape cancels). Changes save to [controls] at once.
+// binding, then press the key, mouse button or controller button for it (Escape cancels). Changes save to [controls] at once.
 // A key or button bound to more than one action is highlighted (both act at each press).
 #include <cstdio>
 #include <cstdlib>
@@ -105,7 +105,7 @@ void bindings() {
                 char label[96];
                 const char *name = port_controls_binding(a, s);
                 if (listen_action == a && listen_slot == s) {
-                    std::snprintf(label, sizeof label, "press a key...##%d_%d", a, s);
+                    std::snprintf(label, sizeof label, "press a key or button...##%d_%d", a, s);
                 } else {
                     std::snprintf(label, sizeof label, "%s##%d_%d", name[0] ? name : "-", a, s);
                 }
@@ -135,7 +135,8 @@ void bindings() {
     if (clashes > 0) {
         ImGui::TextColored(colour_warn, "Highlighted keys are bound to more than one action: each press does both.");
     }
-    ImGui::TextColored(colour_dim, "Click a binding, then press the key or mouse button (Escape cancels). Right-click clears.");
+    ImGui::TextColored(colour_dim, "Click a binding, then press the key, mouse button or controller button (Escape cancels). Right-click clears.");
+    ImGui::TextColored(colour_dim, "A controller button bound here (the Map's, say) is no longer the game's own.");
     if (ImGui::Button("Reset to defaults")) {
         port_controls_reset_defaults();
         save();

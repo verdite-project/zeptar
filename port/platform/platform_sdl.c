@@ -292,7 +292,7 @@ unsigned int platform_pad_buttons(int port) {
         const int dead = 16000;
 
         for (i = 0; i < sizeof gamepad_map / sizeof gamepad_map[0]; i++) {
-            if (SDL_GetGamepadButton(g, gamepad_map[i].button)) {
+            if (SDL_GetGamepadButton(g, gamepad_map[i].button) && !port_controls_pad_reserved(gamepad_map[i].button)) {
                 held |= gamepad_map[i].pad;
             }
         }

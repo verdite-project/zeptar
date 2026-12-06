@@ -78,7 +78,9 @@ The whole PS1 side, as named sections (`st_state_tool info FILE` lists them):
   ring, MDEC, LIBSND, the overlay installed and the program running;
 - the GPU (VRAM, the drawing and display state), the GTE, the SPU (all of it, with the reverb
   work area), the XA decoder, the audio output's queues;
-- in the comparison build also the input replay and the timing hooks' call depth.
+- in the comparison build also the input replay and the timing hooks' call depth;
+- the automap's fog of war (`amap`: host data, empty with the automap off; `st_state_tool same` leaves it out,
+  [AUTOMAP.md](AUTOMAP.md)).
 
 A state is 16.2 MB in memory and about 1 MB on disk: a versioned header (`port/platform/
 state_file.h`: magic `STSTATE`, build id, vblank, frame, program, area, the body's size and hash),
@@ -169,6 +171,8 @@ the sound sources stopped, the save unpacked, the fades, the equipment reloaded,
 blocking, the motion stopped (`game/st_quicksave.c`). The game goes on from there, in play. If
 the same build made the exact state beside it, that is loaded instead, so the creatures stand where
 they stood; after an update the image is loaded. `--quick-image-only` always loads the image.
+With the automap on, the fog of war goes beside it as `quickN.stamap` and comes back with it
+([AUTOMAP.md](AUTOMAP.md), "Where the fog is kept").
 
 Quick saves and loads are taken in play at the start of the area's frame hook, where the
 game's own doors and loads run; a quick save asked for in a menu page or on the card screen (the
@@ -192,9 +196,12 @@ shops (areas 44..47) send the player back there when the visit ends, so a telepo
 back to where it was made.
 
 Areas no warp leads to (1, 3, 4, 40: reached by seamless passages or lifts) get their own objects'
-positions instead, save and healing points first. Known limits:
+positions instead, save and healing points first: 768 units in front of the object, facing it (on the
+object itself its collision holds the player still; area 1's first point is now one step from its save
+point, F saves). A point whose cell has no map block (area 4's doors stand on their block's edge, their
+offset 2560 past it, over nothing: the player fell to his death) is brought back inside the object's own
+block. Known limits:
 
-- area 4's fallback points are over drops: the player falls and dies;
 - a new character teleported deep into the game is killed quickly (areas 13, 20, 33, 37, 44..47
   within seconds);
 

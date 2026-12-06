@@ -1,0 +1,4 @@
+# The automap_hover_hint test's hints (CMakeLists.txt, docs/AUTOMAP.md "The guide: hints"): a test fixture, not a
+# hint for players. The shipped hints are port/automap/automap_guide.c's table.
+# AREA object|item|creature INDEX text ("\n" breaks the line)
+12 object 2 TEST HINT: THE FIXTURE'S\nSECOND LINE
