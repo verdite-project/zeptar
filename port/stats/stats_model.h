@@ -13,7 +13,13 @@
 #ifndef PORT_STATS_MODEL_H
 #define PORT_STATS_MODEL_H
 
-#include <stdint.h>
+/* plain C types, no <stdint.h>: the game side (st_sdk) builds with long=int on 64-bit Linux, which the system
+ * headers do not survive */
+typedef unsigned char stats_u8;
+typedef signed char stats_s8;
+typedef unsigned short stats_u16;
+typedef short stats_s16;
+typedef unsigned int stats_u32;
 
 #ifdef __cplusplus
 extern "C" {
@@ -80,66 +86,66 @@ enum {
 
 /* what the model reads of an item record (ItemType, decomp include/game/world/vis.h) */
 typedef struct {
-    uint8_t attributes[STATS_ATTRIBUTES];
-    uint8_t kind[3];   /* kind0, kind1 (4 bits each), kind2 */
-    uint8_t amount[3]; /* amount0, amount1 (4 bits each), amount2 */
-    uint16_t weight;
-    uint8_t category;
-    uint8_t max_durability;
-    uint8_t durability;
-    uint8_t price;
-    uint8_t repair_price;
+    stats_u8 attributes[STATS_ATTRIBUTES];
+    stats_u8 kind[3];   /* kind0, kind1 (4 bits each), kind2 */
+    stats_u8 amount[3]; /* amount0, amount1 (4 bits each), amount2 */
+    stats_u16 weight;
+    stats_u8 category;
+    stats_u8 max_durability;
+    stats_u8 durability;
+    stats_u8 price;
+    stats_u8 repair_price;
 } StatsItem;
 
 typedef struct {
     const StatsItem *items; /* STATS_ITEMS records */
-    uint16_t equipment[STATS_SLOTS];
-    uint16_t base_attributes[STATS_ATTRIBUTES];
-    uint32_t status_flags;
+    stats_u16 equipment[STATS_SLOTS];
+    stats_u16 base_attributes[STATS_ATTRIBUTES];
+    stats_u32 status_flags;
     /* effects.defs[0..17].element_damage (the spells' element power) */
-    uint16_t spell_element_damage[STATS_SPELLS][6];
+    stats_u16 spell_element_damage[STATS_SPELLS][6];
     /* what the game leaves in place: weapon_element_attack[1..5] and shield_element_defence are only written on
      * some paths (the viewer's values before the recompute) */
-    uint16_t prev_weapon_element_attack[6];
-    uint16_t prev_shield_element_defence;
+    stats_u16 prev_weapon_element_attack[6];
+    stats_u16 prev_shield_element_defence;
 } StatsInput;
 
 /* the viewer's figures (decomp include/game/core/data.h, Viewer) the two functions write */
 typedef struct {
-    int16_t attributes[STATS_ATTRIBUTES];        /* totals, at most 999 */
-    int16_t attribute_bonuses[STATS_ATTRIBUTES]; /* equipment sums */
-    uint16_t max_hp, max_mp;
-    uint16_t physical_base, magic_base;
-    uint16_t weapon_attack[3];
-    uint16_t weapon_element_attack[6];
-    uint16_t weapon_attack_min, weapon_attack_max;
-    uint16_t magic_attack_right, magic_attack_left;
-    uint16_t armour_defence, magic_defence, shield_defence, shield_magic_defence;
-    uint16_t attack_speed, magic_speed, impact_resistance, status_recovery;
-    uint16_t accessory_element_bonus[6];
-    uint16_t element_defence[6];
-    uint16_t shield_element_defence;
-    uint16_t equip_weight, equip_weight_limit;
-    uint8_t hp_regen_interval, mp_regen_interval, double_damage_chance;
-    int8_t equipment_light;
-    uint8_t status_time_scale, hp_drain_percent, mp_drain_percent, blocks_magic;
+    stats_s16 attributes[STATS_ATTRIBUTES];        /* totals, at most 999 */
+    stats_s16 attribute_bonuses[STATS_ATTRIBUTES]; /* equipment sums */
+    stats_u16 max_hp, max_mp;
+    stats_u16 physical_base, magic_base;
+    stats_u16 weapon_attack[3];
+    stats_u16 weapon_element_attack[6];
+    stats_u16 weapon_attack_min, weapon_attack_max;
+    stats_u16 magic_attack_right, magic_attack_left;
+    stats_u16 armour_defence, magic_defence, shield_defence, shield_magic_defence;
+    stats_u16 attack_speed, magic_speed, impact_resistance, status_recovery;
+    stats_u16 accessory_element_bonus[6];
+    stats_u16 element_defence[6];
+    stats_u16 shield_element_defence;
+    stats_u16 equip_weight, equip_weight_limit;
+    stats_u8 hp_regen_interval, mp_regen_interval, double_damage_chance;
+    stats_s8 equipment_light;
+    stats_u8 status_time_scale, hp_drain_percent, mp_drain_percent, blocks_magic;
 } StatsRetail;
 
 /* the figures the damage code really uses where retail's stored or shown one differs, and a few sums */
 typedef struct {
     /* the weapon's element levels as written with the loop advancing (what the stored array was meant to be) */
-    uint16_t weapon_element_attack[6];
+    stats_u16 weapon_element_attack[6];
     /* a spell's element level against a creature (effect_emit): magic base + the spell's element power +
      * PARTICLE (fire, cold) / MELTING (poison, acid) / SOUL (holy, dark) / 6; 0 with no spell */
-    uint16_t magic_attack_right, magic_attack_left;
+    stats_u16 magic_attack_right, magic_attack_left;
     /* the element amount of each worn slot group (for the panels' notes) */
-    uint16_t armour_elements[6];    /* helmet, armour, gloves, boots, bracelets: element defence */
-    uint16_t accessory_elements[6]; /* rings, amulet, bracelets: read by nothing */
+    stats_u16 armour_elements[6];    /* helmet, armour, gloves, boots, bracelets: element defence */
+    stats_u16 accessory_elements[6]; /* rings, amulet, bracelets: read by nothing */
     /* the shield's element: its kind (0..5, -1 none) and amount; while raised, amount / 2 adds to that defence */
-    int8_t shield_element;
-    uint16_t shield_element_amount;
+    stats_s8 shield_element;
+    stats_u16 shield_element_amount;
     /* bonus sums before their conversion (capped as the game caps them) */
-    uint8_t hp_regen_sum, mp_regen_sum, double_damage_sum, ailment_shorten_sum;
+    stats_u8 hp_regen_sum, mp_regen_sum, double_damage_sum, ailment_shorten_sum;
 } StatsTrue;
 
 typedef struct {
@@ -157,7 +163,7 @@ void stats_derive(const StatsInput *in, StatsDerived *out);
  * is held empties the right hand; a ring change clears that hand's magic. STATS_NONE takes the slot's item off.
  * Returns 0, or -1 for a slot the model does not know.
  */
-int stats_put(const StatsItem *items, uint16_t equipment[STATS_SLOTS], int slot, uint16_t id);
+int stats_put(const StatsItem *items, stats_u16 equipment[STATS_SLOTS], int slot, stats_u16 id);
 
 /* the slot an item of `category` goes to first (the right hand for weapons, the right ring/bracelet), -1 none */
 int stats_slot_for_category(int category);
@@ -177,7 +183,7 @@ int stats_repair_cost(const StatsItem *item);
  * gauge; 5120 full), `crit` (x3: spells), `kind2` (x2: a dead-centre close swing). No double-damage roll, no attack boost
  * (item 293; the caller multiplies).
  */
-int stats_damage_to_creature(const uint16_t levels[9], const uint16_t resist[9], int power, int crit, int kind2);
+int stats_damage_to_creature(const stats_u16 levels[9], const stats_u16 resist[9], int power, int crit, int kind2);
 
 #ifdef __cplusplus
 }

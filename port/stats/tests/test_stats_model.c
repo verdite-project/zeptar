@@ -4,6 +4,7 @@
  * stats_equiv (--stats-test V:equiv:N).
  */
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "stats_model.h"
