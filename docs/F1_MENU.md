@@ -52,6 +52,7 @@ live; none needs a restart.
 | | 2D (Text, HUD, Menus) | `filter_2d` | nearest, bilinear | yes (native, modern) |
 | | Pictures and Movies | `filter_picture` | nearest, bilinear, sharp | yes (native, modern) |
 | | Draw Distance and Fog | `draw_distance` | 1x .. 16x (the fog moves out with it) | yes (native, modern) |
+| | Field of View | `fov` (new) | 40 .. 110 degrees, measured at 4:3; 56 is the PS1's | yes: while dragging (native, modern) |
 | | Dim Behind Inscriptions (PS1 Quirks) | `message_dim` | 0, 1 | yes (native, modern; [M2_2D.md](M2_2D.md) section 4a) |
 | Frame Rate | Interpolate | `interpolate` | 0, 1 | yes (native, modern) |
 | | Vertical Sync | `vsync` | 0, 1 | yes (window) |

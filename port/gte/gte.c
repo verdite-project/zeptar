@@ -18,9 +18,20 @@
 #include <string.h>
 
 StGteState stgte;
+double stgte_h_scale = 1.0;
 StGteProjectHook stgte_project_hook;
 
 #define G stgte
+
+uint16_t stgte_scaled_h(uint16_t h)
+{
+    double scaled;
+    if (stgte_h_scale == 1.0)
+        return h;
+    scaled = (double)(int16_t)h * stgte_h_scale;
+    scaled = scaled < 1.0 ? 1.0 : scaled > 32767.0 ? 32767.0 : scaled;
+    return (uint16_t)(scaled + 0.5);
+}
 
 void stgte_reset(void)
 {
@@ -278,7 +289,7 @@ static void rtp(int idx, int sf, int lm, int last)
     G.sz[3] = sat_sz(m[2] >> 12);
 
     int ovf;
-    int64_t q = stgte_divide(G.h, G.sz[3], &ovf);
+    int64_t q = stgte_divide(stgte_scaled_h(G.h), G.sz[3], &ovf);
     if (ovf)
         G.flag |= STGTE_FLAG_DIV;
 
@@ -657,7 +668,7 @@ uint32_t stgte_cfc2(unsigned reg)
     switch (reg) {
     case 24: return (uint32_t)G.ofx;
     case 25: return (uint32_t)G.ofy;
-    case 26: return (uint32_t)(int32_t)(int16_t)G.h; /* hardware sign-extends H on read */
+    case 26: return (uint32_t)(int32_t)(int16_t)stgte_scaled_h(G.h); /* hardware sign-extends H on read */
     case 27: return (uint32_t)(int32_t)G.dqa;
     case 28: return (uint32_t)G.dqb;
     case 29: return (uint32_t)(int32_t)G.zsf3;
