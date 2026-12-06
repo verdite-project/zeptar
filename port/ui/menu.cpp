@@ -1240,6 +1240,14 @@ extern "C" int menu_event(const void *sdl_event) {
     }
     if (!is_open) {
         if (!port_automap_full_open()) {
+            if (e->type == SDL_EVENT_MOUSE_MOTION && stats_view_drawn()) {
+                // only where the pointer is (the stats panels' hover); not taken. (--kbm-events' moves name no window)
+                SDL_Event m = *e;
+                if (m.motion.windowID == 0) {
+                    m.motion.windowID = (SDL_WindowID)(intptr_t)ImGui::GetMainViewport()->PlatformHandle;
+                }
+                ImGui_ImplSDL3_ProcessEvent(&m);
+            }
             return 0;
         }
         // the full map has the input (its own keys; the save states' close it and go on: automap_view_event)

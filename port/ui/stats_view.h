@@ -6,6 +6,8 @@
 bool stats_view_wanted();
 // the panels for a w x h picture; `ui_scale` the F1 menu's scale (the display's and its setting)
 void stats_view_draw(int w, int h, float ui_scale);
+// a panel was drawn in the last frame (the pointer's moves then reach ImGui for the hover, nothing else)
+bool stats_view_drawn();
 // --stats-shot VBLANK[,...]: 1 when taken; the vblanks the pictures are due at
 int stats_view_parse_option(int argc, char **argv, int *i);
 bool stats_view_has_shots();

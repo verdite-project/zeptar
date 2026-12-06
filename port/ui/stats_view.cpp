@@ -50,6 +50,7 @@ const ImVec4 c_good(0.55f, 0.85f, 0.55f, 1.0f);
 const ImVec4 c_bad(0.95f, 0.45f, 0.4f, 1.0f);
 
 PortStatsGame game; // (big: kept here, not on the stack)
+bool drawn_last;    // stats_view_drawn
 StatsItem items[STATS_ITEMS];
 
 // --stats-shot
@@ -991,11 +992,20 @@ void status_panel(const Panel &p, float fs, const StatsDerived &now) {
 } // namespace
 
 bool stats_view_wanted() {
-    return want_now(nullptr) || (!shot_vblanks.empty() && shot_next < shot_vblanks.size());
+    bool wanted = want_now(nullptr) || (!shot_vblanks.empty() && shot_next < shot_vblanks.size());
+    if (!wanted) {
+        drawn_last = false;
+    }
+    return wanted;
+}
+
+bool stats_view_drawn() {
+    return drawn_last;
 }
 
 void stats_view_draw(int w, int h, float ui_scale) {
     Focus f;
+    drawn_last = false;
     if (!want_now(&f)) {
         return;
     }
@@ -1011,6 +1021,7 @@ void stats_view_draw(int w, int h, float ui_scale) {
     if (!wide && !port_stats_toggled()) {
         return;
     }
+    drawn_last = true;
     float pw = wide ? margin - pad * 2.0f : page_w * 0.42f;
     // the text shrinks until the compare's widest line fits (the margin is 0.22 of the height in 16:9, and the disc's
     // element and attribute names set the label column)
