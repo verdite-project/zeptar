@@ -32,6 +32,7 @@
 
 #include <port/render_model.h>
 #include "render_mesh.h"
+#include "../gte/gte.h"
 
 /* Effects and placements (R_PATH_EFFECT) go through the same part drawers: drawn as models (M2e
  * verified them against the oracle, docs/M2_2D.md; 0 skips them, for comparing models alone). */
@@ -164,7 +165,7 @@ static void ps_part(const Part *o, const RFrame *frame, RDrawList *out) {
     f.layer = m->layer;
     f.x.m = (const short(*)[3])m->rt;
     f.x.tr = m->tr;
-    f.x.h = (unsigned)m->h;
+    f.x.h = stgte_scaled_h((uint16_t)m->h); /* the field of view */
     f.x.ofx = m->ofx;
     f.x.ofy = m->ofy;
     f.ofs_x = frame != NULL ? frame->draw_ofs_x : 0;

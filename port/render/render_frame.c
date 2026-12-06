@@ -8,6 +8,7 @@
  * after the first record, no library calls, no clock reads. Time is stamped on the host's stack
  * (render_records_stamp, from the platform's vblank).
  */
+#include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -560,6 +561,13 @@ void render_rec_projection(const RProjection *p) {
     if (building >= 0) {
         ring[building]->proj = *p;
     }
+}
+
+double render_fov_scale(int fov) {
+    if (fov == FOV_DEFAULT) {
+        return 1.0; /* the original H, not exactly 56 degrees */
+    }
+    return 160.0 / tan((double)fov * (3.14159265358979323846 / 360.0)) / 300.0; /* the H for fov, over 300 */
 }
 
 void render_rec_fog(const RFog *f) {

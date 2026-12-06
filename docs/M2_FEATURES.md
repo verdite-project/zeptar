@@ -67,8 +67,16 @@ picture is N x 240 lines at that shape.
 
 `wide` = the picture's width over a 4:3 picture's of the same height. The scene shader:
 
-- **3D**: `clip.x /= wide`. The projection plane (H) and the vertical view stay the PS1's; the view
-  widens (Hor+).
+- **3D**: `clip.x /= wide`. The projection plane (H) stays the PS1's unless `fov` sets it; the
+  vertical view follows H and the picture widens (Hor+).
+- **Field of view**: `fov` (native, modern) is the horizontal view in degrees, measured at
+  4:3, 40 .. 110. The game projects with H = 300 (about 56.1 degrees); `56` keeps exactly that.
+  Other values scale H (`render_fov_scale`) inside the GTE (`stgte_h_scale`, port/gte/gte.h), so
+  the world, models, effects and the game's own clipping all agree. `stgte.h` keeps the game's
+  value, so save states are unaffected. Frames record the unscaled H and the renderer scales it
+  when drawing (`stgte_scaled_h`), so a paused frame (the F1 menu) follows the slider; effects
+  the game already projected catch up on its next tick. Wider screens see more at the sides
+  (Hor+): 90 is about 106 degrees at 16:9. The oracle and the PS1 look always use 56.
 - **2D** (screen-space primitives), by the primitive's anchor (`RPrim.anchor`, bits 10-11 of the
   vertex flags):
   - centred (the default): the 4:3 screen sits in the middle of the picture, with the 3D (so the
@@ -120,11 +128,12 @@ picture is N x 240 lines at that shape.
   4:3 box against the play picture before SELECT, darkened by 32.
 - **Culling** (`render_world.c`, `block_in_view`): retail's world drawer cuts blocks by its yaw wedge
   (`vis_build_planes`) and range (`vis_cull_by_range`). The world hook already records the PVS blocks
-  retail did not draw (`n_extra`, M2e). In modern with `wide` > 1 (or an extended draw distance) the
-  native pass adds those within the range (retail's measure, scaled by the draw distance) whose
-  bounding sphere is inside its own frustum: the 4:3 screen widened to `wide` around its centre,
-  and the near plane. Blocks retail drew are always drawn. So a 16:9 picture shows the walls and floors
-  beside the old view, with no hole at the edges.
+  retail did not draw (`n_extra`, M2e). In modern with `wide` > 1, a field of view wider than the
+  PS1's or an extended draw distance, the native pass adds those within the range (retail's
+  measure, scaled by the draw distance) whose bounding sphere is inside its own frustum: the 4:3
+  screen widened to `wide` around its centre, and the near plane, at the H the frame is drawn
+  with. Blocks retail drew are always drawn. So a 16:9 picture, or a wider field of view, shows
+  the walls and floors beside the old view, with no hole at the edges.
 - **Known edge (game state, not changed):** creatures, objects, items, effects and placements are
   chosen by the game (`vis_collect_*`, `view.c:view_point_in_near_cone`: 24576 units, the 45-degree
   wedge whose apex is about 6144 behind the eye). At 16:9 the wedge still covers the picture's
@@ -154,6 +163,7 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
 | `window` | `--window` | WxH | 1280x720 (headless: 640x480) |
 | `fullscreen` | `--fullscreen` | 0, 1 | 0 (F11 / Alt+Enter toggles) |
 | `aspect` | `--aspect` | auto, 4:3, W:H, a ratio (4:3 .. 32:9) | auto |
+| `fov` | `--fov` | 40 .. 110 (horizontal degrees at 4:3; 56 is the PS1's) | 56 |
 | `scale` | `--render-scale` | 0 (the window's), N (N x 240) | 0 |
 | `msaa` | `--msaa` | 0 (off), 2, 4, 8 | 4 |
 | `supersample` | `--supersample` | 1 (off) .. 4 | 1 |

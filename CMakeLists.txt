@@ -603,6 +603,7 @@ add_test(NAME st_names_test COMMAND st_names_test)
 add_executable(st_render_test port/render/tests/test_render.c $<TARGET_OBJECTS:st_render>
     $<TARGET_OBJECTS:st_render_core> $<TARGET_OBJECTS:st_gpu>)
 target_include_directories(st_render_test PRIVATE port/include)
+target_link_libraries(st_render_test PRIVATE st_gte) # the field of view's stgte_scaled_h
 target_compile_options(st_render_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 if(ST_SDL3)
     target_compile_definitions(st_render_test PRIVATE ST_HAVE_GL=1)
