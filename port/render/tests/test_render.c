@@ -24,6 +24,7 @@
 #include "../../gpu/gpu.h"
 #include "../render.h"
 #include "../render_png.h"
+#include "../../gte/gte.h"
 #ifdef ST_HAVE_GL
 #include <SDL3/SDL.h>
 #endif
@@ -328,6 +329,28 @@ static void test_message_dim(void) {
 }
 
 #include "test_interp.inc"
+
+/* the H the GTE uses for the game's 300 at a field of view */
+static unsigned fov_h(int fov) {
+    stgte_h_scale = render_fov_scale(fov);
+    return stgte_scaled_h(300);
+}
+
+static void test_fov(void) {
+    double h60 = 160.0 / tan(30.0 * 3.14159265358979323846 / 180.0);
+
+    CHECK(render_fov_scale(FOV_DEFAULT) == 1.0 && fov_h(FOV_DEFAULT) == 300, "fov: 56 keeps H at 300");
+    CHECK(fabs((double)fov_h(60) - h60) <= 0.5, "fov: 60 degrees sets H (%u, %.3f)", fov_h(60), h60);
+    CHECK(fov_h(FOV_MIN) > 300, "fov: %d narrows the view (%u)", FOV_MIN, fov_h(FOV_MIN));
+    CHECK(fov_h(90) < 200, "fov: 90 widens it (%u)", fov_h(90));
+    {
+        /* Hor+: 90 at 4:3 is about 106 at 16:9 */
+        double hfov = 2.0 * atan(4.0 / 3.0 * 160.0 / (double)fov_h(90)) * 180.0 / 3.14159265358979323846;
+
+        CHECK(fabs(hfov - 106.26) < 0.2, "fov: 90 at 16:9 is about 106 (%.2f)", hfov);
+    }
+    stgte_h_scale = 1.0;
+}
 
 static void test_order(void) {
     RDrawList l;
@@ -1535,6 +1558,44 @@ static int gl_tests(void) {
 }
 #endif
 
+/* the mouse in menus (render_map_point): a window point in the logical screen's coordinates, 4:3 and wide */
+static void test_menu_mouse_map(void) {
+    static const struct {
+        double aspect;
+        int ww, wh;
+        double x, y;
+        int sw;
+        double ex, ey;
+    } c[] = {
+        { 4.0 / 3.0, 640, 480, 0, 0, 320, 0, 0 },          /* 4:3 window: the corners and the middle */
+        { 4.0 / 3.0, 640, 480, 640, 480, 320, 320, 240 },
+        { 4.0 / 3.0, 640, 480, 320, 240, 320, 160, 120 },
+        { 4.0 / 3.0, 640, 480, 320, 240, 640, 320, 120 },  /* a 640-wide menu page */
+        { 16.0 / 9.0, 1280, 720, 160, 0, 320, 0, 0 },      /* 16:9: the 4:3 screen from x 160 to 1120 */
+        { 16.0 / 9.0, 1280, 720, 1120, 720, 320, 320, 240 },
+        { 16.0 / 9.0, 1280, 720, 640, 360, 320, 160, 120 },
+        { 16.0 / 9.0, 1280, 720, 400, 270, 640, 160, 90 },
+        { 16.0 / 9.0, 1280, 720, 100, 360, 320, -20, 120 }, /* beside the screen: outside */
+        { 4.0 / 3.0, 1280, 720, 160, 0, 320, 0, 0 },       /* 4:3 picture pillarboxed in a 16:9 window: the same */
+        { 4.0 / 3.0, 1280, 720, 1120, 720, 320, 320, 240 },
+        { 16.0 / 9.0, 800, 600, 100, 75, 320, 0, 0 },      /* a 16:9 picture letterboxed in a 4:3 window */
+        { 16.0 / 9.0, 800, 600, 700, 525, 320, 320, 240 },
+        { 1.0, 640, 800, 0, 160, 320, 0, 0 },              /* a tall window: 4:3 letterboxed (aspect held to 4:3) */
+        { 1.0, 640, 800, 640, 640, 320, 320, 240 },
+        { 21.0 / 9.0, 2560, 1080, 1280, 540, 320, 160, 120 }, /* 21:9 */
+        { 21.0 / 9.0, 2560, 1080, 560, 0, 320, 0, 0 },
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof c / sizeof c[0]; i++) {
+        double sx, sy;
+
+        render_map_point(c[i].aspect, c[i].ww, c[i].wh, c[i].x, c[i].y, c[i].sw, 240, &sx, &sy);
+        CHECK(fabs(sx - c[i].ex) < 1e-6 && fabs(sy - c[i].ey) < 1e-6, "menu mouse map %d: (%g, %g) -> (%g, %g), want (%g, %g)",
+            (int)i, c[i].x, c[i].y, sx, sy, c[i].ex, c[i].ey);
+    }
+}
+
 int main(int argc, char **argv) {
     int gl = 77;
 
@@ -1546,6 +1607,8 @@ int main(int argc, char **argv) {
     test_tick_factor();
     test_records();
     test_record_shape();
+    test_menu_mouse_map();
+    test_fov();
     test_order();
     test_message_dim();
     test_interp();

@@ -112,3 +112,10 @@ int port_controls_lead(double *yaw, double *pitch) {
     *yaw = *pitch = 0.0;
     return 0;
 }
+
+void port_hook_menu_page_flip(void) {
+}
+
+void port_hook_menu_screen(int screen) {
+    (void)screen;
+}

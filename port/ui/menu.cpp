@@ -216,6 +216,10 @@ const Row graphics_rows[] = {
      "How far the world is drawn; the fog moves out with it. 1x is the PS1's (the fog is part of the "
      "atmosphere). Creatures and objects keep the game's own range.",
      RowKind::choice, distances, COUNT(distances), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
+    {"fov", "Field of View",
+     "How wide the view is, in degrees, measured at 4:3. Wider screens also see more at the sides. 56 is the "
+     "PS1's.",
+     RowKind::slider, nullptr, 0, 40, 110, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN, true}, // (render.h: FOV_MIN, FOV_MAX)
     // lighting (docs/M2_LIGHTING.md)
     {nullptr, "Lighting and Shadows", "", RowKind::heading},
     {"smooth_shading", "Smooth Shading",
@@ -267,7 +271,7 @@ const Row frame_rows[] = {
 const Row audio_rows[] = {
     {nullptr, "Sound", "", RowKind::heading},
     {"volume", "Volume", "The sound's volume (music, effects, voices, movies).", RowKind::slider, nullptr, 0, 0, 100,
-     5, "%d%%"},
+     5, "%d%%", 0, true},
 };
 
 const Row gameplay_rows[] = {
@@ -568,7 +572,7 @@ void draw_row(const Row &row) {
     }
     case RowKind::slider: {
         int v = std::atoi(value);
-        // (applied when let go: the volume and the menu's size would otherwise write the file at every step)
+        // saved when let go, not at every step; a live row also applies at every step
         static int dragging_value;
         static const char *dragging_key;
         if (dragging_key == row.key) {
@@ -578,10 +582,10 @@ void draw_row(const Row &row) {
             v = row.min + (v - row.min + row.step / 2) / row.step * row.step;
             dragging_key = row.key;
             dragging_value = v;
-            if (std::strcmp(row.key, "volume") == 0) {
+            if (row.live) {
                 char text[16];
                 std::snprintf(text, sizeof text, "%d", v);
-                render_set_option(row.key, text); // (heard while dragging; saved when let go)
+                render_set_option(row.key, text);
             }
         }
         if (ImGui::IsItemDeactivatedAfterEdit() || (dragging_key == row.key && !ImGui::IsItemActive())) {

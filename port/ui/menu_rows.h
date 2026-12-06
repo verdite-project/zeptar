@@ -43,6 +43,7 @@ struct Row {
     int min = 0, max = 0, step = 1;
     const char *format = "%d"; // a slider's
     unsigned needs = 0;
+    bool live = false; // a slider's: applies while dragging, not only when let go
 };
 
 struct Tab {

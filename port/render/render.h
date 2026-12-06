@@ -79,6 +79,8 @@ typedef struct {
     int ssao;             /* 0..100: ambient occlusion on the world (corners, pillar bases); 0: off */
     int vignette;         /* 0..100: darker picture corners */
     int film_grain;       /* 0..100: animated grain */
+    int fov;              /* horizontal field of view in degrees, measured at 4:3 (FOV_MIN..FOV_MAX);
+                             FOV_DEFAULT keeps the original projection exactly */
     /* retail quirks (docs/M2_2D.md); the PS1 look restores retail */
     int message_dim;      /* the screen stays dimmed while an inscription's text shows, as behind a spoken line's
                              (1, default); 0: retail's (bright behind the text, a dark flash as it closes) */
@@ -88,6 +90,13 @@ typedef struct {
 } RenderSettings;
 
 extern RenderSettings render_settings;
+
+/* The game projects with H = 300 on a 320-pixel-wide screen: 2 atan(160 / 300), about 56.1 degrees. */
+#define FOV_MIN 40
+#define FOV_MAX 110
+#define FOV_DEFAULT 56
+/* the GTE's H scale (stgte_h_scale) for a field of view; exactly 1.0 for FOV_DEFAULT */
+double render_fov_scale(int fov);
 
 /* main.c: --renderer, --render-scale, --ps1-look, --render-debug, --render-compare, --draw-only, ...
  * 1: taken (advances *i) */
@@ -398,6 +407,13 @@ void render_draw_out_ms(const RenderBackend *b, const RDrawOut *out, const RUnif
  * screen's shape (`saved`, the same values): over a picture of play it is widescreen, the saved screen drawn
  * at the full width and the menu's 4:3 panels centred over it (its full-screen darken stretched). */
 int render_record_pillar(const RFrame *f, int last, int saved);
+/* the mouse in menus (docs/CONTROLS.md, "Mouse in menus"): point (x, y) of a win_w x win_h window, in the window's
+ * own units, in the logical screen's coordinates (screen_w x screen_h): the picture of shape `aspect` (width over
+ * height, at least 4:3) is fitted into the window and centred, and the 4:3 screen sits in the picture's middle at
+ * its full height, whether the record is pillarboxed or widescreen (the menus' 2D is centred). A point outside the
+ * screen maps outside 0 .. screen_w / screen_h */
+void render_map_point(double aspect, int win_w, int win_h, double x, double y, int screen_w, int screen_h, double *sx,
+    double *sy);
 
 /* ---- presentation (render.c) ----------------------------------------------------------------- */
 
@@ -408,6 +424,10 @@ int render_ready(void);
 /* draws the picture into framebuffer `fbo` (0: the window) of target_w x target_h, with the OSD;
  * now_ns is the picture's time (real, or simulated when headless) */
 void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_ns);
+/* render_map_point at the picture shape render_present uses for a window of win_w x win_h (the aspect setting,
+ * the PS1 look's 4:3) */
+void render_window_to_screen(int win_w, int win_h, double x, double y, int screen_w, int screen_h, double *sx,
+    double *sy);
 /* M2h: pictures presented so far; waits until the GPU has drawn them (the headless timing harness) */
 unsigned long render_pictures_presented(void);
 void render_finish(void);
