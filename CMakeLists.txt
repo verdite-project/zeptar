@@ -492,6 +492,7 @@ add_library(st_platform STATIC
     port/platform/quicksave.c
     port/platform/gameplay.c
     port/stats/stats_options.c
+    port/stats/stats_creatures.c
     port/platform/savestate.c
     port/platform/state_file.c
     port/platform/stubs.c
@@ -1024,7 +1025,7 @@ if(ST_SDL3)
     # More figures, then a weapon from the right hand's list), the arrange lists, a pick-up in play (area 1's floor)
     set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
         --stats-log)
-    foreach(screen shop trade repair equip_info arrange pickup spell ring_magic soul_pod)
+    foreach(screen shop trade repair equip_info arrange pickup spell ring_magic soul_pod book book_here)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
     endforeach()
     st_disc_test(stats_shop COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
@@ -1082,6 +1083,19 @@ if(ST_SDL3)
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_ring_magic_events.txt --stats-shot 980)
     set_tests_properties(stats_ring_magic PROPERTIES PASS_REGULAR_EXPRESSION
         "panel ring_magic -1: [^|]+ \\| Not on this ring \\| [A-Z]+, 39 MP, 4 shots .*stats_000980.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # the creature book: a kind met (killed) and seen only, the second where its record differs from the book's
+    st_disc_test(stats_book COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book
+        --max-vblanks 940 --stats-test 300:killed:2
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_events.txt --stats-shot 900)
+    set_tests_properties(stats_book PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel book -1: [^|]+ \| Weak: [A-Z]+ 38 \| Strong: [A-Z]+ 72, [A-Z]+ 81 \| Full swing [0-9]+: [0-9]+ hits? to kill .*stats_000900.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_book_here COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_here
+        --max-vblanks 1240 --stats-test 300:seen:4 --teleport 250:26:1
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_here_events.txt --stats-shot 1200)
+    set_tests_properties(stats_book_here PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel book -1: [^|]+ \| HP 2100 here \(book 384\) \| Kill one to see more.*stats_001200.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
 endif()
 # a save state round trip across the same events (saved before them; the loaded run replays them from its vblank)

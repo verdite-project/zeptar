@@ -160,6 +160,7 @@ struct Focus {
     int soul_attr = -1;    // the Soul Pod's attribute screen: the attribute selected (0..13)
     int spell = -1;        // the equip screen's magic list, the ring's spell grid: the spell (0..17)
     int spell_slot = -1;   // its magic slot (6 right, 12 left), -1 unknown
+    int kind = -1;         // the creature book's entry page: the creature kind
     const char *where = "";
 };
 
@@ -193,6 +194,10 @@ Focus focus_now() {
     case PORT_FOCUS_SOUL_POD:
         f.where = "soul pod";
         f.soul_attr = g.id >= 0 && g.id < 14 ? g.id : 0;
+        break;
+    case PORT_FOCUS_BOOK_ENTRY:
+        f.where = "book";
+        f.kind = g.id >= 0 && g.id < 151 ? g.id : -1;
         break;
     case PORT_FOCUS_STATUS:
         f.where = "status";
@@ -235,7 +240,7 @@ bool want_now(Focus *out) {
     if (out != nullptr) {
         *out = f;
     }
-    return f.item >= 0 || f.take_off || f.status || f.spell >= 0 || f.soul_attr >= 0;
+    return f.item >= 0 || f.take_off || f.status || f.spell >= 0 || f.soul_attr >= 0 || f.kind >= 0;
 }
 
 // ---- drawing ----------------------------------------------------------------------------------------------------
@@ -559,8 +564,8 @@ const char *const attribute_blurb[14] = {
     "+1 max MP. Ailments end sooner (+1 recovery per 16).",               // PUR
     "+1 max MP. Fire and cold: spell level +1 per 6, defence +1 per 28.", // PAR
     "+1 max MP. Poison and acid: spell level +1 per 6, defence +1 per 28; resist poison +3% per 80.", // MEL
-    "+1 max MP. Holy and dark: spell level +1 per 6, defence +1 per 28; resist paralysis, darkness, slow "
-    "and curse +3% per 80.", // SOL
+    ("+1 max MP. Holy and dark: spell level +1 per 6, defence +1 per 28; resist paralysis, darkness, slow "
+    "and curse +3% per 80."), // SOL
 };
 
 // the figures a point changes, as "Max HP +5, ..." (only those that change)
@@ -736,6 +741,166 @@ void spell_panel(const Panel &p, float fs, const Focus &f, const StatsDerived &n
     end_panel();
 }
 
+// ---- the creature book ---------------------------------------------------------------------------------------
+// The book's entry page shows the kind's type, HP, Soul Points, size, attacks, traits and (second page) what killing
+// it adds to each attribute. Not shown: how it takes each kind of damage (creature_calc_damage: a level L against its
+// weight R does L * 50000 / (R * (1000 - L)), so damage goes as 1 / R; 50 is the usual weight), the HP it really has
+// where you are, how many swings it takes, and what it drops.
+
+const char *damage_kind_name(int i) { // SLASH, SMASH, PIERCE (member 1, MSG_HI_ATTRIBUTES 14 + 4..6), then the elements
+    if (i >= 3) {
+        return element_name(i - 3);
+    }
+    const char *s = st_names_message(1, 14 + 4 + i);
+    static const char *const fallback[3] = {"Slash", "Smash", "Pierce"};
+    return s != nullptr && s[0] != 0 ? s : fallback[i];
+}
+
+bool kind_bit(const unsigned int bits[5], int kind) {
+    return kind >= 0 && kind < 160 && (bits[kind >> 5] >> (kind & 31) & 1) != 0;
+}
+
+// the weight's word: Weak at 40 or less (x1.25 or more against the usual 50), Strong at 63 or more (x0.8 or less),
+// Immune from 1000
+const char *resist_word(int r) {
+    return r >= 1000 ? "Immune" : r <= 40 ? "Weak" : r >= 63 ? "Strong" : nullptr;
+}
+
+// one line of damage kinds with the given word; each name shows its weight on hover
+void resist_line(const char *word, const unsigned short resist[9]) {
+    std::vector<int> kinds;
+    for (int i = 0; i < 9; i++) {
+        const char *w = resist_word(resist[i]);
+        if (w != nullptr && std::strcmp(w, word) == 0) {
+            kinds.push_back(i);
+        }
+    }
+    if (kinds.empty()) {
+        return;
+    }
+    ImGui::TextColored(std::strcmp(word, "Weak") == 0 ? c_good : c_bad, "%s:", word);
+    std::string logged_text;
+    for (size_t n = 0; n < kinds.size(); n++) {
+        int i = kinds[n];
+        std::string text = std::string(damage_kind_name(i)) + (n + 1 < kinds.size() ? "," : "");
+        ImGui::SameLine();
+        if (ImGui::CalcTextSize(text.c_str()).x > ImGui::GetContentRegionAvail().x) {
+            ImGui::NewLine(); // (wraps: the names are separate items, each with its own hover)
+        }
+        ImGui::TextUnformatted(text.c_str());
+        if (ImGui::IsMouseHoveringRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), false)) {
+            ImGui::SetTooltip("%s %d: x%.1f damage (50 is usual)", damage_kind_name(i), resist[i],
+                              resist[i] ? 50.0 / resist[i] : 50.0);
+        }
+        char buf[48];
+        std::snprintf(buf, sizeof buf, "%s%s %d", n ? ", " : "", damage_kind_name(i), resist[i]);
+        logged_text += buf;
+    }
+    log_line("%s: %s", word, logged_text.c_str());
+}
+
+void book_panel(const Panel &p, float fs, int kind, const StatsDerived &now) {
+    // the record: this area's if the kind is placed here, else the disc's most common one
+    PortStatsCreature c;
+    bool here = false;
+    for (int t = 0; t < game.type_count; t++) {
+        if (game.types[t].kind == kind) {
+            c.kind = kind;
+            c.max_hp = game.types[t].max_hp;
+            std::memcpy(c.resist, game.types[t].resist, sizeof c.resist);
+            here = true;
+            break;
+        }
+    }
+    if (!here && port_stats_creature(kind, &c) != 0) {
+        return;
+    }
+    const char *name = st_names_creature(kind);
+    bool met = kind_bit(game.kind_killed, kind);
+    int spoilers = port_stats_option("stats_spoilers");
+    bool show = spoilers >= 2 || (spoilers >= 1 && met);
+    bool hp_differs = game.book_hp >= 0 && c.max_hp != game.book_hp && c.max_hp != 0xffff;
+    if (!show && !hp_differs) {
+        return;
+    }
+    begin_panel(p, fs);
+    title(name != nullptr ? name : "?");
+    log_line("%s", name != nullptr ? name : "?");
+    ImGui::Separator();
+    if (hp_differs) {
+        line(here ? "HP %d here (book %d)" : "HP %d (book %d)", c.max_hp, game.book_hp);
+    }
+    if (!show) {
+        note("Kill one to see more");
+        end_panel();
+        return;
+    }
+    if (c.max_hp == 0xffff) {
+        line("Cannot be killed");
+    } else {
+        resist_line("Weak", c.resist);
+        resist_line("Strong", c.resist);
+        resist_line("Immune", c.resist);
+        // a full swing of what you hold (the swing's 9 levels: the three attacks, then the element attacks)
+        stats_u16 levels[9];
+        for (int i = 0; i < 3; i++) {
+            levels[i] = now.retail.weapon_attack[i];
+        }
+        for (int i = 0; i < 6; i++) {
+            levels[3 + i] = game.weapon_element_attack[i];
+        }
+        int dmg = stats_damage_to_creature(levels, c.resist, 5120, 0, 0);
+        if (dmg > 0) {
+            int hits = (c.max_hp + dmg - 1) / dmg, centre = (c.max_hp + dmg * 2 - 1) / (dmg * 2);
+            line("Full swing %d: %d hit%s to kill", dmg, hits, hits == 1 ? "" : "s");
+            note("dead centre and close: %d", centre);
+        } else {
+            line("Your swing does no damage");
+        }
+    }
+    // what the placed ones drop here: each roll takes the first item in order whose chance it falls under; one line
+    // an item, with the range of its chance over the ones placed
+    struct Drop {
+        int item, lo, hi;
+    };
+    std::vector<Drop> drops;
+    for (int n = 0; n < game.creature_count; n++) {
+        const auto &e = game.creatures[n];
+        if (game.types[e.type].kind != kind || !e.alive) {
+            continue;
+        }
+        int below = 0;
+        for (int k = 0; k < 3; k++) {
+            if (!e.open[k]) {
+                continue;
+            }
+            int chance = e.chance[k] > below ? e.chance[k] - below : 0;
+            below = std::max(below, (int)e.chance[k]);
+            if (chance == 0) {
+                continue;
+            }
+            auto d = std::find_if(drops.begin(), drops.end(), [&](const Drop &x) { return x.item == e.drop[k]; });
+            if (d == drops.end()) {
+                drops.push_back(Drop{e.drop[k], chance, chance});
+            } else {
+                d->lo = std::min(d->lo, chance);
+                d->hi = std::max(d->hi, chance);
+            }
+        }
+    }
+    if (!drops.empty()) {
+        ImGui::Separator();
+        for (const auto &d : drops) {
+            if (d.lo == d.hi) {
+                line("Drops %s %d%%", item_name(d.item), d.lo);
+            } else {
+                line("Drops %s %d-%d%%", item_name(d.item), d.lo, d.hi);
+            }
+        }
+    }
+    end_panel();
+}
+
 // the equip info's figure page shows HP, MP, the attack range, the magic attacks, the defences, the speeds and the
 // weights: this is the rest of what the game works out for the gear worn
 void status_panel(const Panel &p, float fs, const StatsDerived &now) {
@@ -900,6 +1065,9 @@ void stats_view_draw(int w, int h, float ui_scale) {
     }
     if (f.spell >= 0) {
         spell_panel(Panel{right_x, top, pw, "##stats_spell"}, fs, f, now);
+    }
+    if (f.kind >= 0) {
+        book_panel(Panel{right_x, top, pw, "##stats_book"}, fs, f.kind, now);
     }
     if (f.status) {
         status_panel(Panel{right_x, top, pw, "##stats_status"}, fs, now);

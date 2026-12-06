@@ -70,9 +70,36 @@ typedef struct {
     unsigned short spell_element_damage[18][6];
     /* the attribute point screen: points left and those placed so far (bonus[14]) */
     short sp_left, sp_placed[14];
+    /* the creature book: the kinds seen and killed (game_progress.creature_kind_bits), the book's HP for the kind in
+     * focus (PORT_FOCUS_BOOK_ENTRY, else -1) */
+    unsigned int kind_seen[5], kind_killed[5];
+    int book_hp;
+    unsigned short weapon_attack[3]; /* (weapon_element_attack follows it in the game: the 9 levels a swing hits with) */
+    int area;                        /* the area loaded (-1 none) */
+    /* the area's creature types (vis_table_a.types) and its placed creatures (vis_table_a.entries) */
+    int type_count;
+    struct {
+        unsigned short kind, max_hp, resist[9];
+    } types[16];
+    int creature_count;
+    struct {
+        unsigned char type, alive;
+        unsigned short hp;
+        unsigned short drop[3];        /* item ids */
+        unsigned char chance[3], open[3]; /* percent; the item can still drop (not collected) */
+    } creatures[64];
 } PortStatsGame;
 
 void st_stats_read(PortStatsGame *out);
+
+/* a creature kind's record off the disc (port/stats/stats_creatures.c: each area's creature types; a kind placed in
+ * several areas can differ between them, this is the one placed most often) */
+typedef struct {
+    int kind;
+    unsigned short max_hp, resist[9]; /* resist: slash, smash, pierce, then the six elements */
+    int placed, variants;             /* the records found for it, and how many differ */
+} PortStatsCreature;
+int port_stats_creature(int kind, PortStatsCreature *out); /* 0 found */
 
 /* the settings (port/stats/stats_options.c; render.c's set_option and settings_write list the keys) */
 int port_stats_set_option(const char *key, const char *value);
@@ -91,6 +118,7 @@ int port_stats_option(const char *key); /* a key's value (0 for an unknown key) 
  *   V:equip:SLOT:ID   put ID in SLOT as the equip screen does, and recompute as it does
  *   V:use:ID          item_use(ID), then log when each status timer it started runs out (the durations)
  *   V:report          log the viewer's figures and the model's
+ *   V:seen:KIND       the creature book lists KIND (its seen bit); V:killed:KIND also counts it killed
  */
 int port_stats_parse_option(int argc, char **argv, int *i);
 /* the Stats key (port/platform/controls.c, PORT_ACT_STATS): shows or hides the panels where the picture has no side
@@ -105,7 +133,7 @@ typedef struct {
     int op;
     int arg[3];
 } PortStatsStep;
-enum { PORT_STATS_EQUIV, PORT_STATS_GIVE, PORT_STATS_EQUIP, PORT_STATS_USE, PORT_STATS_REPORT };
+enum { PORT_STATS_EQUIV, PORT_STATS_GIVE, PORT_STATS_EQUIP, PORT_STATS_USE, PORT_STATS_REPORT, PORT_STATS_SEEN };
 int port_stats_test_take(unsigned int vblank, PortStatsStep *out);
 /* game/st_stats.c, from the area's frame hook (game/st_overlay.c) */
 void st_stats_frame(void);

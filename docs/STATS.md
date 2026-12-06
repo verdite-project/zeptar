@@ -14,7 +14,7 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 | S1b | spell card on the equip screen's magic list and the equip info's ring grid; consumables: no panel (the game's description says it) except an effect's duration | done |
 | S2 | Soul Pod helper with a live preview; extended status page (its first part, More figures, came with S1) | Soul Pod done; More figures as in S1 |
 | S3 | consumable, spell and key lines; ailment lines; the F1 "Guide" tab | |
-| S4 | creature book: weaknesses (Weak / Strong, numbers on hover), live vs book HP, hits to kill | |
+| S4 | creature book: weaknesses (Weak / Strong, numbers on hover), live vs book HP, hits to kill, drops | done |
 | S5 | polish: 4:3 placement, controller toggle, scaling, playtest fixes | |
 | fixes | optional gameplay fixes, default off: `fix_weapon_element`, `fix_focus_speed`, `fix_magic_attack_display` | planned (below) |
 
@@ -100,6 +100,16 @@ the weight limit). The points reach `viewer.base_attributes` when the last one i
 Consumables: no panel; the game's description says what they do. Only an effect's duration, which no screen
 gives, gets a line (spoiler level 1): the measured items below.
 
+Creature book (the entry page; the book shows type, HP, Soul Points, size, attack and defence ranges, traits and
+the kill bonuses): what each damage kind does to it, from its record's weights (`creature_calc_damage`: a level L
+against weight R deals L * 50000 / (R * (1000 - L)), so damage goes as 1 / R and 50 is the usual weight): Weak at 40
+or less, Strong at 63 or more, Immune from 1000, each name with its weight on hover; its HP where it differs from the
+book's (this area's record, else the one most areas hold; `port/stats/stats_creatures.c` reads every area's records
+off FDAT.T); a full swing of what you hold against it and the hits that takes (a dead-centre close hit doubles); and
+what the ones placed in this area drop, each item's real chance (`creature_roll_drops` takes the first item in order
+the roll falls under, and skips one already found). Spoilers: the weights, swings and drops show at level 1 for
+kinds you have killed, at level 2 for the rest; the HP line always.
+
 The panels show true numbers and do not talk about retail bugs; where retail's own screens show a different
 figure (the status page's magic attack) the panels use the figure the damage code uses.
 
@@ -184,11 +194,13 @@ in the style of the input hooks) or a port override of one function:
 | `stats_spell` (disc, SDL3) | a fire ring given and worn; EQUIP's right magic list: the spell card (level 69, 30 MP, ring wear, recast 2.5 s) |
 | `stats_ring_magic` (disc, SDL3) | EQUIP INFO's ring grid: a spell this ring cannot cast |
 | `stats_soul_pod` (disc, SDL3) | USE ITEM, the 5-point Soul Pod: two points in STR, one in SPD, the panels after each |
+| `stats_book` (disc, SDL3) | `V:killed:2`, the book's first entry: Weak / Strong with the weights, a full swing and the hits it takes |
+| `stats_book_here` (disc, SDL3) | `V:seen:4`, `--teleport 250:26:1`: a kind seen, not killed, whose record here differs from the book: the HP line only |
 | `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, F: the pick-up card |
 
 `--stats-test` steps (each at its vblank, in play): `V:equiv:N[:SEED]`, `V:give:ID`, `V:own:ID` (given and out of
 the bag: the equip info lists only items out of it), `V:equip:SLOT:ID` (as the equip screen puts it, then
-`player_recalc_stats`), `V:use:ID` (and when each status timer it started runs out), `V:report` (also the viewer's
+`player_recalc_stats`), `V:use:ID` (and when each status timer it started runs out), `V:seen:KIND` / `V:killed:KIND` (the book lists the kind; killed counts as met), `V:report` (also the viewer's
 place and the area's items on the ground, for the pick-up test). `--stats-log` logs the screens' focus, the pick-ups and each panel's lines when they change.
 `--stats-shot V[,...]` writes the window's picture with the panels as `DIR/stats_VVVVVV.png` (`--ui-shot-dir`).
 
@@ -202,5 +214,5 @@ place and the area's items on the ground, for the pick-up test). `--stats-log` l
 | arrow with a magic on the bow hand | code reading as above; not measured |
 | light kind 1 vs 2 | not looked at yet |
 | spell definition byte 1, `ItemType.unk0` | no reader in ST.EXE or the overlays' sources; `ItemType.flags` is copied into dropped and saved ground items (`item_flags`) and never read |
-| book table vs live creature records | S4 |
+| book table vs live creature records | most kinds hold one record in every area, with the book's HP (the kinds checked); some differ by area (SKELETON in area 26: 2100 HP, the book 384) |
 | item 294's strong light suppressed | areas 14, 23, 25, 26 (`lighting.c`: `AREA_LINGERING_CURSE_LAYER`, `AREA_GATE_OF_THE_DEAD`, `AREA_DARK_CASTLE_LAYER`, `AREA_UNDEAD_LAYER`) |

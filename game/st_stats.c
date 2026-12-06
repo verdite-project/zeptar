@@ -33,6 +33,7 @@
 #include "../port/stats/stats_model.h"
 
 extern int port_program_current; /* game/st_overlay.c */
+extern int port_overlay_area;
 
 /* the focus and pick-up lines with --stats-log (the panel tests) */
 #define LOG(...)                                                                                                         do {                                                                                                                     if (port_stats_logging()) {                                                                                              port_log(__VA_ARGS__);                                                                                           }                                                                                                                } while (0)
@@ -103,6 +104,8 @@ static void copy_items(PortStatsGame *out) {
     }
 }
 
+static void copy_creatures(PortStatsGame *out);
+
 void st_stats_read(PortStatsGame *out) {
     int i;
 
@@ -142,6 +145,11 @@ void st_stats_read(PortStatsGame *out) {
         }
     }
     out->held_item = held_item;
+    out->book_hp = -1;
+    if (out->screen == PORT_FOCUS_BOOK_ENTRY && MENU_SCRATCH->state.book.entries != NULL && focus_id >= 0 &&
+            focus_id < 151) {
+        out->book_hp = MENU_SCRATCH->state.book.entries[focus_id].hp;
+    }
     for (i = 0; i < 21; i++) {
         out->equipment[i] = viewer.equipment[i];
     }
@@ -172,6 +180,57 @@ void st_stats_read(PortStatsGame *out) {
         for (k = 0; k < 6; k++) {
             out->spell_element_damage[i][k] = effects.defs[i].element_damage[k];
         }
+    }
+    copy_creatures(out);
+}
+
+/* the creature book's and the area's creatures */
+static void copy_creatures(PortStatsGame *out) {
+    int i, k;
+
+    for (i = 0; i < 5; i++) {
+        out->kind_seen[i] = game_progress.creature_kind_bits[0][i];
+        out->kind_killed[i] = game_progress.creature_kind_bits[1][i];
+    }
+    for (i = 0; i < 3; i++) {
+        out->weapon_attack[i] = viewer.weapon_attack[i];
+    }
+    out->area = port_overlay_area;
+    for (i = 0; i < 16; i++) {
+        const CreatureType *t = &vis_table_a.types[i];
+
+        if (t->unk00 == 0xff) {
+            break;
+        }
+        out->types[i].kind = t->kind;
+        out->types[i].max_hp = t->max_hp;
+        for (k = 0; k < 9; k++) {
+            out->types[i].resist[k] = t->resistances[k];
+        }
+        out->type_count = i + 1;
+    }
+    for (i = 0; i < 64; i++) {
+        const Creature *e = &vis_table_a.entries[i];
+        int n = out->creature_count;
+
+        if (e->spawn_chance == 255 || e->type >= out->type_count) {
+            continue;
+        }
+        out->creatures[n].type = e->type;
+        out->creatures[n].alive = e->hp != 0 && e->state != 5;
+        out->creatures[n].hp = e->hp;
+        out->creatures[n].drop[0] = e->drop_item0;
+        out->creatures[n].drop[1] = e->drop_item1;
+        out->creatures[n].drop[2] = e->drop_item2;
+        out->creatures[n].chance[0] = e->drop_chance0;
+        out->creatures[n].chance[1] = e->drop_chance1;
+        out->creatures[n].chance[2] = e->drop_chance2;
+        for (k = 0; k < 3; k++) {
+            int id = out->creatures[n].drop[k];
+
+            out->creatures[n].open[k] = id < ITEM_TYPES && out->creatures[n].chance[k] != 0 && item_is_uncollected(id);
+        }
+        out->creature_count = n + 1;
     }
 }
 
@@ -488,6 +547,13 @@ void st_stats_frame(void) {
             break;
         case PORT_STATS_REPORT:
             report();
+            break;
+        case PORT_STATS_SEEN:
+            game_progress.creature_kind_bits[0][s.arg[0] >> 5] |= 1u << (s.arg[0] & 31);
+            if (s.arg[1]) {
+                game_progress.creature_kind_bits[1][s.arg[0] >> 5] |= 1u << (s.arg[0] & 31);
+            }
+            port_log("[stats] test: creature kind %d seen%s\n", s.arg[0], s.arg[1] ? " and killed" : "");
             break;
         }
     }

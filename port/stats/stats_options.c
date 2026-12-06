@@ -138,6 +138,11 @@ static int parse_step(const char *text, PortStatsStep *s) {
         return sscanf(text, ":%d:%d", &s->arg[0], &s->arg[1]) == 2 && s->arg[0] >= 0 && s->arg[0] < 21 &&
                 (s->arg[1] == 0xffff || (s->arg[1] >= 0 && s->arg[1] < 314)) ? 0 : -1;
     }
+    if (strcmp(op, "seen") == 0 || strcmp(op, "killed") == 0) {
+        s->op = PORT_STATS_SEEN;
+        s->arg[1] = op[0] == 'k';
+        return sscanf(text, ":%d", &s->arg[0]) == 1 && s->arg[0] >= 0 && s->arg[0] < 151 ? 0 : -1;
+    }
     if (strcmp(op, "report") == 0) {
         s->op = PORT_STATS_REPORT;
         return 0;
@@ -185,5 +190,6 @@ const char *port_stats_usage(void) {
            "                    game's own stat functions on N random equipment sets), V:give:ID, V:equip:SLOT:ID,\n"
            "                    V:use:ID (and the durations of what it starts), V:report\n"
            "                    V:own:ID (give, out of the bag: the equip info's lists show it)\n"
+           "                    V:seen:KIND, V:killed:KIND (the creature book lists the kind; killed: met)\n"
            "  --stats-log       log the item screens' focus, the pick-ups and the panels' lines\n";
 }
