@@ -34,6 +34,12 @@ void amap_fog_clear(AmapFog *fog) {
         free(fog->area[a]);
         fog->area[a] = NULL;
     }
+    free(fog->trail);
+    fog->trail = NULL;
+    fog->trail_first = fog->trail_count = 0;
+    fog->distance = 0;
+    fog->last_valid = 0;
+    fog->carry = 0.0f;
 }
 
 int amap_fog_empty(const AmapFog *fog) {
@@ -78,13 +84,12 @@ int amap_fog_count(const AmapFog *fog, int area, int walked) {
     return n;
 }
 
-/* the bit of plan cell (i, j) in the frame of `block` (its origin, the centre: cell_x << 12, cell_z << 12):
- * its byte offset in the block's seen half and its mask; -1 when the block is not a valid record */
-static int block_bit(const PortAutomapPlan *p, const unsigned char *records, int block, int i, int j,
-    unsigned char *mask) {
+/* the cell of plan cell (i, j) in the frame of `block` (its origin, the centre: cell_x << 12, cell_z << 12):
+ * lj * 16 + li; -1 when the block is not a valid record */
+static int block_cell(const PortAutomapPlan *p, const unsigned char *records, int block, int i, int j) {
     const unsigned char *rec;
     float wx, wz;
-    int li, lj, k;
+    int li, lj;
 
     if (block < 0 || block >= AMAP_FOG_BLOCKS) {
         return -1;
@@ -99,7 +104,18 @@ static int block_bit(const PortAutomapPlan *p, const unsigned char *records, int
     lj = (int)floorf((wz - (float)(rec[10] << 12) + 2048.0f) / CELL);
     li = li < 0 ? 0 : li >= AMAP_FOG_BLOCK_CELLS ? AMAP_FOG_BLOCK_CELLS - 1 : li;
     lj = lj < 0 ? 0 : lj >= AMAP_FOG_BLOCK_CELLS ? AMAP_FOG_BLOCK_CELLS - 1 : lj;
-    k = lj * AMAP_FOG_BLOCK_CELLS + li;
+    return lj * AMAP_FOG_BLOCK_CELLS + li;
+}
+
+/* the bit of plan cell (i, j) in the frame of `block`: its byte offset in the block's seen half and its mask; -1 when
+ * the block is not a valid record */
+static int block_bit(const PortAutomapPlan *p, const unsigned char *records, int block, int i, int j,
+    unsigned char *mask) {
+    int k = block_cell(p, records, block, i, j);
+
+    if (k < 0) {
+        return -1;
+    }
     *mask = (unsigned char)(1u << (k & 7));
     return block * AMAP_FOG_BLOCK_BYTES + (k >> 3);
 }
@@ -343,20 +359,137 @@ int amap_fog_reveal(AmapFog *fog, PortAutomapPlan *p, const unsigned char *recor
     return r.changed;
 }
 
+/* ---- The trail ------------------------------------------------------------------------------------------------ */
+
+static AmapTrailPoint *trail_at(const AmapFog *fog, unsigned int k) { /* k: 0 the oldest */
+    return &fog->trail[(fog->trail_first + k) % AMAP_TRAIL_MAX];
+}
+
+static void trail_push(AmapFog *fog, int area, int block, int cell) {
+    AmapTrailPoint *t;
+
+    if (fog->trail == NULL && (fog->trail = malloc(AMAP_TRAIL_MAX * sizeof *fog->trail)) == NULL) {
+        return;
+    }
+    if (fog->trail_count > 0) {
+        t = trail_at(fog, fog->trail_count - 1);
+        if (t->area == area && t->block == block && t->cell == cell) {
+            t->distance = fog->distance; /* (still in it: it stays the trail's head) */
+            return;
+        }
+    }
+    if (fog->trail_count == AMAP_TRAIL_MAX) {
+        fog->trail_first = (fog->trail_first + 1) % AMAP_TRAIL_MAX;
+        fog->trail_count--;
+    }
+    t = trail_at(fog, fog->trail_count++);
+    t->area = (unsigned char)area;
+    t->block = (unsigned short)block;
+    t->cell = (unsigned char)cell;
+    t->distance = fog->distance;
+}
+
+/* the odometer: the move since the last walk, along the floor, unless it is a jump or another area */
+static void odometer(AmapFog *fog, int area, float x, float z) {
+    if (fog->last_valid && fog->last_area == area) {
+        float d = sqrtf((x - fog->last_x) * (x - fog->last_x) + (z - fog->last_z) * (z - fog->last_z));
+
+        if (d <= AMAP_TRAIL_JUMP) {
+            unsigned int whole;
+
+            fog->carry += d;
+            whole = (unsigned int)fog->carry;
+            fog->distance += whole;
+            fog->carry -= (float)whole;
+        }
+    }
+    fog->last_valid = 1;
+    fog->last_area = area;
+    fog->last_x = x;
+    fog->last_z = z;
+}
+
+int amap_fog_trail_count(const AmapFog *fog, int area) {
+    unsigned int k;
+    int n = 0;
+
+    for (k = 0; k < fog->trail_count; k++) {
+        n += area < 0 || trail_at(fog, k)->area == area;
+    }
+    return n;
+}
+
+int amap_fog_trail_cells(const AmapFog *fog, const PortAutomapPlan *p, const unsigned char *records, int steps,
+    AmapTrailCell *out, int max) {
+    unsigned int k, span;
+    int n = 0;
+
+    if (p->layers == NULL || records == NULL || steps <= 0 || fog->trail_count == 0) {
+        return 0;
+    }
+    span = (unsigned int)steps * AMAP_TRAIL_STEP;
+    for (k = fog->trail_count; k-- > 0 && n < max;) {
+        const AmapTrailPoint *t = trail_at(fog, k);
+        unsigned int age = fog->distance - t->distance;
+        const unsigned char *rec;
+        const PortAutomapLayer *l;
+        unsigned char layers = 0;
+        long cell;
+        int m;
+
+        if (age > span) {
+            break; /* (older ones are further back) */
+        }
+        if (t->area != p->area || t->block >= AMAP_FOG_BLOCKS) {
+            continue;
+        }
+        rec = records + t->block * AMAP_RECORD_BYTES;
+        if (!amap_record_valid(rec)) {
+            continue;
+        }
+        cell = amap_plan_cell(p,
+            (float)(rec[8] << 12) - 2048.0f + ((float)(t->cell % AMAP_FOG_BLOCK_CELLS) + 0.5f) * CELL,
+            (float)(rec[10] << 12) - 2048.0f + ((float)(t->cell / AMAP_FOG_BLOCK_CELLS) + 0.5f) * CELL);
+        if (cell < 0) {
+            continue;
+        }
+        l = &p->layers[cell * LAYERS];
+        for (m = 0; m < LAYERS && l[m].y != NO_Y; m++) {
+            if (l[m].block == t->block) {
+                layers |= (unsigned char)(1u << m);
+            }
+        }
+        if (layers == 0) {
+            continue;
+        }
+        out[n].cell = (int)cell;
+        out[n].layers = layers;
+        out[n].strength = 1.0f - (float)age / (float)span;
+        n++;
+    }
+    return n;
+}
+
+/* ---- Walking -------------------------------------------------------------------------------------------------- */
+
 int amap_fog_walk(AmapFog *fog, PortAutomapPlan *p, const unsigned char *records, float x, int y, float z) {
-    int i, j, n, at;
+    int i, j, n, at, k;
     unsigned char mask, *bits;
     PortAutomapLayer *l;
 
     if (p->layers == NULL) {
         return 0;
     }
+    odometer(fog, p->area, x, z);
     i = (int)floorf((x - p->x0) / CELL);
     j = (int)floorf((z - p->z0) / CELL);
     if (i < 0 || j < 0 || i >= p->width || j >= p->height || (n = layer_near(p, i, j, y, WALK_NEAR)) < 0) {
         return 0;
     }
     l = &p->layers[((size_t)j * p->width + i) * LAYERS + n];
+    if ((k = block_cell(p, records, l->block, i, j)) >= 0) {
+        trail_push(fog, p->area, l->block, k);
+    }
     if (l->flags & PORT_AUTOMAP_WALKED) {
         return 0;
     }
@@ -445,11 +578,20 @@ size_t amap_fog_serialize(const AmapFog *fog, unsigned char **out) {
     unsigned char *buf;
     int a;
 
+    unsigned int first = 0, k, kept;
+
     for (a = 0; a < AMAP_FOG_AREAS; a++) {
         if (fog->area[a] != NULL) {
             room += 8 + AMAP_FOG_AREA_BYTES + AMAP_FOG_AREA_BYTES / 128 + 2;
         }
     }
+    /* the trail's points within the longest Recent trail */
+    while (first < fog->trail_count &&
+           fog->distance - trail_at(fog, first)->distance > (unsigned int)AMAP_TRAIL_STEPS_MAX * AMAP_TRAIL_STEP) {
+        first++;
+    }
+    kept = fog->trail_count - first;
+    room += 8 + (size_t)kept * 8;
     buf = malloc(room);
     *out = buf;
     if (buf == NULL) {
@@ -471,16 +613,30 @@ size_t amap_fog_serialize(const AmapFog *fog, unsigned char **out) {
         count++;
     }
     put32(buf + 12, count);
+    put32(buf + o, fog->distance);
+    put32(buf + o + 4, kept);
+    o += 8;
+    for (k = first; k < fog->trail_count; k++) {
+        const AmapTrailPoint *t = trail_at(fog, k);
+
+        buf[o] = (unsigned char)t->block;
+        buf[o + 1] = (unsigned char)(t->block >> 8);
+        buf[o + 2] = t->cell;
+        buf[o + 3] = t->area;
+        put32(buf + o + 4, t->distance);
+        o += 8;
+    }
     return o;
 }
 
 int amap_fog_deserialize(AmapFog *fog, const unsigned char *data, size_t size) {
     AmapFog got;
-    unsigned int count, k;
+    unsigned int count, k, version;
     size_t at = 16;
 
     memset(&got, 0, sizeof got);
-    if (size < 16 || memcmp(data, AMAP_FOG_MAGIC, 8) != 0 || get32(data + 8) != AMAP_FOG_VERSION) {
+    if (size < 16 || memcmp(data, AMAP_FOG_MAGIC, 8) != 0 || (version = get32(data + 8)) < 1 ||
+        version > AMAP_FOG_VERSION) {
         return -1;
     }
     count = get32(data + 12);
@@ -501,6 +657,29 @@ int amap_fog_deserialize(AmapFog *fog, const unsigned char *data, size_t size) {
             return -1;
         }
         at += n;
+    }
+    if (version >= 2) {
+        unsigned int points;
+
+        if (size - at < 8 || (points = get32(data + at + 4)) > AMAP_TRAIL_MAX || (size - at - 8) / 8 < points) {
+            amap_fog_clear(&got);
+            return -1;
+        }
+        got.distance = get32(data + at);
+        at += 8;
+        if (points > 0 && (got.trail = malloc(AMAP_TRAIL_MAX * sizeof *got.trail)) == NULL) {
+            amap_fog_clear(&got);
+            return -1;
+        }
+        for (k = 0; k < points; k++, at += 8) {
+            AmapTrailPoint *t = &got.trail[k];
+
+            t->block = (unsigned short)(data[at] | data[at + 1] << 8);
+            t->cell = data[at + 2];
+            t->area = data[at + 3];
+            t->distance = get32(data + at + 4);
+        }
+        got.trail_count = points;
     }
     if (at != size) {
         amap_fog_clear(&got);

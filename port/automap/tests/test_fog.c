@@ -233,7 +233,7 @@ static void test_walk_and_file(void) {
     /* bad files leave the fog as it is */
     data[8] = 99;
     CHECK(amap_fog_deserialize(&back, data, size) != 0 && amap_fog_count(&back, 5, 1) == 1, "another version");
-    data[8] = 1;
+    data[8] = AMAP_FOG_VERSION;
     CHECK(amap_fog_deserialize(&back, data, size - 1) != 0 && amap_fog_count(&back, 5, 1) == 1, "a short file");
     CHECK(amap_fog_deserialize(&back, (const unsigned char *)"nonsense nonsense", 17) != 0, "not a fog file");
     amap_fog_clear(&back);
@@ -241,7 +241,7 @@ static void test_walk_and_file(void) {
     size2 = 0;
     free(again);
     size2 = amap_fog_serialize(&back, &again);
-    CHECK(size2 == 16 && amap_fog_deserialize(&fog, again, size2) == 0 && amap_fog_empty(&fog), "an empty fog");
+    CHECK(size2 == 24 && amap_fog_deserialize(&fog, again, size2) == 0 && amap_fog_empty(&fog), "an empty fog");
     CHECK(amap_fog_hash((const unsigned char *)"a", 1) == 0xaf63dc4c8601ec8cull, "FNV-1a 64");
     free(data);
     free(again);
@@ -250,11 +250,102 @@ static void test_walk_and_file(void) {
     amap_plan_free(&q);
 }
 
+/* the trail (docs/AUTOMAP.md "The trail"): the odometer, the Recent trail's cells by distance walked, standing still,
+ * a jump, the file form (version 2 keeps the trail; version 1 still reads, without one) */
+static void test_trail(void) {
+    PortAutomapPlan p, q;
+    AmapFog fog, back;
+    AmapTrailCell cells[AMAP_TRAIL_MAX];
+    unsigned char *data = NULL, *v1 = NULL;
+    size_t size, v1_size;
+    unsigned int odo;
+    float x;
+    int n, k, ordered = 1, newest_i;
+
+    memset(&fog, 0, sizeof fog);
+    memset(&back, 0, sizeof back);
+    make_plan(&p, 0, -1);
+    amap_fog_apply(&fog, &p, records);
+    /* a walk along row 20, 64 units a vblank (the game's walk: about 63), from cell 2 to cell 100 */
+    for (x = wx(2); x <= wx(100); x += 64.0f) {
+        amap_fog_walk(&fog, &p, records, x, FLOOR_Y, wz(20));
+    }
+    odo = fog.distance;
+    CHECK(odo >= 98 * 256 - 64 && odo <= 98 * 256, "the odometer: %u units for 98 cells", odo);
+    CHECK(amap_fog_trail_count(&fog, 5) == 99 && amap_fog_trail_count(&fog, 6) == 0, "a point a cell (%d)",
+        amap_fog_trail_count(&fog, 5));
+    CHECK(amap_fog_count(&fog, 5, 1) == 99, "every cell walked (%d)", amap_fog_count(&fog, 5, 1));
+
+    /* the last 2 steps (4096 units, 16 cells): cells 100 back to 85, the newest first, fading */
+    n = amap_fog_trail_cells(&fog, &p, records, 2, cells, AMAP_TRAIL_MAX);
+    CHECK(n >= 16 && n <= 17, "2 steps: 16 cells (%d)", n);
+    newest_i = n > 0 ? (int)(cells[0].cell % p.width) : -1;
+    CHECK(newest_i == 100, "the newest first (cell %d)", newest_i);
+    CHECK(n > 0 && cells[0].strength > 0.95f && cells[n - 1].strength < 0.1f, "fading to the end (%.2f .. %.2f)",
+        n > 0 ? cells[0].strength : 0.0f, n > 0 ? cells[n - 1].strength : 0.0f);
+    for (k = 1; k < n; k++) {
+        ordered &= cells[k].strength <= cells[k - 1].strength && cells[k].cell == cells[k - 1].cell - 1 &&
+                   cells[k].layers == 1;
+    }
+    CHECK(ordered, "one cell back each, fading");
+    CHECK(amap_fog_trail_cells(&fog, &p, records, 60, cells, AMAP_TRAIL_MAX) == 99, "60 steps: all of it");
+
+    /* standing still erases nothing */
+    for (k = 0; k < 600; k++) {
+        amap_fog_walk(&fog, &p, records, wx(100), FLOOR_Y, wz(20));
+    }
+    CHECK(fog.distance == odo && amap_fog_trail_cells(&fog, &p, records, 2, cells, AMAP_TRAIL_MAX) == n,
+        "standing still: the same trail");
+    /* a jump (a warp) is not walked; the cell it lands in joins the trail */
+    amap_fog_walk(&fog, &p, records, wx(10), FLOOR_Y, wz(25));
+    CHECK(fog.distance == odo, "a jump adds nothing (%u)", fog.distance - odo);
+    CHECK(amap_fog_trail_cells(&fog, &p, records, 2, cells, AMAP_TRAIL_MAX) == n + 1 &&
+              cells[0].cell == (long)25 * p.width + 10,
+        "the cell landed in is the newest");
+    /* walking on: the oldest drop off the Recent trail; the walked bits stay */
+    for (x = wx(10); x <= wx(30); x += 64.0f) {
+        amap_fog_walk(&fog, &p, records, x, FLOOR_Y, wz(25));
+    }
+    n = amap_fog_trail_cells(&fog, &p, records, 2, cells, AMAP_TRAIL_MAX);
+    CHECK(n >= 16 && n <= 17 && cells[n - 1].cell / p.width == 25, "walked on: only row 25 (%d cells)", n);
+    CHECK(amap_fog_count(&fog, 5, 1) == 99 + 21, "the full trail kept (%d)", amap_fog_count(&fog, 5, 1));
+    CHECK(amap_fog_trail_cells(&fog, &p, records, 0, cells, AMAP_TRAIL_MAX) == 0, "0 steps: none");
+
+    /* another area's plan has none of it */
+    make_plan(&q, 0, -1);
+    q.area = 6;
+    CHECK(amap_fog_trail_cells(&fog, &q, records, 60, cells, AMAP_TRAIL_MAX) == 0, "not in another area");
+    amap_plan_free(&q);
+
+    /* the file form keeps the trail and the odometer */
+    size = amap_fog_serialize(&fog, &data);
+    CHECK(amap_fog_deserialize(&back, data, size) == 0 && back.distance == fog.distance &&
+              amap_fog_trail_count(&back, 5) == amap_fog_trail_count(&fog, 5) &&
+              amap_fog_trail_cells(&back, &p, records, 2, cells, AMAP_TRAIL_MAX) == n,
+        "version 2 reads back with its trail");
+    /* a version 1 file (the areas only): read, the walked bits kept, no trail */
+    v1_size = size - 8 - (size_t)amap_fog_trail_count(&fog, -1) * 8;
+    v1 = malloc(v1_size);
+    memcpy(v1, data, v1_size);
+    v1[8] = 1;
+    CHECK(amap_fog_deserialize(&back, v1, v1_size) == 0 && amap_fog_count(&back, 5, 1) == 99 + 21 &&
+              amap_fog_trail_count(&back, -1) == 0 && back.distance == 0,
+        "version 1 still reads (no trail)");
+    CHECK(amap_fog_deserialize(&back, data, v1_size) != 0, "version 2 without its trail is not a file");
+    free(data);
+    free(v1);
+    amap_fog_clear(&back);
+    amap_fog_clear(&fog);
+    CHECK(fog.trail == NULL && fog.distance == 0, "cleared: the trail too");
+    amap_plan_free(&p);
+}
+
 int test_fog_run(void) {
     make_records();
     test_reach();
     test_wall();
     test_walk_and_file();
+    test_trail();
     if (failures == 0) {
         printf("automap fog: all tests passed\n");
     }

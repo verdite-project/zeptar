@@ -381,7 +381,7 @@ static const char *const option_names[] = {
     "automap", "automap_minimap", "automap_minimap_corner", "automap_minimap_size", "automap_minimap_zoom",
     "automap_minimap_opacity", "automap_full_opacity", "automap_pause", "automap_fog_reach",
     "automap_cheat_reveal", "automap_cheat_items", "automap_cheat_creatures", "automap_cheat_secrets",
-    "automap_cheat_hints", "automap_cheat_ids",
+    "automap_cheat_hints", "automap_cheat_ids", "automap_trail", "automap_trail_steps",
 };
 static int print_settings; /* --print-settings 1 (render_settings_print) */
 #define OPTION_COUNT ((int)(sizeof option_names / sizeof option_names[0]))
@@ -541,7 +541,8 @@ static const struct {
     { "--smooth-shading", "smooth_shading" }, { "--texture-deband", "texture_deband" }, { "--dither", "dither" },
     { "--fog-shape", "fog_shape" }, { "--darkness", "darkness" }, { "--ssao", "ssao" }, { "--vignette", "vignette" },
     { "--film-grain", "film_grain" }, { "--message-dim", "message_dim" },
-    { "--automap-fog-reach", "automap_fog_reach" },
+    { "--automap-fog-reach", "automap_fog_reach" }, { "--automap-trail", "automap_trail" },
+    { "--automap-trail-steps", "automap_trail_steps" },
     { "--auto-key", "auto_key" },
 };
 
@@ -788,6 +789,10 @@ static const char settings_template[] =
     "automap_minimap_opacity = 85\n"
     "automap_full_opacity = 92\n"
     "automap_pause = 1\n"
+    "# the trail your walking leaves on the automap: full (all of it), recent (only the last automap_trail_steps\n"
+    "# steps, half a block each, about 2 a second of walking, fading behind you; 10..400), off\n"
+    "automap_trail = full\n"
+    "automap_trail_steps = 60\n"
     "# the automap's cheats, in place of an online guide (all 0: off): the whole map through the fog; hidden items\n"
     "# and what creatures may drop; the creatures, waiting ones too, named; what the areas' scripts change; the\n"
     "# guide's hand-written hints; the table entries' ids on hover (to write a hint: docs/AUTOMAP.md)\n"

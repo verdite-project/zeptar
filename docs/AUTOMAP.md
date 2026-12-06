@@ -236,7 +236,8 @@ either renderer and at the window's resolution.
 - **The ways' names** on the full map are kept clear of each other, of the other markers' icons and of the player's
   arrow: each is tried beside its way on the right, the left, above and below, then a line lower or higher, and
   takes the first place that is clear (else, as in M4, the first that clears the other names).
-- **Walked floor** is drawn a little lighter and warmer than the floor around it: the way the player came.
+- **Walked floor** is drawn a little lighter and warmer than the floor around it: the way the player came ("The
+  trail": all of it, only the last steps, or none).
 
 ### The stairwell (M7)
 
@@ -275,6 +276,8 @@ command line wins over the file.
 | `automap_minimap_zoom` | 1..8 | 3 | blocks from its centre to its edge |
 | `automap_minimap_opacity` | 20..100 | 85 | the minimap's opacity |
 | `automap_fog_reach` | 1..6 | 3 | how far around the player the fog clears, in blocks (4096 units, 16 m); `--automap-fog-reach N` |
+| `automap_trail` | `off`, `recent`, `full` (or 0, 1, 2) | `full` | the trail the player's walking leaves ("The trail"); `--automap-trail MODE` |
+| `automap_trail_steps` | 10..400 | 60 | the Recent trail's length in steps of 2048 units (about 2 a second of walking); `--automap-trail-steps N` |
 | `automap_cheat_reveal` | 0, 1 | 0 | the cheats ("The cheats"): the whole map |
 | `automap_cheat_items` | 0, 1 | 0 | hidden items, what an item gate hides, what creatures may drop |
 | `automap_cheat_creatures` | 0, 1 | 0 | the creatures, waiting ones too, named |
@@ -654,13 +657,48 @@ The map shows only what the player has seen (`port/automap/automap_fog.c`, after
   - A cell holding two floors of one block shares the bit.
   - The plan's per-layer `seen` bits and `PORT_AUTOMAP_WALKED` flags are made from it whenever a plan is built or
     the fog is replaced (`amap_fog_apply`).
-- **Its file form** (`.stamap`, and the save state's `amap` section): `STAMAP\0\0`, the version (1), the area
-  count, then per area its number, its packed size and its 32 KB run-length packed. A new game is 16 bytes. A walk
-  through a room is about 1 KB.
+- **Its file form** (`.stamap`, and the save state's `amap` section): `STAMAP\0\0`, the version (2), the area
+  count, then per area its number, its packed size and its 32 KB run-length packed. Then the trail ("The trail"):
+  the odometer, the point count and the points, oldest first, 8 bytes each (block, cell, area, odometer), only those
+  within 400 steps. A new game is 24 bytes. A walk through a room is about 1-2 KB.
+  - Version 1 files (before the trail) still load: their seen and walked cells as they were, the trail empty (so
+    Recent shows nothing until the player walks on; Full shows all their walked cells).
 - **The reveal cheat** (`--automap-cheats`) draws everything as seen. It does not change what is kept.
 
 The map only reads the game. The fog is host memory (`malloc`, in `port/automap/automap.c`), outside every image a
 save state holds.
+
+### The trail
+
+The walked floor ("Walked" above) is the trail the player leaves. The owner's call: it is optional, in three modes
+(`automap_trail`, the Map tab's Trail row):
+
+| Mode | Shows |
+|---|---|
+| Full (the default) | every floor ever walked: the walked bits, as before the option |
+| Recent | only the last `automap_trail_steps` steps (60 by default), fading to the plain floor toward the trail's end |
+| Off | no trail |
+
+- **Only the drawing changes.** Every mode records the same: the walked bits (the full trail) and the trail's points.
+  Switching back to Full shows everything walked, in any mode, since the fog began.
+- **Steps are distance, not time** (the owner's call). A step is 2048 units (half a block, `AMAP_TRAIL_STEP`). The
+  player walks about 63 units a vblank, 3,800 a second, forward or back (measured with `--kbm-log` in area 3), so a
+  step is about half a second of walking and 60 steps about 32 seconds. Standing still, a menu, a pause or the
+  full map open erase nothing: the oldest cells drop off only as the player walks on.
+- **How it is kept** (`port/automap/automap_fog.c`):
+  - The fog's odometer adds the move along the floor (x and z) between two polls in play in the same area. A move of
+    more than 1024 units at once (a warp, a load, a teleport) is not walked.
+  - Each time the player stands in another cell than the last point (the walked rule: the floor within 300 under
+    his feet), a point is added: the block, its cell in the block's frame and the odometer. Still in it, the last
+    point's odometer follows (it stays the trail's head).
+  - The points are a ring of 8192 (64 KB; about 1000 steps walked straight). Their cells are in the blocks' frames,
+    like the fog's, so a door's part swap keeps them.
+  - The Recent trail is the points within `steps` x 2048 of the odometer, the newest first; a cell's tint is
+    1 - (how far back it is) / (steps x 2048), between the floor's colour and its walked colour.
+- **Drawn** on the full map and the minimap (`port/ui/automap_view.cpp` `tint_recent`) on the player's own area. A
+  browsed area (the map browser) shows the full trail or none: Recent shows none there.
+- The trail is in every place the fog is kept (below): a quick save, a save state, a card save's sidecar and
+  `live.stamap`. A new game clears it with the fog.
 
 ### Where the fog is kept
 
@@ -699,6 +737,8 @@ save state holds.
 | `--automap-markers-log` | every marker and its label in the log whenever the area's markers change ("Markers") |
 | `--automap-hover X,Z\|KIND[:N]` | the full map's mouse on a world point, or on the N-th marker of KIND (`door`, `locked`, `exit`, `save`, `healing`, `message`, `item`, `person`, `creature`, `secret`; gates count as doors): its label is drawn and logged (`[automap] hover: ...`, lines split by `\|`) |
 | `--automap-fog-reach N` | the `automap_fog_reach` key: blocks around the player the fog clears (1..6) |
+| `--automap-trail MODE` | the `automap_trail` key: `off`, `recent` or `full` ("The trail") |
+| `--automap-trail-steps N` | the `automap_trail_steps` key: the Recent trail's steps (10..400) |
 | `--automap-shot full@VBLANK\|mini@VBLANK\|tower@VBLANK[,...]` | the full map opened (or the minimap waited for, or the full map opened on the Tower view) once in play from that vblank; the window's picture written 4 pictures later as `DIR/amap_KIND_VBLANK.png`. Headless too; needs `--automap` |
 | `--automap-browse STEPS[,...]` | for each full map or Tower picture in turn, its steps, `/` between them: an area's number clicks the way into it on the map shown (in the Tower view, its row), `back` and `home` the buttons, `tower` shows the Tower view, `point:N` puts the Tower view's mouse on area N's row (its line at the bottom logged: `[automap] tower: ...`), `self` builds the player's own area as a browsed one and compares it with the live plan (`[automap] browse self: ...`). Each browse is logged: `[automap] browse: area N (TITLE): plan W x H cells ...` |
 | `--automap-shot-dir DIR` | where (the same as `--ui-shot-dir`) |
@@ -725,6 +765,10 @@ higher, coloured as follows:
   - a floor 4096 over the player's: the rays go on under it and do not climb to it;
   - the walked mark: once, under the feet only;
   - the file form: read back to the same bytes, and a plan of other bounds made from it shows the same fog;
+  - the trail (`test_trail`): the odometer over a walk of 98 cells, a point a cell, the last 2 steps (16 cells)
+    newest first and fading, standing still erases nothing, a jump is not walked, walking on drops the oldest while
+    the walked bits stay, another area has none; version 2 reads back with its trail, version 1 still reads (no
+    trail);
   - bad files (another version, short, not a fog file) leave the fog as it is; FNV-1a 64.
 - `automap_fog` (`cmake/automap_fog.cmake`, with the disc, `ST_DATA_DIR` its own) reads the fog's cell counts from
   the log:
@@ -734,6 +778,10 @@ higher, coloured as follows:
   4. a card save at area 1's save point on a new card (`tools/kbm/automap_card_save.txt`): one sidecar;
   5. a new game that loads that save from the pause menu (`tools/kbm/automap_card_load.txt`): the same count.
 - `automap_area4`: teleported to area 4, the plan is built and the full map opens.
+- `automap_trail` (`cmake/automap_trail.cmake`): the fog test's walk in area 3 with `automap_trail` off, recent
+  (10 steps) and full, the full map and the minimap of each at 1280x720 over the native renderer. Every mode records
+  the same walked cells and odometer (the log's `[automap] trail:` line, written as a picture is taken); off and full
+  have no Recent cells, recent has some but fewer than were walked; the three modes' pictures all differ.
 - `st_automap_test` also runs the markers' tests (`port/automap/tests/test_markers.c`) on synthetic entries, with
   the test's own names: each object kind's marker and label; locks (a key by its name, one without a name, one side
   only, a group, none); a warp and a passage named by their area, an area without a name, a passage to its own area;
@@ -830,8 +878,8 @@ higher, coloured as follows:
 - `state_automap` and `state_automap_keys`: save state round trips. The first run has the map open (its pictures,
   every cheat, the key events); the second loads its first state without the map and reaches the same second
   state. The map and its keys change nothing in the game.
-- `menu_settings` also writes `automap`, `automap_minimap_corner`, `automap_fog_reach`, `automap_cheat_ids` and
-  `automap_cheat_secrets` as the Map tab does.
+- `menu_settings` also writes `automap`, `automap_minimap_corner`, `automap_fog_reach`, `automap_cheat_ids`,
+  `automap_cheat_secrets`, `automap_trail` and `automap_trail_steps` as the Map tab does.
 - `state_automap` and the other state round trips compare states with `st_state_tool same`, which leaves out the
   `amap` section (a run with the map and one without hold the same game).
 - The state comparison with PCSX-Redux (`tools/state-compare`, every schedule, `--port-only`) runs with

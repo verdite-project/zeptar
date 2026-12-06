@@ -61,7 +61,7 @@ live; none needs a restart.
 | Audio | Volume | `volume` (new) | 0..100 % | yes: heard while dragging (`SDL_SetAudioStreamGain`; `--dump-audio` keeps the full level) |
 | Gameplay | Unlock With Keys You Carry | `auto_key` | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | Controls | (held for the keyboard and mouse controls) | | | |
-| Map | Automap, Pause While Open, Full Map Opacity, Fog Reach, Minimap, Corner, Size, Range, Opacity | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
+| Map | Automap, Pause While Open, Full Map Opacity, Fog Reach, Trail, Recent Trail Length, Minimap, Corner, Size, Range, Opacity | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
 | Tools | Slot, Save / Load State (F5 / F7), Quick Save / Load (F2 / F4) | | the slot's file times | the save states' and quick saves' own functions |
 | | Teleport: Area, Place, Teleport (F9 / F10) | | every area's arrival points | `port_teleport_select` + `port_teleport_go` |
 | | Performance | | pictures a second, mean and worst frame time, a graph of the last 240 pictures | |

@@ -132,6 +132,13 @@ struct Cache {
     std::vector<int> shown_y;   // the height of what the cell shows (NO_Y: nothing)
     int x0, z0, x1, z1;         // what is drawn, in cells (x1 < x0: nothing)
     int py = 0;
+    int trail = -1;             // automap_trail it was made for
+    // the trail (docs/AUTOMAP.md "The trail"): each cell's colour unwalked and walked (0: a cell the trail never
+    // tints: not a plain floor), the layer it shows (-1 none); the Recent trail's cells tinted now and how much
+    std::vector<ImU32> base, walked;
+    std::vector<int8_t> shown_layer;
+    std::vector<float> recent;
+    std::vector<size_t> recent_cells;
 } cache;
 
 // ---- The cells --------------------------------------------------------------------------------------------------
@@ -272,6 +279,11 @@ void rebuild_cache(const PortAutomapPlan *p, int py, long long seed_cell) {
     cache.fog.assign(cells, 0);
     cache.level.assign(cells, 0);
     cache.shown_y.assign(cells, NO_Y);
+    cache.base.assign(cells, 0);
+    cache.walked.assign(cells, 0);
+    cache.shown_layer.assign(cells, -1);
+    cache.recent.assign(cells, 0.0f);
+    cache.recent_cells.clear();
     cache.x0 = p->width;
     cache.z0 = p->height;
     cache.x1 = cache.z1 = -1;
@@ -318,9 +330,9 @@ void rebuild_cache(const PortAutomapPlan *p, int py, long long seed_cell) {
     for (int j = 0; j < p->height; j++) {
         for (int i = 0; i < p->width; i++) {
             size_t cell = (size_t)j * p->width + i;
-            ImU32 c = 0;
+            ImU32 c = 0, cw = 0; // cw: the colour walked (a plain floor only)
             int ly = NO_Y;
-            bool hazard = false;
+            bool hazard = false, walked = false;
             if (shown[cell] >= 0) {
                 const PortAutomapLayer &l = p->layers[cell * PORT_AUTOMAP_LAYERS + shown[cell]];
                 ly = l.y;
@@ -333,14 +345,16 @@ void rebuild_cache(const PortAutomapPlan *p, int py, long long seed_cell) {
                 case PORT_AUTOMAP_DEATH: c = palette.death; cache.chasm[cell] = 1; break;
                 default: c = floor_colour(l.y, py); break;
                 }
-                if ((l.flags & PORT_AUTOMAP_WALKED) && l.kind == PORT_AUTOMAP_FLOOR) {
-                    c = walked_colour(c); // (where the player has stood: a warmer, lighter floor)
+                if (l.kind == PORT_AUTOMAP_FLOOR && !(l.flags & PORT_AUTOMAP_WALL)) {
+                    cw = walked_colour(c); // (where the player has stood: a warmer, lighter floor)
+                    walked = (l.flags & PORT_AUTOMAP_WALKED) != 0;
                 }
                 if ((l.flags & PORT_AUTOMAP_WALL) && l.kind != PORT_AUTOMAP_DEATH) {
                     c = palette.wall;
                 } else {
                     cache.open[cell] = 1;
                 }
+                cache.shown_layer[cell] = shown[cell];
             } else if (p->solid_top[cell * PORT_AUTOMAP_SOLIDS] != NO_Y) {
                 // rock with no floor: a wall beside a floor that is shown (of the slice, when one is)
                 bool near = false, near_slice = false;
@@ -382,6 +396,14 @@ void rebuild_cache(const PortAutomapPlan *p, int py, long long seed_cell) {
             }
             if (c != 0 && !cache.level[cell]) {
                 c = other_level(c, ly == NO_Y ? 4000 : std::abs(ly - py), hazard);
+                if (cw != 0) {
+                    cw = other_level(cw, ly == NO_Y ? 4000 : std::abs(ly - py), hazard);
+                }
+            }
+            cache.base[cell] = c;
+            cache.walked[cell] = cw;
+            if (walked && port_automap.trail == PORT_AUTOMAP_TRAIL_FULL) {
+                c = cw; // (the full trail: every floor walked; recent: tint_recent; off: none)
             }
             cache.colours[cell] = c;
             cache.shown_y[cell] = ly;
@@ -535,6 +557,40 @@ int level_height(const PortAutomapPlan *p, int y, long long &seed_cell, int n, i
     return y;
 }
 
+// the Recent trail (automap_trail = recent; docs/AUTOMAP.md "The trail"): the cells of the last steps tinted as walked,
+// fading to the floor's own colour toward the trail's end. Only on the live plan (a browsed area shows none)
+void tint_recent(const PortAutomapPlan *p) {
+    for (size_t cell : cache.recent_cells) {
+        cache.colours[cell] = cache.base[cell];
+        cache.recent[cell] = 0.0f;
+    }
+    cache.recent_cells.clear();
+    const PortAutomapTrailCell *list;
+    int n = port_automap_trail(&list);
+    if (p != port_automap_plan() || n == 0) {
+        return;
+    }
+    size_t cells = cache.colours.size();
+    for (int k = 0; k < n; k++) {
+        size_t cell = (size_t)list[k].cell;
+        if (cell >= cells || cache.walked[cell] == 0 || cache.shown_layer[cell] < 0 ||
+            !(list[k].layers & (1u << cache.shown_layer[cell])) || list[k].strength <= cache.recent[cell]) {
+            continue;
+        }
+        if (cache.recent[cell] == 0.0f) {
+            cache.recent_cells.push_back(cell);
+        }
+        cache.recent[cell] = list[k].strength;
+        ImU32 a = cache.base[cell], b = cache.walked[cell];
+        float s = list[k].strength;
+        auto mix = [&](int shift) {
+            float v = (float)((a >> shift) & 0xFF) + ((float)((b >> shift) & 0xFF) - (float)((a >> shift) & 0xFF)) * s;
+            return (ImU32)std::lround(v) << shift;
+        };
+        cache.colours[cell] = mix(0) | mix(8) | mix(16) | mix(24);
+    }
+}
+
 // the player's cell in the plan (the slice's seed), -1 outside
 long long amap_seed(const PortAutomapPlan *p, const PortAutomapPlayer &player) {
     int i = (int)std::floor((player.x - p->x0) / CELL), j = (int)std::floor((player.z - p->z0) / CELL);
@@ -580,15 +636,17 @@ const PortAutomapPlan *current_plan(const PortAutomapPlan *p, const PortAutomapP
     bool same_slice = cache.seed == seed ||
                       (seed >= 0 && cache.seed >= 0 && (size_t)seed < cache.level.size() && cache.level[seed]);
     if (cache.plan != p || cache.version != p->version || cache.area != p->area || cache.band != band ||
-        cache.reveal != port_automap.reveal || !same_slice) {
+        cache.reveal != port_automap.reveal || cache.trail != port_automap.trail || !same_slice) {
         rebuild_cache(p, py, seed);
         cache.plan = p;
         cache.version = p->version;
         cache.area = p->area;
         cache.band = band;
         cache.reveal = port_automap.reveal;
+        cache.trail = port_automap.trail;
         cache.seed = seed;
     }
+    tint_recent(p);
     return p;
 }
 

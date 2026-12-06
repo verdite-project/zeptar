@@ -58,7 +58,7 @@ static unsigned int tried_layout;
 
 PortAutomapSettings port_automap = {
     .minimap = 1, .minimap_size = 24, .minimap_zoom = 3, .opacity = 85, .full_opacity = 92, .pause = 1,
-    .fog_reach = 3,
+    .fog_reach = 3, .trail = PORT_AUTOMAP_TRAIL_FULL, .trail_steps = 60,
 };
 
 /* the fog of war (automap_fog.c) and its files */
@@ -107,6 +107,12 @@ static const AmapNames game_names = { marker_area_name, st_names_item, st_names_
     amap_guide_note };
 
 static AmapFog fog;
+
+/* the Recent trail on the live plan (made at each poll with automap_trail = recent) */
+static PortAutomapTrailCell trail_cells[AMAP_TRAIL_MAX];
+static int trail_n;
+
+static const char *const trail_names[] = { "off", "recent", "full" };
 
 /* the secret doors (the owner's notes) the player has found: been through their doorway (the fog's walked marks within
  * SECRET_FOUND of the door where the plan, the door shut, has no floor: its gap, walked while it stood open; kept with
@@ -234,6 +240,8 @@ static const struct {
     { "automap_cheat_secrets", &port_automap.secrets, 0, 1 },
     { "automap_cheat_hints", &port_automap.hints, 0, 1 },
     { "automap_cheat_ids", &port_automap.ids, 0, 1 },
+    { "automap_trail", &port_automap.trail, 0, 2 }, /* (also off, recent, full: port_automap_set_option) */
+    { "automap_trail_steps", &port_automap.trail_steps, 10, AMAP_TRAIL_STEPS_MAX },
 };
 
 int port_automap_set_option(const char *key, const char *value) {
@@ -243,6 +251,17 @@ int port_automap_set_option(const char *key, const char *value) {
         if (strcmp(key, keys[k].key) == 0) {
             char *end;
             long n = strtol(value, &end, 10);
+
+            if (keys[k].value == &port_automap.trail) {
+                int t;
+
+                for (t = 0; t < 3; t++) {
+                    if (strcmp(value, trail_names[t]) == 0) {
+                        n = t;
+                        end = (char *)value + strlen(value);
+                    }
+                }
+            }
 
             if (end == value || *end != 0 || n < keys[k].min || n > keys[k].max) {
                 return -1;
@@ -265,7 +284,11 @@ int port_automap_get_option(const char *key, char *out, int size) {
 
     for (k = 0; k < sizeof keys / sizeof keys[0]; k++) {
         if (strcmp(key, keys[k].key) == 0) {
-            snprintf(out, (size_t)size, "%d", *keys[k].value);
+            if (keys[k].value == &port_automap.trail) {
+                snprintf(out, (size_t)size, "%s", trail_names[port_automap.trail]);
+            } else {
+                snprintf(out, (size_t)size, "%d", *keys[k].value);
+            }
             return 0;
         }
     }
@@ -313,6 +336,36 @@ void port_automap_player(PortAutomapPlayer *out) {
 }
 
 /* ---- the markers ------------------------------------------------------------------------------------------- */
+
+int port_automap_trail(const PortAutomapTrailCell **list) {
+    *list = trail_cells;
+    return port_automap.trail == PORT_AUTOMAP_TRAIL_RECENT && live_plan.area == player.area ? trail_n : 0;
+}
+
+void port_automap_trail_log(void) {
+    int recent = 0, k;
+
+    if (port_automap.trail == PORT_AUTOMAP_TRAIL_RECENT) {
+        /* a cell can come twice: count it once (a bit a cell: plans are under 1 << 19 cells) */
+        static unsigned char counted[1 << 16];
+        for (k = 0; k < trail_n; k++) {
+            unsigned int c = (unsigned int)trail_cells[k].cell;
+
+            if (!(counted[(c >> 3) & 0xFFFF] & (1u << (c & 7)))) {
+                counted[(c >> 3) & 0xFFFF] |= (unsigned char)(1u << (c & 7));
+                recent++;
+            }
+        }
+        for (k = 0; k < trail_n; k++) {
+            unsigned int c = (unsigned int)trail_cells[k].cell;
+
+            counted[(c >> 3) & 0xFFFF] = 0;
+        }
+    }
+    port_log("[automap] trail: %s, %d steps: %d recent cells, %d points kept, %d cells walked here, odometer %u\n",
+        trail_names[port_automap.trail], port_automap.trail_steps, recent, amap_fog_trail_count(&fog, player.area),
+        amap_fog_count(&fog, player.area, 1), fog.distance);
+}
 
 int port_automap_markers(const PortAutomapMarker **list) {
     *list = markers;
@@ -1606,7 +1659,10 @@ void port_automap_vblank(void) {
         }
         if (player.in_play) {
             long cell = amap_plan_cell(&live_plan, player.x, player.z);
+            unsigned int walked_before = fog.distance;
             int changed = amap_fog_walk(&fog, &live_plan, g.records, player.x, (int)player.y, player.z);
+
+            changed |= fog.distance != walked_before; /* (the trail moved on: live.stamap keeps it) */
 
             if (cell != reveal_cell || port_vblank_count - reveal_vblank >= REVEAL_EVERY) {
                 reveal_cell = cell;
@@ -1619,6 +1675,10 @@ void port_automap_vblank(void) {
                 live_changed = port_vblank_count;
             }
         }
+        trail_n = port_automap.trail == PORT_AUTOMAP_TRAIL_RECENT
+                      ? amap_fog_trail_cells(&fog, &live_plan, g.records, port_automap.trail_steps, trail_cells,
+                            AMAP_TRAIL_MAX)
+                      : 0;
     }
     if (player.has_map && live_plan.layers != NULL && live_plan.area == g.area) {
         update_markers(&g);

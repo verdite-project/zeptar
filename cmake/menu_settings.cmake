@@ -42,6 +42,7 @@ set(sets "100:msaa=8,115:filter=3point,130:volume=40,145:renderer=native,160:asp
 string(APPEND sets ",190:ui_scale=130,205:menu_pause=0,220:fog_shape=radial,235:vignette=30,250:darkness=55")
 string(APPEND sets ",265:controls.forward=I,280:controls.mouse_sensitivity=2.5")
 string(APPEND sets ",295:automap=1,310:automap_minimap_corner=3,325:automap_fog_reach=5,340:automap_cheat_ids=1,355:automap_cheat_secrets=1")
+string(APPEND sets ",370:automap_trail=recent,385:automap_trail_steps=120")
 execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --skip-frontend --max-vblanks 400
         --render-settings ${ini} --ui-set ${sets}
     RESULT_VARIABLE r OUTPUT_FILE ${DIR}/menu_settings_1.log ERROR_FILE ${DIR}/menu_settings_1.log)
@@ -51,7 +52,8 @@ foreach(want "# the menu's test file" "msaa = 8  # a comment after the value" "f
         "not_a_key = 1" "not_a_key_either = 2" "draw_distance = 2" "volume = 40\n" "aspect = 16:9\n"
         "\nforward = I, Up\n" "\nmouse_sensitivity = 2.500\n" "\nback = S, Down\n"
         "automap = 1\n" "automap_minimap_corner = 3\n" "automap_fog_reach = 5\n"
-        "automap_cheat_ids = 1\n" "automap_cheat_secrets = 1\n")
+        "automap_cheat_ids = 1\n" "automap_cheat_secrets = 1\n" "automap_trail = recent\n"
+        "automap_trail_steps = 120\n")
     string(FIND "${text}" "${want}" at)
     if(at LESS 0)
         message(FATAL_ERROR "menu_settings: '${want}' is not in the written file:\n${text}")
@@ -86,5 +88,5 @@ want_printed("${out}" "read back" "[settings] renderer = native" "[settings] msa
     "[settings] aspect = 16:9" "[settings] draw_distance = 2" "[settings] volume = 40" "[settings] show_fps = 1"
     "[settings] ui_scale = 130" "[settings] menu_pause = 0" "[settings] fog_shape = radial" "[settings] vignette = 30"
     "[settings] darkness = 55" "[settings] ssao = 75" "[settings] sharpness = 80" "forward = I, Up" "back = S, Down"
-    "mouse_sensitivity = 2.500")
+    "mouse_sensitivity = 2.500" "[settings] automap_trail = recent" "[settings] automap_trail_steps = 120")
 message("${text}")

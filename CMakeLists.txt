@@ -888,6 +888,10 @@ if(ST_SDL3)
     set_tests_properties(automap_keys PROPERTIES ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_automap/keys_data")
     # the fog of war and where it is kept (cmake/automap_fog.cmake): a walk, a quick save and its load in a new game,
     # a save state, a card save at a save point and its load from the pause menu
+    # the trail's modes (cmake/automap_trail.cmake): off, recent and full over the same walk, their pictures
+    st_disc_test(automap_trail COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower>
+        -DDIR=${CMAKE_BINARY_DIR}/test_automap/trail -DDISC=${ST_TEST_DISC} -DKBM=${CMAKE_SOURCE_DIR}/tools/kbm
+        -P ${CMAKE_SOURCE_DIR}/cmake/automap_trail.cmake)
     st_disc_test(automap_fog COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower>
         -DDIR=${CMAKE_BINARY_DIR}/test_automap/fog -DDISC=${ST_TEST_DISC} -DKBM=${CMAKE_SOURCE_DIR}/tools/kbm
         -P ${CMAKE_SOURCE_DIR}/cmake/automap_fog.cmake)

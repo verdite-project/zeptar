@@ -186,7 +186,10 @@ typedef struct {
      * whole map; hidden items and what creatures drop; creatures (waiting ones too, named); the areas' secrets (what
      * their scripts open, hide and move, lock groups); the guide's hand-written hints; the table entry ids on hover */
     int reveal, items, creatures, secrets, hints, ids;
+    int trail;          /* automap_trail: the walked trail drawn (PORT_AUTOMAP_TRAIL_*; full by default) */
+    int trail_steps;    /* automap_trail_steps: the Recent trail's length in steps of 2048 units (10 to 400, 60) */
 } PortAutomapSettings;
+enum { PORT_AUTOMAP_TRAIL_OFF, PORT_AUTOMAP_TRAIL_RECENT, PORT_AUTOMAP_TRAIL_FULL };
 extern PortAutomapSettings port_automap;
 
 /* (port/render/render.c's set_option / render_get_option) an automap_* key: 0 set (or written into out), -1 not a
@@ -201,6 +204,21 @@ const char *port_automap_cheat_key(int i);
 int port_automap_full_open(void);
 /* opens only with the automap on, in play, in an area that has a map; closing always works */
 void port_automap_set_full_open(int open);
+
+/* ---- The trail (docs/AUTOMAP.md "The trail") ---------------------------------------------------------------- */
+/* a cell of the Recent trail on the live plan: its cell, the layers of it walked (a bit each), how fresh (1 the
+ * newest .. 0 the trail's end) */
+typedef struct {
+    int cell;
+    unsigned char layers;
+    float strength;
+} PortAutomapTrailCell;
+/* the Recent trail on the live plan (port_automap_plan), the newest first (a cell can come twice, the fresher first);
+ * their count (0 unless automap_trail is recent) */
+int port_automap_trail(const PortAutomapTrailCell **list);
+/* the trail in the log (an --automap-shot picture's): the mode, the Recent trail's cells, the points kept, the cells
+ * walked in the player's area, the odometer */
+void port_automap_trail_log(void);
 
 /* ---- The player (the last poll) ---------------------------------------------------------------------------- */
 typedef struct {

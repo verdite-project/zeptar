@@ -287,6 +287,7 @@ const Row menu_rows[] = {
 
 // the automap (port/automap/automap.c's keys, docs/AUTOMAP.md)
 const Choice map_corners[] = {{"Top right", "0"}, {"Bottom right", "1"}, {"Top left", "2"}, {"Bottom left", "3"}};
+const Choice map_trails[] = {{"Off", "off"}, {"Recent", "recent"}, {"Full", "full"}};
 
 const Row map_rows[] = {
     {nullptr, "Automap", "", RowKind::heading},
@@ -300,6 +301,14 @@ const Row map_rows[] = {
     {"automap_fog_reach", "Fog Reach",
      "How far around you the fog of war clears as you go, in the game's blocks (16 m each). Walls stop it.",
      RowKind::slider, nullptr, 0, 1, 6, 1, "%d"},
+    {"automap_trail", "Trail",
+     "The trail your walking leaves on the map, a lighter, warmer floor. Full: everywhere you have walked. Recent: "
+     "only your last steps, fading behind you. Off: none. The map keeps the whole trail either way.",
+     RowKind::choice, map_trails, COUNT(map_trails)},
+    {"automap_trail_steps", "Recent Trail Length",
+     "How many steps the Recent trail keeps, each half a block (about two a second of walking: 60 is about 30 "
+     "seconds). Standing still erases nothing.",
+     RowKind::slider, nullptr, 0, 10, 400, 10, "%d"},
     {nullptr, "Minimap", "", RowKind::heading},
     {"automap_minimap", "Minimap", "The map around you in a corner while you play (with the automap on).",
      RowKind::toggle},
@@ -1266,6 +1275,9 @@ extern "C" void menu_vblank(void) {
         tab_request = tab_index(shots[shot_next].tab);
         help_shown = help_text = nullptr;
         set_open(true);
+    }
+    if (shots[shot_next].kind == SHOT_MAP_FULL || shots[shot_next].kind == SHOT_MAP_MINI) {
+        port_automap_trail_log(); // (what the picture's trail shows: docs/AUTOMAP.md "The trail")
     }
     shot_opened = true;
     shot_draws = 0;
