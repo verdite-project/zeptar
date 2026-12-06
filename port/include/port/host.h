@@ -50,6 +50,8 @@ typedef struct {
     const char *movie_dump;
     /* the platform layer (port/platform): no visible window, no pacing (tests, dumps) */
     int headless;
+    /* --frame-log: one line per picture of the display loop (phase times, focus; docs/M2_HIGHFPS.md), or NULL */
+    const char *frame_log;
     /* the M1 reference renderer (port/gpu, TEMPORARY): a PNG of the display area per frame
      * shown, every dump_every'th (default 1), into this directory */
     const char *dump_frames;

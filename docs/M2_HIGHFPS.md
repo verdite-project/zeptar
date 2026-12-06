@@ -21,7 +21,7 @@ The plan is [M2_RENDERER_PLAN.md](M2_RENDERER_PLAN.md) (sections 3, 4 and 6), th
 | `port/render/render_model.c` | Per-part interpolation (`part_prev`, `part_interp`, `render_model_pose`), vertex lerp when the vertex counts match |
 | `port/render/render_world.c` | The world drawn through the interpolated camera; the extra blocks chosen from it (`select_blocks`, `block_in_view`) |
 | `port/render/render.c` | Settings and options, the per-picture factor and `RInterp` (`draw_prims`), `--picture-log`, `--dump-pictures`, the exit count |
-| `port/platform/platform_sdl.c` | The display loop (`display_loop`), `--display-hz` (headless simulated display), `--realtime`, vsync, the frame cap, the late-picture drop |
+| `port/platform/platform_sdl.c` | The display loop (`display_loop`), `--display-hz` (headless simulated display), `--realtime`, vsync, the frame cap, `--frame-log` |
 | `port/render/tests/test_interp.inc` | The synthetic test (in `st_render_test`): records at 20/30/60 Hz and at uneven intervals, the snap rules |
 | `tools/highfps/judder.py`, `tools/highfps/timing.py` | The judder/snap measurements and the frame pacing of a picture log |
 
@@ -52,8 +52,15 @@ The plan is [M2_RENDERER_PLAN.md](M2_RENDERER_PLAN.md) (sections 3, 4 and 6), th
 6. **The display loop** (`display_loop`, with a window): while the host waits for the next simulated
    vblank it presents at each display refresh (vsync on), or each `frame_cap` period, or as fast as it
    draws; each picture's time is when it starts, and `render_finish` waits for the GPU (and the swap)
-   before the next. The first picture of a vblank is always drawn; a later one is **dropped** when it
-   would end after the vblank is due (a late picture would hold the game back). The PS1 look,
+   before the next. The first picture of a vblank is always drawn, and a later one whenever it can
+   **start** before the next vblank is due, even if it ends after it: the game's vblank then runs up to
+   one picture late (with vsync less than a refresh; its records keep the due time and the pacing clock
+   is absolute, so nothing drifts), and every refresh gets a picture. (Until 12-06 a picture that would
+   end after the vblank was dropped; then a refresh went without a picture whenever the game's slice
+   and the next picture did not fit between the vblank and the next refresh. 59.826 Hz drifts against a
+   240 Hz display through that phase every 1.4 s, so a focused fullscreen window, whose swap waits for
+   the real refresh, showed 240 and 180 fps by turns: section 6.) The frame cap's slots run on an even
+   clock (each from the last slot, not the last start). The PS1 look,
    interpolation off, fast forward (Tab) and the oracle keep the old path (a picture per vblank).
 
 ## 3. Snap rules
@@ -84,7 +91,8 @@ are drawn once per tick, not per picture, so an interpolated KEEP record never s
 | `frame_cap` / `--frame-cap N` | 0 | at most N pictures a second (20..1000; 0: none; with vsync 0 and no cap, uncapped) |
 | `extrapolate_camera` / `--extrapolate-camera 0\|1` | 0 | the camera a tick ahead (`tcam = 1 + t`): no latency on turns, may overshoot when a turn stops. Models stay interpolated |
 | `--display-hz N` | 0 | headless: a simulated N Hz display, pictures at `k / N` seconds between the vblanks (deterministic: one-picture glitches reproduce) |
-| `--realtime` | off | headless: paced at real time through the display loop (the timing harness) |
+| `--realtime` | off | headless: paced at real time through the display loop (the timing harness); with `--display-hz N` a simulated vsync: each picture's swap waits for the next of N refreshes a second, as a real display's does |
+| `--frame-log FILE` | off | one line per picture of the display loop (a window or `--realtime`): `vblank pic start_ms slice_ms events_ms present_ms finish_ms vsync_ms ahead_ms focus` (pic: the picture's number in its vblank; slice: the game's run before the vblank's first picture; events: the event pump; present: building and submitting the picture; finish: the wait for the GPU and the swap; vsync: the simulated refresh's wait; ahead: the time left until the next vblank at its start; focus: the window has the keyboard, 1/0, -1 headless). `tools/highfps/frame_log.py` sums it up |
 | `--picture-log FILE` | off | one line per picture: `vblank picture_ns wall_ms cost_ms record t tcam on snap eye_x eye_y eye_z yaw_deg tag_slot tag_x tag_y tag_z tag_sx tag_sy qw qx qy qz` (the tag: the first creature's root in world space and on screen; q: the view rotation) |
 | `--dump-pictures DIR`, `--dump-pictures-at A:B` | off | every picture presented in vblanks A..B as `pic_<vblank>_<us>.png` |
 
@@ -93,7 +101,8 @@ The first four are in `settings.ini` (written with the defaults). Headless witho
 (`--dump-frames`, the comparison, the tests unchanged). The comparison (`--render-compare`) and the PS1
 look are never interpolated (the plan: 1x, 20 fps). The exit log says
 `[render] pictures: N presented, M interpolated, S snapped (interpolate X[, the PS1 look])`, and with a
-window `[platform] display loop: P pictures in V vblanks (R a second), D dropped late, L vblanks behind`.
+window `[platform] display loop: P pictures in V vblanks (R a second), L vblanks behind, B started late
+(mean X ms, max Y)` (B: vblanks whose due time had passed when the picture before it finished).
 The native settings line adds `interpolate, vsync, frame cap, extrapolate camera`.
 
 ## 5. Tests
@@ -141,6 +150,14 @@ Results (RTX 5080, Windows, 2026-12-05):
   about 2,900 pictures a second, interval mean 0.345 ms, 99.34% within 1 ms.
 - **Cost**: `render_build` 0.0382 ms per picture interpolated vs 0.0373 without; present 0.438 vs
   0.435 ms (4K 4x, area 12).
+- **Frame pacing at a 240 Hz display** (12-06, `--realtime --display-hz 240`, 2560x1440 4x MSAA, SSAO 30,
+  darkness 60, area 12, `--frame-log` through `tools/highfps/frame_log.py`): before the fix 195.9
+  pictures a second, 2,100 dropped late; per 125 ms 176..240 in a cycle of about 1.4 s (the owner's
+  report: 180..240 while focused); 1,291 of 5,289 intervals over 6 ms. After: 237.9 a second (the load
+  included), a steady 240 per 125 ms, interval median 4.166 ms, p99 4.81, max 5.76, none over 6 ms; the
+  vblanks start 2.1 ms late on average. Frame cap 240 (vsync 0): 192.7 a second before, 240 per 125 ms
+  after. 60 / 144 / 165 Hz: every refresh a picture (60.0 / 144.0 / 165.0 a second). The game's slice is
+  0.3 ms there: the CPU was never the limit.
 - **Hitches**: a tick the game takes long over (area 23 at vblank 1127: 7 vblanks) shows as a hold then a
   jump; this is the game's own timing, interpolated honestly.
 

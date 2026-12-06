@@ -48,14 +48,24 @@ static unsigned int fast_forward_vblanks; /* the vblanks since Tab went down (pa
 static int applied_w, applied_h; /* the window size setting last applied (a resize by hand is kept until it changes) */
 static Uint64 picture_ns;          /* the time of the picture being shown: real, or simulated headless */
 static unsigned int render_shown = ~0u; /* the frames-shown count the native renderer last saw */
-/* M2h, the display loop (docs/M2_HIGHFPS.md): how long a picture takes from its start until the next could start
- * (with vsync the swap's wait: the display's refresh), a running mean; and its numbers for the exit line */
-static Uint64 picture_cost_ns = 4000000;
-static Uint64 last_picture_start;
+/* M2h, the display loop (docs/M2_HIGHFPS.md): the frame cap's last slot; its numbers for the
+ * exit line, with how late the game's vblanks started (pace() found the due time passed: the picture before ran
+ * past it) */
+static Uint64 cap_slot;
 static struct {
-    unsigned long vblanks, pictures, dropped, late_vblanks;
-    Uint64 first_ns, last_ns;
+    unsigned long vblanks, pictures, late_vblanks, behind;
+    Uint64 first_ns, last_ns, behind_ns, behind_max_ns;
 } loop_stats;
+/* --frame-log (docs/M2_HIGHFPS.md): one line per picture of the display loop; the times it splits a vblank into */
+static FILE *frame_log;
+static Uint64 frame_log_t0;
+static Uint64 slice_from;   /* the pacing let the game go on (pace() returned): the game's slice starts */
+static Uint64 vblank_entry; /* platform_vblank entered: the slice ended */
+static Uint64 events_ns;    /* the event pump's and the F1 menu's share of this vblank */
+/* headless --realtime --display-hz N: a simulated vsync, a picture's swap waits for the next of N refreshes a second */
+static Uint64 sim_refresh_origin;
+static void frame_log_open(void);
+static int high_rate(void);
 
 /* LIBPAD's bits */
 enum {
@@ -158,6 +168,7 @@ int platform_init(int flags) {
                 SDL_GetError());
         }
         pace_start = SDL_GetTicksNS(); /* (--realtime: paced like a window) */
+        frame_log_open();
         return 0;
     }
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
@@ -176,7 +187,22 @@ int platform_init(int flags) {
     /* M2h: vsync (the default: one picture per display refresh) or not (the frame cap, or as many as it draws) */
     SDL_GL_SetSwapInterval(render_settings.vsync ? 1 : 0);
     pace_start = SDL_GetTicksNS();
+    frame_log_open();
     return 0;
+}
+
+static void frame_log_open(void) {
+    if (port_options.frame_log == NULL || frame_log != NULL) {
+        return;
+    }
+    frame_log = fopen(port_options.frame_log, "w");
+    if (frame_log == NULL) {
+        port_log("[platform] cannot write %s\n", port_options.frame_log);
+        return;
+    }
+    frame_log_t0 = SDL_GetTicksNS();
+    fprintf(frame_log, "# vblank pic start_ms slice_ms events_ms present_ms finish_ms vsync_ms ahead_ms focus "
+                       "(docs/M2_HIGHFPS.md)\n");
 }
 
 int platform_headless(void) {
@@ -361,11 +387,19 @@ static void pace(void) {
     if (fast_forward || now > due + 6 * VBLANK_NS) {
         pace_start = now;
         pace_vblanks = 0;
+        slice_from = now;
         return;
     }
     if (due > now) {
         SDL_DelayPrecise(due - now);
+    } else if (high_rate()) {
+        loop_stats.behind++; /* (the display loop's last picture ran past the due time) */
+        loop_stats.behind_ns += now - due;
+        if (now - due > loop_stats.behind_max_ns) {
+            loop_stats.behind_max_ns = now - due;
+        }
     }
+    slice_from = SDL_GetTicksNS();
 }
 
 /* a new frame shown: native --dump-frames, --render-compare (on the host's stack, after the first picture of
@@ -386,8 +420,13 @@ static int high_rate(void) {
 
 /* M2h, the display loop: while the host waits for the next simulated vblank, a picture per display refresh (vsync),
  * or per frame_cap period, or as many as it draws, each at its real time (the renderer interpolates from the
- * records' timestamps). The first picture of a vblank is always drawn; a later one is dropped when it would end
- * after the next vblank is due (a late picture would hold the game back). */
+ * records' timestamps). The first picture of a vblank is always drawn, and a later one whenever it can start
+ * before the next vblank is due, even when it ends after it: the game's vblank then runs up to one picture late
+ * (with vsync less than a refresh; its records keep the due time, and pace() catches up as the pacing's clock is
+ * absolute), and the display gets a picture at every refresh. Dropping the picture that would end after the
+ * vblank instead left a refresh without one whenever the game's slice and the next picture did not fit before the
+ * refresh after the vblank: 59.826 Hz against a 240 Hz display drifts through that phase every 1.4 s, and a
+ * focused fullscreen window (the swap waits for the real refresh) showed 240 and 180 fps by turns. */
 static void display_loop(unsigned int shown) {
     Uint64 due = pace_start + vblank_time_ns(pace_vblanks + 1);
     Uint64 cap_ns = render_settings.frame_cap > 0 ? 1000000000ull / (Uint64)render_settings.frame_cap : 0;
@@ -395,15 +434,18 @@ static void display_loop(unsigned int shown) {
 
     loop_stats.vblanks++;
     for (;;) {
-        Uint64 now = SDL_GetTicksNS(), start = now, end;
+        Uint64 now = SDL_GetTicksNS(), start = now, slot = now, end, presented, finished;
 
-        if (cap_ns != 0 && last_picture_start != 0 && last_picture_start + cap_ns > start) {
-            start = last_picture_start + cap_ns; /* the frame cap's next slot */
-        }
-        if (n > 0 && start + picture_cost_ns > due) {
-            if (start < due) {
-                loop_stats.dropped++; /* (there was time to start one, not to finish it) */
+        if (cap_ns != 0 && cap_slot != 0) {
+            /* the frame cap's next slot, on an even clock (from the last slot, not the last start: the game's slices
+             * would push every later slot back), started again when more than a period behind */
+            slot = cap_slot + cap_ns;
+            if (slot + cap_ns <= now) {
+                slot = now;
             }
+            start = slot > now ? slot : now;
+        }
+        if (n > 0 && start >= due) {
             break;
         }
         if (n == 0 && now > due) {
@@ -417,11 +459,34 @@ static void display_loop(unsigned int shown) {
         picture_ns = start;
         port_controls_sample_mouse(); /* (the mouse's movement so far: the camera's lead) */
         platform_present();
+        presented = SDL_GetTicksNS();
         /* wait for the GPU (and with vsync the swap's refresh): the next picture's time is then the display's */
         render_finish();
-        end = SDL_GetTicksNS();
-        picture_cost_ns = (picture_cost_ns * 7 + (end - start)) / 8;
-        last_picture_start = start;
+        finished = end = SDL_GetTicksNS();
+        if (headless && render_settings.display_hz > 0) {
+            /* --realtime --display-hz N: the swap's wait for the next refresh of a simulated N Hz display */
+            Uint64 hz = (Uint64)render_settings.display_hz, k;
+
+            if (sim_refresh_origin == 0) {
+                sim_refresh_origin = end;
+            }
+            k = ((end - sim_refresh_origin) * hz + 999999999ull) / 1000000000ull;
+            if (sim_refresh_origin + k * 1000000000ull / hz > end) {
+                SDL_DelayPrecise(sim_refresh_origin + k * 1000000000ull / hz - end);
+            }
+            end = SDL_GetTicksNS();
+        }
+        if (frame_log != NULL) {
+            int focus = window == NULL || headless ? -1 : (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+
+            fprintf(frame_log, "%u %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %d\n", port_vblank_count, n,
+                (double)(start - frame_log_t0) / 1e6,
+                n == 0 && slice_from != 0 && vblank_entry > slice_from ? (double)(vblank_entry - slice_from) / 1e6 : 0.0,
+                n == 0 ? (double)events_ns / 1e6 : 0.0, (double)(presented - start) / 1e6,
+                (double)(finished - presented) / 1e6, (double)(end - finished) / 1e6,
+                ((double)due - (double)start) / 1e6, focus);
+        }
+        cap_slot = slot;
         loop_stats.pictures++;
         if (loop_stats.first_ns == 0) {
             loop_stats.first_ns = start;
@@ -459,7 +524,7 @@ static void menu_pause_loop(void) {
     audio_device_pause(0);
     pace_start = SDL_GetTicksNS();
     pace_vblanks = 0;
-    last_picture_start = 0;
+    cap_slot = 0;
 }
 
 /* The settings changed (port/ui/menu.cpp): the window, vsync and the title follow at once; the renderer's own
@@ -491,8 +556,10 @@ void platform_vblank(void) {
     if (!sdl_up) {
         return;
     }
+    vblank_entry = SDL_GetTicksNS();
     platform_pump();
     menu_vblank(); /* the F1 menu's --ui-open / --ui-shot / --ui-set due */
+    events_ns = SDL_GetTicksNS() - vblank_entry;
     if (menu_paused()) {
         menu_pause_loop();
     }
@@ -554,11 +621,17 @@ void platform_shutdown(void) {
         gpu_report();
     }
     if (loop_stats.pictures > 1 && loop_stats.last_ns > loop_stats.first_ns) {
-        port_log("[platform] display loop: %lu pictures in %lu vblanks (%.1f a second), %lu dropped late, %lu vblanks "
-                 "behind\n",
+        port_log("[platform] display loop: %lu pictures in %lu vblanks (%.1f a second), %lu vblanks "
+                 "behind, %lu started late (mean %.2f ms, max %.2f)\n",
             loop_stats.pictures, loop_stats.vblanks,
             (double)(loop_stats.pictures - 1) * 1e9 / (double)(loop_stats.last_ns - loop_stats.first_ns),
-            loop_stats.dropped, loop_stats.late_vblanks);
+            loop_stats.late_vblanks, loop_stats.behind,
+            loop_stats.behind ? (double)loop_stats.behind_ns / 1e6 / (double)loop_stats.behind : 0.0,
+            (double)loop_stats.behind_max_ns / 1e6);
+    }
+    if (frame_log != NULL) {
+        fclose(frame_log);
+        frame_log = NULL;
     }
     menu_shutdown();
     render_shutdown();
