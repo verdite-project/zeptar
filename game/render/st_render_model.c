@@ -142,7 +142,7 @@ static void model_part(int drawer, unsigned part, unsigned flags) {
         m->bk[k] = (int)stgte_cfc2(13 + k);
         m->fc[k] = (int)stgte_cfc2(21 + k);
     }
-    m->h = (int)(stgte_cfc2(26) & 0xffff);
+    m->h = (int)stgte.h; /* unscaled: the renderer applies the field of view when drawing */
     m->ofx = (int)stgte_cfc2(24);
     m->ofy = (int)stgte_cfc2(25);
     m->depth_cue_near = sp->depth_cue_near;

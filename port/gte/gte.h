@@ -52,6 +52,13 @@ typedef struct StGteState {
  * threaded, and a state-hash comparison may snapshot it directly. */
 extern StGteState stgte;
 
+/* The field of view setting. RTPS/RTPT and reads of H (c26) use the game's H times this scale; at 1.0, the
+ * default, H is untouched. stgte.h always keeps the value the game set, so save states are unaffected. */
+extern double stgte_h_scale;
+/* h times stgte_h_scale, rounded. The renderer also uses this when drawing a recorded frame, so a paused frame
+ * follows the setting. */
+uint16_t stgte_scaled_h(uint16_t h);
+
 /* Reset to all zeroes (the state after power-on is not defined; the game
  * initialises every register it uses through InitGeom and the Set* calls). */
 void stgte_reset(void);

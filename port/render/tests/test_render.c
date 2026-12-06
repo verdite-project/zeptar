@@ -24,6 +24,7 @@
 #include "../../gpu/gpu.h"
 #include "../render.h"
 #include "../render_png.h"
+#include "../../gte/gte.h"
 #ifdef ST_HAVE_GL
 #include <SDL3/SDL.h>
 #endif
@@ -328,6 +329,28 @@ static void test_message_dim(void) {
 }
 
 #include "test_interp.inc"
+
+/* the H the GTE uses for the game's 300 at a field of view */
+static unsigned fov_h(int fov) {
+    stgte_h_scale = render_fov_scale(fov);
+    return stgte_scaled_h(300);
+}
+
+static void test_fov(void) {
+    double h60 = 160.0 / tan(30.0 * 3.14159265358979323846 / 180.0);
+
+    CHECK(render_fov_scale(FOV_DEFAULT) == 1.0 && fov_h(FOV_DEFAULT) == 300, "fov: 56 keeps H at 300");
+    CHECK(fabs((double)fov_h(60) - h60) <= 0.5, "fov: 60 degrees sets H (%u, %.3f)", fov_h(60), h60);
+    CHECK(fov_h(FOV_MIN) > 300, "fov: %d narrows the view (%u)", FOV_MIN, fov_h(FOV_MIN));
+    CHECK(fov_h(90) < 200, "fov: 90 widens it (%u)", fov_h(90));
+    {
+        /* Hor+: 90 at 4:3 is about 106 at 16:9 */
+        double hfov = 2.0 * atan(4.0 / 3.0 * 160.0 / (double)fov_h(90)) * 180.0 / 3.14159265358979323846;
+
+        CHECK(fabs(hfov - 106.26) < 0.2, "fov: 90 at 16:9 is about 106 (%.2f)", hfov);
+    }
+    stgte_h_scale = 1.0;
+}
 
 static void test_order(void) {
     RDrawList l;
@@ -1546,6 +1569,7 @@ int main(int argc, char **argv) {
     test_tick_factor();
     test_records();
     test_record_shape();
+    test_fov();
     test_order();
     test_message_dim();
     test_interp();
