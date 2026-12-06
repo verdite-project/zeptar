@@ -16,6 +16,7 @@ enum class RowKind {
     toggle,  // "0" / "1"
     choice,  // one of choices[] (values as the settings file writes them)
     slider,  // an integer, min..max by step
+    note,    // a line of text under a heading, dimmed and wrapped (key unused)
 };
 
 // what a row needs; a row that cannot apply now is greyed out with the reason in its help

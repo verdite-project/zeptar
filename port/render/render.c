@@ -14,6 +14,7 @@
 #include <string.h>
 #include <time.h>
 
+#include <port/automap.h>
 #include <port/controls.h>
 #include <port/gameplay.h>
 #include <port/host.h>
@@ -371,7 +372,7 @@ static int set_option(const char *key, const char *value) {
     } else if (strcmp(key, "auto_key") == 0) {
         return on_off(value, &render_settings.auto_key);
     } else {
-        return -1;
+        return port_automap_set_option(key, value) == 0 ? 0 : -1; /* (automap_*: port/automap/automap.c) */
     }
     return 0;
 }
@@ -386,6 +387,11 @@ static const char *const option_names[] = {
     "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "fov", "message_dim", "auto_key",
+    /* the automap's (port/automap/automap.c keeps them) */
+    "automap", "automap_minimap", "automap_minimap_corner", "automap_minimap_size", "automap_minimap_zoom",
+    "automap_minimap_opacity", "automap_full_opacity", "automap_pause", "automap_fog_reach",
+    "automap_cheat_reveal", "automap_cheat_items", "automap_cheat_creatures", "automap_cheat_secrets",
+    "automap_cheat_hints", "automap_cheat_ids", "automap_trail", "automap_trail_steps",
 };
 static int print_settings; /* --print-settings 1 (render_settings_print) */
 #define OPTION_COUNT ((int)(sizeof option_names / sizeof option_names[0]))
@@ -517,6 +523,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         snprintf(out, (size_t)size, "%d", s->auto_key);
+    } else if (port_automap_get_option(key, out, size) == 0) {
+        /* (an automap_* key) */
     } else {
         if (size > 0) {
             out[0] = 0;
@@ -553,6 +561,8 @@ static const struct {
     { "--smooth-shading", "smooth_shading" }, { "--texture-deband", "texture_deband" }, { "--dither", "dither" },
     { "--fog-shape", "fog_shape" }, { "--darkness", "darkness" }, { "--ssao", "ssao" }, { "--vignette", "vignette" },
     { "--film-grain", "film_grain" }, { "--fov", "fov" }, { "--message-dim", "message_dim" },
+    { "--automap-fog-reach", "automap_fog_reach" }, { "--automap-trail", "automap_trail" },
+    { "--automap-trail-steps", "automap_trail_steps" },
     { "--auto-key", "auto_key" },
 };
 
@@ -578,6 +588,17 @@ int render_parse_option(int argc, char **argv, int *i) {
         cmdline_set("fullscreen", "1");
         return 1;
     }
+    if (strcmp(arg, "--automap") == 0) {
+        cmdline_set("automap", "1"); /* (docs/AUTOMAP.md: a setting, so the command line wins over the file) */
+        return 1;
+    }
+    if (strcmp(arg, "--automap-cheats") == 0) {
+        /* every cheat (settings: the command line wins over the file) */
+        for (k = 0; port_automap_cheat_key((int)k) != NULL; k++) {
+            cmdline_set(port_automap_cheat_key((int)k), "1");
+        }
+        return 1;
+    }
     if (strcmp(arg, "--realtime") == 0) {
         render_settings.realtime = 1; /* (the headless timing harness; not a settings key) */
         return 1;
@@ -589,6 +610,25 @@ int render_parse_option(int argc, char **argv, int *i) {
         if (strcmp(arg, option_keys[k].option) == 0) {
             break;
         }
+    }
+    if (strcmp(arg, "--automap-cheat") == 0) {
+        char list[128], *name;
+
+        snprintf(list, sizeof list, "%s", next);
+        for (name = strtok(list, ","); name != NULL; name = strtok(NULL, ",")) {
+            int c;
+
+            for (c = 0; port_automap_cheat_name(c) != NULL && strcmp(port_automap_cheat_name(c), name) != 0; c++) {
+            }
+            if (port_automap_cheat_name(c) == NULL) {
+                fprintf(stderr, "--automap-cheat wants reveal, items, creatures, secrets, hints or ids[,...], not %s\n",
+                    name);
+                exit(1);
+            }
+            cmdline_set(port_automap_cheat_key(c), "1");
+        }
+        (*i)++;
+        return 1;
     }
     if (k < sizeof option_keys / sizeof option_keys[0]) {
         if (set_option(option_keys[k].key, next) != 0) {
@@ -762,7 +802,31 @@ static const char settings_template[] =
     "# in percent (ui_scale)\n"
     "menu_pause = 1\n"
     "show_fps = 0\n"
-    "ui_scale = 100\n";
+    "ui_scale = 100\n"
+    "# the automap (docs/AUTOMAP.md): on (1) or off; the corner minimap, its corner (0 top right, 1 bottom right,\n"
+    "# 2 top left, 3 bottom left), size (percent of the picture's height), zoom (blocks from its centre to its edge)\n"
+    "# and opacity; the full map's opacity; the game holds still while the full map is open (1)\n"
+    "automap = 0\n"
+    "automap_minimap = 1\n"
+    "automap_minimap_corner = 0\n"
+    "automap_minimap_size = 24\n"
+    "automap_minimap_zoom = 3\n"
+    "automap_minimap_opacity = 85\n"
+    "automap_full_opacity = 92\n"
+    "automap_pause = 1\n"
+    "# the trail your walking leaves on the automap: full (all of it), recent (only the last automap_trail_steps\n"
+    "# steps, half a block each, about 2 a second of walking, fading behind you; 10..400), off\n"
+    "automap_trail = full\n"
+    "automap_trail_steps = 60\n"
+    "# the automap's cheats, in place of an online guide (all 0: off): the whole map through the fog; hidden items\n"
+    "# and what creatures may drop; the creatures, waiting ones too, named; what the areas' scripts change; the\n"
+    "# guide's hand-written hints; the table entries' ids on hover (to write a hint: docs/AUTOMAP.md)\n"
+    "automap_cheat_reveal = 0\n"
+    "automap_cheat_items = 0\n"
+    "automap_cheat_creatures = 0\n"
+    "automap_cheat_secrets = 0\n"
+    "automap_cheat_hints = 0\n"
+    "automap_cheat_ids = 0\n";
 
 /* ---- the settings file's one writer ----------------------------------------------------------------- *
  * The file's layout: the general keys first (the renderer's, the menu's: no section), then each [section]

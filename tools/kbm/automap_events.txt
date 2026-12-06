@@ -1,0 +1,22 @@
+# The automap's keys (CMakeLists.txt, automap_keys; docs/AUTOMAP.md, "Tests"): in area 12 (--teleport 12:1, in play
+# from vblank ~300) with the map's action on M and Pad y (tools/kbm/automap_settings.ini). Same format as
+# kbm_events.txt.
+# M opens the full map; W pressed while it is open does not walk; PgDn shows the level below; Escape closes it
+500 key down M
+504 key up M
+520 key down W
+560 key up W
+580 key down PageDown
+584 key up PageDown
+600 key down Escape
+604 key up Escape
+# the controller's Y (bound to the map) opens it, B closes it
+700 pad down Pad y
+704 pad up Pad y
+760 pad down Pad b
+764 pad up Pad b
+# M opens it, F5 closes it and goes on (the quick save's key: the map first closes)
+800 key down M
+804 key up M
+840 key down F5
+844 key up F5

@@ -1,0 +1,8 @@
+# The automap's fog test (CMakeLists.txt, automap_fog; docs/AUTOMAP.md, "Tests"): a walk in area 3 from its arrival
+# point 2 (--teleport 3:2, in play from vblank ~360). The point faces the object it is taken from, so the walk is
+# backwards, away from it. Same format as kbm_events.txt.
+400 key down S
+700 key up S
+700 motion 700 0
+720 key down S
+1000 key up S

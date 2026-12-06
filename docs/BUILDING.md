@@ -79,6 +79,8 @@ software at its own resolution, scaled 4:3 to the window
 | `--teleport [VBLANK:]AREA[:PLACE]` | warp to arrival point PLACE (from 1) of AREA once in play |
 | `--press VBLANK:KEY[,...]` | press a save state key (F2 F4 F5 F6 F7 F9 F10, `S-F6`) at that vblank (tests) |
 | `--ui-open TAB`, `--ui-shot TAB@VBLANK[,...]`, `--ui-shot-dir DIR`, `--ui-set VBLANK:KEY=VALUE[,...]` | the F1 menu open, its pictures headless, a setting changed as it does ([F1_MENU.md](F1_MENU.md)) |
+| `--automap`, `--automap-cheats`, `--automap-shot full@VBLANK\|mini@VBLANK[,...]`, `--automap-shot-dir DIR`, `--automap-level N` | the automap on, its cheats, its pictures headless ([AUTOMAP.md](AUTOMAP.md)) |
+| `--automap-dump DIR[@VBLANK]` | every area's automap floor plan from the disc as pictures, then exit ([AUTOMAP.md](AUTOMAP.md)) |
 
 Controls: the keyboard and mouse, and a gamepad in SDL's standard layout as the PS1 pad (left stick as the
 d-pad), all at once. The full table, rebinding (`settings.ini`'s `[controls]` section) and mouse look are in
@@ -177,6 +179,9 @@ them ([SANITIZERS.md](SANITIZERS.md)).
   the PS1 look; with `ST_TEST_DISC`, `boot_headless_{oracle,native}`, `render_native_dump`,
   `render_compare_none` (the in-game comparison; in the comparison build both pictures black with
   `--draw-only none`), `state_{area0,combat}_native` ([M2_CORE.md](M2_CORE.md), section 8).
+- `st_automap_test`, `automap_dump` (with `ST_TEST_DISC`): the automap's floor plans, from synthetic parts and from
+  every area of the disc; `automap_shot_{native,oracle}`, `automap_off`, `automap_keys`,
+  `state_automap{,_keys}`: its views, its keys, and the game unchanged by it ([AUTOMAP.md](AUTOMAP.md), "Tests").
 - `st_gte_test_gte`, `st_gte_test_libgte`: the C GTE's and LIBGTE's unit tests
   (`port/gte/tests`).
 - `st_gte_test_libgte_retail`: LIBGTE's generated lookup tables against your

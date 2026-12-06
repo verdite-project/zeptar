@@ -91,7 +91,12 @@ int main(int argc, char **argv) {
         int i, same = na == nb;
 
         for (i = 0; same && i < na; i++) {
-            if (strcmp(sa[i].name, sb[i].name) != 0 || sa[i].size != sb[i].size) {
+            if (strcmp(sa[i].name, sb[i].name) != 0) {
+                same = 0;
+            } else if (strcmp(sa[i].name, "amap") == 0) {
+                /* the automap's fog: the host's, not the game's (a run with the map and one without hold the same
+                 * game, docs/AUTOMAP.md) */
+            } else if (sa[i].size != sb[i].size) {
                 same = 0;
             } else if (strcmp(sa[i].name, "stack") == 0) {
                 uint64_t k;
