@@ -33,4 +33,6 @@ The game's own area, world, creature and item names are decoded from the disc's 
 
 Unlock with keys you carry (`auto_key`, on by default; the F1 menu's Gameplay tab): examining a door, gate or mechanism locked with a key in the bag uses the key on it as the item menu would, through the game's own `item_use`: [docs/GAMEPLAY.md](docs/GAMEPLAY.md).
 
+The native renderer draws through OpenGL 3.3 / GLES 3.0 (default) or Vulkan 1.1 (`--gpu vulkan`, the same pictures): [docs/VULKAN.md](docs/VULKAN.md).
+
 See [docs/BUILDING.md](docs/BUILDING.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

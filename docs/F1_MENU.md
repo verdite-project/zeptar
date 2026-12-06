@@ -2,7 +2,7 @@
 
 An overlay over the game with every setting of the settings file, changed live and saved at once, and a Tools tab
 for playtesting (save states, quick saves, the teleport, the frame time). Dear ImGui with its SDL3 and OpenGL 3
-backends (`third_party/imgui`, release 1.92.9b, as KF4 holyland vendors it), drawn into the window after the game's
+(or, with `gpu = vulkan`, Vulkan: port/ui/menu_gpu.h) backends (`third_party/imgui`, release 1.92.9b, as KF4 holyland vendors it), drawn into the window after the game's
 picture in both renderers.
 
 ## 1. Use
