@@ -160,6 +160,8 @@ int st_controls_hands_busy(void);
 int st_controls_quick_items_open(void);
 /* (game side) the buttons pressed and not yet taken by the game (pad_state.pressed | pressed_repeat) */
 unsigned int st_controls_game_pressed(void);
+/* (game side) the auto-repeat word the menus read their moves from, and clear once they have used one */
+unsigned int st_controls_game_repeat(void);
 
 /* ---- the mouse in menus (game/st_menu_mouse.c) ----------------------------------------------------- */
 
@@ -200,7 +202,10 @@ typedef struct {
     int scroll;           /* a scrolled list's first row shown (logs) */
     unsigned int step;    /* the button that moves the cursor one step towards target; 0 there or no way */
     unsigned int confirm; /* what a click presses once the cursor is on target (CROSS mostly; 0 nothing) */
-    unsigned int wheel_up, wheel_down; /* what a wheel notch presses (0 nothing) */
+    unsigned int wheel_up, wheel_down; /* what a wheel notch presses (0 nothing), */
+    int wheel_steps;                   /* that many times (a long list's notch moves several entries) */
+    unsigned int page_up, page_down;   /* the screen's own page move, when it has one (0 none): a fast spin's */
+    int page_steps;                    /* steps waiting take it as soon as they are this many */
     int blocked;          /* the screen takes any button as data now (the button configuration waiting): the mouse
                            * presses nothing */
 } StMenuMouse;

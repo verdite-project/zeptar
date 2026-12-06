@@ -31,6 +31,11 @@
 #define CROSS PAD_BUTTON_CROSS
 #define L1 PAD_BUTTON_L1
 #define R1 PAD_BUTTON_R1
+#define L2 PAD_BUTTON_L2
+#define R2 PAD_BUTTON_R2
+
+/* a wheel notch in a long list moves this many entries */
+#define LIST_WHEEL_STEPS 3
 
 static int in(int x, int y, int x0, int y0, int x1, int y1) {
     return x >= x0 && x < x1 && y >= y0 && y < y1;
@@ -185,6 +190,7 @@ static void row_list(StMenuMouse *q, int x, int y, int x0, int x1, int y0, int p
     }
     q->wheel_up = UP;
     q->wheel_down = DOWN;
+    q->wheel_steps = LIST_WHEEL_STEPS;
 }
 
 /* two choices side by side (a yes / no): the half the pointer is in; `left` is the cursor's value for the
@@ -227,6 +233,9 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q) {
     q->step = 0;
     q->confirm = 0;
     q->wheel_up = q->wheel_down = 0;
+    q->wheel_steps = 1;
+    q->page_up = q->page_down = 0;
+    q->page_steps = 0;
     q->blocked = 0;
     switch (screen) {
     case PORT_MENU_MAIN:
@@ -234,8 +243,10 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q) {
         q->cursor = (s16)sp->main_row;
         r = list_row(x, y, 172, 298, 89, 16, MENU_ROWS);
         if (r >= 0) {
+            /* the rows wrap round (UP on the first is the last): the shorter way */
+            t = (r - q->cursor + MENU_ROWS) % MENU_ROWS;
             entry(q, r, CROSS);
-            q->step = vstep(q->cursor, r);
+            q->step = t == 0 ? 0 : t <= MENU_ROWS / 2 ? DOWN : UP;
         }
         q->wheel_up = UP;
         q->wheel_down = DOWN;
@@ -273,6 +284,7 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q) {
             }
             q->wheel_up = UP;
             q->wheel_down = DOWN;
+            q->wheel_steps = LIST_WHEEL_STEPS;
         } else {
             if (in(x, y, 282, 114, 312, 147)) {
                 button(q, R1);
@@ -453,8 +465,15 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q) {
             entry(q, t, CROSS);
             q->step = c < q->cursor % 8 ? LEFT : c > q->cursor % 8 ? RIGHT : vstep(q->cursor / 8, r);
         }
+        /* the side's first row stands for the scroll; L1 / L2 (the hand) and R1 / R2 (the bag) move five rows */
+        n = q->cursor % 8 >= 4;
+        q->scroll = n ? sp->state.grid.bag_row : sp->state.grid.hand_row;
         q->wheel_up = UP;
         q->wheel_down = DOWN;
+        q->wheel_steps = LIST_WHEEL_STEPS;
+        q->page_up = n ? R1 : L1;
+        q->page_down = n ? R2 : L2;
+        q->page_steps = 5;
         break;
     case PORT_MENU_ARRANGE_LIST:
         if (sp->mode & 0x8000) {
@@ -479,8 +498,14 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q) {
             entry(q, t, CROSS);
             q->step = c != n ? (c ? RIGHT : LEFT) : vstep(sp->cursor, r);
         }
+        /* the list's first row stands for the scroll; L1 / L2 (the hand) and R1 / R2 (the bag) move 11 rows */
+        q->scroll = n ? sp->state.grid.bag_row : sp->state.grid.hand_row;
         q->wheel_up = UP;
         q->wheel_down = DOWN;
+        q->wheel_steps = LIST_WHEEL_STEPS;
+        q->page_up = n ? R1 : L1;
+        q->page_down = n ? R2 : L2;
+        q->page_steps = 11;
         break;
     case PORT_MENU_CREATURE_BOOK:
         if (sp->mode == 2) {
@@ -507,8 +532,12 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q) {
                 q->step = c < q->cursor % 5 ? LEFT : c > q->cursor % 5 ? RIGHT : vstep(q->cursor / 5, r);
             }
         }
+        /* a notch a row (three rows shown); R1 / R2 scroll three rows */
         q->wheel_up = UP;
         q->wheel_down = DOWN;
+        q->page_up = R1;
+        q->page_down = R2;
+        q->page_steps = 3;
         break;
     case PORT_MENU_SHOP:
         if (sp->mode & 0x8000) {
@@ -568,4 +597,8 @@ int st_controls_quick_items_open(void) {
 
 unsigned int st_controls_game_pressed(void) {
     return (pad_state.pressed | pad_state.pressed_repeat) & 0xffff;
+}
+
+unsigned int st_controls_game_repeat(void) {
+    return pad_state.pressed_repeat & 0xffff;
 }

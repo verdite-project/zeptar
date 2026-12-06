@@ -79,14 +79,16 @@ enum {
 /* the mouse in menus */
 #define MENU_VBLANKS 10      /* a menu screen is up while its draw function ran in the last 10 vblanks */
 #define MENU_FREE_VBLANKS 90 /* the pointer stays free this long after it (a screen's CD reads stall its loop) */
-#define MM_HOLD_MIN 2        /* a press lasts at least this long, */
+/* a press is held until the game has used it, then let go for one vblank: pad_read sees every vblank, the menus'
+ * loops run every 3 (gfx_flip's VSync(3)) and use one move a loop, so a step a loop, the most a menu takes */
+#define MM_HOLD_MIN 1        /* a press lasts at least this long, */
 #define MM_HOLD_MAX 20       /* and at most this (the game's auto-repeat starts at 30) */
-#define MM_RELEASE_MIN 2     /* the gap between two presses */
+#define MM_RELEASE_MIN 1     /* the gap between two presses */
 #define MM_RELEASE_MAX 20
 #define MM_STEP_TRIES 3      /* steps that did not move the cursor before the hover gives up (until the next move) */
 #define MM_CLICK_VBLANKS 240 /* a click waits for the cursor to reach its entry at most this long */
 #define MM_IGNORE_VBLANKS 3  /* motion just after the pointer was freed is SDL's, not the player's */
-#define MM_WHEEL_MAX 5       /* wheel notches waiting, at most */
+#define MM_WHEEL_RUN_MAX 400 /* wheel steps waiting, at most (the longest list, the arrange list's 304 rows) */
 #define MM_SYNTH_ID 0x4d4d4d4du /* --kbm-events' `move` lines: an absolute pointer position (motion.which) */
 /* 1.0: 0.15 degrees a count (KF4 holyland's RADIANS_PER_PIXEL), in the game's 4096ths of a turn */
 #define UNITS_PER_COUNT (4096.0 / 360.0 * 0.15)
@@ -179,7 +181,10 @@ enum { CLICK_NONE, CLICK_ENTRY, CLICK_BUTTON, CLICK_SLIDE };
 static int click_pending;
 static int click_target;
 static unsigned int click_bits, click_since;
-static int wheel_queue;                /* notches waiting: + up, - down */
+static float wheel_accum;              /* the wheel's movement not yet a whole notch (smooth wheels, touchpads) */
+static int wheel_notches;              /* notches not yet looked at: + up, - down */
+static int wheel_run;                  /* the screen's steps they make, waiting: + up, - down */
+static int wheel_no_page;              /* the page move did nothing (at the list's end): single steps for the rest */
 static int menu_blocked_now;           /* the screen takes any button as data (the button configuration waiting) */
 /* the press under way: 0 none, 1 held, 2 let go (waiting for the game to see it let go) */
 static int mm_stage, mm_seen, mm_was_step, mm_cursor_before, mm_scroll_before;
@@ -585,8 +590,16 @@ int port_controls_event(const void *sdl_event) {
         }
         if (mouse_live() && menu_screen_up(MENU_VBLANKS)) {
             /* in a menu the wheel scrolls (the screen's own steps), whatever it is bound to */
-            wheel_queue += code == CODE_WHEEL_UP ? 1 : -1;
-            wheel_queue = wheel_queue > MM_WHEEL_MAX ? MM_WHEEL_MAX : wheel_queue < -MM_WHEEL_MAX ? -MM_WHEEL_MAX : wheel_queue;
+            if ((wheel_accum > 0.0f) != (e->wheel.y > 0.0f)) {
+                wheel_accum = 0.0f;
+            }
+            wheel_accum += e->wheel.y;
+            if (wheel_accum >= 1.0f || wheel_accum <= -1.0f) {
+                int n = (int)wheel_accum;
+
+                wheel_accum -= (float)n;
+                wheel_notches += n;
+            }
         } else if (mouse_live()) {
             wheel_until[code - CODE_WHEEL_UP] = port_vblank_count + WHEEL_VBLANKS;
         }
@@ -792,12 +805,15 @@ static void mm_drop(void) {
     hover_armed = 0;
     click_pending = CLICK_NONE;
     click_request = 0;
-    wheel_queue = 0;
+    wheel_accum = 0.0f;
+    wheel_notches = 0;
+    wheel_run = 0;
     mm_stage = 0;
     mm_bit = 0;
 }
 
-/* starts a press of `bits` (a step, a click's confirm, a wheel notch) */
+/* starts a press of `bits` (a step, a click's confirm, a wheel notch); `step`: 1 a step towards an entry, 2 a
+ * wheel step (both should move the cursor or the scroll), 0 other */
 static unsigned int mm_press(unsigned int bits, const StMenuMouse *q, int step, const char *why) {
     mm_stage = 1;
     mm_seen = 0;
@@ -860,12 +876,14 @@ static unsigned int menu_mouse_bits(unsigned int keys) {
          * vblanks would repeat it */
         unsigned int t = port_vblank_count - mm_since;
         int moved = mm_was_step && (q.cursor != mm_cursor_before || q.scroll != mm_scroll_before);
+        /* used: a move once the auto-repeat word lost it (the menus clear it as they take a move), anything else
+         * once neither word has it */
+        unsigned int left = mm_was_step ? st_controls_game_repeat() : st_controls_game_pressed();
 
         if (st_controls_game_held() & mm_bit) {
             mm_seen = 1;
         }
-        if (t < MM_HOLD_MIN ||
-                (t < MM_HOLD_MAX && !moved && (!mm_seen || (st_controls_game_pressed() & mm_bit) != 0))) {
+        if (t < MM_HOLD_MIN || (t < MM_HOLD_MAX && !moved && (!mm_seen || (left & mm_bit) != 0))) {
             return mm_bit;
         }
         mm_stage = 2;
@@ -878,7 +896,15 @@ static unsigned int menu_mouse_bits(unsigned int keys) {
             return 0;
         }
         mm_stage = 0;
-        if (mm_was_step) {
+        if (mm_was_step == 2 && q.cursor == mm_cursor_before && q.scroll == mm_scroll_before) {
+            /* a wheel step that moved nothing: a page move at the end falls back to single steps, a single step
+             * at the end ends the run */
+            if (mm_bit == q.page_up || mm_bit == q.page_down) {
+                wheel_no_page = 1;
+            } else {
+                wheel_run = 0;
+            }
+        } else if (mm_was_step == 1) {
             /* a step the game did not take (a cursor at its edge, an input hold) is tried again, a few times */
             if (q.cursor == mm_cursor_before && q.scroll == mm_scroll_before) {
                 if (++hover_fails >= MM_STEP_TRIES) {
@@ -904,13 +930,33 @@ static unsigned int menu_mouse_bits(unsigned int keys) {
         click_since = port_vblank_count;
         hover_fails = 0;
     }
-    if (wheel_queue != 0) {
-        unsigned int b = wheel_queue > 0 ? q.wheel_up : q.wheel_down;
+    if (wheel_notches != 0) {
+        /* each notch: the screen's steps (several in a long list); a turn back drops the steps still waiting */
+        int add = wheel_notches * (q.wheel_steps > 0 ? q.wheel_steps : 1);
 
-        wheel_queue += wheel_queue > 0 ? -1 : 1;
-        if (b != 0) {
-            return mm_press(b, &q, 0, "wheel");
+        if (wheel_run != 0 && (wheel_run > 0) != (add > 0)) {
+            wheel_run = 0;
         }
+        if (wheel_run == 0) {
+            wheel_no_page = 0;
+        }
+        wheel_run += add;
+        wheel_run = wheel_run > MM_WHEEL_RUN_MAX ? MM_WHEEL_RUN_MAX : wheel_run < -MM_WHEEL_RUN_MAX ? -MM_WHEEL_RUN_MAX : wheel_run;
+        wheel_notches = 0;
+    }
+    if (wheel_run != 0) {
+        int up = wheel_run > 0, n = up ? wheel_run : -wheel_run;
+        unsigned int page = up ? q.page_up : q.page_down, b = up ? q.wheel_up : q.wheel_down;
+
+        if (page != 0 && q.page_steps > 0 && n >= q.page_steps && !wheel_no_page) {
+            wheel_run += up ? -q.page_steps : q.page_steps;
+            return mm_press(page, &q, 2, "wheel page");
+        }
+        wheel_run += up ? -1 : 1;
+        if (b != 0) {
+            return mm_press(b, &q, q.cursor < 0 ? 0 : 2, "wheel");
+        }
+        wheel_run = 0;
     }
     if (click_pending != CLICK_NONE && port_vblank_count - click_since > MM_CLICK_VBLANKS) {
         click_pending = CLICK_NONE;

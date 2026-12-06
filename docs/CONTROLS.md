@@ -241,8 +241,11 @@ In the game's own menus the pointer is free and shown, and:
 - **A left click** on an entry confirms it (CROSS) once the cursor is there. A click on an entry the cursor has not
   reached yet goes there first and then confirms. A click beside every entry does nothing: no accidental confirm.
   A click on a screen's arrow or switch presses its button (the page arrows L1 / R1, ON / OFF).
-- **The wheel** scrolls: UP / DOWN a notch where the screen has a list, LEFT / RIGHT where it shows one item at a
-  time, L1 / R1 on the two-page screens without a list.
+- **The wheel** scrolls: UP / DOWN where the screen has a list (3 entries a notch in the long lists, 1 in the
+  short menus and the creature book's rows), LEFT / RIGHT where it shows one item at a time, L1 / R1 on the
+  two-page screens without a list. Notches are never dropped: a fast spin's steps queue up, and where the screen
+  has its own page move (the arrange lists' L1 / L2 and R1 / R2, the creature book's R1 / R2) a queue of a page or
+  more takes it. Turning the wheel back drops the steps still waiting.
 - **The right button** is CIRCLE (back), as before.
 - The keyboard and the gamepad work as before. A key pressed stops the mouse's moves until the mouse moves again,
   and a still pointer never pulls the cursor back.
@@ -255,11 +258,28 @@ creature book screens), reads the game's own cursor (`sp->cursor`, `main_row`, `
 step towards the entry under the pointer (a breadth-first search over the screen's own moves for the grids whose
 moves are tables: the button configuration, the equip info slot grid, the ring magic grid). The host
 (`port/platform/controls.c`, `menu_mouse_bits`) presses that step as pad 1's button, one press at a time: held
-until the game has read it and acted on it (the cursor moved, or the loop took the press), 2 to 20 vblanks, never
-the 30 that would start the game's auto-repeat, then let go until the game sees it let go. So the game moves its
-cursor itself, with its sounds, icon loads and scrolling, as for a pad, a step taking about 4 vblanks. A step
-that does not move the cursor is tried 3 times, then the hover waits for the pointer to move. Everything that
-reaches the game is still pad 1's buttons (section 5), so a replay holds.
+until the game has used it (the cursor or the scroll moved, or the loop cleared the press from
+`pad_state.pressed_repeat`, which the menus do as they take a move), 1 to 20 vblanks, never the 30 that would
+start the game's auto-repeat, then let go for one vblank so that `pad_read` sees a new press next. The menus'
+loops run every 3 vblanks (`gfx_flip`'s `VSync(3)`) and take one move a loop, so this is a step every loop, as
+fast as the game moves its cursor for any input; the auto-repeat (30 vblanks, then every 5) would be slower. The
+main menu's rows wrap round, and the hover takes the shorter way. So the game moves its cursor itself, with its
+sounds, icon loads and scrolling, as for a pad. A step that does not move the cursor is tried 3 times, then the
+hover waits for the pointer to move. Everything that reaches the game is still pad 1's buttons (section 5), so a
+replay holds; that is why the cursor is not written directly, which could be instant but would not replay.
+
+Speed (headless, `tools/kbm/menu_mouse_fast_events.txt`; vblanks from the pointer's move to the cursor there):
+
+| Move | Before (first version) | Now |
+| --- | --- | --- |
+| Main menu, top row to bottom row | 39 (0.65 s) | 3 (0.05 s, one step the wrapping way) |
+| Main menu, row 0 to row 4 (the farthest) | 20 | 11 (0.18 s) |
+| Equip slot list, row 0 to row 4 | 22 | 13 |
+| Arrange list, row 0 to row 10 | 58 | 31 (0.52 s, 3 a row) |
+| Wheel, 5 fast notches in the arrange list | 5 rows over 93 vblanks | 15 rows in 15 vblanks (one of them a page) |
+
+The creature book is empty on a new game and was not timed; its loop and moves are the arrange screens', so a step
+is 3 vblanks there too.
 
 **The pointer.** The window's point goes through the picture's fit into the window and the 4:3 screen centred in
 the picture (`render_map_point`: the menus' 2D sits there whether the record is pillarboxed or widescreen; the
@@ -270,28 +290,30 @@ Motion in the first 3 vblanks after it goes free is SDL's own and ignored. The F
 
 | Screen (hook) | Entries (screen coordinates) | Cursor | Hover steps | Click | Wheel |
 | --- | --- | --- | --- | --- | --- |
-| Main menu (`menu_main_draw`, 320) | 8 rows, x 172..298, y 89 + 16i | `main_row` | UP / DOWN | CROSS (opens the page) | UP / DOWN |
-| Use item (`menu_use_item_draw`) | up to 5 rows, x 23..299, y 69 + 26i | `cursor` (scroll kept) | UP / DOWN | CROSS (uses) | UP / DOWN (scrolls at the ends) |
+| Main menu (`menu_main_draw`, 320) | 8 rows, x 172..298, y 89 + 16i | `main_row` | UP / DOWN, the shorter way round | CROSS (opens the page) | UP / DOWN |
+| Use item (`menu_use_item_draw`) | up to 5 rows, x 23..299, y 69 + 26i | `cursor` (scroll kept) | UP / DOWN | CROSS (uses) | UP / DOWN x3 (scrolls at the ends) |
 | Soul Pod points (`menu_attribute_points_draw`) | 2 columns of 7, x 40..156 / 164..280, y 66 + 20i | `state.stats.selected` | RIGHT (column), UP / DOWN | CROSS (one point a click) | UP / DOWN |
-| Area list (`menu_area_info_draw`) | no cursor; the page arrows, the list's up / down arrows | page, `state.map.scroll` | - | R1 / L1, UP / DOWN | first page: down R1; list: UP / DOWN |
+| Area list (`menu_area_info_draw`) | no cursor; the page arrows, the list's up / down arrows | page, `state.map.scroll` | - | R1 / L1, UP / DOWN | first page: down R1; list: UP / DOWN x3 |
 | Options (`menu_options_draw`) | 6 rows, y 78 + 20i; ON x 186..236, OFF 236..292; the volume slider | `cursor` | UP / DOWN | row 5 CROSS; ON LEFT, OFF RIGHT; the slider steps LEFT / RIGHT to the value under the pointer (dragging works) | UP / DOWN |
 | Button configuration (`menu_button_config_draw`) | 2 columns of 6, y 79 + 18i; STANDARD SET, DONE | `cursor` 0..13 | the screen's own moves (search) | CROSS | UP / DOWN |
 | End game, save prompt (`menu_end_game_draw`, `menu_save_prompt_draw`) | YES / NO halves | `cursor`, `main_row` | LEFT / RIGHT | CROSS | LEFT / RIGHT |
 | Game over (`menu_game_over_draw`) | NEW GAME / LOAD GAME, x 80..240 | `state.word` | UP / DOWN | CROSS | UP / DOWN |
-| Equip: slot list, magic list (`menu_equip_draw`) | 5 rows, x 24..296, y 44 + 36i (the magic list's filled rows) | `cursor` (scroll kept) | UP / DOWN | CROSS | UP / DOWN (scrolls at the ends) |
+| Equip: slot list, magic list (`menu_equip_draw`) | 5 rows, x 24..296, y 44 + 36i (the magic list's filled rows) | `cursor` (scroll kept) | UP / DOWN | CROSS | UP / DOWN x3 (scrolls at the ends) |
 | Equip: an item list | one item at a time; the arrows at (24, 100), (160, 100); the item from (20, 40) | `list_index` | - | arrows LEFT / RIGHT; the item CROSS (equips) | LEFT / RIGHT |
 | Equip info: slot grid (`menu_equip_info_draw`, 640) | the 21 slot rectangles; the page arrows | `cursor` 0..21 | the grid's own moves (search) | CROSS; arrows R1 / L1 | L1 / R1 (pages) |
 | Equip info: an item list | one item at a time; arrows at (16, 72), (300, 72); the pictures | `choice_index` | - | arrows LEFT / RIGHT; the pictures CROSS | LEFT / RIGHT |
 | Equip info: ring magic grid | 6 x 2 cells 48 x 24 at (11 + 49c, 12 + 25r) | `choice_index` | the grid's own moves (search) | CROSS | LEFT / RIGHT |
-| Arrange items, icons (`menu_arrange_icons_draw`, 640) | hand and bag grids, 4 x 5 cells each (only the grid shown beside the details) | `cursor` 0..39 | LEFT / RIGHT, UP / DOWN | CROSS (the move prompt; a click on the prompt confirms) | UP / DOWN (scrolls at the ends) |
-| Arrange items, list (`menu_arrange_list_draw`, 640) | hand and bag lists, 11 rows, y 33 + 16i | `cursor`, `arrange_list_state.grid` | LEFT / RIGHT (the list), UP / DOWN | CROSS, as above | UP / DOWN |
-| Creature book grid (`menu_creature_book_draw`, 640) | 5 x 3 cells 96 x 48 at (48 + 112c, 32 + 56r), the kinds seen | `cursor` (scroll kept) | LEFT / RIGHT, UP / DOWN | CROSS (the entry) | UP / DOWN |
+| Arrange items, icons (`menu_arrange_icons_draw`, 640) | hand and bag grids, 4 x 5 cells each (only the grid shown beside the details) | `cursor` 0..39 | LEFT / RIGHT, UP / DOWN | CROSS (the move prompt; a click on the prompt confirms) | UP / DOWN x3 (scrolls at the ends); 5 or more waiting: L1 / L2 or R1 / R2 (5 rows of the cursor's side) |
+| Arrange items, list (`menu_arrange_list_draw`, 640) | hand and bag lists, 11 rows, y 33 + 16i | `cursor`, `arrange_list_state.grid` | LEFT / RIGHT (the list), UP / DOWN | CROSS, as above | UP / DOWN x3; 11 or more waiting: L1 / L2 or R1 / R2 (11 rows of the cursor's list) |
+| Creature book grid (`menu_creature_book_draw`, 640) | 5 x 3 cells 96 x 48 at (48 + 112c, 32 + 56r), the kinds seen | `cursor` (scroll kept) | LEFT / RIGHT, UP / DOWN | CROSS (the entry) | UP / DOWN; 3 or more waiting: R1 / R2 (3 rows) |
 | Creature book entry | the page arrows | page | - | R1 / L1 | L1 / R1 |
-| Shops (`shop_draw`) | up to 5 rows, y 44 + 36i (x 24..296, the trades 50..268); the confirm's two buttons at y 206 | `cursor`; `confirm_choice` | UP / DOWN; LEFT / RIGHT | CROSS | UP / DOWN |
+| Shops (`shop_draw`) | up to 5 rows, y 44 + 36i (x 24..296, the trades 50..268); the confirm's two buttons at y 206 | `cursor`; `confirm_choice` | UP / DOWN; LEFT / RIGHT | CROSS | UP / DOWN x3 |
 | Memory card (`card_screen_draw`) | the two slots (y 108, 132); the file list, 3 rows x 32..288, y 74 + 48i; the YES / NO questions | `port`, `file_row`, `dialog_choice` | UP / DOWN, LEFT / RIGHT | CROSS | UP / DOWN |
 
 Tested on the disc (`kbm_menu_mouse`): the main menu, the equip slot list, the options, the equip info slot grid
-(640 wide), the area list. The other rows follow the decomp's draw and input code and have not been driven by a
+(640 wide), the area list; `kbm_menu_mouse_fast`: the speed (a step every 3 vblanks, the main menu's wrap, the
+arrange list's hover and its wheel pages). The other rows follow the decomp's draw and input code and have not
+been driven by a
 disc test (they need items, Cunes, a shop visit, a memory card or a game over).
 
 Where the mouse does nothing new, and why:
@@ -305,8 +327,8 @@ Where the mouse does nothing new, and why:
   another program with its own pad code). The left button is CROSS there as before, and the pointer is held as
   in play (free on the pause screen, which sets `lighting.paused`).
 - **Wheel steps scroll a list only at its ends.** The game scrolls without moving the cursor only with its page
-  keys (R1 / R2 in the equip slot list, SQUARE with UP / DOWN elsewhere, which would also toggle the arrange
-  list's range), so a notch moves the cursor and the list follows at its ends.
+  keys, so a notch moves the cursor and the list follows at its ends; only a queue of a page or more takes the
+  page key (L1 / L2, R1 / R2: never SQUARE with UP / DOWN, which would also toggle the arrange list's range).
 - **The equip info screen** drops input for a frame or three after each move (its own debounce): a step it drops
   is pressed again.
 - **Retail's own pressed-clear in the equip info and creature book entry draws** (they clear `pad_state.pressed`
@@ -364,12 +386,17 @@ The controls' host state (what is held, the movement waiting) is not in a save s
 - `kbm_menu_mouse` (events in `tools/kbm/menu_mouse_events.txt`, the pointer in a 1280x720 window; `--kbm-log`
   prints `[mouse] vblank V screen S cursor C scroll S target T kind K at X Y` each time they change and each press
   the mouse makes): hover moves the main menu's cursor down to row 4 and back up to row 1; a click beside the rows
-  presses nothing; a click opens EQUIP; hover and three wheel notches move its slot list's cursor to row 2, 3, 4
-  and scroll it one; right-click goes back; a click on OPTIONS from row 1 steps there and confirms; hover in the
-  options; EQUIP INFO (640 wide) and hover over the helmet: the cursor goes 0, 1, 8 by the grid's own moves; the
-  area list's arrows (R1, L1) and two wheel notches (scroll 2); play again after Escape. `kbm_menu_mouse_off`: the
-  same with `--menu-mouse 0`, where the click beside the rows is CROSS as before. `state_kbm_menu_mouse`: a save
-  state round trip saved during the hover.
+  presses nothing; a click opens EQUIP; hover moves its slot list's cursor to row 2, then three wheel notches nine
+  entries (rows 3, 4, then scroll 1 .. 7); right-click goes back; a click on OPTIONS from row 1 steps there and
+  confirms; hover in the options; EQUIP INFO (640 wide) and hover over the helmet: the cursor goes 0, 1, 8 by the
+  grid's own moves; the area list's arrows (R1, L1) and two wheel notches (scroll 6); play again after Escape. The
+  hover's four steps to row 4 take at most 15 vblanks. `kbm_menu_mouse_off`: the same with `--menu-mouse 0`, where
+  the click beside the rows is CROSS as before. `state_kbm_menu_mouse`: a save state round trip saved during the
+  hover.
+- `kbm_menu_mouse_fast` (`tools/kbm/menu_mouse_fast_events.txt`): the speed. The main menu's top row to its bottom
+  row in one step the wrapping way (by vblank 455), and back; the equip slot list's row 0 to row 4 a step every 3
+  vblanks; ARRANGE ITEMS' list, row 0 to row 10 by vblank 1185 (3 vblanks a row); five fast wheel notches there,
+  15 rows with one page move (L2, scroll 11), and five back (L1, scroll 0).
 - `st_render_test` `test_menu_mouse_map`: window points in the screen's coordinates at 4:3, 16:9 (and a 4:3
   picture pillarboxed in it), a 16:9 picture letterboxed in a 4:3 window, a tall window, 21:9, and 640-wide pages.
 
