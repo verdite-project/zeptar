@@ -92,6 +92,12 @@ void port_state_notify(const char *format, ...) {
     vsnprintf(message, sizeof(message), format, args);
     va_end(args);
     port_log("[state] %s\n", message);
+    /* the game's font has no backslash (it drew '?'): the picture's copy of a Windows path uses '/' */
+    for (char *c = message; *c; c++) {
+        if (*c == '\\') {
+            *c = '/';
+        }
+    }
     message_until = host_seconds() + 3.0;
 }
 

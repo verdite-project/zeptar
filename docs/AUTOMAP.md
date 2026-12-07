@@ -339,7 +339,7 @@ markers and their labels, then places them on the plan.
 | creature, may appear (a faint red ring) | table A, waiting to spawn (state 0): with the `creatures` cheat only, at its home (`creature_return_home`: its home record's cell and offset) | its name, "Not here now: it may appear here" |
 | the map changes here (a purple bar) | a map block an area's script swaps (area 27's block 38): with the `secrets` cheat only | "The map changes here", "The area's script swaps this block for another" |
 | deadly drop (a yellow warning triangle) | a block whose floors the plan gives the deadly kind (area 6's block 68, below), once any of them is seen: one marker a block, at its seen deadly cell nearest their middle; on another level dimmed less than other markers | "Deadly drop", "Instant death: the spikes below", "(the area's script kills whoever lands in it)"; the hatched cells themselves label too |
-| secret door (a door, faint) | a door the owner's notes name a secret door (below), not found: with the `secrets` cheat only | "Secret door", "Looks like the wall: not found yet"; once found or open, an ordinary door |
+| secret door (a door, faint) | a door in the walls' look (below, "Secret doors") or one the owner's notes name, not found: with the `secrets` cheat only | "Secret door", "Looks like the wall: not found yet"; once found or open, an ordinary door |
 | secret lid (a door, faint) | a door that lies flat over something (below, "Secret lids"), shut: with the `secrets` cheat only | "Secret lid", "It lies flat over something: not opened yet"; once open, "Lid / Open" |
 | key slot (a red keyhole plate, hollow once used) | a key slot (below): table A or B entries of `amap_key_slots` | "Key slot", "Needs <item>" (the game's item name, as a locked door's key); "<item> put in" once its story flag is set; the `secrets` cheat: what it works, linked to what it opens |
 | mechanism, a key slot's | what a key slot opens (area 27's crystal coffin, object 15) | "Mechanism", "The key slot beside it opens it"; "Open" once the slot has its item (or the game holds it open) |
@@ -442,23 +442,51 @@ markers and their labels, then places them on the plan.
   `AMAP_NOTE_SECRET_DOOR`: a secret door (below). To add one, add a line before the end marker, as
   `{6, AMAP_OBJECT, 14, AMAP_NOTE_SCENERY, "a body that falls over when examined"}` (the why is for the reader and
   the census), and run `st_automap_test` (it checks the table) and the dump (the census lists each entry).
-- **Secret doors (M7).** The game has no mark for one: no flag, kind, mode, lock or type field sets a secret door
-  apart; it is an ordinary door (kind 0, lock 255) whose model looks like the wall around it. Area 11's objects #0,
-  #1 and #2 (type 12, a slab of the cave's rock face) are the owner's (#1 the wall he faced opened; #0 and #2 the
-  same model, so the same kind of door, not yet seen in play). So the notes name them, and the map:
+- **Secret doors (M7, the rule since 12-06).** The game has no mark for one: no flag, kind, mode, lock or type field
+  sets a secret door apart. What makes one is its look, and the decomp says what the look is:
+  - a door of kind 0 draws its model all the time, so its look is its model;
+  - a door of kind 1 (`OBJECT_KIND_MODEL_DOOR`) draws nothing while shut (`objects_update`: visibility 2 once its model
+    is loaded; `world_draw_objects` skips it). What the player sees there is its swap run's part of the world model,
+    the wall. Opening swaps the run (`SWAP_RECORDS`: the wall goes) and draws the model for the animation: a slab of
+    that wall swinging, sliding or falling through the floor (area 5's #17, mode 0xfc, stays open: "opens for good").
+
+  So a secret door is a door whose model wears the walls' textures. `st_automap_door_wall_share` (off the disc, kept
+  per area and entry) measures it: the share of the model's faces (`MO.T` member type * 3) whose texture (texture
+  page, CLUT and 16-texel tile) the area's world model (`FDAT.T` member area * 10 + 4) wears on its parts, less the
+  parts of every door's two swap runs (`params.door` block_a, block_b, n_blocks: the record's bytes 18-22). Those runs
+  hold the doorways, shut and open, and a kind 1 door's shut part has its own look, so counting them would match any
+  door's model to itself (area 25's five kind 1 doors are 98% of the whole world's textures and 0% of the rest). The
+  rule (`amap_object_secret_door`): a door of kind 0 or 1, not a lid, opened by examining it (as a lid: not by itself,
+  249 and 250, not the area's script, 0xf8, not a lock group's switch, a use radius), at `AMAP_SECRET_WALL_SHARE`
+  (700 per mille) or more. On the retail disc (the census, all 108 doors):
+
+  | Area | Doors | Kind, type, mode | Share |
+  |---|---|---|---|
+  | 4 SOLITARY REGION | #11 (the alcove the owner faced, 12-06), #42 (the cave's north wall) | 1, 16, 0xff (opens, shuts when he is away) | 100% |
+  | 5 HIDDEN REGION | #15, #16, #17 (the falling wall the owner found, 12-06) | 1, 58, 0xfc (falls through the floor, stays open) | 77.6% |
+  | 6 FORGOTTEN REGION | #15, #16 | 1, 122, 0xff | 87.5% |
+  | 11 ROTTING CAVERN | #0, #1 (the owner's, M7), #2 | 0, 12, 0 | 92.8% |
+  | 26 UNDEAD LAYER | #2, #9, #10 | 0, 141, 0xff / 0 | 100% |
+  | 27 POISONOUS CAVERN | #2, #14 | 1, 22, 0 | 87.5% |
+
+  The next door down is area 1's #0 at 63.7% (then area 2's seven type 146 doors at 62.2%); area 21's #4 (80%, a lock
+  group's) and area 28's #3 (80%, the script's) are in the walls' look but not opened by examining them. The census
+  lists every door at 50% or more with its share and what the map makes of it. The owner's notes
+  (`AMAP_NOTE_SECRET_DOOR`) can still name one the rule misses. The map:
   - shows no marker for one not found, even with `reveal`; with the `secrets` cheat a faint door, "Secret door /
     Looks like the wall: not found yet";
-  - shows an ordinary door once found: it stands open (state 1, 2 or 255), or the fog has the player's walked mark
-    within 512 of it where the plan, the door shut, has no floor (its doorway: walked through while it stood open,
-    `amap_fog_walked_near`). With `secrets` its label then adds "A secret door (it looks like the wall)";
-  - gives nothing away on the plan: a shut door's blocks have the wall, and the plan has no door gap in it.
-  - **Candidates.** The census measures, for every door, the share of its model's textured faces (texture page,
-    palette and 16-texel tile) that the area's own world model has too (`st_automap_door_texture_share`, read only off
-    the disc: `MO.T` and the area's world member of `FDAT.T`). Area 11's type 12 shares 92% (an ordinary door there
-    36%), but about twenty other doors share 90-100% (doors built of the area's own stone), so this alone does not tell
-    a secret door. The census lists each door at 90% or more not in the notes as "a secret door candidate" to check in
-    play: areas 4 (#11, #42), 6 (#15, #16), 10 (#4, #5), 25 (#13-#17), 26 (#2, #9, #10), 27 (#2, #14) and 28 (#0, #3).
-    A door found secret in play goes into the notes.
+  - shows an ordinary door once found: it stands open (state 1, 2 or 255; a door left open for good is 255 again when
+    the area is entered, `area_restore_snapshot`), or the fog has the player's walked marks
+    - within 512 of it where the plan, the door shut, has no floor (its doorway, a gap: `amap_fog_walked_near`), or
+    - on both sides of its slab within 1536 of its middle, each more than 256 past the slab's half thickness
+      (`amap_fog_walked_across`). The slab's line is its model's wide axis turned by its yaw, not the plan's fit:
+      a kind 1 door's shut part keeps the floor under its wall (area 4's #11), so the plan has no gap there, and
+      with a floor at its place the fit takes the narrow floor run, which for a door in a corridor's side wall runs
+      along the corridor (walking past would find it).
+
+    The walked marks are the fog's, so they keep with it (`.stamap`, the save state's `amap`): no new file or version.
+    With `secrets` its label then adds "A secret door (it looks like the wall)";
+  - gives nothing away on the plan: a shut door's blocks have the wall.
 - **Secret lids.** Area 4's graveyard cave has two graves, objects #12 and #19 (type 28, a gravestone slab lying
   flat: its model 1236 high and 2560 across, mode 0xfc, lock 255, use radius 3072). They are doors to the game (kind
   0), so the map drew them as doors, and the item under #19 (item #4, CUNES) as lying there: both give away what the
@@ -521,7 +549,7 @@ markers and their labels, then places them on the plan.
   area 20's two passages 99 and 100 (no floor within a block of their cell) (the stairwell's ways, areas 0,
   40 and 41, are all shown since they sit on their doors of table A). It also logs every door of table A with its
   passage (one with none would be listed), every gate locked with a key (a gate or a mechanism), each area's secret
-  doors (the notes) and candidates, and the entries the notes make scenery. Not marked: kind
+  doors (the rule and the notes) and the doors near the rule, and the entries the notes make scenery. Not marked: kind
   236 (sound sources), 254 (areas 26, 27: examined, state 0 to 1), 2, 3, 5 (area
   20), 7 (area 37).
 - **Levels.** A marker on another level than the one shown is drawn faint (its cell, or one beside it, does not show

@@ -202,6 +202,46 @@ int amap_fog_walked_near(const AmapFog *fog, int area, const unsigned char *reco
     return 0;
 }
 
+int amap_fog_walked_across(const AmapFog *fog, int area, const unsigned char *records, float x, int y, float z,
+    float angle, float reach, float side) {
+    const unsigned char *a = area >= 0 && area < AMAP_FOG_AREAS ? fog->area[area] : NULL;
+    float nx = -sinf(angle), nz = cosf(angle); /* (across the line: the way through) */
+    int b, sides = 0;
+
+    if (a == NULL || records == NULL) {
+        return 0;
+    }
+    for (b = 0; b < AMAP_FOG_BLOCKS && sides != 3; b++) {
+        const unsigned char *rec = records + b * AMAP_RECORD_BYTES, *cells = a + b * AMAP_FOG_BLOCK_BYTES;
+        float ox, oz;
+        int oy, li, lj;
+
+        if (!amap_record_valid(rec)) {
+            continue;
+        }
+        ox = (float)(rec[8] << 12) - 2048.0f; /* (the block's corner: its frame's cell 0, 0) */
+        oz = (float)(rec[10] << 12) - 2048.0f;
+        oy = (rec[9] << 12) + ((rec[11] - 128) << 7);
+        if (abs(oy - y) > 4096 || x + reach < ox || x - reach >= ox + 4096.0f || z + reach < oz ||
+            z - reach >= oz + 4096.0f) {
+            continue;
+        }
+        for (lj = 0; lj < AMAP_FOG_BLOCK_CELLS; lj++) {
+            for (li = 0; li < AMAP_FOG_BLOCK_CELLS; li++) {
+                float cx = ox + ((float)li + 0.5f) * CELL, cz = oz + ((float)lj + 0.5f) * CELL;
+                float d = (cx - x) * nx + (cz - z) * nz;
+
+                if (!(cells[lj * AMAP_FOG_BLOCK_CELLS + li] & AMAP_FOG_WALKED) ||
+                    (cx - x) * (cx - x) + (cz - z) * (cz - z) > reach * reach) {
+                    continue;
+                }
+                sides |= d > side ? 1 : d < -side ? 2 : 0;
+            }
+        }
+    }
+    return sides == 3;
+}
+
 /* ---- Revealing ------------------------------------------------------------------------------------------------ */
 
 typedef struct {
