@@ -1094,8 +1094,60 @@ static void test_lid(void) {
     CHECK(amap_object_lid(&t[0]) == 0, "nor one whose model is not known");
 }
 
+/* a secret door by the rule (amap_object_secret_door): a door that stands, opened by examining it, its model in the
+ * walls' textures (wall_share, per mille): area 4's #11 (type 16, kind 1, mode 0xff: 1000) and area 5's #17 (type 58,
+ * kind 1, mode 0xfc: 776). Not found: no marker; the secrets cheat: faint; found or open: a door */
+static void test_secret_door(void) {
+    static const int slab[6] = { -1024, -3072, 0, 1024, 0, 320 };
+    PortAutomapThing t = object(1, 255, 0);
+    PortAutomapMarker m[2];
+
+    t.index = 11;
+    t.mode = 0xff;
+    t.use_radius = 1400;
+    t.has_extent = 1;
+    memcpy(t.extent, slab, sizeof slab);
+    t.wall_share = 1000;
+    CHECK(amap_object_secret_door(&t) == 1, "a slab in the walls' textures, examined: a secret door");
+    CHECK(amap_markers_build(&t, 1, 4, &names, 0, m, 2) == 0, "not found: no marker (a wall)");
+    CHECK(amap_markers_build(&t, 1, 4, &names, AMAP_CHEAT_SECRETS, m, 2) == 1 &&
+              (m[0].flags & PORT_AUTOMAP_MARK_FAINT) && (m[0].flags & PORT_AUTOMAP_MARK_HIDDEN) &&
+              strncmp(m[0].text, "Secret door\n", 12) == 0,
+        "the secrets cheat: faint, hidden: %s", m[0].text);
+    t.found = 1;
+    CHECK(amap_markers_build(&t, 1, 4, &names, 0, m, 2) == 1 && strcmp(m[0].text, "Door") == 0 &&
+              !(m[0].flags & (PORT_AUTOMAP_MARK_FAINT | PORT_AUTOMAP_MARK_HIDDEN)),
+        "found (been through it): a door: %s", m[0].text);
+    t.found = 0;
+    t.state = 255;
+    CHECK(amap_markers_build(&t, 1, 4, &names, 0, m, 2) == 1 && strcmp(m[0].text, "Door\nOpen") == 0,
+        "open for good (area 5's falling wall, mode 0xfc): a door: %s", m[0].text);
+    t.state = 0;
+    t.wall_share = 776;
+    CHECK(amap_object_secret_door(&t) == 1, "area 5's falling wall (776) is one");
+    t.wall_share = 637;
+    CHECK(amap_object_secret_door(&t) == 0, "area 1's #0 (637) is not");
+    CHECK(amap_markers_build(&t, 1, 4, &names, 0, m, 2) == 1, "... a door on the map");
+    t.wall_share = 800;
+    t.lock = 0xf0;
+    CHECK(amap_object_secret_door(&t) == 0, "not one a lock group's switch opens (area 21's #4)");
+    t.lock = 255;
+    t.mode = 0xf8;
+    CHECK(amap_object_secret_door(&t) == 0, "nor one the area's script opens (area 28's #3)");
+    t.mode = 249;
+    CHECK(amap_object_secret_door(&t) == 0, "nor one that opens by itself");
+    t.mode = 0;
+    t.use_radius = 0;
+    CHECK(amap_object_secret_door(&t) == 0, "nor one nothing can examine");
+    t = object(50, 255, 0);
+    t.use_radius = 2500;
+    t.wall_share = 1000;
+    CHECK(amap_object_secret_door(&t) == 0, "a gate is not a door");
+}
+
 int test_markers_run(void) {
     test_lid();
+    test_secret_door();
     test_lid_cover();
     test_door_way();
     test_pick();

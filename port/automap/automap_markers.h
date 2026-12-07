@@ -104,6 +104,16 @@ int amap_markers_place(PortAutomapMarker *list, int n, const PortAutomapPlan *pl
 #define AMAP_LID_HIGH 1300
 int amap_object_lid(const PortAutomapThing *t);
 
+/* whether a table B object is a secret door by the rule: a door (kind 0 or 1, not a lid) opened by examining it (as a
+ * lid: not by itself, the area's script or a lock group) whose model wears the area's walls' textures,
+ * AMAP_SECRET_WALL_SHARE per mille of its faces or more (PortAutomapThing.wall_share: the world's parts less every
+ * door's swap runs). A kind 1 door has no model while shut (objects_update: visibility 2), so its shut look is its
+ * run's part of the wall; a kind 0 door's look is its model. On the retail disc: areas 4 (#11, #42), 5 (#15-#17),
+ * 6 (#15, #16), 11 (#0-#2), 26 (#2, #9, #10) and 27 (#2, #14); the next door down (area 1's #0) is at 637. The owner's
+ * notes (AMAP_NOTE_SECRET_DOOR) can name more. The map keeps one a wall until found (docs/AUTOMAP.md "Secret doors") */
+#define AMAP_SECRET_WALL_SHARE 700
+int amap_object_secret_door(const PortAutomapThing *t);
+
 /* a shut secret lid's footprint kept off the plan (docs/AUTOMAP.md "Secret lids"): area 4's two graves have their
  * slab and headstone in the cave's own map block under the lid (a floor 140 over the cave's, walled, and one 1120
  * over), where the cave's other graves have none, so the plan drew two small walled shapes that gave them away.
