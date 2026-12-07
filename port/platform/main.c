@@ -199,6 +199,8 @@ int main(int argc, char **argv) {
             port_options.skip_frontend = 1;
         } else if (strcmp(arg, "--headless") == 0) {
             port_options.headless = 1;
+        } else if (strcmp(arg, "--frame-log") == 0 && i + 1 < argc) {
+            port_options.frame_log = argv[++i];
         } else if (strcmp(arg, "--dump-frames") == 0 && i + 1 < argc) {
             port_options.dump_frames = argv[++i];
         } else if (strcmp(arg, "--dump-every") == 0 && i + 1 < argc) {
