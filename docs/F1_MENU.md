@@ -60,6 +60,7 @@ live; none needs a restart.
 | | Vertical Sync | `vsync` | 0, 1 | yes (window) |
 | | Frame Cap | `frame_cap` | none, 30 .. 360 | yes (native, interpolating) |
 | | Extrapolate Camera | `extrapolate_camera` | 0, 1 | yes (native, interpolating) |
+| | Smooth Texture Animation | `smooth_texture_anim` (new) | 0, 1 | yes (native, interpolating; display only; [M2_HIGHFPS.md](M2_HIGHFPS.md) section 9) |
 | | FPS Counter | `show_fps` (new) | 0, 1 | yes: top right, also with the menu closed |
 | Audio | Volume | `volume` (new) | 0..100 % | yes: heard while dragging (`SDL_SetAudioStreamGain`; `--dump-audio` keeps the full level) |
 | Gameplay | No Blackout Between Areas | `skip_area_blackout` (new) | 0, 1 | yes (native, modern; display only; [GAMEPLAY.md](GAMEPLAY.md)) |

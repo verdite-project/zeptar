@@ -477,6 +477,7 @@ add_library(st_render OBJECT
     port/render/render_mesh.c
     port/render/render_frame.c
     port/render/render_interp.c
+    port/render/render_texanim.c
     port/render/render_pipeline.c)
 if(ST_SDL3)
     target_sources(st_render PRIVATE port/render/render_gl.c)
@@ -928,6 +929,16 @@ st_disc_test(render_highfps_ps1 COMMAND shadowtower --disc ${ST_TEST_DISC} --hea
     --frames 300 --max-vblanks 20000 --renderer native --display-hz 240 --ps1-look)
 set_tests_properties(render_highfps_ps1 PROPERTIES PASS_REGULAR_EXPRESSION
     "pictures: [0-9]+ presented, 0 interpolated, 0 snapped .interpolate 0, the PS1 look.")
+# smooth texture animation (docs/M2_HIGHFPS.md section 9): area 3's lava page placed between the ticks at a
+# simulated 240 Hz display; none with the switch off
+st_disc_test(render_texanim COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --start st --teleport 3
+    --frames 120 --max-vblanks 20000 --renderer native --display-hz 240)
+set_tests_properties(render_texanim PROPERTIES PASS_REGULAR_EXPRESSION
+    "smooth texture animation: [1-9][0-9][0-9]+ pictures .smooth_texture_anim 1.")
+st_disc_test(render_texanim_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --start st --teleport 3
+    --frames 120 --max-vblanks 20000 --renderer native --display-hz 240 --smooth-texture-anim 0)
+set_tests_properties(render_texanim_off PROPERTIES PASS_REGULAR_EXPRESSION
+    "smooth texture animation: 0 pictures .smooth_texture_anim 0.")
 st_disc_test(render_settings_file COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --frames 60 --max-vblanks 20000 --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/render_settings.ini
     --msaa 2)
@@ -1512,7 +1523,7 @@ st_state_test(kbm_highfps 280 700
 st_disc_test(kbm_menus COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_events.txt --kbm-log --max-vblanks 960)
 set_tests_properties(kbm_menus PROPERTIES PASS_REGULAR_EXPRESSION
-    "vblank 401 pad 1000 menu.*vblank 501 pad 0800 menu.*vblank 541 pad 0040 menu.*vblank 621 pad 0400 menu.*vblank 661 pad 2000 menu.*vblank 701 pad 0020 menu.*vblank 741 pad 0040 menu.*vblank 787 pad 0000 play.*look yaw 3072 pitch 0 pos 262192 267712 258048 held 0010")
+    "vblank 401 pad 1000 menu.*vblank 501 pad 0800 menu.*vblank 541 pad 0040 menu.*vblank 621 pad 0400 menu.*vblank 661 pad 2000 menu.*vblank 701 pad 0020 menu.*vblank 741 pad 0040 menu.*vblank 786 pad 0000 play.*look yaw 3072 pitch 0 pos 262192 267712 258048 held 0010")
 st_state_test(kbm_menus 450 900 "--skip-frontend;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/menu_events.txt")
 # the swap keys (tools/kbm/swap_events.txt): G and the wheel up swap the right hand with its reserve, T and the
 # wheel down the left, through the game's own combination; G just after an attack waits for it; nothing in a menu
@@ -1522,12 +1533,12 @@ st_disc_test(kbm_swap
 # the mouse in menus (tools/kbm/menu_mouse_events.txt; docs/CONTROLS.md, "Mouse in menus"), the pointer in a 16:9
 # window: hover moves the main menu's cursor (down, then up), a click beside the rows does nothing, a click opens
 # EQUIP, hover and the wheel move and scroll its slot list, right-click goes back, a click on OPTIONS from another
-# row goes there first, hover in the options, EQUIP INFO's 640-wide slot grid by its own moves, the area list's
+# row goes there first, hover in the options, EQUIP INFO's 640-wide slot grid in one jump, the area list's
 # arrows (R1, L1) and wheel; play again after Escape. With menu_mouse 0 a click is CROSS wherever it is (retail)
 st_disc_test(kbm_menu_mouse COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-window 1280x720 --kbm-log --max-vblanks 2700)
 set_tests_properties(kbm_menu_mouse PROPERTIES
-    PASS_REGULAR_EXPRESSION "vblank 4(0[0-9]|1[0-5]) screen main cursor 4 scroll 0 target 4 .*screen main cursor 1 scroll 0 target 1 .*screen main cursor 1 scroll 0 target -1 kind 0 at 166 200.*press 4000 confirm.*screen equip cursor 0 .*screen equip cursor 2 scroll 0 target 2 .*screen equip cursor 4 scroll 1 .*screen equip cursor 4 scroll 7 .*pad 2000 menu.*screen main cursor 1 scroll 0 target 5 .*step .click..*screen main cursor 5 scroll 0 target 5 .*press 4000 confirm.*screen options cursor 2 scroll 0 target 2 .*screen equip_info cursor 8 scroll 0 target 8 .*screen area_info cursor 0 .*press 0800 button.*screen area_info cursor 1 scroll 6 .*press 0400 button.*screen area_info cursor 0 scroll 6 .*pad 0000 play"
+    PASS_REGULAR_EXPRESSION "vblank 40[12] screen main cursor 4 scroll 0 target 4 .*screen main cursor 1 scroll 0 target 1 .*screen main cursor 1 scroll 0 target -1 kind 0 at 166 200.*press 4000 confirm.*screen equip cursor 0 .*screen equip cursor 2 scroll 0 target 2 .*screen equip cursor 4 scroll 1 .*screen equip cursor 4 scroll 7 .*pad 2000 menu.*screen main cursor 1 scroll 0 target 5 .*screen main cursor 5 scroll 0 target 5 .*press 4000 confirm.*screen options cursor 2 scroll 0 target 2 .*vblank 180[12] screen equip_info cursor 8 scroll 0 target 8 .*screen area_info cursor 0 .*press 0800 button.*screen area_info cursor 1 scroll 6 .*press 0400 button.*screen area_info cursor 0 scroll 6 .*pad 0000 play"
     FAIL_REGULAR_EXPRESSION "vblank 6[0-5][0-9] press")
 st_disc_test(kbm_menu_mouse_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-log --menu-mouse 0 --max-vblanks 700)
@@ -1546,13 +1557,15 @@ st_disc_test(kbm_menu_mouse_back COMMAND shadowtower --disc ${ST_TEST_DISC} --he
 set_tests_properties(kbm_menu_mouse_back PROPERTIES
     PASS_REGULAR_EXPRESSION "screen main cursor 1 scroll 0 target 1 .*screen main cursor 5 scroll 0 target 5 .*vblank 57[0-9] press 2000 back .clear..*pad 0000 play.*pad 0000 menu"
     FAIL_REGULAR_EXPRESSION "press 4000|vblank [89][0-9][0-9] press")
-# the speed: a step every game loop (3 vblanks), the main menu's wrap, the arrange list's hover and wheel pages
+# the speed: the cursor onto the row under the pointer by the next loop's draw (at most 3 vblanks), however far
+# (the main menu's 0 to 7, the equip slot list's 0 to 4, the arrange list's 0 to 10), with no rows between; the
+# arrange list's wheel pages; the options' volume slider takes its row and value in one go
 st_disc_test(kbm_menu_mouse_fast COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_fast_events.txt --kbm-window 1280x720 --kbm-log
-    --max-vblanks 2100)
+    --max-vblanks 2450)
 set_tests_properties(kbm_menu_mouse_fast PROPERTIES
-    PASS_REGULAR_EXPRESSION "vblank 45[1-5] screen main cursor 7 scroll 0 target 7 .*screen main cursor 0 scroll 0 target 0 .*vblank 7[67][0-9] screen equip cursor 4 scroll 0 target 4 .*screen arrange_list cursor 0 scroll 0 target 10 .*vblank 11([5-7][0-9]|8[0-5]) screen arrange_list cursor 10 scroll 0 target 10 .*press 0100 wheel page.*screen arrange_list cursor 4 scroll 11 .*press 0400 wheel page.*screen arrange_list cursor 0 scroll 0 .*screen creature_book"
-    FAIL_REGULAR_EXPRESSION "screen main cursor [1-6] scroll 0 target [07] ")
+    PASS_REGULAR_EXPRESSION "vblank 45[12] screen main cursor 7 scroll 0 target 7 .*vblank 52[12] screen main cursor 0 scroll 0 target 0 .*vblank 76[12] screen equip cursor 4 scroll 0 target 4 .*screen arrange_list cursor 0 scroll 0 target 10 .*vblank 115[12] screen arrange_list cursor 10 scroll 0 target 10 .*press 0100 wheel page.*screen arrange_list cursor 4 scroll 11 .*press 0400 wheel page.*screen arrange_list cursor 0 scroll 0 .*screen creature_book.*screen options .*jump .slider. to 0.*jumped at 222 88"
+    FAIL_REGULAR_EXPRESSION "screen main cursor [1-6] scroll 0 target [07] |screen equip cursor [1-3] scroll 0 target [04] |screen arrange_list cursor [1-9] scroll 0 target 10 |vblank 12[5-9][0-9] screen arrange_list cursor [1-9] scroll 0 target 0 |press 00[1-8]0 step|press 00[1-8]0 slider")
 st_state_test(kbm_menu_mouse 450 900 "--skip-frontend;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt")
 # the keys themselves (--press): F5 in play into slot 1, then F7 in the boot movie's first frames
 st_disc_test(state_keys_save COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle

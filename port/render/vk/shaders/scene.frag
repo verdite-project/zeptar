@@ -29,6 +29,11 @@ uint texel(ivec2 t) {
     int bx = int(tpage & 15u) * 64, by = int((tpage >> 4) & 1u) * 256;
     int depth = int((tpage >> 7) & 3u);
     int cx = int(clut & 63u) * 16, cy = int((clut >> 6) & 511u);
+    /* smooth texture animation: a scrolling page's rows (first: bits 0-7, page-relative; count: bits 8-15) wrap */
+    if (v_info.w != 0u) {
+        int y0 = int(v_info.w & 255u), h = int(v_info.w >> 8), r = t.y - y0;
+        t.y = y0 + r - h * int(floor(float(r) / float(h)));
+    }
     t &= 255;
     if (depth == 0) {
         uint w = vram(bx + (t.x >> 2), by + t.y);
@@ -77,6 +82,7 @@ bool deband(ivec2 i, vec2 f, vec2 fs, ivec2 lo, ivec2 hi, out vec3 rgb) {
  * and v (sharp bilinear) */
 vec4 sample_tex(vec2 uv, int filt, vec2 tpp, out uint c) {
     ivec2 lo = ivec2(v_uvrect.xy), hi = max(ivec2(v_uvrect.zw), lo);
+    if (v_info.w != 0u) { lo.y = -4096; hi.y = 4096; } /* (a scrolling page: its rows wrap in texel()) */
     if (filt == 0) {
         /* the PS1 rounds the coordinate interpolated at the pixel's corner (+0.5); modern nearest takes
          * the texel under the pixel, so 1:1 sprites stay crisp at any scale, inside the primitive's

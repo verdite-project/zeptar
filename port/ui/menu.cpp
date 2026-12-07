@@ -277,6 +277,10 @@ const Row frame_rows[] = {
     {"extrapolate_camera", "Extrapolate Camera",
      "The camera a tick ahead: no latency on turns, but it may overshoot a little when a turn stops.",
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_HIGH_RATE},
+    {"smooth_texture_anim", "Smooth Texture Animation",
+     "The flowing lava moves smoothly between the game's ticks too. Only the picture "
+     "changes. Off: it moves in the game's steps, as on the PS1.",
+     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_HIGH_RATE},
     {nullptr, "Counter", "", RowKind::heading},
     {"show_fps", "FPS Counter", "Pictures a second and the frame time, in the window's top right corner.",
      RowKind::toggle},

@@ -19,8 +19,8 @@
 900 wheel down
 930 wheel down
 960 wheel down
-# right-click goes back; a click on OPTIONS (row 5) as the pointer gets there (the cursor steps there, then
-# confirms); hover its row 2
+# right-click goes back; a click on OPTIONS (row 5) as the pointer gets there (the cursor goes there, then the
+# click confirms); hover its row 2
 1060 button down Mouse Right
 1064 button up Mouse Right
 1140 move 865 531
@@ -30,7 +30,7 @@
 1400 button down Mouse Right
 1404 button up Mouse Right
 # a click on EQUIP INFO (row 4, a 640-wide page) and hover the helmet (its rectangle {130, 40, 56, 28}): the
-# cursor goes there by the slot grid's own moves (0 -> 6 -> 7 -> 8)
+# cursor goes there at once (0 -> 8; by the grid's own moves it would be 0 -> 6 -> 7 -> 8)
 1480 move 865 483
 1490 button down Mouse Left
 1494 button up Mouse Left
