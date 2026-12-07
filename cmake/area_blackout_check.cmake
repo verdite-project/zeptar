@@ -1,0 +1,105 @@
+# No blackout between areas (docs/GAMEPLAY.md, skip_area_blackout). The schedule s_area (tools/state-compare) walks
+# from area 0 over the seamless boundary into area 4: the game loads area 4 while it runs, and area_draw_entry_fade
+# blacks the screen out for 120 ticks before the area's title. Every picture of vblanks 840..1000 is dumped, natively,
+# with the setting on and off. Off (retail): the picture is black (a few dark samples) from the load's start until the
+# title, about 33 pictures. On: black only while the game draws no world (the load itself, about 10 pictures), the
+# world in view after it; the log counts the black quads left out, every one found.
+#
+#   cmake -DEXE=shadowtower -DDIR=out -DDISC=... -DINPUT=s_area.txt -P area_blackout_check.cmake
+foreach(v EXE DIR DISC INPUT)
+    if(NOT DEFINED ${v})
+        message(FATAL_ERROR "area_blackout_check: ${v} is not set")
+    endif()
+endforeach()
+file(REMOVE_RECURSE ${DIR})
+file(MAKE_DIRECTORY ${DIR}/data)
+set(ENV{ST_DATA_DIR} ${DIR}/data)
+
+# the dumps are render_write_png's: RGB, one IDAT of zlib stored blocks (65535 bytes each, a 5-byte header before
+# each), rows of 1 + 3 * w bytes. read_raw: n bytes of the picture's rows from offset `off`, as hex
+function(read_raw file off n result)
+    set(hex "")
+    while(n GREATER 0)
+        math(EXPR block "${off} / 65535")
+        math(EXPR in_block "${off} % 65535")
+        math(EXPR take "65535 - ${in_block}")
+        if(take GREATER n)
+            set(take ${n})
+        endif()
+        math(EXPR at "43 + ${block} * 65540 + 5 + ${in_block}")
+        file(READ ${file} part OFFSET ${at} LIMIT ${take} HEX)
+        string(APPEND hex "${part}")
+        math(EXPR off "${off} + ${take}")
+        math(EXPR n "${n} - ${take}")
+    endwhile()
+    set(${result} "${hex}" PARENT_SCOPE)
+endfunction()
+
+# the mean of 6 x 7 samples (r + g + b) below the HUD's bars
+function(picture_mean file result)
+    file(READ ${file} head OFFSET 16 LIMIT 8 HEX)
+    string(SUBSTRING "${head}" 0 8 wh)
+    string(SUBSTRING "${head}" 8 8 hh)
+    math(EXPR w "0x${wh}")
+    math(EXPR h "0x${hh}")
+    set(sum 0)
+    set(count 0)
+    foreach(ky RANGE 2 7)
+        math(EXPR y "${h} * ${ky} / 8 - 1")
+        foreach(kx RANGE 1 7)
+            math(EXPR x "${w} * ${kx} / 8")
+            math(EXPR off "${y} * (1 + 3 * ${w}) + 1 + 3 * ${x}")
+            read_raw(${file} ${off} 3 hex)
+            foreach(c 0 2 4)
+                string(SUBSTRING "${hex}" ${c} 2 byte)
+                math(EXPR sum "${sum} + 0x${byte}")
+            endforeach()
+            math(EXPR count "${count} + 1")
+        endforeach()
+    endforeach()
+    math(EXPR mean "${sum} / ${count}")
+    set(${result} ${mean} PARENT_SCOPE)
+endfunction()
+
+# one run: the pictures of vblanks 840..1000; out_black: how many are black (a mean under 12 of 765), out_log
+function(run_case name skip out_black out_log)
+    file(MAKE_DIRECTORY ${DIR}/${name})
+    execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --start st --input ${INPUT} --input-sync 1528
+        --frames 300 --max-vblanks 8000 --rand-seed 0 --auto-key 0 --renderer native --skip-area-blackout ${skip}
+        --dump-pictures ${DIR}/${name} --dump-pictures-at 840:1000
+        OUTPUT_VARIABLE out ERROR_VARIABLE out)
+    file(WRITE ${DIR}/${name}.log "${out}")
+    file(GLOB pictures ${DIR}/${name}/pic_*.png)
+    list(LENGTH pictures n)
+    if(n LESS 40)
+        message(FATAL_ERROR "${name}: ${n} pictures in vblanks 840..1000 (the area change not reached?):\n${out}")
+    endif()
+    set(black 0)
+    foreach(p IN LISTS pictures)
+        picture_mean(${p} mean)
+        if(mean LESS 12)
+            math(EXPR black "${black} + 1")
+        endif()
+    endforeach()
+    message(STATUS "${name}: ${black} of ${n} pictures black")
+    set(${out_black} ${black} PARENT_SCOPE)
+    set(${out_log} "${out}" PARENT_SCOPE)
+endfunction()
+
+run_case(on 1 black_on log_on)
+run_case(off 0 black_off log_off)
+
+if(black_off LESS 25)
+    message(FATAL_ERROR "off: only ${black_off} black pictures: no blackout to remove (retail's 120 ticks)")
+endif()
+math(EXPR fewer "${black_off} - ${black_on}")
+if(fewer LESS 15)
+    message(FATAL_ERROR "on: ${black_on} black pictures against ${black_off} with skip_area_blackout 0")
+endif()
+if(NOT log_on MATCHES "area blackout: [1-9][0-9]* pictures without it, 0 unmatched")
+    message(FATAL_ERROR "on: no 'area blackout' report, or a black quad not found:\n${log_on}")
+endif()
+if(log_off MATCHES "area blackout:")
+    message(FATAL_ERROR "off: black quads left out with skip_area_blackout 0:\n${log_off}")
+endif()
+message(STATUS "area blackout: ${black_on} black pictures with skip_area_blackout 1 (the load), ${black_off} with 0")

@@ -5,12 +5,15 @@
  * 20 Hz), frame records and pairing by identity, and the depth/order rules; M2h's interpolation
  * (test_interp.inc: records at 20, 30, 60 Hz and uneven intervals, the snap rules, repeated identities).
  *
- * With a hidden GL context (else exit 77, ctest's "skipped"): synthetic records drawn through the
- * whole native path (records -> emitter -> ordering -> GL) at 1x in the PS1 look, against the same
- * primitives drawn by the M1 oracle into VRAM, per case ("path"), with the comparison's tolerance:
- * at most 1% of pixels more than one 5-bit step off, coverage differences along edges aside.
+ * On a GPU backend (argv[2]: gl, the default, on a hidden GL context; vulkan, offscreen; else exit 77, ctest's
+ * "skipped"): synthetic records drawn through the whole native path (records -> emitter -> ordering -> backend) at
+ * 1x in the PS1 look, against the same primitives drawn by the M1 oracle into VRAM, per case ("path"), with the
+ * comparison's tolerance: at most 1% of pixels more than one 5-bit step off, coverage differences along edges aside.
  * Pictures of a failing case go to argv[1] (oracle, native, heat map). Modern-only checks: MSAA, widescreen,
- * texture filters, and decals over the wall they lie on (decal-zfight).
+ * texture filters, decals over the wall they lie on (decal-zfight), and the lighting look pass.
+ *
+ * gl-vs-vulkan: the whole suite on both backends, each picture read back from one against the other's (docs/VULKAN.md
+ * "Validation"). With ST_VK_VALIDATION=1 the validation layers' errors fail the Vulkan runs.
  */
 #include <math.h>
 #include <stdarg.h>
@@ -27,6 +30,9 @@
 #include "../../gte/gte.h"
 #ifdef ST_HAVE_GL
 #include <SDL3/SDL.h>
+#endif
+#ifdef ST_HAVE_VULKAN
+#include "../render_vk.h"
 #endif
 
 /* what the renderer takes from the rest of the port */
@@ -328,6 +334,177 @@ static void test_message_dim(void) {
     render_records_reset();
 }
 
+/* no blackout between areas (docs/GAMEPLAY.md): a record whose tick drew area_draw_entry_fade's black quad of level
+ * `drawn` (render_rec_entry_fade_dark) holds that packet at the head of OT entry 0, then the title-like rest of the
+ * 2D (a flat quad); with skip_area_blackout on, in modern, the packet of exactly that level is left out, nothing
+ * else */
+static int blackout_case(int drawn, int packet_level, int option, int ps1_look, RDrawList *l) {
+    const r_u32 lv = (r_u32)packet_level;
+    /* quad_add_at_depth(0, 0, 320, 240, 0, 224, 15, 15, 1, getTPage(0, 2, 896, 256), getClut(560, 496), lv, lv, lv,
+     * 0): uv2's and uv3's pads hold garbage, as retail's packet buffer does */
+    const r_u32 fade[9] = { 0x2e000000u | lv << 16 | lv << 8 | lv, 0, 0x7c23e000u, 320u, 0x005ee00fu, 240u << 16,
+        0x005bef00u, 240u << 16 | 320u, 0x1234ef0fu };
+    static const r_u32 quad[5] = { 0x28404040u, 0x00100010u, 0x00100020u, 0x00200010u, 0x00200020u };
+    const r_u32 size = (r_u32)sizeof(R2DHeader) + 2u * (r_u32)sizeof(R2DItem) + (r_u32)sizeof fade + (r_u32)sizeof quad;
+    RenderSettings s;
+    RDrawCtx ctx;
+    const RFrame *f;
+    const RChunk *c;
+    unsigned char *base;
+    R2DItem *it;
+
+    render_records_init();
+    port_hook_frame_begin();
+    render_rec_entry_fade_dark(drawn);
+    base = render_rec_alloc(R_EMIT_2D, R_ID(R_KIND_UI, 0, 0, 0), size);
+    if (base == NULL) {
+        return -1;
+    }
+    ((R2DHeader *)(void *)base)->count = 2;
+    ((R2DHeader *)(void *)base)->words = (size - (r_u32)sizeof(R2DHeader)) / 4u;
+    it = (R2DItem *)(void *)(base + sizeof(R2DHeader));
+    memset(it, 0, sizeof *it);
+    it->nwords = 9;
+    it->layer = R_LAYER_2D;
+    it->mode = 0xe1000000u;
+    memcpy(it + 1, fade, sizeof fade);
+    it = (R2DItem *)(void *)((unsigned char *)(it + 1) + sizeof fade);
+    memset(it, 0, sizeof *it);
+    it->nwords = 5;
+    it->layer = R_LAYER_2D;
+    it->mode = 0xe1000000u;
+    memcpy(it + 1, quad, sizeof quad);
+    port_hook_frame_draw();
+    f = render_latest();
+    c = f != NULL && f->chunk_count > 0 ? (const RChunk *)(const void *)(f->arena + f->offsets[0]) : NULL;
+    if (c == NULL) {
+        return -1;
+    }
+    memset(&s, 0, sizeof s);
+    s.skip_area_blackout = option;
+    s.ps1_look = ps1_look;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.cur = f;
+    ctx.t = 1.0f;
+    ctx.settings = &s;
+    ctx.wide = 1.0f;
+    memset(l, 0, sizeof *l);
+    l->path_mask = R_PATH_ALL;
+    render_2d_draw(&ctx, c, NULL, l);
+    free(l->prims);
+    free(l->seq);
+    return l->count;
+}
+
+static void test_area_blackout(void) {
+    RDrawList l;
+    unsigned long unmatched0, unmatched, skipped0 = render_2d_blackout_skips(&unmatched0), skipped;
+    int n;
+
+    n = blackout_case(120, 120, 1, 0, &l);
+    CHECK(n == 1, "skip_area_blackout on, the tick's black quad: left out (%d primitives)", n);
+    n = blackout_case(120, 120, 1, 1, &l);
+    CHECK(n == 2, "the PS1 look: the PS1's black screen (%d primitives)", n);
+    skipped = render_2d_blackout_skips(&unmatched);
+    CHECK(skipped == skipped0 + 1 && unmatched == unmatched0, "counted (%lu left out, %lu unmatched)",
+        skipped - skipped0, unmatched - unmatched0);
+    n = blackout_case(120, 120, 0, 0, &l);
+    CHECK(n == 2, "skip_area_blackout 0: the PS1's black screen (%d primitives)", n);
+    n = blackout_case(-1, 120, 1, 0, &l);
+    CHECK(n == 2, "a tick that drew no black quad: the same packet is drawn (a fade channel; %d primitives)", n);
+    n = blackout_case(118, 120, 1, 0, &l);
+    CHECK(n == 2, "another level than the tick's: drawn (%d primitives)", n);
+    render_2d_blackout_skips(&unmatched);
+    CHECK(unmatched == unmatched0 + 1, "and counted as unmatched");
+    render_records_reset();
+}
+
+/* M2h: the HUD's gauges (records 0 and 1) are drawn between the ticks: a gauge item's x lerps from the previous
+ * tick's packet to the latest's; other HUD items, t = 1 and no interpolation draw the latest tick's */
+static const RChunk *gauge_record(int hud, int right) {
+    /* POLY_FT4: colour, (x0, y0), uv0 clut, (x1, y0), uv1 tpage, (x0, y1), uv2, (x1, y1), uv3 */
+    r_u32 w[9] = { 0x2c606060u, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const r_u32 size = (r_u32)sizeof(R2DHeader) + (r_u32)sizeof(R2DItem) + (r_u32)sizeof w;
+    const RFrame *f;
+    unsigned char *base;
+    R2DItem *it;
+
+    w[1] = (16u << 16) | 10u;
+    w[3] = (16u << 16) | (r_u32)right;
+    w[5] = (24u << 16) | 10u;
+    w[7] = (24u << 16) | (r_u32)right;
+    port_hook_frame_begin();
+    base = render_rec_alloc(R_EMIT_2D, R_ID(R_KIND_UI, 0, 0, 0), size);
+    if (base == NULL) {
+        return NULL;
+    }
+    ((R2DHeader *)(void *)base)->count = 1;
+    ((R2DHeader *)(void *)base)->words = (size - (r_u32)sizeof(R2DHeader)) / 4u;
+    it = (R2DItem *)(void *)(base + sizeof(R2DHeader));
+    memset(it, 0, sizeof *it);
+    it->nwords = 9;
+    it->layer = R_LAYER_2D;
+    it->hud = (r_u8)hud;
+    it->mode = 0xe1000000u;
+    memcpy(it + 1, w, sizeof w);
+    port_hook_frame_draw();
+    f = render_latest();
+    return f != NULL && f->chunk_count > 0 ? (const RChunk *)(const void *)(f->arena + f->offsets[0]) : NULL;
+}
+
+/* the right edge of the gauge drawn from a record of width 40 then one of width 80, at t (-1: no interpolation) */
+static float gauge_right(int hud, float t) {
+    static RInterp ip;
+    RenderSettings s;
+    RDrawCtx ctx;
+    RDrawList l;
+    const RChunk *was, *now;
+    float x = -1.0f;
+
+    render_records_init();
+    was = gauge_record(hud, 50);
+    now = gauge_record(hud, 90);
+    if (was == NULL || now == NULL) {
+        render_records_reset();
+        return -1.0f;
+    }
+    memset(&s, 0, sizeof s);
+    memset(&ctx, 0, sizeof ctx);
+    ctx.cur = render_latest();
+    ctx.prev = render_previous();
+    ctx.t = t < 0.0f ? 1.0f : t;
+    ctx.settings = &s;
+    ctx.wide = 1.0f;
+    ctx.ip = t < 0.0f ? NULL : &ip;
+    memset(&l, 0, sizeof l);
+    l.path_mask = R_PATH_ALL;
+    render_2d_draw(&ctx, now, was, &l);
+    if (l.count == 1 && l.prims[0].v[0].x == 10.0f && l.prims[0].v[2].x == 10.0f) {
+        x = l.prims[0].v[1].x == l.prims[0].v[3].x ? l.prims[0].v[1].x : -1.0f;
+    }
+    free(l.prims);
+    free(l.seq);
+    render_records_reset();
+    return x;
+}
+
+static void test_hud_gauges(void) {
+    float x;
+
+    x = gauge_right(1, 0.25f);
+    CHECK(x == 60.0f, "the weapon gauge a quarter of the way: right edge 60 (%g)", (double)x);
+    x = gauge_right(2, 0.5f);
+    CHECK(x == 70.0f, "the magic gauge half way: right edge 70 (%g)", (double)x);
+    x = gauge_right(1, 1.0f);
+    CHECK(x == 90.0f, "t = 1: the latest tick's (%g)", (double)x);
+    x = gauge_right(1, -1.0f);
+    CHECK(x == 90.0f, "no interpolation: the latest tick's (%g)", (double)x);
+    x = gauge_right(14, 0.5f);
+    CHECK(x == 90.0f, "another HUD record (an HP digit): the latest tick's (%g)", (double)x);
+    x = gauge_right(0, 0.5f);
+    CHECK(x == 90.0f, "not a HUD record: the latest tick's (%g)", (double)x);
+}
+
 #include "test_interp.inc"
 
 /* the H the GTE uses for the game's 300 at a field of view */
@@ -390,6 +567,9 @@ static void test_order(void) {
 
 /* ---- with GL: native vs the oracle ----------------------------------------------------------------- */
 #ifdef ST_HAVE_GL
+
+/* the backend the GPU tests draw with (gpu_suite) */
+static const RenderBackend *be;
 
 /* textures: a 4-bit page at x 512, an 8-bit page at x 576, a 15-bit page at x 640; CLUTs at y 500 */
 #define TP4 (8 | (0 << 7))
@@ -683,7 +863,7 @@ static void run_case(const Case *c) {
     }
     port_hook_frame_draw();
     nr = vram_store_take_dirty(rects, 64);
-    render_backend_gl.upload_vram(vram_store, rects, nr);
+    be->upload_vram(vram_store, rects, nr);
     memset(&s, 0, sizeof s);
     s.ps1_look = 1;
     s.draw_only = R_PATH_ALL;
@@ -694,7 +874,7 @@ static void run_case(const Case *c) {
     ctx.settings = &s;
     list.path_mask = R_PATH_ALL;
     render_build(&ctx, &list, &out);
-    CHECK(render_backend_gl.begin(1, 320, 240, black) == 0, "%s: target", c->name);
+    CHECK(be->begin(1, 320, 240, black) == 0, "%s: target", c->name);
     memset(&u, 0, sizeof u);
     u.screen_w = 320;
     u.screen_h = 240;
@@ -705,8 +885,8 @@ static void run_case(const Case *c) {
     u.filter = RF_NEAREST;
     u.near_z = 16;
     u.far_z = 1048576;
-    render_draw_out(&render_backend_gl, &out, &u);
-    CHECK(render_backend_gl.read_rgba(1, native_px, sizeof native_px, &w, &h) == 0 && w == 320 && h == 240,
+    render_draw_out(be, &out, &u);
+    CHECK(be->read_rgba(1, native_px, sizeof native_px, &w, &h) == 0 && w == 320 && h == 240,
         "%s: read back", c->name);
     render_compare_rgba(oracle_px, native_px, 320, 240, &st, heat_px);
     printf("%-16s same %6ld near %6ld off %5ld (edge %5ld) off_share %.4f\n", c->name, st.same, st.one_step, st.off,
@@ -737,6 +917,10 @@ static unsigned char feat_px[1708 * 960 * 4]; /* (the fill test's 16:9 at 4x) */
 /* texture sharpness: draw_modern's 3D filter, texture AA and sharp bilinear's blend */
 static int feat_filter = RF_NEAREST, feat_aniso = 1;
 static float feat_soft;
+/* lighting: draw_modern's look pass (test_look) */
+static RLook feat_look;
+/* the pictures read back now differ between GL and Vulkan by design (compare_captures) */
+static int capture_loose;
 
 /* the primitives as one record, built in modern (not the PS1 look), drawn into target 1 at w x h with the
  * 3D `wide` times as wide as 4:3 and `samples` MSAA, read back into feat_px */
@@ -765,7 +949,7 @@ static int draw_modern_at(const RPrim *prims, int n, int w, int h, float wide, i
     ctx.wide = wide;
     list.path_mask = R_PATH_ALL;
     render_build(&ctx, &list, &out);
-    if (render_backend_gl.begin(1, w, h, black) != 0) {
+    if (be->begin(1, w, h, black) != 0) {
         return -1;
     }
     memset(&u, 0, sizeof u);
@@ -780,8 +964,9 @@ static int draw_modern_at(const RPrim *prims, int n, int w, int h, float wide, i
     u.near_z = 16;
     u.far_z = 1048576;
     u.wide = wide;
-    render_draw_out_ms(&render_backend_gl, &out, &u, samples, black);
-    if (render_backend_gl.read_rgba(1, feat_px, sizeof feat_px, &rw, &rh) != 0 || rw != w || rh != h) {
+    u.look = feat_look;
+    render_draw_out_ms(be, &out, &u, samples, black);
+    if (be->read_rgba(1, feat_px, sizeof feat_px, &rw, &rh) != 0 || rw != w || rh != h) {
         return -1;
     }
     return 0;
@@ -981,7 +1166,9 @@ static void test_fills(void) {
                 bad += memcmp(&ref[((size_t)y * 1280 + (size_t)x) * 4], feat_at(1280, x, y), 4) != 0;
             }
         }
-        CHECK(bad == 0, "fills: the textured fill samples inside the screen as before (%d pixels differ)", bad);
+        /* (a few pixels may land on the other side of a texel edge: the fill's triangles are far bigger, and a
+         * rasteriser's interpolation over them, llvmpipe's Vulkan one, can be a few hundredths of a texel off) */
+        CHECK(bad <= 8, "fills: the textured fill samples inside the screen as before (%d pixels differ)", bad);
         c = feat_at(1280, 0, 0);
         CHECK(c[3] != 0 || c[0] != 0 || c[1] != 0 || c[2] != 0, "fills: and covers the top-left pixel (%d,%d,%d)", c[0],
             c[1], c[2]);
@@ -1060,7 +1247,7 @@ static void test_texture_filters(void) {
         r.w = 1024;
         r.h = 512;
 
-        render_backend_gl.upload_vram(vram_store, &r, 1);
+        be->upload_vram(vram_store, &r, 1);
     }
     draw_filtered(&mag, RF_NEAREST, 1, 0.0f);
     row_stats(120, 50, 270, &nc, &ns);
@@ -1237,7 +1424,7 @@ static int decal_scene(int object, int flat, int behind, int ot_base) {
     ctx.wide = 1.0f;
     list.path_mask = R_PATH_ALL;
     render_build(&ctx, &list, &out);
-    if (render_backend_gl.begin(1, 320, 240, black) != 0) {
+    if (be->begin(1, 320, 240, black) != 0) {
         return -1;
     }
     memset(&u, 0, sizeof u);
@@ -1251,8 +1438,8 @@ static int decal_scene(int object, int flat, int behind, int ot_base) {
     u.near_z = 16;
     u.far_z = 1048576;
     u.wide = 1.0f;
-    render_draw_out_ms(&render_backend_gl, &out, &u, 4, black);
-    if (render_backend_gl.read_rgba(1, feat_px, sizeof feat_px, &rw, &rh) != 0 || rw != 320 || rh != 240) {
+    render_draw_out_ms(be, &out, &u, 4, black);
+    if (be->read_rgba(1, feat_px, sizeof feat_px, &rw, &rh) != 0 || rw != 320 || rh != 240) {
         return -1;
     }
     if (!object) {
@@ -1273,7 +1460,7 @@ static void test_decal_depth(void) {
     r.y = 0;
     r.w = 1024;
     r.h = 512;
-    render_backend_gl.upload_vram(vram_store, &r, 1);
+    be->upload_vram(vram_store, &r, 1);
     CHECK(decal_scene(0, 0, 0, 0) == 0, "decal: the wall alone drawn and read back");
     for (wall = 0, i = 0; i < 320 * 240; i++) {
         wall += decal_base[i * 4] + decal_base[i * 4 + 1] + decal_base[i * 4 + 2] > 0;
@@ -1426,7 +1613,7 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
     ctx.wide = 1.0f;
     list.path_mask = R_PATH_ALL;
     render_build(&ctx, &list, &out);
-    if (render_backend_gl.begin(1, 320, 240, black) != 0) {
+    if (be->begin(1, 320, 240, black) != 0) {
         return -1;
     }
     memset(&u, 0, sizeof u);
@@ -1440,8 +1627,8 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
     u.near_z = 16;
     u.far_z = 1048576;
     u.wide = 1.0f;
-    render_draw_out_ms(&render_backend_gl, &out, &u, 4, black);
-    if (render_backend_gl.read_rgba(1, feat_px, sizeof feat_px, &rw, &rh) != 0 || rw != 320 || rh != 240) {
+    render_draw_out_ms(be, &out, &u, 4, black);
+    if (be->read_rgba(1, feat_px, sizeof feat_px, &rw, &rh) != 0 || rw != 320 || rh != 240) {
         return -1;
     }
     if (kind == R_KIND_NONE) {
@@ -1485,60 +1672,118 @@ static void test_ground_embed(void) {
         wall_floor, above);
 }
 
-static int gl_tests(void) {
-    static const struct {
-        int es, major, minor;
-    } tries[] = { { 0, 3, 3 }, { 1, 3, 0 } };
-    SDL_Window *window = NULL;
-    SDL_GLContext gl = NULL;
-    static Case cases[24];
-    int i, n, es = 0;
 
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
-        if (!SDL_Init(SDL_INIT_VIDEO)) {
-            fprintf(stderr, "no SDL video (%s): GL tests skipped\n", SDL_GetError());
-            return 77;
+/* ---- lighting: the look pass (docs/M2_LIGHTING.md) ------------------------------------------------------------ */
+
+/* an untextured camera-space rectangle at depth z, facing the eye */
+static RPrim view_rect(float x0, float y0, float x1, float y1, float z, int grey) {
+    RPrim p = quad_prim(0, 0, 1, 1, grey, grey, grey);
+    int i;
+
+    p.space = R_SPACE_VIEW;
+    p.layer = R_LAYER_SCENE;
+    for (i = 0; i < 4; i++) {
+        p.v[i].x = i & 1 ? x1 : x0;
+        p.v[i].y = i & 2 ? y1 : y0;
+        p.v[i].z = z;
+    }
+    return p;
+}
+
+/* the mean brightness (r + g + b) of the feature picture (320 wide) over x0..x1-1, y0..y1-1 */
+static double mean_at(int x0, int y0, int x1, int y1) {
+    double sum = 0.0;
+    int x, y;
+
+    for (y = y0; y < y1; y++) {
+        for (x = x0; x < x1; x++) {
+            const unsigned char *c = feat_at(320, x, y);
+
+            sum += c[0] + c[1] + c[2];
         }
     }
-    for (i = 0; i < 2 && gl == NULL; i++) {
-        SDL_GL_ResetAttributes();
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, tries[i].major);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, tries[i].minor);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, tries[i].es ? SDL_GL_CONTEXT_PROFILE_ES : SDL_GL_CONTEXT_PROFILE_CORE);
-        window = SDL_CreateWindow("st_render_test", 64, 64, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
-        if (window == NULL) {
-            continue;
-        }
-        gl = SDL_GL_CreateContext(window);
-        if (gl == NULL || !SDL_GL_MakeCurrent(window, gl)) {
-            if (gl != NULL) {
-                SDL_GL_DestroyContext(gl);
-            }
-            gl = NULL;
-            SDL_DestroyWindow(window);
-            window = NULL;
-        } else {
-            es = tries[i].es;
-        }
+    return sum / (double)((x1 - x0) * (y1 - y0));
+}
+
+static unsigned char look_base[320 * 240 * 4];
+
+/* the largest difference of a channel from look_base, and the pixels that differ at all */
+static int look_diff(int *changed) {
+    int i, worst = 0;
+
+    *changed = 0;
+    for (i = 0; i < 320 * 240 * 4; i++) {
+        int d = feat_px[i] > look_base[i] ? feat_px[i] - look_base[i] : look_base[i] - feat_px[i];
+
+        worst = d > worst ? d : worst;
+        *changed += d > 0;
     }
-    if (gl == NULL) {
-        fprintf(stderr, "no GL 3.3 / GLES 3.0 context (%s): GL tests skipped\n", SDL_GetError());
-        SDL_Quit();
-        return 77;
+    return worst;
+}
+
+static void test_look(void) {
+    /* a far wall (z 2000) with a panel 400 units in front of it (inside the occlusion's 1000-unit radius) over its
+     * middle, on screen x 122..198, y 92..148: occlusion darkens the wall around the panel */
+    RPrim p[2];
+    int samples, worst, changed;
+    double ring, corner;
+
+    p[0] = view_rect(-2400, -1800, 2400, 1800, 2000, 128);
+    p[1] = view_rect(-200, -150, 200, 150, 1600, 128);
+    for (samples = 0; samples <= 4; samples += 4) {
+        memset(&feat_look, 0, sizeof feat_look);
+        CHECK(draw_modern(p, 2, 320, 1.0f, samples) == 0, "look: the plain picture drawn (msaa %d)", samples);
+        memcpy(look_base, feat_px, sizeof look_base);
+        /* the look pass with nothing on: the 10-bit target changes nothing */
+        feat_look.on = 1;
+        CHECK(draw_modern(p, 2, 320, 1.0f, samples) == 0, "look: drawn (msaa %d)", samples);
+        worst = look_diff(&changed);
+        CHECK(worst <= 1, "look, nothing on (msaa %d): the picture as without it (off by up to %d)", samples, worst);
+        /* the dither: one 8-bit step at most, somewhere */
+        feat_look.dither = 1;
+        CHECK(draw_modern(p, 2, 320, 1.0f, samples) == 0, "look: dither drawn");
+        worst = look_diff(&changed);
+        CHECK(worst <= 2 && changed > 1000, "look, dither (msaa %d): within a step (%d), here and there (%d)", samples,
+            worst, changed);
+        feat_look.dither = 0;
+        /* ambient occlusion: the wall darker close around the panel than in the corner */
+        feat_look.ssao = 1.0f;
+        capture_loose = samples > 1; /* (the occlusion reads one sample of the depth: see compare_captures) */
+        CHECK(draw_modern(p, 2, 320, 1.0f, samples) == 0, "look: occlusion drawn");
+        capture_loose = 0;
+        ring = mean_at(108, 96, 120, 144);
+        corner = mean_at(10, 10, 40, 40);
+        printf("look (msaa %d): occlusion: the wall %.0f beside the panel, %.0f in the corner\n", samples, ring, corner);
+        CHECK(ring < corner * 0.9, "look, occlusion (msaa %d): the wall beside the panel darkened (%.0f of %.0f)",
+            samples, ring, corner);
+        CHECK(fabs(mean_at(150, 110, 170, 130) - mean_at(10, 10, 40, 40)) < corner * 0.15,
+            "look, occlusion (msaa %d): the panel's middle stays about as bright", samples);
+        feat_look.ssao = 0.0f;
     }
-    if (render_backend_gl.init(es) != 0) {
-        if (getenv("ST_GL_OPTIONAL") != NULL) { /* CI's Windows runner: a GL context without 3.3 */
-            fprintf(stderr, "the GL backend does not start (ST_GL_OPTIONAL): GL tests skipped\n");
-            SDL_Quit();
-            return 77;
-        }
-        CHECK(0, "the GL backend does not start");
-        return 1;
-    }
-    printf("GL backend up (%s)\n", es ? "GLES 3.0" : "GL 3.3 core");
+    /* darkness: mid-grey deeper, black kept */
+    feat_look.on = 1;
+    feat_look.darkness = 1.0f;
+    CHECK(draw_modern(p, 2, 320, 1.0f, 0) == 0, "look: darkness drawn");
+    CHECK(mean_at(10, 10, 40, 40) < 0.9 * 3 * 128, "look, darkness: the grey wall deeper (%.0f)", mean_at(10, 10, 40, 40));
+    feat_look.darkness = 0.0f;
+    /* vignette: the corner darker than the middle */
+    feat_look.vignette = 1.0f;
+    CHECK(draw_modern(p, 2, 320, 1.0f, 0) == 0, "look: vignette drawn");
+    CHECK(mean_at(0, 0, 10, 10) < 0.7 * mean_at(150, 110, 170, 130), "look, vignette: the corner darker (%.0f, %.0f)",
+        mean_at(0, 0, 10, 10), mean_at(150, 110, 170, 130));
+    memset(&feat_look, 0, sizeof feat_look);
+}
+
+/* ---- the suite, on a backend ---------------------------------------------------------------------------------- */
+
+static void gpu_suite(void) {
+    static Case cases[24];
+    VramRect all = { 0, 0, VRAM_STORE_W, VRAM_STORE_H };
+    int i, n;
+
     setup_textures();
     render_records_init();
+    be->upload_vram(vram_store, &all, 1);
     n = build_cases(cases);
     for (i = 0; i < n; i++) {
         setup_textures(); /* (each case's oracle drawing stays inside the frame buffer, but be sure) */
@@ -1550,13 +1795,219 @@ static int gl_tests(void) {
     test_texture_filters();
     test_decal_depth();
     test_ground_embed();
-    render_backend_gl.shutdown();
-    SDL_GL_DestroyContext(gl);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
+    test_look();
+}
+
+static SDL_Window *gl_window;
+static SDL_GLContext gl_context;
+
+static int sdl_video(void) {
+    if (SDL_WasInit(SDL_INIT_VIDEO)) {
+        return 0;
+    }
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            fprintf(stderr, "no SDL video (%s): GPU tests skipped\n", SDL_GetError());
+            return -1;
+        }
+    }
     return 0;
 }
-#endif
+
+/* a hidden GL context and the GL backend on it; 0: up, 77: none here, 1: the backend fails */
+static int gl_open(void) {
+    static const struct {
+        int es, major, minor;
+    } tries[] = { { 0, 3, 3 }, { 1, 3, 0 } };
+    int i, es = 0;
+
+    if (sdl_video() != 0) {
+        return 77;
+    }
+    for (i = 0; i < 2 && gl_context == NULL; i++) {
+        SDL_GL_ResetAttributes();
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, tries[i].major);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, tries[i].minor);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, tries[i].es ? SDL_GL_CONTEXT_PROFILE_ES : SDL_GL_CONTEXT_PROFILE_CORE);
+        gl_window = SDL_CreateWindow("st_render_test", 64, 64, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+        if (gl_window == NULL) {
+            continue;
+        }
+        gl_context = SDL_GL_CreateContext(gl_window);
+        if (gl_context == NULL || !SDL_GL_MakeCurrent(gl_window, gl_context)) {
+            if (gl_context != NULL) {
+                SDL_GL_DestroyContext(gl_context);
+            }
+            gl_context = NULL;
+            SDL_DestroyWindow(gl_window);
+            gl_window = NULL;
+        } else {
+            es = tries[i].es;
+        }
+    }
+    if (gl_context == NULL) {
+        fprintf(stderr, "no GL 3.3 / GLES 3.0 context (%s): GL tests skipped\n", SDL_GetError());
+        return 77;
+    }
+    if (render_backend_gl.init(es) != 0) {
+        if (getenv("ST_GL_OPTIONAL") != NULL) { /* CI's Windows runner: a GL context without 3.3 */
+            fprintf(stderr, "the GL backend does not start (ST_GL_OPTIONAL): GL tests skipped\n");
+            return 77;
+        }
+        CHECK(0, "the GL backend does not start");
+        return 1;
+    }
+    printf("GL backend up (%s)\n", es ? "GLES 3.0" : "GL 3.3 core");
+    return 0;
+}
+
+static void gl_close(void) {
+    render_backend_gl.shutdown();
+    SDL_GL_DestroyContext(gl_context);
+    SDL_DestroyWindow(gl_window);
+    gl_context = NULL;
+    gl_window = NULL;
+}
+
+#ifdef ST_HAVE_VULKAN
+/* the Vulkan backend offscreen; 0: up, 77: no Vulkan device here, 1: the backend fails */
+static int vk_open(void) {
+    if (sdl_video() != 0) {
+        return 77;
+    }
+    if (render_vk_open(NULL, 64, 64) != 0) {
+        fprintf(stderr, "no Vulkan 1.1 device: Vulkan tests skipped\n");
+        return 77;
+    }
+    if (render_backend_vk.init(0) != 0) {
+        CHECK(0, "the Vulkan backend does not start");
+        render_vk_close();
+        return 1;
+    }
+    printf("Vulkan backend up\n");
+    return 0;
+}
+
+/* closes it; the validation layers' errors (ST_VK_VALIDATION=1) fail the test */
+static void vk_close(void) {
+    int errors;
+
+    render_backend_vk.shutdown();
+    render_vk_close();
+    errors = render_vk_validation_errors();
+    CHECK(errors == 0, "Vulkan: %d validation error(s)", errors);
+}
+
+/* ---- GL against Vulkan: every picture the suite reads back, from both ---------------------------------------- */
+
+#define CAPTURES 256
+static struct {
+    unsigned char *px;
+    int w, h, loose;
+} captured[2][CAPTURES];
+static int ncaptured[2], capturing;
+static const RenderBackend *capture_real;
+static RenderBackend capture_backend;
+
+static int capture_read(int slot, unsigned char *out, int max_bytes, int *w, int *h) {
+    int r = capture_real->read_rgba(slot, out, max_bytes, w, h);
+    int k = ncaptured[capturing];
+
+    if (r == 0 && k < CAPTURES) {
+        size_t bytes = (size_t)*w * (size_t)*h * 4;
+
+        captured[capturing][k].px = malloc(bytes);
+        if (captured[capturing][k].px != NULL) {
+            memcpy(captured[capturing][k].px, out, bytes);
+            captured[capturing][k].w = *w;
+            captured[capturing][k].h = *h;
+            captured[capturing][k].loose = capture_loose;
+            ncaptured[capturing]++;
+        }
+    }
+    return r;
+}
+
+/* the suite on `real`, its pictures kept in captured[which] */
+static void capture_suite(const RenderBackend *real, int which) {
+    capture_real = real;
+    capture_backend = *real;
+    capture_backend.read_rgba = capture_read;
+    capturing = which;
+    be = &capture_backend;
+    gpu_suite();
+}
+
+/* Each picture of the two runs: at most 0.5% of its pixels more than 2 (of 255) off in a channel. The backends share
+ * their shaders' code; what may differ is the depth buffer's precision (32-bit float where the GPU lacks 24-bit),
+ * the rasteriser's sample positions under MSAA, and rounding.
+ * Loose pictures (10%): occlusion under MSAA reads one sample of each pixel's depth. GL's rows run bottom-up and
+ * Vulkan's top-down, so that sample lies near the pixel's bottom in one and its top in the other: along horizontal
+ * edges the depth is the other surface's, and the occlusion's noise around them differs */
+static int compare_captures(void) {
+    int i, n = ncaptured[0] < ncaptured[1] ? ncaptured[0] : ncaptured[1], bad = 0;
+    double worst_share = 0.0;
+    int worst_at = -1, exact = 0;
+
+    CHECK(ncaptured[0] == ncaptured[1] && n > 0, "gl-vs-vulkan: the same pictures read back (%d, %d)", ncaptured[0],
+        ncaptured[1]);
+    for (i = 0; i < n; i++) {
+        const unsigned char *a = captured[0][i].px, *b = captured[1][i].px;
+        long px, total = (long)captured[0][i].w * captured[0][i].h, off = 0;
+        int most = 0;
+        double share;
+
+        if (captured[0][i].w != captured[1][i].w || captured[0][i].h != captured[1][i].h) {
+            CHECK(0, "gl-vs-vulkan: picture %d is %dx%d and %dx%d", i, captured[0][i].w, captured[0][i].h,
+                captured[1][i].w, captured[1][i].h);
+            bad++;
+            continue;
+        }
+        for (px = 0; px < total; px++) {
+            int c, d = 0;
+
+            for (c = 0; c < 3; c++) {
+                int e = a[px * 4 + c] > b[px * 4 + c] ? a[px * 4 + c] - b[px * 4 + c] : b[px * 4 + c] - a[px * 4 + c];
+
+                d = e > d ? e : d;
+            }
+            most = d > most ? d : most;
+            off += d > 2;
+        }
+        share = (double)off / (double)total;
+        exact += most == 0;
+        if (share > worst_share) {
+            worst_share = share;
+            worst_at = i;
+        }
+        double limit = captured[0][i].loose ? 0.10 : 0.005;
+
+        if (share > limit || getenv("ST_RENDER_TEST_PNG") != NULL) {
+            char path[512];
+
+            printf("gl-vs-vulkan: picture %d (%dx%d%s): %ld pixels off (%.3f%%), most %d\n", i, captured[0][i].w,
+                captured[0][i].h, captured[0][i].loose ? ", loose" : "", off, share * 100.0, most);
+            snprintf(path, sizeof path, "%s/cross_%03d_gl.png", out_dir, i);
+            render_write_png(path, a, captured[0][i].w, captured[0][i].h);
+            snprintf(path, sizeof path, "%s/cross_%03d_vulkan.png", out_dir, i);
+            render_write_png(path, b, captured[1][i].w, captured[1][i].h);
+        }
+        if (share > limit) {
+            CHECK(0, "gl-vs-vulkan: picture %d differs (%.3f%% of its pixels)", i, share * 100.0);
+            bad++;
+        }
+    }
+    printf("gl-vs-vulkan: %d pictures, %d identical, %d over the limit; the most off: picture %d, %.3f%% of its "
+           "pixels\n", n, exact, bad, worst_at, worst_share * 100.0);
+    for (i = 0; i < CAPTURES; i++) {
+        free(captured[0][i].px);
+        free(captured[1][i].px);
+    }
+    return bad;
+}
+#endif /* ST_HAVE_VULKAN */
+#endif /* ST_HAVE_GL */
 
 /* the mouse in menus (render_map_point): a window point in the logical screen's coordinates, 4:3 and wide */
 static void test_menu_mouse_map(void) {
@@ -1597,7 +2048,8 @@ static void test_menu_mouse_map(void) {
 }
 
 int main(int argc, char **argv) {
-    int gl = 77;
+    const char *mode = argc > 2 ? argv[2] : "gl";
+    int gpu = 77;
 
     if (argc > 1) {
         out_dir = argv[1];
@@ -1611,14 +2063,52 @@ int main(int argc, char **argv) {
     test_fov();
     test_order();
     test_message_dim();
+    test_area_blackout();
+    test_hud_gauges();
     test_interp();
 #ifdef ST_HAVE_GL
-    gl = gl_tests();
+    if (strcmp(mode, "gl") == 0) {
+        gpu = gl_open();
+        if (gpu == 0) {
+            be = &render_backend_gl;
+            gpu_suite();
+            gl_close();
+        }
+    }
+#ifdef ST_HAVE_VULKAN
+    else if (strcmp(mode, "vulkan") == 0) {
+        gpu = vk_open();
+        if (gpu == 0) {
+            be = &render_backend_vk;
+            gpu_suite();
+            vk_close();
+        }
+    } else if (strcmp(mode, "gl-vs-vulkan") == 0) {
+        gpu = gl_open();
+        if (gpu == 0) {
+            capture_suite(&render_backend_gl, 0);
+            gpu = vk_open();
+            if (gpu == 0) {
+                capture_suite(&render_backend_vk, 1);
+                vk_close();
+                compare_captures();
+            }
+            gl_close();
+        }
+    }
+#endif
+    else {
+        fprintf(stderr, "st_render_test DIR [gl|vulkan|gl-vs-vulkan]: %s is not a mode (or not built)\n", mode);
+        return 1;
+    }
+    if (SDL_WasInit(SDL_INIT_VIDEO)) {
+        SDL_Quit();
+    }
 #endif
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
     }
-    printf("render core: ok%s\n", gl == 77 ? " (GL tests skipped)" : "");
-    return gl == 77 ? 77 : 0;
+    printf("render core: ok%s\n", gpu == 77 ? " (GPU tests skipped)" : "");
+    return gpu == 77 ? 77 : 0;
 }

@@ -57,6 +57,13 @@ void port_busy_wait(void) {
  * the last VSync; VSync(-1) gives the vertical blanks so far, VSync(1) the
  * horizontal ones since the last (none here). */
 static unsigned int vsync_last; /* the vblank the last wait returned at */
+static int tick_vblanks = PORT_TICK_VBLANKS_RETAIL;
+
+extern int port_program_current; /* game/st_overlay.c: the running program (3 = ST.EXE) */
+
+void port_set_tick_vblanks(int vblanks) {
+    tick_vblanks = vblanks < 2 ? 2 : vblanks > 5 ? 5 : vblanks;
+}
 
 int VSync(int mode) {
     unsigned int target;
@@ -71,7 +78,12 @@ int VSync(int mode) {
     /* With a timing trace, the vblank the PS1's wait returned at; otherwise the PS1's rule: the
      * mode-th vblank after the last wait's, and at least the next one. */
     if (port_timing_main('V', NULL, mode) == NULL) {
-        target = vsync_last + (unsigned int)mode;
+        int wait = mode;
+
+        if (mode == PORT_TICK_VBLANKS_RETAIL && port_program_current == 3) {
+            wait = tick_vblanks; /* (ST.EXE's frame wait, gfx_flip's: the tick rate) */
+        }
+        target = vsync_last + (unsigned int)wait;
         if ((int)(target - port_vblank_count) < 1) {
             target = port_vblank_count + 1;
         }

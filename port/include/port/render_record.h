@@ -210,6 +210,10 @@ void render_rec_hud(const void *records, int count);
  * line's card (mode 0) but not behind an inscription's; the native renderer adds the same dim in modern when
  * render_settings.message_dim is on. Called by the world hook every tick (0 at frame_begin). */
 void render_rec_message_dim(int on);
+/* The area entry's blackout (docs/GAMEPLAY.md "No blackout between areas"): the level (0..238) of the black quad
+ * area_draw_entry_fade drew this tick, -1 for none. The native renderer leaves that quad out when
+ * render_settings.skip_area_blackout is on. Called by the world hook every tick (-1 at frame_begin). */
+void render_rec_entry_fade_dark(int level);
 
 /* LIBGPU's observations (port/sdk/gpu.c). The drawing environment (PutDrawEnv: its area, offset,
  * the E1h word it sets and the background clear) and the display area: */

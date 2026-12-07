@@ -2,7 +2,7 @@
 
 An overlay over the game with every setting of the settings file, changed live and saved at once, and a Tools tab
 for playtesting (save states, quick saves, the teleport, the frame time). Dear ImGui with its SDL3 and OpenGL 3
-backends (`third_party/imgui`, release 1.92.9b, as KF4 holyland vendors it), drawn into the window after the game's
+(or, with `gpu = vulkan`, Vulkan: port/ui/menu_gpu.h) backends (`third_party/imgui`, release 1.92.9b, as KF4 holyland vendors it), drawn into the window after the game's
 picture in both renderers.
 
 ## 1. Use
@@ -41,6 +41,7 @@ live; none needs a restart.
 | Tab | Row | Key | Values | Live |
 | --- | --- | --- | --- | --- |
 | Display | Renderer | `renderer` | native, oracle | yes: the next picture; switching to the oracle shows one black picture (it had not drawn the frame on screen) |
+| | Graphics API | `gpu` | gl, vulkan | yes: the window opens again on the other API before the next picture ([VULKAN.md](VULKAN.md)) |
 | | PS1 Look | `ps1_look` | 0, 1 | yes (native) |
 | | Fullscreen | `fullscreen` | 0, 1 | yes (window) |
 | | Window Size | `window` | 960x720 .. 3840x2160 | yes: the window is resized (and shown as a window) |
@@ -60,6 +61,7 @@ live; none needs a restart.
 | | Extrapolate Camera | `extrapolate_camera` | 0, 1 | yes (native, interpolating) |
 | | FPS Counter | `show_fps` (new) | 0, 1 | yes: top right, also with the menu closed |
 | Audio | Volume | `volume` (new) | 0..100 % | yes: heard while dragging (`SDL_SetAudioStreamGain`; `--dump-audio` keeps the full level) |
+| Gameplay | No Blackout Between Areas | `skip_area_blackout` (new) | 0, 1 | yes (native, modern; display only; [GAMEPLAY.md](GAMEPLAY.md)) |
 | Gameplay | Unlock With Keys You Carry | `auto_key` | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | Controls | (held for the keyboard and mouse controls) | | | |
 | Map | Automap, Pause While Open, Full Map Opacity, Fog Reach, Trail, Recent Trail Length, Minimap, Corner, Size, Range, Opacity | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |

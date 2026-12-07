@@ -18,6 +18,12 @@ typedef enum {
     RENDER_NATIVE = 1, /* the native renderer is shown (the default); the oracle never walks an OT */
 } RenderMode;
 
+/* the graphics API the window and the native renderer use (port/platform/display.h) */
+enum {
+    RENDER_GPU_GL = 0,     /* OpenGL 3.3 core, or GLES 3.0 (default) */
+    RENDER_GPU_VULKAN = 1, /* Vulkan 1.1 (docs/VULKAN.md); GL when it does not start */
+};
+
 enum {
     RENDER_DEBUG_NONE = 0,
     RENDER_DEBUG_VRAM, /* the VRAM store, 15-bit, over the picture */
@@ -87,6 +93,12 @@ typedef struct {
     /* gameplay (docs/GAMEPLAY.md); not part of the PS1 look */
     int auto_key;         /* examining a door locked with a key in the bag unlocks it as the item menu would (1,
                              default; game/st_auto_key.c); 0: retail's (use the key from the menu) */
+    int skip_area_blackout; /* native, modern: the world shows through the 2 seconds of black the area entry fade
+                             draws before an area's title (1, default; display only); 0 or the PS1 look: retail's */
+    int tick_rate;        /* the game's ticks a second: 12, 15, 20 (retail's limit) or 30; 0 until the options are
+                             read: then 15 (a typical rate on the console) with a window, 20 headless (the tests,
+                             timed as retail) */
+    int gpu;              /* RENDER_GPU_*: read once, when the window opens */
 } RenderSettings;
 
 extern RenderSettings render_settings;
@@ -170,6 +182,8 @@ typedef struct {
     r_u8 base_24;         /* M2f: R_BASE_VRAM is a 24-bit display (the movies) */
     r_u8 front_end;       /* M2g: a front-end program's record (its pictures are 4:3: pillarboxed) */
     r_u8 message_dim;     /* the tick shows an inscription's text (render_rec_message_dim): modern dims behind it */
+    short entry_fade_dark; /* the level of the area entry fade's black quad the tick drew (render_rec_entry_fade_dark),
+                              -1: none; skip_area_blackout leaves it out */
     r_u32 saved_id;       /* R_BASE_SNAPSHOT: the saved screen's number (render_saved) */
     /* M2e: VRAM as it was when the record closed, when a texture transfer came after it (the next
      * area's textures loading under the last picture): its pictures are drawn with this copy */
@@ -359,6 +373,8 @@ typedef struct {
     r_u8 layer;            /* R_LAYER_* */
     r_u8 front_end;        /* M2f: a front-end program's DrawPrim (R_PATH_FRONTEND) */
     r_u8 anchor;           /* M2g: R_ANCHOR_* in a widescreen picture (the HUD's records: an edge) */
+    r_u8 hud;              /* the HUD record it draws, plus 1 (0: none); the gauges are interpolated by it */
+    r_u8 pad[3];
     r_u32 mode;            /* the E1h draw mode in force before it */
     int ot_key;            /* its OT entry (0 for ot2 and tables of one entry) */
 } R2DItem;                 /* followed by nwords words */
@@ -371,6 +387,9 @@ typedef struct {
 void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RDrawList *out);
 /* the message dims render_2d_draw has added (docs/M2_2D.md "The message dim"; the exit report) */
 unsigned long render_2d_message_dims(void);
+/* the area entry fade's black quads render_2d_draw has left out (skip_area_blackout, docs/GAMEPLAY.md), and the
+ * pictures whose record named one the walk did not hold (*unmatched; the exit report) */
+unsigned long render_2d_blackout_skips(unsigned long *unmatched);
 /* M2f: one DrawPrim packet's words (after its tag; at most R2D_ITEM_WORDS) as a front-end R_EMIT_2D chunk of the
  * open record, drawn with E1h draw mode `mode`; returns the draw mode after it */
 #define R2D_ITEM_WORDS 16
@@ -420,8 +439,9 @@ void render_map_point(double aspect, int win_w, int win_h, double x, double y, i
 
 /* ---- presentation (render.c) ----------------------------------------------------------------- */
 
-/* the platform's GL context is current: start the backend (es: GLES 3.0); 0: ready */
-int render_init(int es);
+/* the platform's GPU is ready (a GL context current, or the Vulkan device open): start `backend` on it (es: a GLES
+ * 3.0 context); 0: ready */
+int render_init(const RenderBackend *backend, int es);
 void render_shutdown(void);
 int render_ready(void);
 /* draws the picture into framebuffer `fbo` (0: the window) of target_w x target_h, with the OSD;

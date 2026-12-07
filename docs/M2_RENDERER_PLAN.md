@@ -316,6 +316,10 @@ with objcopy does not reach them. A replacement would also have to reproduce eve
 behind a small backend interface, so a Vulkan backend can still be added later if a measured need
 appears.
 
+*Later:* a Vulkan 1.1 backend was added behind the same interface (`gpu = vulkan`, docs/VULKAN.md). It avoids the
+costs listed below by staying small: no bindless, one queue, full barriers, pipelines made on first use. GL stays the
+default.
+
 **Granite/Vulkan, as KF4 and Eltale use, was considered** (the owner raised it). GL won for the
 reasons below. In short, Vulkan's advantages pay off for a GS-packet-sized load, and Shadow Tower's
 load is two orders of magnitude smaller. Meanwhile the integration cost KF4 paid would be paid in

@@ -478,6 +478,55 @@ endif()
 target_include_directories(st_render PUBLIC port/include)
 target_compile_options(st_render PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
+# port/render/vk: the Vulkan 1.1 backend (docs/VULKAN.md), chosen with gpu = vulkan. It needs SDL3, Vulkan's
+# headers and glslangValidator (the shaders are compiled to SPIR-V and built in); the Vulkan loader is found at
+# run time through SDL, so nothing more is linked. Without them the program is built with GL only.
+option(ST_VULKAN "Build the native renderer's Vulkan backend (Vulkan headers and glslangValidator)" ON)
+if(ST_VULKAN AND ST_SDL3)
+    find_package(VulkanHeaders CONFIG QUIET)
+    if(NOT TARGET Vulkan::Headers)
+        find_package(Vulkan QUIET) # (CMake's FindVulkan: Vulkan::Headers where only the headers are found)
+    endif()
+    find_program(ST_GLSLANG glslangValidator)
+    if(NOT TARGET Vulkan::Headers OR NOT ST_GLSLANG)
+        message(STATUS "Vulkan backend: off (needs Vulkan's headers and glslangValidator)")
+        set(ST_VULKAN OFF)
+    endif()
+else()
+    set(ST_VULKAN OFF)
+endif()
+if(ST_VULKAN)
+    message(STATUS "Vulkan backend: on (${ST_GLSLANG})")
+    set(ST_VK_SHADER_DIR ${CMAKE_SOURCE_DIR}/port/render/vk/shaders)
+    set(ST_VK_SHADER_OUT ${CMAKE_BINARY_DIR}/gen/vk_shaders)
+    set(ST_VK_SHADER_HEADERS)
+    # each: source, symbol, glslang's extra options
+    foreach(spec "scene.vert|scene_vert|" "scene.frag|scene_frag|" "quad.vert|quad_vert|" "image.frag|image_frag|"
+            "vram.frag|vram_frag|" "ao.frag|ao_frag|" "ao_apply.frag|ao_apply_frag|" "look.frag|look_frag|"
+            "depth_copy.frag|depth_copy_frag|" "depth_copy.frag|depth_copy_ms_frag|-DMS")
+        string(REPLACE "|" ";" parts "${spec}")
+        list(GET parts 0 source)
+        list(GET parts 1 symbol)
+        list(LENGTH parts n)
+        set(extra)
+        if(n GREATER 2)
+            list(GET parts 2 extra)
+        endif()
+        add_custom_command(OUTPUT ${ST_VK_SHADER_OUT}/${symbol}.h
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${ST_VK_SHADER_OUT}
+            COMMAND ${ST_GLSLANG} -V --target-env vulkan1.1 ${extra} --vn ${symbol} -o ${ST_VK_SHADER_OUT}/${symbol}.h
+                ${ST_VK_SHADER_DIR}/${source}
+            DEPENDS ${ST_VK_SHADER_DIR}/${source} ${ST_VK_SHADER_DIR}/scene.glsl ${ST_VK_SHADER_DIR}/quad.glsl
+            COMMENT "SPIR-V ${symbol}" VERBATIM)
+        list(APPEND ST_VK_SHADER_HEADERS ${ST_VK_SHADER_OUT}/${symbol}.h)
+    endforeach()
+    target_sources(st_render PRIVATE port/render/vk/vk_device.c port/render/vk/vk_window.c port/render/vk/vk_backend.c
+        ${ST_VK_SHADER_HEADERS})
+    set_source_files_properties(port/render/vk/vk_backend.c PROPERTIES INCLUDE_DIRECTORIES ${ST_VK_SHADER_OUT})
+    target_link_libraries(st_render PUBLIC Vulkan::Headers)
+    target_compile_definitions(st_render PUBLIC ST_HAVE_VULKAN=1)
+endif()
+
 add_library(st_platform STATIC
     port/automap/automap.c
     port/automap/automap_fog.c
@@ -507,11 +556,12 @@ add_library(st_platform STATIC
     $<TARGET_OBJECTS:st_render>
     ${CMAKE_BINARY_DIR}/gen/image_table.c)
 if(ST_SDL3)
-    target_sources(st_platform PRIVATE port/platform/platform_sdl.c port/platform/present_gl.c port/platform/controls.c)
+    target_sources(st_platform PRIVATE port/platform/platform_sdl.c port/platform/display_gl.c port/platform/present_gl.c
+        port/platform/controls.c)
     target_compile_definitions(st_platform PRIVATE ST_HAVE_GL=1)
     target_link_libraries(st_platform PUBLIC SDL3::SDL3)
     # The F1 menu (port/ui, docs/F1_MENU.md): Dear ImGui (third_party/imgui, as released) with its SDL3 and
-    # OpenGL 3 backends, in C++ without exceptions or RTTI
+    # OpenGL 3 (and Vulkan) backends, in C++ without exceptions or RTTI
     enable_language(CXX)
     add_library(st_imgui STATIC
         third_party/imgui/imgui.cpp
@@ -524,10 +574,21 @@ if(ST_SDL3)
     target_link_libraries(st_imgui PUBLIC SDL3::SDL3)
     set_target_properties(st_imgui PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_imgui PRIVATE -fno-exceptions -fno-rtti)
-    target_sources(st_platform PRIVATE port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp)
-    set_source_files_properties(port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp PROPERTIES
+    target_sources(st_platform PRIVATE port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp
+        port/ui/menu_gl.cpp)
+    set_source_files_properties(port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp port/ui/menu_gl.cpp
+        PROPERTIES
         COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
     target_link_libraries(st_platform PUBLIC st_imgui)
+    if(ST_VULKAN)
+        # gpu = vulkan (docs/VULKAN.md): the window on Vulkan, and the menu through Dear ImGui's Vulkan backend
+        target_sources(st_imgui PRIVATE third_party/imgui/backends/imgui_impl_vulkan.cpp)
+        target_compile_definitions(st_imgui PUBLIC IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
+        target_link_libraries(st_imgui PUBLIC Vulkan::Headers)
+        target_sources(st_platform PRIVATE port/platform/display_vk.c port/ui/menu_vk.cpp)
+        set_source_files_properties(port/ui/menu_vk.cpp PROPERTIES COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
+        target_compile_definitions(st_platform PRIVATE ST_HAVE_VULKAN=1)
+    endif()
     if(WIN32)
         # (llvm-mingw: the C++ runtime and its unwinder linked in: no libc++.dll or libunwind.dll beside the program)
         target_link_options(st_platform INTERFACE -static-libstdc++ -static-libgcc)
@@ -628,6 +689,11 @@ target_compile_options(st_render_test PRIVATE -Wall -Wextra -Wno-unused-paramete
 if(ST_SDL3)
     target_compile_definitions(st_render_test PRIVATE ST_HAVE_GL=1)
     target_link_libraries(st_render_test PRIVATE SDL3::SDL3)
+    if(ST_VULKAN)
+        # (st_render is an object library: its usage requirements are not passed on)
+        target_compile_definitions(st_render_test PRIVATE ST_HAVE_VULKAN=1)
+        target_link_libraries(st_render_test PRIVATE Vulkan::Headers)
+    endif()
     if(WIN32)
         add_custom_command(TARGET st_render_test POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3::SDL3> $<TARGET_FILE_DIR:st_render_test>)
@@ -639,6 +705,23 @@ endif()
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_render)
 add_test(NAME st_render_test COMMAND st_render_test ${CMAKE_BINARY_DIR}/test_render)
 set_tests_properties(st_render_test PROPERTIES SKIP_RETURN_CODE 77)
+# the Vulkan backend (docs/VULKAN.md "Validation"): the same tests on the GPU and on Mesa's CPU driver (llvmpipe), with
+# the validation layers on (any error fails); then every picture of the GL run against the Vulkan run's. 77 (skipped):
+# no Vulkan device. Host layers that insert themselves (overlays, frame generators) are kept out.
+if(ST_VULKAN)
+    foreach(device gpu llvmpipe)
+        add_test(NAME st_render_test_vulkan_${device} COMMAND st_render_test ${CMAKE_BINARY_DIR}/test_render vulkan)
+        set(environment ST_VK_VALIDATION=1 VK_LOADER_LAYERS_DISABLE=~implicit~)
+        if(device STREQUAL llvmpipe)
+            list(APPEND environment ST_VK_DEVICE=llvmpipe)
+        endif()
+        set_tests_properties(st_render_test_vulkan_${device} PROPERTIES ENVIRONMENT "${environment}"
+            SKIP_RETURN_CODE 77 FAIL_REGULAR_EXPRESSION "\\[vulkan\\] error")
+    endforeach()
+    add_test(NAME st_render_test_gl_vs_vulkan COMMAND st_render_test ${CMAKE_BINARY_DIR}/test_render gl-vs-vulkan)
+    set_tests_properties(st_render_test_gl_vs_vulkan PROPERTIES ENVIRONMENT "VK_LOADER_LAYERS_DISABLE=~implicit~"
+        SKIP_RETURN_CODE 77)
+endif()
 
 # ---- Tests ---------------------------------------------------------------------------------------
 # (port/gte registers st_gte_test_gte, st_gte_test_libgte and st_gte_test_libgte_retail; the last
@@ -833,6 +916,43 @@ st_disc_test(render_settings_file COMMAND shadowtower --disc ${ST_TEST_DISC} --h
     --msaa 2)
 set_tests_properties(render_settings_file PROPERTIES PASS_REGULAR_EXPRESSION
     "ignoring not_a_key = 1.*native: modern; msaa 2, supersample 1, aspect 1.778, scale 0, filter 3point / 2d bilinear / picture sharp, sharpness 60, texture aa 8, draw distance 2")
+# gpu = vulkan (docs/VULKAN.md "Validation") on the game itself, with the validation layers on (an error fails):
+# play compared with the oracle as render_compare_all; play at 16:9 with 4x MSAA, the lighting features and a 240 Hz
+# display; the oracle shown through the Vulkan window picture; the F1 menu's pictures through Dear ImGui's Vulkan backend
+if(ST_VULKAN)
+    set(vk_env ST_VK_VALIDATION=1 VK_LOADER_LAYERS_DISABLE=~implicit~)
+    st_disc_test(vulkan_render_compare_all COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+        --skip-frontend --frames 600 --max-vblanks 20000 --gpu vulkan
+        --render-compare ${CMAKE_BINARY_DIR}/test_render/vulkan_compare_all)
+    st_disc_test(vulkan_play_features COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --frames 300 --max-vblanks 20000 --gpu vulkan --renderer native --window 1280x720 --msaa 4 --ssao 60
+        --darkness 40 --vignette 30 --film-grain 20 --display-hz 240
+        --dump-frames ${CMAKE_BINARY_DIR}/test_render/vulkan_dump --dump-every 100)
+    st_disc_test(vulkan_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --frames 120 --max-vblanks 20000 --gpu vulkan --renderer oracle)
+    st_disc_test(vulkan_menu_shot COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 700 --gpu vulkan --renderer native --window 1280x720 --ui-shot display@500,tools@560
+        --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/vulkan)
+    # the F1 menu's Graphics API switched live (docs/VULKAN.md "Use"): GL -> Vulkan -> GL -> Vulkan with the menu
+    # open, and once more while the oracle's picture is shown; each switch reopens the window on the other GPU
+    st_disc_test(vulkan_gpu_switch COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 700 --gpu gl --renderer native --window 1280x720 --ui-shot display@400,graphics@480
+        --ui-set 405:gpu=vulkan,485:gpu=gl,540:gpu=vulkan,580:renderer=oracle,620:gpu=gl
+        --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/vulkan_switch)
+    if(ST_HAVE_DISC)
+        set_tests_properties(vulkan_gpu_switch PROPERTIES PASS_REGULAR_EXPRESSION
+            "on vulkan .was gl.*ui_display_000400.png.*on gl .was vulkan.*ui_graphics_000480.png.*on vulkan .was gl.*on gl .was vulkan")
+        set_tests_properties(vulkan_render_compare_all vulkan_play_features vulkan_oracle vulkan_menu_shot
+            vulkan_gpu_switch PROPERTIES
+            ENVIRONMENT "${vk_env}" FAIL_REGULAR_EXPRESSION "\\[vulkan\\] error|did not open|did not start")
+        set_tests_properties(vulkan_render_compare_all PROPERTIES PASS_REGULAR_EXPRESSION
+            "compare: [1-9][0-9]* pictures, 0 over the limit")
+        set_tests_properties(vulkan_play_features PROPERTIES PASS_REGULAR_EXPRESSION
+            "\\[vulkan\\] [^\n]*MSAA.*pictures: [0-9]+ presented, [1-9][0-9][0-9]+ interpolated")
+        set_tests_properties(vulkan_menu_shot PROPERTIES PASS_REGULAR_EXPRESSION
+            "1280x720, [^\n]*ui_display_000500.png.*1280x720, [^\n]*ui_tools_000560.png")
+    endif()
+endif()
 # the F1 menu (docs/F1_MENU.md): its pictures headless over play in both renderers, at the window's resolution;
 # its settings written into the settings file as the menu writes them
 if(ST_SDL3)
@@ -1243,12 +1363,25 @@ st_disc_test(kbm_swap
 st_disc_test(kbm_menu_mouse COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-window 1280x720 --kbm-log --max-vblanks 2700)
 set_tests_properties(kbm_menu_mouse PROPERTIES
-    PASS_REGULAR_EXPRESSION "vblank 4(0[0-9]|1[0-5]) screen main cursor 4 scroll 0 target 4 .*screen main cursor 1 scroll 0 target 1 .*screen main cursor 1 scroll 0 target -1 kind 0 at 46 200.*press 4000 confirm.*screen equip cursor 0 .*screen equip cursor 2 scroll 0 target 2 .*screen equip cursor 4 scroll 1 .*screen equip cursor 4 scroll 7 .*pad 2000 menu.*screen main cursor 1 scroll 0 target 5 .*step .click..*screen main cursor 5 scroll 0 target 5 .*press 4000 confirm.*screen options cursor 2 scroll 0 target 2 .*screen equip_info cursor 8 scroll 0 target 8 .*screen area_info cursor 0 .*press 0800 button.*screen area_info cursor 1 scroll 6 .*press 0400 button.*screen area_info cursor 0 scroll 6 .*pad 0000 play"
+    PASS_REGULAR_EXPRESSION "vblank 4(0[0-9]|1[0-5]) screen main cursor 4 scroll 0 target 4 .*screen main cursor 1 scroll 0 target 1 .*screen main cursor 1 scroll 0 target -1 kind 0 at 166 200.*press 4000 confirm.*screen equip cursor 0 .*screen equip cursor 2 scroll 0 target 2 .*screen equip cursor 4 scroll 1 .*screen equip cursor 4 scroll 7 .*pad 2000 menu.*screen main cursor 1 scroll 0 target 5 .*step .click..*screen main cursor 5 scroll 0 target 5 .*press 4000 confirm.*screen options cursor 2 scroll 0 target 2 .*screen equip_info cursor 8 scroll 0 target 8 .*screen area_info cursor 0 .*press 0800 button.*screen area_info cursor 1 scroll 6 .*press 0400 button.*screen area_info cursor 0 scroll 6 .*pad 0000 play"
     FAIL_REGULAR_EXPRESSION "vblank 6[0-5][0-9] press")
 st_disc_test(kbm_menu_mouse_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-log --menu-mouse 0 --max-vblanks 700)
 set_tests_properties(kbm_menu_mouse_off PROPERTIES PASS_REGULAR_EXPRESSION "vblank 611 pad 4000 menu"
     FAIL_REGULAR_EXPRESSION "press [0-9a-f]+ (step|confirm|wheel|button)|screen main cursor")
+# the tick rate (docs/GAMEPLAY.md): at 15 a second the game's frames in play come 4 vblanks apart
+st_disc_test(tick_rate_15 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend --kbm-log
+    --tick-rate 15 --max-vblanks 260)
+set_tests_properties(tick_rate_15 PROPERTIES PASS_REGULAR_EXPRESSION "vblank 245 look.*vblank 249 look.*vblank 253 look"
+    FAIL_REGULAR_EXPRESSION "vblank (24[678]|25[012]) look")
+# the click as Verdite1's: pressed on EQUIP and let go on OPTIONS confirms nothing, a click far from the rows backs
+# out to play, clicks inside the 8-pixel margin press nothing
+st_disc_test(kbm_menu_mouse_back COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_back_events.txt --kbm-window 1280x720 --kbm-log
+    --max-vblanks 1000)
+set_tests_properties(kbm_menu_mouse_back PROPERTIES
+    PASS_REGULAR_EXPRESSION "screen main cursor 1 scroll 0 target 1 .*screen main cursor 5 scroll 0 target 5 .*vblank 57[0-9] press 2000 back .clear..*pad 0000 play.*pad 0000 menu"
+    FAIL_REGULAR_EXPRESSION "press 4000|vblank [89][0-9][0-9] press")
 # the speed: a step every game loop (3 vblanks), the main menu's wrap, the arrange list's hover and wheel pages
 st_disc_test(kbm_menu_mouse_fast COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_fast_events.txt --kbm-window 1280x720 --kbm-log
@@ -1304,6 +1437,12 @@ if(ST_STATE_COMPARE)
     set_tests_properties(message_dim_retail message_dim_ps1_look PROPERTIES
         PASS_REGULAR_EXPRESSION "FDAT_042\\.BIN \\(area 4\\).*pictures: [0-9]+ presented"
         FAIL_REGULAR_EXPRESSION "message dim:")
+    # no blackout between areas (docs/GAMEPLAY.md): the walk of s_area over the seamless boundary into area 4; with
+    # skip_area_blackout on the world shows through the entry fade's 2 seconds of black once the load is done, with it
+    # off the pictures stay black until the area's title (cmake/area_blackout_check.cmake)
+    st_disc_test(area_blackout COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDISC=${ST_TEST_DISC}
+        -DDIR=${CMAKE_BINARY_DIR}/test_area_blackout -DINPUT=${CMAKE_SOURCE_DIR}/tools/state-compare/scripts/s_area.txt
+        -P ${CMAKE_SOURCE_DIR}/cmake/area_blackout_check.cmake)
     # with the input replay (its state is in the comparison build's states): the menu open
     # (SELECT), then moved in after the state was saved
     st_state_test(menu 1000 1500
@@ -1330,7 +1469,8 @@ endif()
 # the sanitizer tour (docs/SANITIZERS.md) is what fails on a new one.
 if(ST_SANITIZE)
     get_property(st_tests DIRECTORY PROPERTY TESTS)
-    # (UBSan's suppressions named here too: on Windows its runtime DLL does not see the program's defaults)
-    set_tests_properties(${st_tests} PROPERTIES ENVIRONMENT
-        "ASAN_OPTIONS=halt_on_error=0;UBSAN_OPTIONS=halt_on_error=0:print_stacktrace=1:suppressions=\"${CMAKE_SOURCE_DIR}/tools/sanitizers/ubsan.supp\"")
+    # (UBSan's suppressions named here too: on Windows its runtime DLL does not see the program's defaults;
+    # appended: a test's own environment, the Vulkan tests' device and validation layers, is kept)
+    set_property(TEST ${st_tests} APPEND PROPERTY ENVIRONMENT
+        "ASAN_OPTIONS=halt_on_error=0" "UBSAN_OPTIONS=halt_on_error=0:print_stacktrace=1:suppressions=\"${CMAKE_SOURCE_DIR}/tools/sanitizers/ubsan.supp\"")
 endif()

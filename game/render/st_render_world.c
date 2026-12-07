@@ -21,6 +21,7 @@
 #include <game/world/vis.h>
 #include <game/world/world.h>
 #include <game/ui/hud.h>
+#include <game/cd/cd.h>
 #include <port/render_record.h>
 #include <port/render_world.h>
 #include <port/render_hooks.h>
@@ -78,6 +79,25 @@ void port_hook_world_draw_pvs(void) {
     pvs_count = n;
 }
 
+/* The area entry's blackout (docs/GAMEPLAY.md "No blackout between areas"). area_draw_entry_fade
+ * (src/game/gfx/fade.c), which world_render_frame runs just before world_draw, times its fade from
+ * area_state.entry_fade_start (cd_state.vsync_count counts vblanks) once the area load reaches step 2:
+ * for 120 vblanks it draws a full-screen subtractive quad (OT entry 0, tpage 896,256 ABR 2, CLUT 560,496) of
+ * level elapsed * 2, which blacks the picture out within a few vblanks; then the area's title card fades in
+ * additively over the world. Its level this tick, -1 when it drew none; the same tests in the same order as
+ * area_draw_entry_fade (which changes entry_fade_start only where it draws no black quad). */
+static int entry_fade_dark_level(void) {
+    int elapsed = cd_state.vsync_count - area_state.entry_fade_start;
+
+    if (area_state.loading == 0 && area_state.entry_fade_start == -1) {
+        return -1;
+    }
+    if ((s16)area_state.load_step < 2 || elapsed < 0 || elapsed >= 120) {
+        return -1;
+    }
+    return (u8)(elapsed * 2);
+}
+
 static void copy_matrix(short to[3][3], const short from[3][3]) {
     int r;
     int c;
@@ -124,6 +144,8 @@ void port_hook_world_draw(const void *trans_arg) {
      * entered in 5) */
     render_rec_message_dim(world_state.talk_overlay_mode == 2 && world_state.talk_overlay_state >= 2 &&
                            world_state.talk_overlay_state <= 4);
+    /* the area entry fade's black quad, drawn this tick before world_draw (skip_area_blackout leaves it out) */
+    render_rec_entry_fade_dark(entry_fade_dark_level());
     if (model == NULL || light == NULL) {
         return;
     }
