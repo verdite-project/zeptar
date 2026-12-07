@@ -81,4 +81,10 @@ int port_card_file_write(unsigned int offset, const unsigned char *data, unsigne
 /* one simulated vertical blank: called by VSync (port/sdk/etc.c) */
 extern unsigned int port_vblank_count;
 
+/* The game's tick rate (settings key tick_rate, docs/GAMEPLAY.md): ST.EXE's main loop waits VSync(3) a frame
+ * (gfx_flip), 20 ticks a second at most; this many vblanks instead (2 .. 5: 30, 20, 15, 12 a second). The game
+ * counts ticks, not time, so this is its speed. port/sdk/etc.c; set by port/render/render.c */
+#define PORT_TICK_VBLANKS_RETAIL 3
+void port_set_tick_vblanks(int vblanks);
+
 #endif
