@@ -41,6 +41,7 @@ void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 }
 
 #include "automap_view.h"
+#include "../automap/automap_markers.h"
 #include "../automap/automap_plan.h"
 #include "../automap/automap_tower.h"
 
@@ -195,6 +196,43 @@ ImU32 other_level(ImU32 c, int dy, bool hazard) {
     return IM_COL32((int)r, (int)g, (int)b, (int)(c >> 24));
 }
 
+bool passable(const PortAutomapLayer &l) {
+    return !(l.flags & PORT_AUTOMAP_WALL) && l.kind != PORT_AUTOMAP_DEATH;
+}
+
+// the slice grown from the layers in (todo: their indices) without climbing more than CLIMB from cell to cell or
+// leaving lo .. hi; a wall is reached, not crossed
+void slice_grow(const PortAutomapPlan *p, std::vector<uint8_t> &in, std::vector<uint32_t> &todo, int lo, int hi) {
+    const int di[4] = {1, -1, 0, 0}, dj[4] = {0, 0, 1, -1};
+    while (!todo.empty()) {
+        uint32_t node = todo.back();
+        todo.pop_back();
+        const PortAutomapLayer &l = p->layers[node];
+        if (!passable(l)) {
+            continue;
+        }
+        size_t cell = node / PORT_AUTOMAP_LAYERS;
+        int i = (int)(cell % p->width), j = (int)(cell / p->width);
+        for (int k = 0; k < 4; k++) {
+            int ii = i + di[k], jj = j + dj[k];
+            if (ii < 0 || jj < 0 || ii >= p->width || jj >= p->height) {
+                continue;
+            }
+            size_t o = (size_t)jj * p->width + ii;
+            const PortAutomapLayer *m = layers_of(p, o);
+            for (int n = 0; n < PORT_AUTOMAP_LAYERS && m[n].y != NO_Y; n++) {
+                size_t to = o * PORT_AUTOMAP_LAYERS + n;
+                if (in[to] || (m[n].flags & PORT_AUTOMAP_FAR) || std::abs(m[n].y - l.y) > CLIMB || m[n].y < lo ||
+                    m[n].y > hi) {
+                    continue;
+                }
+                in[to] = 1;
+                todo.push_back((uint32_t)to);
+            }
+        }
+    }
+}
+
 // the slice at height y: the layers connected to the seeds (those within CLIMB of y in the seed cell and the cells
 // around it; with no seed, every such layer of the area) without climbing more than CLIMB from cell to cell or
 // leaving SLICE_BAND of y; a wall is reached, not crossed
@@ -202,9 +240,6 @@ std::vector<uint8_t> slice_of(const PortAutomapPlan *p, long long seed_cell, int
     size_t cells = (size_t)p->width * p->height;
     std::vector<uint8_t> in(cells * PORT_AUTOMAP_LAYERS, 0);
     std::vector<uint32_t> todo;
-    auto passable = [](const PortAutomapLayer &l) {
-        return !(l.flags & PORT_AUTOMAP_WALL) && l.kind != PORT_AUTOMAP_DEATH;
-    };
     auto seed = [&](size_t cell) {
         const PortAutomapLayer *l = layers_of(p, cell);
         for (int n = 0; n < PORT_AUTOMAP_LAYERS && l[n].y != NO_Y; n++) {
@@ -229,35 +264,29 @@ std::vector<uint8_t> slice_of(const PortAutomapPlan *p, long long seed_cell, int
             seed(cell);
         }
     }
-    const int di[4] = {1, -1, 0, 0}, dj[4] = {0, 0, 1, -1};
-    while (!todo.empty()) {
-        uint32_t node = todo.back();
-        todo.pop_back();
-        const PortAutomapLayer &l = p->layers[node];
-        if (!passable(l)) {
-            continue;
-        }
-        size_t cell = node / PORT_AUTOMAP_LAYERS;
-        int i = (int)(cell % p->width), j = (int)(cell / p->width);
-        for (int k = 0; k < 4; k++) {
-            int ii = i + di[k], jj = j + dj[k];
-            if (ii < 0 || jj < 0 || ii >= p->width || jj >= p->height) {
-                continue;
-            }
-            size_t o = (size_t)jj * p->width + ii;
-            const PortAutomapLayer *m = layers_of(p, o);
-            for (int n = 0; n < PORT_AUTOMAP_LAYERS && m[n].y != NO_Y; n++) {
-                size_t to = o * PORT_AUTOMAP_LAYERS + n;
-                if (in[to] || (m[n].flags & PORT_AUTOMAP_FAR) || std::abs(m[n].y - l.y) > CLIMB ||
-                    std::abs(m[n].y - y) > SLICE_BAND) {
-                    continue;
+    slice_grow(p, in, todo, y - SLICE_BAND, y + SLICE_BAND);
+    return in;
+}
+
+// the level the player stands on, lit (docs/AUTOMAP.md "The level shown on stairs"): his slice, or on a stair or a
+// ramp (amap_stair_span) the slice grown from all of it within SLICE_BAND of its heights: the stair and the floors
+// at its top and bottom, as each shows lit standing there. On a flat floor his slice as before
+std::vector<uint8_t> lit_of(const PortAutomapPlan *p, long long seed_cell, int y) {
+    if (seed_cell >= 0) {
+        std::vector<uint8_t> in((size_t)p->width * p->height * PORT_AUTOMAP_LAYERS, 0);
+        int lo, hi;
+        if (amap_stair_span(p, (long)seed_cell, y, port_automap.reveal, in.data(), &lo, &hi) > 0) {
+            std::vector<uint32_t> todo;
+            for (size_t k = 0; k < in.size(); k++) {
+                if (in[k]) {
+                    todo.push_back((uint32_t)k);
                 }
-                in[to] = 1;
-                todo.push_back((uint32_t)to);
             }
+            slice_grow(p, in, todo, lo - SLICE_BAND, hi + SLICE_BAND);
+            return in;
         }
     }
-    return in;
+    return slice_of(p, seed_cell, y);
 }
 
 // a cell with no floor shown but wall spans: rock beside a floor at height y (rising from it to head height)
@@ -288,7 +317,7 @@ void rebuild_cache(const PortAutomapPlan *p, int py, long long seed_cell) {
     cache.z0 = p->height;
     cache.x1 = cache.z1 = -1;
     cache.py = py;
-    std::vector<uint8_t> slice = slice_of(p, seed_cell, py);
+    std::vector<uint8_t> slice = lit_of(p, seed_cell, py);
     std::vector<int8_t> shown(cells, -1);
     for (size_t cell = 0; cell < cells; cell++) {
         const PortAutomapLayer *l = layers_of(p, cell);
@@ -1151,10 +1180,10 @@ void draw_markers(ImDrawList *dl, const PortAutomapPlan *p, const View &v, ImVec
     }
 }
 
-// the marker under the mouse: the nearest within reach (pixels; a door anywhere along it); -1 none
+// the marker under the mouse: of those within reach (pixels; a door anywhere along it), a way out first (drawn on its
+// door), then in reverse draw order, the nearest (amap_markers_pick); -1 none
 int pick_marker(const View &v, ImVec2 mouse, float reach) {
-    float best = reach * reach;
-    int bi = -1;
+    std::vector<float> d2((size_t)(shown_count > 0 ? shown_count : 0));
     for (int i = 0; i < shown_count; i++) {
         const PortAutomapMarker &m = shown_list[i];
         ImVec2 p = v.at(m.x, m.z);
@@ -1167,14 +1196,11 @@ int pick_marker(const View &v, ImVec2 mouse, float reach) {
             float t = len > 0.0f ? ((mouse.x - a.x) * ex + (mouse.y - a.y) * ey) / len : 0.0f;
             t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
             float qx = a.x + ex * t - mouse.x, qy = a.y + ey * t - mouse.y;
-            d = qx * qx + qy * qy + 1.0f; // (a point marker on it wins)
+            d = qx * qx + qy * qy;
         }
-        if (d < best) {
-            best = d;
-            bi = i;
-        }
+        d2[(size_t)i] = d;
     }
-    return bi;
+    return amap_markers_pick(shown_list, d2.data(), shown_count, reach * reach);
 }
 
 // the marker under the mouse, labelled beside it

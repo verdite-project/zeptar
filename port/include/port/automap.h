@@ -117,6 +117,11 @@ typedef struct {
                                a secret door shows once found) */
     int slot;               /* a key slot (amap_key_slots, port/automap/automap_markers.c): its index + 1; 0 none */
     int slot_done;          /* a key slot: its item has been put in (the story flag its scene sets) */
+    int has_extent;         /* an object of kind 0 or 1: its model's extent is known (a common type, off MO.T) */
+    int extent[6];          /* then its model's vertex extent (amap_model_extent): min x, y, z, max x, y, z */
+    int wall_share;         /* a door (kind 0 or 1): the share per mille of its model's faces in the area's walls'
+                               textures (st_automap_door_wall_share; a secret door at AMAP_SECRET_WALL_SHARE); -1 not
+                               known. (memset 0 elsewhere: tests set it) */
 } PortAutomapThing;
 #define PORT_AUTOMAP_THINGS (240 + 64 + 64)
 /* (game side, host stack) the tables' live entries into out (at most max): their count. Call only when
@@ -160,10 +165,15 @@ int st_fdat_read_member(int member, unsigned char *buf, int max);
 int st_fdat_ready(void);
 /* (game side) MO.T member `member` (the object models: type * 3) into buf: its size, or -1 */
 int st_mo_read_member(int member, unsigned char *buf, int max);
-/* (game side, off the disc, kept) the share per mille of door type `type`'s model faces in a texture the world model
- * of `area` wears (the census's secret door candidates: docs/AUTOMAP.md "Secret doors"); -1 not known (not a common
- * type 0-248, no world model) */
-int st_automap_door_texture_share(int area, int type);
+/* (game side, off the disc, kept) the share per mille of door object `index`'s model faces in a texture the wall right
+ * around it wears (the world parts of the map blocks within a cell of it, less its own swap runs); -1 not known */
+int st_automap_door_wall_share(int area, int index);
+/* (port/automap/automap_markers.c, pure; both sides) the extent of a model's vertices (a model file, as
+ * amap_model_texture_share reads; each part's own vertices in its own space): min x, y, z, then max x, y, z (y grows
+ * downward). 0, or -1 when it is not a model file or has no vertex */
+int amap_model_extent(const unsigned char *model, unsigned int model_size, int out[6]);
+/* (game side, off the disc) the extent of object type `type`'s model (amap_model_extent): 0, or -1 */
+int st_automap_model_extent(int type, int out[6]);
 /* (port/automap/automap_markers.c, pure; both sides) the share, per mille, of a model's faces (a model file: a 12-byte
  * header, its part count at 8, then 40-byte part headers; game/model/mesh.h) whose texture (texture page, CLUT and the
  * corner of its texels to 16) faces of the world model's parts world_parts (256 flags; NULL all) also wear; -1 when

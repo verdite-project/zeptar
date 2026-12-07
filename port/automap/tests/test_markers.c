@@ -894,7 +894,263 @@ static void test_switch(void) {
         "a switch with nothing of its group here, worked: %s", m[0].text);
 }
 
+/* a door of table A and its passage (the stairwell's ways out): the way out shows with the door once the near side is
+ * seen, though the door stands in its doorway's gap and only its far side's floor is within 2 cells of it (area 0's door
+ * to area 4, the owner's report 12-07) */
+static void test_door_way(void) {
+    PortAutomapPlan p;
+    PortAutomapMarker list[3];
+    int c, n, i, j;
+
+    memset(&p, 0, sizeof p);
+    p.width = 16;
+    p.height = 4;
+    p.layers = malloc(64 * PORT_AUTOMAP_LAYERS * sizeof *p.layers);
+    p.seen = calloc(64, 1);
+    for (c = 0; c < 64 * PORT_AUTOMAP_LAYERS; c++) {
+        p.layers[c].y = PORT_AUTOMAP_NO_Y;
+    }
+    for (j = 0; j < 4; j++) {
+        for (i = 0; i < 16; i++) {
+            if (i <= 5 || i >= 9) { /* a gap of cells 6-8: the shut door's doorway */
+                p.layers[(j * 16 + i) * PORT_AUTOMAP_LAYERS].y = 1000;
+                p.seen[j * 16 + i] = i <= 5; /* the near side seen, the far side not */
+            }
+        }
+    }
+    for (n = 0; n < 2; n++) {
+        memset(list, 0, sizeof list);
+        list[0].kind = PORT_AUTOMAP_MARK_DOOR; /* the door (a creature of table A), its way out: thing 7 */
+        list[0].source = PORT_AUTOMAP_THING_CREATURE;
+        list[0].thing = 3;
+        list[0].way = n == 0 ? 7 : -1;
+        list[0].length = 768.0f;
+        list[0].x = 7.5f * 256.0f; /* (the gap's middle) */
+        list[0].z = 2.0f * 256.0f;
+        list[0].y = 1000.0f;
+        list[1] = list[0];
+        list[1].kind = PORT_AUTOMAP_MARK_EXIT; /* the passage, on the door (amap_markers_fit) */
+        list[1].source = PORT_AUTOMAP_THING_OBJECT;
+        list[1].thing = 7;
+        list[1].way = -1;
+        list[1].length = 0.0f;
+        list[1].x = 7.5f * 256.0f + 300.0f; /* (its own look: 2 cells, of the far side) */
+        c = amap_markers_place(list, 2, &p, 0);
+        if (n == 0) {
+            CHECK(c == 2 && list[0].kind == PORT_AUTOMAP_MARK_DOOR && list[1].kind == PORT_AUTOMAP_MARK_EXIT,
+                "the door seen: its way out too (%d)", c);
+        } else {
+            CHECK(c == 1 && list[0].kind == PORT_AUTOMAP_MARK_DOOR, "a passage no door opens: on its own look (%d)", c);
+        }
+    }
+    amap_plan_free(&p);
+}
+
+/* the full map's hover and click: a way out on its door wins, then reverse draw order, then the nearest */
+static void test_pick(void) {
+    PortAutomapMarker list[4];
+    float d2[4];
+
+    memset(list, 0, sizeof list);
+    list[0].kind = PORT_AUTOMAP_MARK_DOOR;
+    list[1].kind = PORT_AUTOMAP_MARK_EXIT;
+    list[2].kind = PORT_AUTOMAP_MARK_ITEM;
+    list[3].kind = PORT_AUTOMAP_MARK_PERSON;
+    d2[0] = 1.0f, d2[1] = 120.0f, d2[2] = 900.0f, d2[3] = 900.0f; /* the mouse on the door's edge, the exit's icon */
+    CHECK(amap_markers_pick(list, d2, 2, 400.0f) == 1, "the way out over its door");
+    CHECK(amap_markers_pick(list, d2, 4, 400.0f) == 1, "the others out of reach");
+    d2[1] = 500.0f;
+    CHECK(amap_markers_pick(list, d2, 2, 400.0f) == 0, "the way out out of reach: the door");
+    d2[2] = 50.0f, d2[3] = 300.0f;
+    CHECK(amap_markers_pick(list, d2, 4, 400.0f) == 3, "a person drawn over an item wins");
+    d2[3] = 600.0f;
+    CHECK(amap_markers_pick(list, d2, 4, 400.0f) == 2, "the item over the door");
+    d2[0] = d2[1] = d2[2] = d2[3] = 1000.0f;
+    CHECK(amap_markers_pick(list, d2, 4, 400.0f) == -1, "none in reach");
+}
+
+/* a secret lid (area 4's graves, type 28: a door whose model lies flat, opened by examining it): no door marker and the
+ * item under it hidden until it is opened; the secrets and items cheats show them, faint. A door that stands, or a flat
+ * one the player does not open himself, is a door as before (the owner's report 12-07) */
+/* a shut lid's footprint kept off the plan (amap_lids_cover): area 4's grave 12, its slab (140 over the cave's floor,
+ * walled) and headstone (1120 over) in the cave's own block, two cells deep at the far end of its model */
+static void test_lid_cover(void) {
+    enum { W = 24, H = 24 };
+    static const int grave[6] = { -1024, -1236, -1024, 1024, 0, 1536 };
+    static PortAutomapLayer layers[W * H * PORT_AUTOMAP_LAYERS];
+    PortAutomapPlan plan;
+    PortAutomapThing t;
+    AmapLidCover undo[64];
+    int i, j, n, count, changed;
+    long slab = (long)(12 + 5) * W + 12, beside = (long)(12 + 5) * W + 18;
+
+    memset(&plan, 0, sizeof plan);
+    plan.area = 4;
+    plan.width = W;
+    plan.height = H;
+    plan.layers = layers;
+    for (j = 0; j < H; j++) {
+        for (i = 0; i < W; i++) {
+            PortAutomapLayer *l = &layers[(j * W + i) * PORT_AUTOMAP_LAYERS];
+
+            for (n = 0; n < PORT_AUTOMAP_LAYERS; n++) {
+                l[n].y = PORT_AUTOMAP_NO_Y;
+                l[n].kind = PORT_AUTOMAP_FLOOR;
+                l[n].flags = 0;
+            }
+            l[0].y = 262144;
+            if ((j == 12 + 4 || j == 12 + 5) && ((i >= 12 - 4 && i < 12 + 4) || i == 18)) {
+                l[0].y = 262144 - 1120; /* (the headstone) */
+                l[0].flags = PORT_AUTOMAP_WALKED;
+                l[1].y = 262144 - 140;  /* (the slab) */
+                l[1].flags = PORT_AUTOMAP_WALL;
+                l[2].y = 262144;
+                l[2].flags = PORT_AUTOMAP_WALL;
+            }
+        }
+    }
+    t = object(0, 255, 0);
+    t.mode = 0xfc;
+    t.use_radius = 3072;
+    t.has_extent = 1;
+    memcpy(t.extent, grave, sizeof grave);
+    t.x = 12 * 256 + 128 - 128; /* (cell 12's left edge: the model's x -1024 .. 1024 covers cells 8-15) */
+    t.y = 262144;
+    t.z = 12 * 256;
+    count = amap_lids_cover(&plan, &t, 1, 4, &names, 0, undo, 64);
+    CHECK(count > 0 && layers[slab * PORT_AUTOMAP_LAYERS].y == 262144 &&
+              layers[slab * PORT_AUTOMAP_LAYERS + 1].y == 262144 &&
+              !(layers[slab * PORT_AUTOMAP_LAYERS + 1].flags & PORT_AUTOMAP_WALL) &&
+              !(layers[slab * PORT_AUTOMAP_LAYERS + 2].flags & PORT_AUTOMAP_WALL),
+        "shut, no cheat: the slab and headstone put down at the lid's height, no wall (%d changed)", count);
+    CHECK(layers[slab * PORT_AUTOMAP_LAYERS].flags & PORT_AUTOMAP_WALKED, "the walked bit is kept");
+    CHECK(layers[beside * PORT_AUTOMAP_LAYERS].y == 262144 - 1120 &&
+              (layers[beside * PORT_AUTOMAP_LAYERS + 1].flags & PORT_AUTOMAP_WALL),
+        "a cell outside its model is left as it is");
+    amap_lids_uncover(&plan, undo, count);
+    CHECK(layers[slab * PORT_AUTOMAP_LAYERS].y == 262144 - 1120 && layers[slab * PORT_AUTOMAP_LAYERS + 1].y == 262144 - 140 &&
+              (layers[slab * PORT_AUTOMAP_LAYERS + 1].flags & PORT_AUTOMAP_WALL) &&
+              (layers[slab * PORT_AUTOMAP_LAYERS + 2].flags & PORT_AUTOMAP_WALL) &&
+              (layers[slab * PORT_AUTOMAP_LAYERS].flags & PORT_AUTOMAP_WALKED),
+        "put back as it was");
+    CHECK(amap_lids_cover(&plan, &t, 1, 4, &names, AMAP_CHEAT_SECRETS, undo, 64) == 0, "the secrets cheat: shown");
+    t.state = 2;
+    CHECK(amap_lids_cover(&plan, &t, 1, 4, &names, 0, undo, 64) == 0, "opened: shown");
+    t.state = 0;
+    t.mode = 0xf8;
+    CHECK(amap_lids_cover(&plan, &t, 1, 4, &names, 0, undo, 64) == 0, "no lid (the script opens it): shown");
+    t.mode = 0xfc;
+    t.yaw = 1024; /* (a quarter turn: the slab's cells now lie along x, not z) */
+    count = amap_lids_cover(&plan, &t, 1, 4, &names, 0, undo, 64);
+    changed = layers[slab * PORT_AUTOMAP_LAYERS].y == 262144;
+    amap_lids_uncover(&plan, undo, count);
+    CHECK(!changed, "turned, its footprint turns with it");
+}
+
+static void test_lid(void) {
+    static const int grave[6] = { -1024, -1236, -1024, 1024, 0, 1536 }, slab[6] = { -1024, -3072, 0, 1024, 0, 320 };
+    PortAutomapThing t[2];
+    PortAutomapMarker m[2];
+    int n;
+
+    t[0] = object(0, 255, 0);
+    t[0].mode = 0xfc;
+    t[0].use_radius = 3072;
+    t[0].has_extent = 1;
+    memcpy(t[0].extent, grave, sizeof grave);
+    t[0].y = 262144;
+    t[1] = thing(PORT_AUTOMAP_THING_ITEM, 266, 2); /* (resting, 768 under it: area 4's CUNES in grave 19) */
+    t[1].index = 4;
+    t[1].x = t[0].x;
+    t[1].y = t[0].y + 768;
+    t[1].z = t[0].z;
+    CHECK(amap_object_lid(&t[0]) == 1, "a grave's slab is a lid");
+    n = amap_markers_build(t, 2, 4, &names, 0, m, 2);
+    CHECK(n == 0, "shut, no cheat: neither the lid nor the item under it (%d)", n);
+    n = amap_markers_build(t, 2, 4, &names, AMAP_CHEAT_SECRETS | AMAP_CHEAT_ITEMS, m, 2);
+    CHECK(n == 2 && (m[0].flags & PORT_AUTOMAP_MARK_HIDDEN) && strncmp(m[0].text, "Secret lid", 10) == 0 &&
+              (m[1].flags & PORT_AUTOMAP_MARK_FAINT) && strstr(m[1].text, "Under a lid") != NULL,
+        "the cheats: the lid and its item, faint (%d: %s / %s)", n, m[0].text, n > 1 ? m[1].text : "");
+    t[0].state = 2; /* (opened) */
+    n = amap_markers_build(t, 2, 4, &names, 0, m, 2);
+    CHECK(n == 2 && strcmp(m[0].text, "Lid\nOpen") == 0 && !(m[1].flags & PORT_AUTOMAP_MARK_FAINT),
+        "opened: the lid, and the item lying there (%d: %s)", n, m[0].text);
+    t[0].state = 0;
+    t[1].x = t[0].x + 4096; /* (an item beside it, not under it) */
+    n = amap_markers_build(t, 2, 4, &names, 0, m, 2);
+    CHECK(n == 1 && m[0].kind == PORT_AUTOMAP_MARK_ITEM, "an item beside a shut lid shows (%d)", n);
+    t[0].mode = 249;
+    CHECK(amap_object_lid(&t[0]) == 0, "a flat door that opens by itself is not a lid");
+    t[0].mode = 0xf8;
+    CHECK(amap_object_lid(&t[0]) == 0, "nor one the area's script opens");
+    t[0].mode = 0;
+    t[0].lock = 0xf1;
+    CHECK(amap_object_lid(&t[0]) == 0, "nor one a lock group opens (area 3's floor plates)");
+    t[0].lock = 255;
+    memcpy(t[0].extent, slab, sizeof slab);
+    CHECK(amap_object_lid(&t[0]) == 0, "a door that stands (3072 high) is not a lid");
+    t[0].has_extent = 0;
+    memcpy(t[0].extent, grave, sizeof grave);
+    CHECK(amap_object_lid(&t[0]) == 0, "nor one whose model is not known");
+}
+
+/* a secret door by the rule (amap_object_secret_door): a door that stands, opened by examining it, its model in the
+ * walls' textures (wall_share, per mille): area 4's #11 (type 16, kind 1, mode 0xff: 1000) and area 5's #17 (type 58,
+ * kind 1, mode 0xfc: 776). Not found: no marker; the secrets cheat: faint; found or open: a door */
+static void test_secret_door(void) {
+    static const int slab[6] = { -1024, -3072, 0, 1024, 0, 320 };
+    PortAutomapThing t = object(1, 255, 0);
+    PortAutomapMarker m[2];
+
+    t.index = 11;
+    t.mode = 0xff;
+    t.use_radius = 1400;
+    t.has_extent = 1;
+    memcpy(t.extent, slab, sizeof slab);
+    t.wall_share = 1000;
+    CHECK(amap_object_secret_door(&t) == 1, "a slab in the walls' textures, examined: a secret door");
+    CHECK(amap_markers_build(&t, 1, 4, &names, 0, m, 2) == 0, "not found: no marker (a wall)");
+    CHECK(amap_markers_build(&t, 1, 4, &names, AMAP_CHEAT_SECRETS, m, 2) == 1 &&
+              (m[0].flags & PORT_AUTOMAP_MARK_FAINT) && (m[0].flags & PORT_AUTOMAP_MARK_HIDDEN) &&
+              strncmp(m[0].text, "Secret door\n", 12) == 0,
+        "the secrets cheat: faint, hidden: %s", m[0].text);
+    t.found = 1;
+    CHECK(amap_markers_build(&t, 1, 4, &names, 0, m, 2) == 1 && strcmp(m[0].text, "Door") == 0 &&
+              !(m[0].flags & (PORT_AUTOMAP_MARK_FAINT | PORT_AUTOMAP_MARK_HIDDEN)),
+        "found (been through it): a door: %s", m[0].text);
+    t.found = 0;
+    t.state = 255;
+    CHECK(amap_markers_build(&t, 1, 4, &names, 0, m, 2) == 1 && strcmp(m[0].text, "Door\nOpen") == 0,
+        "open for good (area 5's falling wall, mode 0xfc): a door: %s", m[0].text);
+    t.state = 0;
+    t.wall_share = 776;
+    CHECK(amap_object_secret_door(&t) == 1, "area 5's falling wall (776) is one");
+    t.wall_share = 637;
+    CHECK(amap_object_secret_door(&t) == 0, "area 1's #0 (637) is not");
+    CHECK(amap_markers_build(&t, 1, 4, &names, 0, m, 2) == 1, "... a door on the map");
+    t.wall_share = 800;
+    t.lock = 0xf0;
+    CHECK(amap_object_secret_door(&t) == 0, "not one a lock group's switch opens (area 21's #4)");
+    t.lock = 255;
+    t.mode = 0xf8;
+    CHECK(amap_object_secret_door(&t) == 0, "nor one the area's script opens (area 28's #3)");
+    t.mode = 249;
+    CHECK(amap_object_secret_door(&t) == 0, "nor one that opens by itself");
+    t.mode = 0;
+    t.use_radius = 0;
+    CHECK(amap_object_secret_door(&t) == 0, "nor one nothing can examine");
+    t = object(50, 255, 0);
+    t.use_radius = 2500;
+    t.wall_share = 1000;
+    CHECK(amap_object_secret_door(&t) == 0, "a gate is not a door");
+}
+
 int test_markers_run(void) {
+    test_lid();
+    test_secret_door();
+    test_lid_cover();
+    test_door_way();
+    test_pick();
     test_hidden_items();
     test_switch();
     test_notes();

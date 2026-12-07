@@ -11,7 +11,7 @@ foreach(v EXE DISC DIR EVENTS)
     endif()
 endforeach()
 file(MAKE_DIRECTORY ${DIR})
-set(common --disc ${DISC} --headless --no-audio --skip-frontend --frames 150 --max-vblanks 20000
+set(common --disc ${DISC} --headless --no-audio --renderer oracle --skip-frontend --frames 150 --max-vblanks 20000
     --kbm-events ${EVENTS})
 
 function(kbm_lines log out)

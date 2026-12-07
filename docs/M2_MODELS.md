@@ -9,7 +9,7 @@ core is [M2_CORE.md](M2_CORE.md), the world [M2_WORLD.md](M2_WORLD.md), the desi
 
 **Status:** `--renderer native` shows the world, the models and the OSD; effects, 2D, menus and
 the HUD stayed black until M2e ([M2_2D.md](M2_2D.md)). The PS1 look matches the oracle's model primitives on every schedule
-and in every area of the tour (section 6). The oracle is still the default. The plan's M2d row
+and in every area of the tour (section 6). The oracle was still the default then (native since 2026-12-06). The plan's M2d row
 also lists effects and placements: they are recorded by these hooks but their drawing and
 verification moved to a later phase (section 4, section 9).
 
@@ -253,6 +253,35 @@ so retail hides them (the oracle does not show them) and they stay hidden. `zspo
 two saves, the view pitching down) fail before the fix (1.2% and 26% of the models' pixels shown) and pass
 after it (at least 94% and 85%).
 
+**A plate beside a vase: each piece of a part on its own (floor-plates, 2026-12-06).** In the owner's quick
+save in area 5 two plates lie on the floor beside a vase and a skeleton. Their rims showed but the inner
+discs were cut off by the floor in modern; the oracle and the PS1 look show them whole. The plates and the
+vase are one area object part (model 310, 67 vertices: two plates, each about 750 units across and 80 deep, and
+the vase, 557 units tall); the skeleton is another (model 311, 266 vertices, in many separate bones). The
+plates' discs dip up to 36 units under the floor faces (faces 119, 120 and 143 of the picture), and retail's
+OT draws them over the floor (floor face 143's key is 114, faces 119 and 120's 65; the near plate's faces'
+keys are at most 59, the far plate's 75). But the rule judged the part as a whole: with the vase in it not
+every corner was within 256 units of the floor's plane (557 units), and the part's highest face key (75, the
+far plate's) was above the key of the small floor faces 119 and 120 (65) the near plate's edge dips under,
+so those faces counted as covering faces and the pull stopped short of them (4 units).
+
+The fix (`render_model.c`, `part_pieces`): a part's vertices are split into pieces, the vertices its faces
+join (a union of each face's corners), and `ground_embed_depth` judges each piece on its own: its own
+corners, its own faces' keys, its own pull. A vertex no face uses is in no piece (it is not drawn). A part of
+one piece is judged as before; a pulled piece no longer pulls the rest of its part, and the rest keeps its
+depth. Now the near plate is pulled by 21 units (its faces' keys, 59, are under 65), the far plate by 36,
+and the vase is not pulled. The door-zfight test is still skipped for a part with a pulled piece, as it was
+for a pulled part.
+
+The sweep (the tour's 65 arrival points, the player turning on the spot, every 8th picture at 960x540,
+before and after): 58 points have every picture the same. In the other seven (3:3, 4:1 to 4:5, 12:1) a
+handful of pictures differ by 8 to 74 pixels, all at a bone pile or skeleton (separate bones in one part):
+each bone now has its own pull, so where bones cross or meet the floor a few pixels change (in the owner's
+skeleton save of area 12, 298 pixels where the ribs cross the spine; its zspot still passes, and the Cune
+and wall-writing saves give the same picture before and after). `zspot_test.py`'s `plates_area5` (the owner's save, the view pitching down) fails
+before the fix (88.7% of the models' pixels shown, in all 349 pictures under 95%) and passes after it (at
+least 98.1%); every other spot still passes (`cune_area12` at least 94.2%, `skeleton_area12` 85.4%).
+
 Camera-space parts (`camera` set: effects with no view matrix) always use the PS1-look replay; they
 only appear when effects are drawn.
 
@@ -346,15 +375,17 @@ area banner over black at 100), dies, and the title shows from 125. Both are in
   behind is drawn (decal-embed), one 200 behind, one without the bias and a solid one stay hidden.
   ground-embed: a floor 600 units under the eye and a part on it: a ground item 60 units under the floor
   and an area object 120 under are drawn over it; one 300 under, a creature 60 under, and an item whose OT
-  key is above the floor's (retail draws the floor last) stay hidden.
+  key is above the floor's (retail draws the floor last) stay hidden. floor-plates: the same part with a
+  second piece in it, a post 600 units tall beside it with its foot in the floor: the part 60 units under
+  the floor is still drawn over it (0 pixels before the fix), one 300 under still hidden.
 - Local, not in ctest (the quick saves are a player's): `tools/zspots/zspot_test.py --exe
   out/windows-clang-compare/shadowtower.exe --disc ... --saves <folder holding zfight-decal-1205/ and
-  zfight-door-1205/, walltext-invisible-1205/ and cune-underfloor-1206/>` (section 4): area 4's writing, and the two doors, each
+  zfight-door-1205/, walltext-invisible-1205/, cune-underfloor-1206/ and plates-zfight-1206/>` (section 4): area 4's writing, and the two doors, each
   with the owner's view turning a little (`door_look.txt`) and with the player turning on the spot
   (`door_turn.txt`), area 27's writing set into its wall (`walltext_area27`, which must also be seen
   in half the pictures), and area 12's Cune and bone pile sunk into the floor (`cune_area12`,
   `skeleton_area12`, from `cune-underfloor-1206/`: at least 60% of the models' pixels shown in every
-  picture).
+  picture), and area 5's plates beside a vase (`plates_area5`, from `plates-zfight-1206/`: at least 95%).
 
 ## 8. Performance
 

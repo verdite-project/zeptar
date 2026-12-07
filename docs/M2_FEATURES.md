@@ -9,7 +9,7 @@ frame operations [M2_2D.md](M2_2D.md), the front end [M2_FRONTEND.md](M2_FRONTEN
 **Status:** every feature is presentation only. The game's state, the records and the comparison
 are unchanged: the comparison draws the PS1 look at 1x as before (no MSAA, no widescreen, nearest),
 and every picture of every schedule stays within the limit. The state comparison MATCHes with both
-renderers, also with every feature turned up. The oracle stays the default until M2i.
+renderers, also with every feature turned up. The oracle was the default until 2026-12-06 (it is now chosen by name, `--renderer oracle`, until M2i deletes it).
 
 No decomp change: the HUD's records are read by the existing world hook (`port_hook_world_draw`), so
 the port's submodule stays at the M2d hooks (`acranon/port-hooks-models` 35e9bce2).
@@ -77,6 +77,9 @@ picture is N x 240 lines at that shape.
   when drawing (`stgte_scaled_h`), so a paused frame (the F1 menu) follows the slider; effects
   the game already projected catch up on its next tick. Wider screens see more at the sides
   (Hor+): 90 is about 106 degrees at 16:9. The oracle and the PS1 look always use 56.
+  The hands (`R_LAYER_HANDS`) keep the game's own H at any `fov` (`RUniforms.hands_h`, used by
+  `draw_range` in port/render/render_pipeline.c): their model is open past the original view, and a
+  wider view showed the arm's cut end and missing faces.
 - **2D** (screen-space primitives), by the primitive's anchor (`RPrim.anchor`, bits 10-11 of the
   vertex flags):
   - centred (the default): the 4:3 screen sits in the middle of the picture, with the 3D (so the
@@ -158,7 +161,7 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
 
 | Key | Option | Values | Default |
 | --- | --- | --- | --- |
-| `renderer` | `--renderer` | oracle, native | oracle (until M2i) |
+| `renderer` | `--renderer` | native, oracle | native (since 2026-12-06; the oracle by name for the tests and comparisons, until M2i deletes it) |
 | `ps1_look` | `--ps1-look` | 0, 1 | 0 |
 | `window` | `--window` | WxH | 1280x720 (headless: 640x480) |
 | `fullscreen` | `--fullscreen` | 0, 1 | 0 (F11 / Alt+Enter toggles) |
@@ -194,6 +197,26 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
   inside `[controls]`, where the reader skipped them (the settings came back at their defaults at the next start):
   the reader now takes a key in `[controls]` that is not a controls key as a general key, and the next save moves it
   back before the section. `--print-settings 1` prints every value read (the tests).
+- **Only the keys a player changed are added**: once the file exists, a key is written into it when it changes
+  (the F1 menu, the Controls tab); a key at its default that the file lacks stays out, so a file made by an older
+  build lists only the keys its template had plus the ones changed since (the owner's file of 2026-12-06 has no
+  `smooth_shading`, `texture_deband`, `dither`, `texture_aa`, `fov`, `message_dim` or `auto_key`: they were added
+  to the template later, and read at their defaults). This is by design: a default written into the file would
+  pin it when a later build changes the default, which is exactly what happened to `renderer`. A missing file is
+  written whole from the template. `save_slot` (the save states' and quick saves' slot, F6) is not in the template at
+  all: it is in the file only while it differs from its default (slot 1), with its own comment; back at slot 1, the
+  line and that comment leave the file again (docs/SAVE_STATES.md).
+- **The format's version** (`settings_version`, the first key; `render.c`, `SETTINGS_VERSION`): 2 since the native
+  renderer became the default (2026-12-06). Files written before have no such key: their template wrote
+  `renderer = oracle` into every new file while the oracle was the default, so a player who always ran
+  `--renderer native` still had it. **The migration**: in a file without `settings_version` (or older than 2),
+  `renderer = oracle` reads as unset, so the native renderer runs; `renderer = native` and every other key read as
+  they are. The writer (`settings_write`) brings such a file to the current format at its next save: it adds
+  `settings_version = 2` above the first key (with the template's comment) and rewrites the `renderer` line with
+  the renderer read (native, unless the player chose the oracle in the menu); the data folder's file is saved so
+  at the start of a session with a window (logged `moved to settings_version 2`). Files named by
+  `--render-settings` (the tests' fixtures) are only read. In a current file `renderer = oracle` is the player's
+  choice and is kept. Test: `settings_migration` (`cmake/settings_migration.cmake`).
 - **Headless runs** (the tests, the comparisons) read no settings file unless `--render-settings FILE`
   names one, so a player's settings never change a test. `--render-settings none` turns the file off
   with a window too.

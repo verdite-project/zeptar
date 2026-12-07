@@ -71,14 +71,8 @@ int amap_fog_count(const AmapFog *fog, int area, int walked) {
         return 0;
     }
     for (b = 0; b < AMAP_FOG_BLOCKS; b++) {
-        const unsigned char *bits = a + b * AMAP_FOG_BLOCK_BYTES + (walked ? AMAP_FOG_BLOCK_BYTES / 2 : 0);
-
-        for (k = 0; k < AMAP_FOG_BLOCK_BYTES / 2; k++) {
-            unsigned int v = bits[k];
-
-            for (; v != 0; v &= v - 1) {
-                n++;
-            }
+        for (k = 0; k < AMAP_FOG_BLOCK_BYTES; k++) {
+            n += (a[b * AMAP_FOG_BLOCK_BYTES + k] & (walked ? AMAP_FOG_WALKED : AMAP_FOG_SEEN)) != 0;
         }
     }
     return n;
@@ -107,17 +101,21 @@ static int block_cell(const PortAutomapPlan *p, const unsigned char *records, in
     return lj * AMAP_FOG_BLOCK_CELLS + li;
 }
 
-/* the bit of plan cell (i, j) in the frame of `block`: its byte offset in the block's seen half and its mask; -1 when
- * the block is not a valid record */
-static int block_bit(const PortAutomapPlan *p, const unsigned char *records, int block, int i, int j,
-    unsigned char *mask) {
-    int k = block_cell(p, records, block, i, j);
+/* the bit of layer n of plan cell (i, j) in the frame of its block: the offset of the cell's byte in the area's fog
+ * and the layer's seen bit there (its walked bit is that << 4): the n-th floor of that block in the cell, from the
+ * highest (the layers are kept from the highest). -1 when the block is not a valid record */
+static int layer_bit(const PortAutomapPlan *p, const unsigned char *records, int i, int j, int n, unsigned char *mask) {
+    const PortAutomapLayer *l = &p->layers[((size_t)j * p->width + i) * LAYERS];
+    int k = block_cell(p, records, l[n].block, i, j), m, rank = 0;
 
     if (k < 0) {
         return -1;
     }
-    *mask = (unsigned char)(1u << (k & 7));
-    return block * AMAP_FOG_BLOCK_BYTES + (k >> 3);
+    for (m = 0; m < n; m++) {
+        rank += l[m].block == l[n].block;
+    }
+    *mask = (unsigned char)(1u << rank);
+    return l[n].block * AMAP_FOG_BLOCK_BYTES + k;
 }
 
 void amap_fog_apply(const AmapFog *fog, PortAutomapPlan *p, const unsigned char *records) {
@@ -138,13 +136,13 @@ void amap_fog_apply(const AmapFog *fog, PortAutomapPlan *p, const unsigned char 
                 int at;
 
                 l[n].flags &= (unsigned char)~PORT_AUTOMAP_WALKED;
-                if (a == NULL || (at = block_bit(p, records, l[n].block, i, j, &mask)) < 0) {
+                if (a == NULL || (at = layer_bit(p, records, i, j, n, &mask)) < 0) {
                     continue;
                 }
                 if (a[at] & mask) {
                     p->seen[cell] |= (unsigned char)(1u << n);
                 }
-                if (a[at + AMAP_FOG_BLOCK_BYTES / 2] & mask) {
+                if (a[at] & (mask << 4)) {
                     l[n].flags |= PORT_AUTOMAP_WALKED;
                 }
             }
@@ -175,8 +173,7 @@ int amap_fog_walked_near(const AmapFog *fog, int area, const unsigned char *reco
         return 0;
     }
     for (b = 0; b < AMAP_FOG_BLOCKS; b++) {
-        const unsigned char *rec = records + b * AMAP_RECORD_BYTES, *walked = a + b * AMAP_FOG_BLOCK_BYTES +
-                                                                               AMAP_FOG_BLOCK_BYTES / 2;
+        const unsigned char *rec = records + b * AMAP_RECORD_BYTES, *cells = a + b * AMAP_FOG_BLOCK_BYTES;
         float ox, oz;
         int oy, li, lj;
 
@@ -195,7 +192,7 @@ int amap_fog_walked_near(const AmapFog *fog, int area, const unsigned char *reco
                 float cx = ox + ((float)li + 0.5f) * CELL, cz = oz + ((float)lj + 0.5f) * CELL;
                 int k = lj * AMAP_FOG_BLOCK_CELLS + li;
 
-                if ((cx - x) * (cx - x) + (cz - z) * (cz - z) <= reach * reach && (walked[k >> 3] & (1u << (k & 7))) &&
+                if ((cx - x) * (cx - x) + (cz - z) * (cz - z) <= reach * reach && (cells[k] & AMAP_FOG_WALKED) &&
                     (plan == NULL || plan->layers == NULL || !plan_floor_near(plan, cx, y, cz, 2000))) {
                     return 1;
                 }
@@ -203,6 +200,46 @@ int amap_fog_walked_near(const AmapFog *fog, int area, const unsigned char *reco
         }
     }
     return 0;
+}
+
+int amap_fog_walked_across(const AmapFog *fog, int area, const unsigned char *records, float x, int y, float z,
+    float angle, float reach, float side) {
+    const unsigned char *a = area >= 0 && area < AMAP_FOG_AREAS ? fog->area[area] : NULL;
+    float nx = -sinf(angle), nz = cosf(angle); /* (across the line: the way through) */
+    int b, sides = 0;
+
+    if (a == NULL || records == NULL) {
+        return 0;
+    }
+    for (b = 0; b < AMAP_FOG_BLOCKS && sides != 3; b++) {
+        const unsigned char *rec = records + b * AMAP_RECORD_BYTES, *cells = a + b * AMAP_FOG_BLOCK_BYTES;
+        float ox, oz;
+        int oy, li, lj;
+
+        if (!amap_record_valid(rec)) {
+            continue;
+        }
+        ox = (float)(rec[8] << 12) - 2048.0f; /* (the block's corner: its frame's cell 0, 0) */
+        oz = (float)(rec[10] << 12) - 2048.0f;
+        oy = (rec[9] << 12) + ((rec[11] - 128) << 7);
+        if (abs(oy - y) > 4096 || x + reach < ox || x - reach >= ox + 4096.0f || z + reach < oz ||
+            z - reach >= oz + 4096.0f) {
+            continue;
+        }
+        for (lj = 0; lj < AMAP_FOG_BLOCK_CELLS; lj++) {
+            for (li = 0; li < AMAP_FOG_BLOCK_CELLS; li++) {
+                float cx = ox + ((float)li + 0.5f) * CELL, cz = oz + ((float)lj + 0.5f) * CELL;
+                float d = (cx - x) * nx + (cz - z) * nz;
+
+                if (!(cells[lj * AMAP_FOG_BLOCK_CELLS + li] & AMAP_FOG_WALKED) ||
+                    (cx - x) * (cx - x) + (cz - z) * (cz - z) > reach * reach) {
+                    continue;
+                }
+                sides |= d > side ? 1 : d < -side ? 2 : 0;
+            }
+        }
+    }
+    return sides == 3;
 }
 
 /* ---- Revealing ------------------------------------------------------------------------------------------------ */
@@ -245,7 +282,7 @@ static void reveal_bit(Reveal *r, int i, int j, int n) {
     }
     r->p->seen[cell] |= (unsigned char)(1u << n);
     r->changed = 1;
-    if (r->bits != NULL && (at = block_bit(r->p, r->records, cell_layers(r->p, i, j)[n].block, i, j, &mask)) >= 0) {
+    if (r->bits != NULL && (at = layer_bit(r->p, r->records, i, j, n, &mask)) >= 0) {
         r->bits[at] |= mask;
     }
 }
@@ -263,10 +300,10 @@ static int wall_at(const PortAutomapPlan *p, size_t cell, int y) {
 }
 
 int amap_fog_reveal(AmapFog *fog, PortAutomapPlan *p, const unsigned char *records, float x, int y, float z,
-    float reach) {
+    float reach, float vreach) {
     Reveal r = { fog, p, records, NULL, 0 };
     float ox, oz;
-    int pi, pj, start, y0, di, dj, k;
+    int pi, pj, start, y0, di, dj, k, band;
 
     if (p->layers == NULL || p->width <= 0) {
         return 0;
@@ -287,6 +324,7 @@ int amap_fog_reveal(AmapFog *fog, PortAutomapPlan *p, const unsigned char *recor
     }
     r.bits = area_bits(fog, p->area, 1);
     y0 = cell_layers(p, pi, pj)[start].y;
+    band = vreach < 0.0f ? 0 : vreach > 1e9f ? 1000000000 : (int)vreach; /* (up or down from his floor) */
     for (dj = -1; dj <= 1; dj++) {
         for (di = -1; di <= 1; di++) {
             int i = pi + di, j = pj + dj, n;
@@ -324,6 +362,9 @@ int amap_fog_reveal(AmapFog *fog, PortAutomapPlan *p, const unsigned char *recor
             l = cell_layers(p, i, j);
             cell = (size_t)j * p->width + i;
             n = layer_near(p, i, j, ry, CLIMB);
+            if (n >= 0 && abs(l[n].y - y0) > band) {
+                break; /* a ramp or stair has taken the floor out of the vertical reach: what is further is further */
+            }
             if (n >= 0) {
                 /* the floor goes on (or, after a gap, starts again at the height the ray goes) */
                 reveal_bit(&r, i, j, n);
@@ -345,8 +386,8 @@ int amap_fog_reveal(AmapFog *fog, PortAutomapPlan *p, const unsigned char *recor
                     below = m;
                 }
             }
-            if (below >= 0) {
-                reveal_bit(&r, i, j, below);
+            if (below >= 0 && l[below].y - y0 <= band) {
+                reveal_bit(&r, i, j, below); /* (the floor below, when it is within the vertical reach) */
             }
             if (++air > AIR_CELLS) {
                 break;
@@ -487,7 +528,7 @@ int amap_fog_walk(AmapFog *fog, PortAutomapPlan *p, const unsigned char *records
         return 0;
     }
     l = &p->layers[((size_t)j * p->width + i) * LAYERS + n];
-    if ((k = block_cell(p, records, l->block, i, j)) >= 0) {
+    if ((k = block_cell(p, records, l->block, i, j)) >= 0) { /* (the trail keeps the cell, whatever floor) */
         trail_push(fog, p->area, l->block, k);
     }
     if (l->flags & PORT_AUTOMAP_WALKED) {
@@ -496,8 +537,8 @@ int amap_fog_walk(AmapFog *fog, PortAutomapPlan *p, const unsigned char *records
     l->flags |= PORT_AUTOMAP_WALKED;
     amap_plan_changed(p);
     bits = area_bits(fog, p->area, 1);
-    if (bits != NULL && (at = block_bit(p, records, l->block, i, j, &mask)) >= 0) {
-        bits[at + AMAP_FOG_BLOCK_BYTES / 2] |= mask;
+    if (bits != NULL && (at = layer_bit(p, records, i, j, n, &mask)) >= 0) {
+        bits[at] |= (unsigned char)(mask << 4);
     }
     return 1;
 }
@@ -629,6 +670,28 @@ size_t amap_fog_serialize(const AmapFog *fog, unsigned char **out) {
     return o;
 }
 
+/* a version 1 or 2 area (a bit per cell for seen, then per cell for walked, whatever floor of the block) into the
+ * form of version 3: a cell seen (walked) there has all its block's floors seen (walked), as the old fog showed them */
+static int unpack_old(const unsigned char *in, size_t n, unsigned char *out) {
+    unsigned char *old = malloc(AMAP_FOG_OLD_AREA_BYTES);
+    int b, k;
+
+    if (old == NULL || unpack(in, n, old, AMAP_FOG_OLD_AREA_BYTES) != 0) {
+        free(old);
+        return -1;
+    }
+    for (b = 0; b < AMAP_FOG_BLOCKS; b++) {
+        const unsigned char *seen = old + b * AMAP_FOG_OLD_BLOCK_BYTES, *walked = seen + AMAP_FOG_OLD_BLOCK_BYTES / 2;
+
+        for (k = 0; k < AMAP_FOG_BLOCK_CELLS * AMAP_FOG_BLOCK_CELLS; k++) {
+            out[b * AMAP_FOG_BLOCK_BYTES + k] = (unsigned char)(((seen[k >> 3] >> (k & 7)) & 1 ? AMAP_FOG_SEEN : 0) |
+                                                                ((walked[k >> 3] >> (k & 7)) & 1 ? AMAP_FOG_WALKED : 0));
+        }
+    }
+    free(old);
+    return 0;
+}
+
 int amap_fog_deserialize(AmapFog *fog, const unsigned char *data, size_t size) {
     AmapFog got;
     unsigned int count, k, version;
@@ -652,7 +715,8 @@ int amap_fog_deserialize(AmapFog *fog, const unsigned char *data, size_t size) {
         at += 8;
         if (a >= AMAP_FOG_AREAS || got.area[a] != NULL || n > size - at ||
             (got.area[a] = malloc(AMAP_FOG_AREA_BYTES)) == NULL ||
-            unpack(data + at, n, got.area[a], AMAP_FOG_AREA_BYTES) != 0) {
+            (version >= 3 ? unpack(data + at, n, got.area[a], AMAP_FOG_AREA_BYTES)
+                          : unpack_old(data + at, n, got.area[a])) != 0) {
             amap_fog_clear(&got);
             return -1;
         }

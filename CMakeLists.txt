@@ -364,6 +364,9 @@ target_compile_options(st_movie PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_include_directories(st_movie PRIVATE port/audio)
 add_executable(st_xa_test port/movie/tests/test_xa.c port/movie/xa_adpcm.c)
 add_test(NAME st_xa_test COMMAND st_xa_test)
+add_executable(st_intro_skip_test port/sdk/tests/test_intro_skip.c port/sdk/intro_skip.c)
+target_compile_options(st_intro_skip_test PRIVATE -Wall -Wextra)
+add_test(NAME st_intro_skip_test COMMAND st_intro_skip_test)
 
 add_library(st_sdk STATIC
     port/sdk/api.c
@@ -373,6 +376,7 @@ add_library(st_sdk STATIC
     port/sdk/etc.c
     port/sdk/gpu.c
     port/sdk/heap.c
+    port/sdk/intro_skip.c
     port/sdk/libc.c
     port/sdk/pad.c
     port/sdk/pad_etc.c
@@ -771,8 +775,12 @@ endfunction()
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_names)
 st_disc_test(st_names_disc COMMAND st_names_test --disc ${ST_TEST_DISC} --dump ${CMAKE_BINARY_DIR}/test_names/names.txt)
 st_disc_test(dump_names COMMAND shadowtower --disc ${ST_TEST_DISC} --dump-names ${CMAKE_BINARY_DIR}/test_names/names_cli.txt)
+# (no --renderer: the default, the native renderer; every other test names its renderer)
 st_disc_test(boot_headless COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --frames 300
     --max-vblanks 20000)
+if(ST_HAVE_DISC AND ST_SDL3)
+    set_tests_properties(boot_headless PROPERTIES PASS_REGULAR_EXPRESSION "\\[render\\] native: modern")
+endif()
 # the renderers (docs/M2_CORE.md): the oracle and the native renderer each boot and draw; the native
 # one also through its frame dumps and VRAM view; the comparison harness runs and reports
 foreach(r oracle native)
@@ -969,7 +977,7 @@ if(ST_SDL3)
         "1280x720, [^
 ]*ui_display_000500.png.*1280x720, [^
 ]*ui_tools_000560.png")
-    st_disc_test(menu_shot_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(menu_shot_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --max-vblanks 700 --window 800x600 --ui-shot graphics@500 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(menu_shot_oracle PROPERTIES PASS_REGULAR_EXPRESSION "800x600, [^
 ]*ui_graphics_000500.png")
@@ -977,6 +985,11 @@ if(ST_SDL3)
         COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${CMAKE_BINARY_DIR}/test_render
             -DDISC=${ST_TEST_DISC} -DSRC=${CMAKE_SOURCE_DIR}/tools/state_tests/menu_settings.ini
             -P ${CMAKE_SOURCE_DIR}/cmake/menu_settings.cmake)
+    # the settings file's format version: an older file's renderer = oracle (its template's) reads as native, a
+    # current file's is kept; the menu's save moves an old file to the current format (docs/M2_FEATURES.md)
+    st_disc_test(settings_migration
+        COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${CMAKE_BINARY_DIR}/test_settings
+            -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/settings_migration.cmake)
 endif()
 # the automap's floor plans (docs/AUTOMAP.md, "Tests"): every area's plan from the disc, the player's from memory
 st_disc_test(automap_dump
@@ -994,7 +1007,7 @@ if(ST_SDL3)
 ]*.*1280x720, [^
 ]*amap_full_000900.png.*1280x720, [^
 ]*amap_mini_001000.png")
-    st_disc_test(automap_shot_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_shot_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1200 --window 800x600 --automap --automap-level 1
         --automap-shot full@900,mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/oracle)
     set_tests_properties(automap_shot_oracle PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1002,7 +1015,7 @@ if(ST_SDL3)
 ]*amap_full_000900.png.*800x600, [^
 ]*amap_mini_001000.png")
     # off by default: no plan is built, the map never opens
-    st_disc_test(automap_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap)
     set_tests_properties(automap_off PROPERTIES PASS_REGULAR_EXPRESSION "Teleported: area 12"
         FAIL_REGULAR_EXPRESSION "automap. area|amap_full")
@@ -1010,7 +1023,7 @@ if(ST_SDL3)
     # the full map; Escape, B and F5 close it; W while it is open does not walk (the player stays where he arrived,
     # 768 in front of area 12's save point: game/st_teleport.c)
     configure_file(tools/kbm/automap_settings.ini ${CMAKE_BINARY_DIR}/test_automap/automap_settings.ini COPYONLY)
-    st_disc_test(automap_keys COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_keys COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --render-settings ${CMAKE_BINARY_DIR}/test_automap/automap_settings.ini
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/automap_events.txt --kbm-log --max-vblanks 950
         --automap-shot mini@450 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap)
@@ -1030,7 +1043,7 @@ if(ST_SDL3)
     # area 4 (SOLITARY REGION): its arrival points are off the doors it is entered by (game/st_teleport.c), so a
     # teleport there lands on a floor and the map opens
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/area4)
-    st_disc_test(automap_area4 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_area4 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 4:1 --max-vblanks 1000 --automap --automap-shot full@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area4)
     set_tests_properties(automap_area4 PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1042,7 +1055,7 @@ if(ST_SDL3)
     set(ST_TEST_DOOR_SAVE "" CACHE FILEPATH "a quick save facing area 5's side door (object 14), for automap_door_open")
     if(ST_TEST_DOOR_SAVE AND EXISTS "${ST_TEST_DOOR_SAVE}")
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/door_open)
-        st_disc_test(automap_door_open COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+        st_disc_test(automap_door_open COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
             --render-settings none --skip-frontend --quick-load ${ST_TEST_DOOR_SAVE} --max-vblanks 1000 --automap
             --automap-cheat ids --automap-markers-log --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/automap_door_open.txt)
         set_tests_properties(automap_door_open PROPERTIES ENVIRONMENT
@@ -1064,7 +1077,7 @@ if(ST_SDL3)
         FAIL_REGULAR_EXPRESSION "hover: To Area ")
     # with every cheat, over the oracle: the creatures, and a creature's label (not in the creature book of a new game:
     # no name, its HP)
-    st_disc_test(automap_hover_creature COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(automap_hover_creature COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-cheats
         --automap-hover creature --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/oracle)
     set_tests_properties(automap_hover_creature PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1081,7 +1094,7 @@ if(ST_SDL3)
     # cheat from the settings file, the hints cheat off there and on from the command line (it wins)
     configure_file(tools/automap/cheat_settings.ini ${CMAKE_BINARY_DIR}/test_automap/cheat_settings.ini COPYONLY)
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/cheats/oracle)
-    st_disc_test(automap_hover_hint COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_hover_hint COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --window 800x600
         --render-settings ${CMAKE_BINARY_DIR}/test_automap/cheat_settings.ini --automap-cheat reveal,hints
         --automap-hints ${CMAKE_SOURCE_DIR}/tools/automap/test_hints.txt --automap-hover door --automap-shot full@900
@@ -1106,14 +1119,14 @@ if(ST_SDL3)
     set_tests_properties(automap_browse PROPERTIES PASS_REGULAR_EXPRESSION
         "browse: area 27 .[A-Z][A-Z' ]+.: plan [1-9][0-9]* x [1-9][0-9]* cells .[1-9][0-9]* blocks., [1-9][0-9]* markers.*amap_full_000900.png.*browse self: area 12: [0-9]+ cells, 0 differ from the live plan; seen: 0 floors lost.*browse: home"
         FAIL_REGULAR_EXPRESSION "browse: area 27 .Area|cannot be read|cannot be shown|no way into")
-    st_disc_test(automap_browse_shop COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_browse_shop COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-browse 47 --automap-shot full@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/browse/shop)
     set_tests_properties(automap_browse_shop PROPERTIES PASS_REGULAR_EXPRESSION
         "browse: area 47 .SHOP [^)]*..: no map, the title only.*amap_full_000900.png")
     # the Tower view (M5): with no cheat, area 12's neighbours not visited yet are "???"; with the reveal cheat they
     # are named; the oracle and the native renderer
-    st_disc_test(automap_tower COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_tower COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-browse point:12
         --automap-shot tower@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/browse/tower)
     set_tests_properties(automap_tower PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1138,7 +1151,7 @@ if(ST_SDL3)
     set_tests_properties(automap_stairwell PROPERTIES PASS_REGULAR_EXPRESSION
         "area 0: plan [1-9][0-9]* x [1-9][0-9]* cells.*browse: area 40 .SHADOW TOWER.: plan [1-9][0-9]* x [1-9][0-9]* cells.*browse: area 41 .SHADOW TOWER.: plan [1-9][0-9]* x [1-9][0-9]* cells.*browse: home.*browse: area 4 .[A-Z][A-Z' ]+.: plan.*amap_full_000900.png.*level 0: height [0-9]+ .the top..*amap_full_001000.png"
         FAIL_REGULAR_EXPRESSION "cannot be read|cannot be shown|no way into|no map, the title only")
-    st_disc_test(automap_stairwell_tower COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(automap_stairwell_tower COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-cheats
         --automap-browse tower/41 --automap-shot tower@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/stairwell/tower)
@@ -1156,13 +1169,13 @@ if(ST_SDL3)
         FAIL_REGULAR_EXPRESSION "[(]object #14 in area 6[)]")
     # area 11's secret doors (the owner's notes, objects #0..#2): no marker without the secrets cheat, even with the
     # reveal cheat; a faint one with it
-    st_disc_test(automap_secret_door COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(automap_secret_door COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport 11:1 --max-vblanks 1000 --window 800x600 --automap --automap-cheat reveal,ids
         --automap-markers-log --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/secret)
     set_tests_properties(automap_secret_door PROPERTIES PASS_REGULAR_EXPRESSION
         "area 11 markers: .*[(]object #[0-9]+ in area 11[)].*amap_full_000900.png"
         FAIL_REGULAR_EXPRESSION "[(]object #[012] in area 11[)]|Secret door")
-    st_disc_test(automap_secret_door_cheat COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(automap_secret_door_cheat COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport 11:1 --max-vblanks 1000 --window 800x600 --automap
         --automap-cheat reveal,ids,secrets --automap-markers-log --automap-shot full@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/secret/cheat)
@@ -1195,12 +1208,12 @@ set_tests_properties(render_native_lighting_defaults PROPERTIES PASS_REGULAR_EXP
     "lighting: smooth shading 1, texture deband 1, dither 1, fog planar, darkness 0, ssao 0, vignette 0, film grain 0")
 # the front-end programs, each on its way to the next: STR's boot movies to TITLE, TITLE's timeout
 # back to STR, the opening text to ST, the ending's two movies to TITLE (docs/FRONTEND_AND_MOVIES.md)
-st_disc_test(frontend_str COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --until-program title --max-vblanks 12000)
-st_disc_test(frontend_title COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --start title --until-program str
+st_disc_test(frontend_str COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --until-program title --max-vblanks 12000)
+st_disc_test(frontend_title COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start title --until-program str
     --max-vblanks 3000)
-st_disc_test(frontend_optxt COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --start optxt --until-program st
+st_disc_test(frontend_optxt COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start optxt --until-program st
     --max-vblanks 4000)
-st_disc_test(frontend_end COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --start end --until-program title
+st_disc_test(frontend_end COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start end --until-program title
     --max-vblanks 12000)
 # their sound (docs/AUDIO.md, "Clocks"): the boot movies are heard (CdInit's CD_initvol; PCSX-Redux
 # plays them with either BIOS), at the CD volume CD_initvol sets, and the movies, the title music
@@ -1208,13 +1221,13 @@ st_disc_test(frontend_end COMMAND shadowtower --disc ${ST_TEST_DISC} --headless 
 # that st_wav_check reads; the times are in the dump's own (simulated) seconds.
 set(audio_dir ${CMAKE_BINARY_DIR}/test_audio)
 file(MAKE_DIRECTORY ${audio_dir})
-st_disc_test(frontend_str_audio_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(frontend_str_audio_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --until-program title --max-vblanks 12000 --dump-audio ${audio_dir}/str.wav)
 st_disc_test(frontend_str_audio COMMAND st_wav_check ${audio_dir}/str.wav 12 80 2000 6000)
-st_disc_test(frontend_title_audio_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(frontend_title_audio_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --start title --until-program str --max-vblanks 3000 --dump-audio ${audio_dir}/title.wav)
 st_disc_test(frontend_title_audio COMMAND st_wav_check ${audio_dir}/title.wav 0.1 12 1500 6000)
-st_disc_test(frontend_optxt_audio_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(frontend_optxt_audio_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --start optxt --until-program st --max-vblanks 4000 --dump-audio ${audio_dir}/optxt.wav)
 st_disc_test(frontend_optxt_audio COMMAND st_wav_check ${audio_dir}/optxt.wav 0.1 40 1500 6000)
 foreach(t str title optxt)
@@ -1306,9 +1319,9 @@ st_state_test(from_boot 1000 2000 "--skip-frontend" 5 "")
 st_state_test(from_movie 1000 2000 "--skip-frontend" 1500 "")
 st_state_test(from_title 1000 2000 "--skip-frontend" 300 "--start;title")
 # no click where a state loads in the title music (the output cross-fades from its last sample)
-st_disc_test(state_audio_save COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --start title
+st_disc_test(state_audio_save COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start title
     --max-vblanks 402 --save-state-at 400:${state_dir}/title400.ststate)
-st_disc_test(state_audio_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --start title
+st_disc_test(state_audio_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start title
     --max-vblanks 1000 --load-state 650:${state_dir}/title400.ststate --dump-audio ${state_dir}/title_load.wav)
 st_disc_test(state_audio COMMAND st_wav_check ${state_dir}/title_load.wav 9 12 1500 6000)
 # (they end at the vblank limit, exit 2)
@@ -1318,9 +1331,9 @@ set_tests_properties(state_audio_run PROPERTIES FIXTURES_REQUIRED state_audio_1 
     PASS_REGULAR_EXPRESSION "State loaded")
 set_tests_properties(state_audio PROPERTIES FIXTURES_REQUIRED state_audio_2)
 # nor where an in-game state loads in the opening movie's XA (25 s in), the game's sound after it
-st_disc_test(state_audio_movie_save COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(state_audio_movie_save COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --skip-frontend --max-vblanks 1002 --save-state-at 1000:${state_dir}/game1000.ststate)
-st_disc_test(state_audio_movie_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(state_audio_movie_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --max-vblanks 1900 --load-state 1500:${state_dir}/game1000.ststate --dump-audio ${state_dir}/movie_load.wav)
 st_disc_test(state_audio_movie COMMAND st_wav_check ${state_dir}/movie_load.wav 21 31 1000 20000)
 set_tests_properties(state_audio_movie_save PROPERTIES FIXTURES_SETUP state_audio_movie_1
@@ -1474,7 +1487,7 @@ st_state_test(kbm_highfps 280 700
 # the keys in the menus (tools/kbm/menu_events.txt): the main menu's d-pad, and on its area list page (a two-page
 # screen, menu_page_flip) D and A flip the pages (R1, L1) and S scrolls; D is RIGHT again back in the main menu,
 # and W walks once it is closed. Then a save state round trip with the area list open.
-st_disc_test(kbm_menus COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(kbm_menus COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_events.txt --kbm-log --max-vblanks 960)
 set_tests_properties(kbm_menus PROPERTIES PASS_REGULAR_EXPRESSION
     "vblank 401 pad 1000 menu.*vblank 501 pad 0800 menu.*vblank 541 pad 0040 menu.*vblank 621 pad 0400 menu.*vblank 661 pad 2000 menu.*vblank 701 pad 0020 menu.*vblank 741 pad 0040 menu.*vblank 787 pad 0000 play.*look yaw 3072 pitch 0 pos 262192 267712 258048 held 0010")
@@ -1489,30 +1502,30 @@ st_disc_test(kbm_swap
 # EQUIP, hover and the wheel move and scroll its slot list, right-click goes back, a click on OPTIONS from another
 # row goes there first, hover in the options, EQUIP INFO's 640-wide slot grid by its own moves, the area list's
 # arrows (R1, L1) and wheel; play again after Escape. With menu_mouse 0 a click is CROSS wherever it is (retail)
-st_disc_test(kbm_menu_mouse COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(kbm_menu_mouse COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-window 1280x720 --kbm-log --max-vblanks 2700)
 set_tests_properties(kbm_menu_mouse PROPERTIES
     PASS_REGULAR_EXPRESSION "vblank 4(0[0-9]|1[0-5]) screen main cursor 4 scroll 0 target 4 .*screen main cursor 1 scroll 0 target 1 .*screen main cursor 1 scroll 0 target -1 kind 0 at 166 200.*press 4000 confirm.*screen equip cursor 0 .*screen equip cursor 2 scroll 0 target 2 .*screen equip cursor 4 scroll 1 .*screen equip cursor 4 scroll 7 .*pad 2000 menu.*screen main cursor 1 scroll 0 target 5 .*step .click..*screen main cursor 5 scroll 0 target 5 .*press 4000 confirm.*screen options cursor 2 scroll 0 target 2 .*screen equip_info cursor 8 scroll 0 target 8 .*screen area_info cursor 0 .*press 0800 button.*screen area_info cursor 1 scroll 6 .*press 0400 button.*screen area_info cursor 0 scroll 6 .*pad 0000 play"
     FAIL_REGULAR_EXPRESSION "vblank 6[0-5][0-9] press")
-st_disc_test(kbm_menu_mouse_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(kbm_menu_mouse_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-log --menu-mouse 0 --max-vblanks 700)
 set_tests_properties(kbm_menu_mouse_off PROPERTIES PASS_REGULAR_EXPRESSION "vblank 611 pad 4000 menu"
     FAIL_REGULAR_EXPRESSION "press [0-9a-f]+ (step|confirm|wheel|button)|screen main cursor")
 # the tick rate (docs/GAMEPLAY.md): at 15 a second the game's frames in play come 4 vblanks apart
-st_disc_test(tick_rate_15 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --kbm-log
+st_disc_test(tick_rate_15 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend --kbm-log
     --tick-rate 15 --max-vblanks 260)
 set_tests_properties(tick_rate_15 PROPERTIES PASS_REGULAR_EXPRESSION "vblank 245 look.*vblank 249 look.*vblank 253 look"
     FAIL_REGULAR_EXPRESSION "vblank (24[678]|25[012]) look")
 # the click as Verdite1's: pressed on EQUIP and let go on OPTIONS confirms nothing, a click far from the rows backs
 # out to play, clicks inside the 8-pixel margin press nothing
-st_disc_test(kbm_menu_mouse_back COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(kbm_menu_mouse_back COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_back_events.txt --kbm-window 1280x720 --kbm-log
     --max-vblanks 1000)
 set_tests_properties(kbm_menu_mouse_back PROPERTIES
     PASS_REGULAR_EXPRESSION "screen main cursor 1 scroll 0 target 1 .*screen main cursor 5 scroll 0 target 5 .*vblank 57[0-9] press 2000 back .clear..*pad 0000 play.*pad 0000 menu"
     FAIL_REGULAR_EXPRESSION "press 4000|vblank [89][0-9][0-9] press")
 # the speed: a step every game loop (3 vblanks), the main menu's wrap, the arrange list's hover and wheel pages
-st_disc_test(kbm_menu_mouse_fast COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(kbm_menu_mouse_fast COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_fast_events.txt --kbm-window 1280x720 --kbm-log
     --max-vblanks 2100)
 set_tests_properties(kbm_menu_mouse_fast PROPERTIES
@@ -1520,9 +1533,9 @@ set_tests_properties(kbm_menu_mouse_fast PROPERTIES
     FAIL_REGULAR_EXPRESSION "screen main cursor [1-6] scroll 0 target [07] ")
 st_state_test(kbm_menu_mouse 450 900 "--skip-frontend;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt")
 # the keys themselves (--press): F5 in play into slot 1, then F7 in the boot movie's first frames
-st_disc_test(state_keys_save COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(state_keys_save COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --skip-frontend --max-vblanks 1002 --press 1000:F5)
-st_disc_test(state_keys_load COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(state_keys_load COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --max-vblanks 1100 --press 5:F7,1050:F2)
 set_tests_properties(state_keys_save PROPERTIES FIXTURES_SETUP state_keys
     ENVIRONMENT "ST_DATA_DIR=${state_dir}/keys" PASS_REGULAR_EXPRESSION "wrote [^ ]*slot1")
@@ -1532,12 +1545,17 @@ set_tests_properties(state_keys_load PROPERTIES FIXTURES_REQUIRED state_keys
 st_disc_test(quick_image
     COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${state_dir} -DDISC=${ST_TEST_DISC}
         -P ${CMAKE_SOURCE_DIR}/cmake/quick_round_trip.cmake)
+# the slot remembered (docs/SAVE_STATES.md): F6 writes save_slot into the settings file, a new run starts in it and
+# quick saves there; at the default it stays out of the file; out of range clamps
+st_disc_test(quick_slot_settings
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${CMAKE_BINARY_DIR}/test_quick_slot
+        -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/quick_slot_settings.cmake)
 # a shop's warp back (player_warp_back): a new character has no Cunes, so the buy shop's keeper
 # sends it away after her XA line, the potion shops after theirs. The XA leaves the drive in
 # whole-sector mode (xa_stop_stream) and the area load back reads through the request ring:
 # it hung there (a black screen) while the port's CdGetSector did not read the drive's FIFO.
 foreach(area 44 45 46)
-    st_disc_test(shop_warp_back_${area} COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(shop_warp_back_${area} COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport ${area} --frames 300 --max-vblanks 4000)
     set_tests_properties(shop_warp_back_${area} PROPERTIES PASS_REGULAR_EXPRESSION
         "Teleported: area ${area}.*FDAT_002\\.BIN \\(area 0\\).*reached 300 main-loop frames")
@@ -1545,7 +1563,7 @@ endforeach()
 if(ST_STATE_COMPARE)
     # the reported way in: the tablet in area 5 (Hidden Region) to area 44 and back, by the
     # schedule s_tablet (tools/state-compare; its pokes in the port's layout: poke_map.py)
-    st_disc_test(tablet_warp COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --start st
+    st_disc_test(tablet_warp COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start st
         --input ${CMAKE_SOURCE_DIR}/tools/state-compare/scripts/s_tablet.txt --input-sync 1528
         --poke "1700:viewer:0:628:5,1700:viewer:0:629:67,1700:viewer:0:630:63,1700:viewer:0:631:62,1700:viewer:0:632:167,1700:viewer:0:633:6,1700:viewer:0:634:192,1700:viewer:0:635:9,1700:viewer:0:636:67,1700:viewer:0:637:0,1700:viewer:0:638:0,1700:viewer:0:639:12,1701:viewer:0:43:1"
         --frames 400 --max-vblanks 8000)
@@ -1566,6 +1584,12 @@ if(ST_STATE_COMPARE)
     set_tests_properties(message_dim_retail message_dim_ps1_look PROPERTIES
         PASS_REGULAR_EXPRESSION "FDAT_042\\.BIN \\(area 4\\).*pictures: [0-9]+ presented"
         FAIL_REGULAR_EXPRESSION "message dim:")
+    # no blackout between areas (docs/GAMEPLAY.md): the walk of s_area over the seamless boundary into area 4; with
+    # skip_area_blackout on the world shows through the entry fade's 2 seconds of black once the load is done, with it
+    # off the pictures stay black until the area's title (cmake/area_blackout_check.cmake)
+    st_disc_test(area_blackout COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDISC=${ST_TEST_DISC}
+        -DDIR=${CMAKE_BINARY_DIR}/test_area_blackout -DINPUT=${CMAKE_SOURCE_DIR}/tools/state-compare/scripts/s_area.txt
+        -P ${CMAKE_SOURCE_DIR}/cmake/area_blackout_check.cmake)
     # with the input replay (its state is in the comparison build's states): the menu open
     # (SELECT), then moved in after the state was saved
     st_state_test(menu 1000 1500
@@ -1578,7 +1602,7 @@ if(ST_STATE_COMPARE)
     st_state_test(from_card 2000 2500 "--start;st" 1700 "--start;st;${card_input}")
     st_state_test(card 1700 2200 "--start;st;${card_input}")
     # mouse look in a replay: an --input script's `look` lines (docs/CONTROLS.md)
-    st_disc_test(kbm_input_look COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(kbm_input_look COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --input ${CMAKE_SOURCE_DIR}/tools/kbm/look_input.txt --input-sync 300000 --kbm-log --frames 150
         --max-vblanks 20000)
     set_tests_properties(kbm_input_look PROPERTIES PASS_REGULAR_EXPRESSION

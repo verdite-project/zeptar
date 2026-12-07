@@ -19,7 +19,7 @@ file(MAKE_DIRECTORY ${DIR})
 set(q ${DIR}/quick_image.stquick)
 set(left ${DIR}/quick_left.stquick)
 file(REMOVE ${q} ${DIR}/quick_image.ststate ${left} ${DIR}/quick_left.ststate)
-set(common --disc ${DISC} --headless --no-audio --skip-frontend)
+set(common --disc ${DISC} --headless --no-audio --renderer oracle --skip-frontend)
 execute_process(COMMAND ${EXE} ${common} --max-vblanks 700 --teleport 3:2 --quick-save-at 600:${q}
     OUTPUT_VARIABLE out1 ERROR_VARIABLE out1)
 if(NOT EXISTS ${q} OR NOT out1 MATCHES "Quick saved: [^\n]*[(]area 3[)]")
@@ -34,7 +34,7 @@ if(NOT line MATCHES "[(]area 3, HP" OR out2 MATCHES "this build's exact state")
 endif()
 
 # a quick load asked for in the title (F4 there): the machine resets into ST.EXE, then the image loads
-execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --start title --max-vblanks 1500
+execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --renderer oracle --start title --max-vblanks 1500
     --quick-image-only --quick-load 300:${q} OUTPUT_VARIABLE out3 ERROR_VARIABLE out3)
 string(REGEX MATCH "Quick loaded[^\n]*" line "${out3}")
 message("from the title: ${line}")
@@ -43,7 +43,7 @@ if(NOT line MATCHES "[(]area 3, HP" OR NOT out3 MATCHES "reset to its boot state
 endif()
 
 # run 4: area 3 recorded by leaving it, from run 1's exact state
-execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --max-vblanks 1200
+execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --renderer oracle --max-vblanks 1200
     --load-state ${DIR}/quick_image.ststate --teleport 1:1 --quick-save-at 1000:${left}
     OUTPUT_VARIABLE out4 ERROR_VARIABLE out4)
 if(NOT EXISTS ${left} OR NOT out4 MATCHES "Quick saved: [^\n]*[(]area 1[)]")

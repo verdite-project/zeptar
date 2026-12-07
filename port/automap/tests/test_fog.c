@@ -1,7 +1,8 @@
 /*
  * The automap's fog of war on synthetic plans (port/automap/automap_fog.c, docs/AUTOMAP.md "Tests"): the reveal's
  * reach, a wall that stops it, a floor above that it does not climb to, the walked marks, the file form's round trip
- * (and a plan with other bounds made from it), bad files. Run from test_plan.c's main.
+ * (and a plan with other bounds made from it), bad files, the vertical reach (a floor far below a ledge, a ramp out of
+ * reach, walking down it), the fog per floor and the old per-cell files. Run from test_plan.c's main.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -145,15 +146,17 @@ static void test_reach(void) {
     amap_fog_apply(&fog, &p, records);
     CHECK(seen_at(&p, 0, 20, 8, FLOOR_Y) == 0, "nothing seen before the reveal");
     v = p.version;
-    CHECK(amap_fog_reveal(&fog, &p, records, wx(20), FLOOR_Y, wz(8), 3 * 4096.0f) == 1, "the first reveal sees");
+    CHECK(amap_fog_reveal(&fog, &p, records, wx(20), FLOOR_Y, wz(8), 3 * 4096.0f, 3 * 4096.0f) == 1,
+        "the first reveal sees");
     CHECK(p.version != v, "the plan's version moves on");
     CHECK(seen_at(&p, 0, 20, 8, FLOOR_Y) == 1, "the player's cell");
     CHECK(seen_at(&p, 0, 60, 8, FLOOR_Y) == 1, "40 cells (2.5 blocks) away");
     CHECK(seen_at(&p, 0, 20 + 52, 8, FLOOR_Y) == 0, "52 cells (3.25 blocks) away: fog");
     CHECK(seen_at(&p, 0, 0, 0, FLOOR_Y) == 1, "the corner, 22 cells away");
-    CHECK(amap_fog_reveal(&fog, &p, records, wx(20), FLOOR_Y, wz(8), 3 * 4096.0f) == 0, "nothing new the second time");
+    CHECK(amap_fog_reveal(&fog, &p, records, wx(20), FLOOR_Y, wz(8), 3 * 4096.0f, 3 * 4096.0f) == 0,
+        "nothing new the second time");
     CHECK(amap_fog_count(&fog, 5, 0) > 2000 && amap_fog_count(&fog, 6, 0) == 0, "the fog holds it, in area 5 only");
-    amap_fog_reveal(&fog, &p, records, wx(74), FLOOR_Y, wz(8), 3 * 4096.0f);
+    amap_fog_reveal(&fog, &p, records, wx(74), FLOOR_Y, wz(8), 3 * 4096.0f, 3 * 4096.0f);
     CHECK(seen_at(&p, 0, 85, 8, FLOOR_Y) == 1, "the floor goes on under the floor above");
     CHECK(seen_at(&p, 0, 85, 8, FLOOR_Y - 4096) == 0, "the floor 4096 above is not climbed to");
     amap_fog_clear(&fog);
@@ -167,13 +170,33 @@ static void test_wall(void) {
     memset(&fog, 0, sizeof fog);
     make_plan(&p, 0, 40);
     amap_fog_apply(&fog, &p, records);
-    amap_fog_reveal(&fog, &p, records, wx(20), FLOOR_Y, wz(8), 6 * 4096.0f);
+    amap_fog_reveal(&fog, &p, records, wx(20), FLOOR_Y, wz(8), 6 * 4096.0f, 6 * 4096.0f);
     CHECK(seen_at(&p, 0, 39, 8, FLOOR_Y) == 1, "the floor before the wall");
     CHECK(seen_at(&p, 0, 40, 8, FLOOR_Y) == 1, "the wall itself");
     CHECK(seen_at(&p, 0, 41, 8, FLOOR_Y) == 0, "behind the wall: fog");
     CHECK(seen_at(&p, 0, 70, 20, FLOOR_Y) == 0, "far behind it: fog");
     amap_fog_clear(&fog);
     amap_plan_free(&p);
+}
+
+/* through a secret door whose shut part keeps the floor (a kind 1 door): walked on both sides of its line */
+static void test_walked_across(void) {
+    PortAutomapPlan p;
+    AmapFog fog;
+
+    memset(&fog, 0, sizeof fog);
+    make_plan(&p, 0, 40);
+    amap_fog_apply(&fog, &p, records);
+    CHECK(amap_fog_walk(&fog, &p, records, wx(10), FLOOR_Y, wz(5)) == 1, "a walk up to it");
+    CHECK(amap_fog_walked_across(&fog, 5, records, wx(10), FLOOR_Y, wz(5) + 512.0f, 0.0f, 1536.0f, 256.0f) == 0,
+          "one side only: not through");
+    CHECK(amap_fog_walk(&fog, &p, records, wx(10), FLOOR_Y, wz(9)) == 1, "a walk past it");
+    CHECK(amap_fog_walked_across(&fog, 5, records, wx(10), FLOOR_Y, wz(7), 0.0f, 1536.0f, 256.0f) == 1,
+          "both sides of a line along x: through");
+    CHECK(amap_fog_walked_across(&fog, 5, records, wx(10), FLOOR_Y, wz(7), 1.5707963f, 1536.0f, 256.0f) == 0,
+          "a line along z (a door in the corridor's side wall): walking past is not through");
+    CHECK(amap_fog_walked_across(&fog, 6, records, wx(10), FLOOR_Y, wz(7), 0.0f, 1536.0f, 256.0f) == 0,
+          "not in another area");
 }
 
 static void test_walk_and_file(void) {
@@ -210,7 +233,7 @@ static void test_walk_and_file(void) {
               "where the plan has a gap (the door shut)");
         memcpy(&p.layers[c * PORT_AUTOMAP_LAYERS], keep, sizeof keep);
     }
-    amap_fog_reveal(&fog, &p, records, wx(10), FLOOR_Y, wz(5), 2 * 4096.0f);
+    amap_fog_reveal(&fog, &p, records, wx(10), FLOOR_Y, wz(5), 2 * 4096.0f, 2 * 4096.0f);
 
     size =amap_fog_serialize(&fog, &data);
     CHECK(size > 16 && size < 4000, "the file form is small (%u bytes)", (unsigned)size);
@@ -245,6 +268,168 @@ static void test_walk_and_file(void) {
     CHECK(amap_fog_hash((const unsigned char *)"a", 1) == 0xaf63dc4c8601ec8cull, "FNV-1a 64");
     free(data);
     free(again);
+    amap_fog_clear(&fog);
+    amap_plan_free(&p);
+    amap_plan_free(&q);
+}
+
+/* an old file (version 1 or 2: a bit per cell, whatever floor) of fog's areas: a cell with any floor seen (walked) has
+ * its bit; version 2 gets `trail` (the odometer, the count and the points: a version 3 file's tail) after them */
+static size_t old_file(const AmapFog *fog, unsigned int version, const unsigned char *trail, size_t trail_size,
+    unsigned char **out) {
+    size_t room = 16 + trail_size, o = 16;
+    unsigned char *buf, *bits = calloc(1, AMAP_FOG_OLD_AREA_BYTES);
+    unsigned int count = 0;
+    int a, b, k;
+
+    for (a = 0; a < AMAP_FOG_AREAS; a++) {
+        room += fog->area[a] != NULL ? 8 + AMAP_FOG_OLD_AREA_BYTES + AMAP_FOG_OLD_AREA_BYTES / 128 + 1 : 0;
+    }
+    buf = malloc(room);
+    memcpy(buf, AMAP_FOG_MAGIC, 8);
+    buf[8] = (unsigned char)version, buf[9] = buf[10] = buf[11] = 0;
+    for (a = 0; a < AMAP_FOG_AREAS; a++) {
+        size_t start, at;
+
+        if (fog->area[a] == NULL) {
+            continue;
+        }
+        memset(bits, 0, AMAP_FOG_OLD_AREA_BYTES);
+        for (b = 0; b < AMAP_FOG_BLOCKS; b++) {
+            for (k = 0; k < 256; k++) {
+                unsigned char v = fog->area[a][b * AMAP_FOG_BLOCK_BYTES + k];
+
+                bits[b * 64 + (k >> 3)] |= (unsigned char)((v & AMAP_FOG_SEEN ? 1 : 0) << (k & 7));
+                bits[b * 64 + 32 + (k >> 3)] |= (unsigned char)((v & AMAP_FOG_WALKED ? 1 : 0) << (k & 7));
+            }
+        }
+        start = o + 8;
+        for (at = 0, o = start; at < AMAP_FOG_OLD_AREA_BYTES; at += 128) { /* (literal runs of 128) */
+            buf[o++] = 127;
+            memcpy(buf + o, bits + at, 128);
+            o += 128;
+        }
+        buf[start - 8] = (unsigned char)a, buf[start - 7] = buf[start - 6] = buf[start - 5] = 0;
+        buf[start - 4] = (unsigned char)(o - start), buf[start - 3] = (unsigned char)((o - start) >> 8);
+        buf[start - 2] = (unsigned char)((o - start) >> 16), buf[start - 1] = 0;
+        count++;
+    }
+    buf[12] = (unsigned char)count, buf[13] = buf[14] = buf[15] = 0;
+    if (version >= 2) {
+        memcpy(buf + o, trail, trail_size);
+        o += trail_size;
+    }
+    free(bits);
+    *out = buf;
+    return o;
+}
+
+/* the vertical reach (docs/AUTOMAP.md "The fog of war"): as far up and down from the player's floor as across */
+static void test_vertical(void) {
+    PortAutomapPlan p, q;
+    AmapFog fog, back;
+    unsigned char *data = NULL, *old = NULL;
+    size_t size, old_size;
+    int i, j;
+
+    memset(&fog, 0, sizeof fog);
+    memset(&back, 0, sizeof back);
+    /* a ledge at cell 40: beyond it the floor drops by `drop` (a shaft's lower landing) */
+    {
+        static const int drops[3] = { 8192, 12288, 20480 };
+        static const int want3[3] = { 1, 1, 0 }, want1[3] = { 0, 0, 0 };
+        int d;
+
+        for (d = 0; d < 3; d++) {
+            make_plan(&p, 0, -1);
+            for (j = 16; j < BZ * 16; j++) {
+                for (i = 40; i < BX * 16; i++) {
+                    p.layers[((size_t)j * p.width + i) * PORT_AUTOMAP_LAYERS].y = FLOOR_Y + drops[d];
+                }
+            }
+            amap_fog_reveal(&fog, &p, records, wx(30), FLOOR_Y, wz(24), 3 * 4096.0f, 3 * 4096.0f);
+            CHECK(seen_at(&p, 0, 41, 24, FLOOR_Y + drops[d]) == want3[d], "reach 3: a floor %d below the ledge %s",
+                drops[d], want3[d] ? "seen" : "fogged");
+            amap_fog_clear(&fog);
+            amap_plan_free(&p);
+            make_plan(&p, 0, -1);
+            for (j = 16; j < BZ * 16; j++) {
+                for (i = 40; i < BX * 16; i++) {
+                    p.layers[((size_t)j * p.width + i) * PORT_AUTOMAP_LAYERS].y = FLOOR_Y + drops[d];
+                }
+            }
+            amap_fog_reveal(&fog, &p, records, wx(36), FLOOR_Y, wz(24), 3 * 4096.0f, 1 * 4096.0f);
+            CHECK(seen_at(&p, 0, 41, 24, FLOOR_Y + drops[d]) == want1[d], "vertical reach 1: %d below fogged",
+                drops[d]);
+            CHECK(seen_at(&p, 0, 38, 24, FLOOR_Y) == 1, "the ledge's own floor seen");
+            amap_fog_clear(&fog);
+            amap_plan_free(&p);
+        }
+    }
+    /* a ramp down from cell 20, 300 a cell (within a ray's step): reach 6 across, 1 block (4096) up or down */
+    make_plan(&p, 0, -1);
+    for (j = 16; j < BZ * 16; j++) {
+        for (i = 21; i < BX * 16; i++) {
+            p.layers[((size_t)j * p.width + i) * PORT_AUTOMAP_LAYERS].y = FLOOR_Y + (i - 20) * 300;
+        }
+    }
+    amap_fog_apply(&fog, &p, records);
+    amap_fog_reveal(&fog, &p, records, wx(20), FLOOR_Y, wz(24), 6 * 4096.0f, 4096.0f);
+    CHECK(seen_at(&p, 0, 33, 24, FLOOR_Y + 13 * 300) == 1, "the ramp seen down to 3900 below");
+    CHECK(seen_at(&p, 0, 34, 24, FLOOR_Y + 14 * 300) == 0, "4200 below: fog");
+    CHECK(seen_at(&p, 0, 60, 24, FLOOR_Y + 40 * 300) == 0, "the ramp's foot: fog");
+    amap_fog_reveal(&fog, &p, records, wx(30), FLOOR_Y + 10 * 300, wz(24), 6 * 4096.0f, 4096.0f);
+    CHECK(seen_at(&p, 0, 43, 24, FLOOR_Y + 23 * 300) == 1 && seen_at(&p, 0, 44, 24, FLOOR_Y + 24 * 300) == 0,
+        "walking down it reveals as he goes");
+    amap_fog_reveal(&fog, &p, records, wx(50), FLOOR_Y + 30 * 300, wz(24), 6 * 4096.0f, 4096.0f);
+    CHECK(seen_at(&p, 0, 60, 24, FLOOR_Y + 40 * 300) == 1 && seen_at(&p, 0, 20, 24, FLOOR_Y) == 1,
+        "further down: the foot seen, the top kept");
+    amap_fog_clear(&fog);
+    amap_plan_free(&p);
+
+    /* two floors of one block over one cell, 6000 apart (areas 5, 18 and 27 have such): the fog keeps each */
+    make_plan(&p, 0, -1);
+    for (j = 16; j < BZ * 16; j++) {
+        for (i = 0; i < 16; i++) {
+            PortAutomapLayer *l = &p.layers[((size_t)j * p.width + i) * PORT_AUTOMAP_LAYERS];
+
+            l[1] = l[0];
+            l[1].y = FLOOR_Y + 6000;
+        }
+    }
+    amap_fog_apply(&fog, &p, records);
+    amap_fog_reveal(&fog, &p, records, wx(8), FLOOR_Y, wz(24), 3 * 4096.0f, 3 * 4096.0f);
+    amap_fog_walk(&fog, &p, records, wx(8), FLOOR_Y, wz(24));
+    CHECK(seen_at(&p, 0, 8, 24, FLOOR_Y) == 1 && seen_at(&p, 0, 8, 24, FLOOR_Y + 6000) == 0, "the upper floor only");
+    size = amap_fog_serialize(&fog, &data);
+    CHECK(data[8] == 3 && amap_fog_deserialize(&back, data, size) == 0, "version 3 reads back");
+    make_plan(&q, 0, -1);
+    for (j = 16; j < BZ * 16; j++) {
+        for (i = 0; i < 16; i++) {
+            PortAutomapLayer *l = &q.layers[((size_t)j * q.width + i) * PORT_AUTOMAP_LAYERS];
+
+            l[1] = l[0];
+            l[1].y = FLOOR_Y + 6000;
+        }
+    }
+    amap_fog_apply(&back, &q, records);
+    CHECK(seen_at(&q, 0, 8, 24, FLOOR_Y) == 1 && seen_at(&q, 0, 8, 24, FLOOR_Y + 6000) == 0 &&
+              (q.layers[((size_t)24 * q.width + 8) * PORT_AUTOMAP_LAYERS + 1].flags & PORT_AUTOMAP_WALKED) == 0 &&
+              (q.layers[((size_t)24 * q.width + 8) * PORT_AUTOMAP_LAYERS].flags & PORT_AUTOMAP_WALKED) != 0,
+        "after a load: the lower floor of the block still fogged, not walked");
+    /* the same fog as an old file (a bit per cell): both floors seen and walked, nothing lost */
+    old_size = old_file(&fog, 2, data + size - 8 - (size_t)amap_fog_trail_count(&fog, -1) * 8,
+        8 + (size_t)amap_fog_trail_count(&fog, -1) * 8, &old);
+    CHECK(amap_fog_deserialize(&back, old, old_size) == 0 && amap_fog_count(&back, 5, 0) == amap_fog_count(&fog, 5, 0) &&
+              amap_fog_count(&back, 5, 1) == 1 && amap_fog_trail_count(&back, 5) == 1,
+        "version 2 reads, the same cells (%d, %d)", amap_fog_count(&back, 5, 0), amap_fog_count(&fog, 5, 0));
+    amap_fog_apply(&back, &q, records);
+    CHECK(seen_at(&q, 0, 8, 24, FLOOR_Y) == 1 && seen_at(&q, 0, 8, 24, FLOOR_Y + 6000) == 1 &&
+              (q.layers[((size_t)24 * q.width + 8) * PORT_AUTOMAP_LAYERS + 1].flags & PORT_AUTOMAP_WALKED) != 0,
+        "an old file's cell: every floor of its block seen and walked, as before");
+    free(data);
+    free(old);
+    amap_fog_clear(&back);
     amap_fog_clear(&fog);
     amap_plan_free(&p);
     amap_plan_free(&q);
@@ -323,15 +508,13 @@ static void test_trail(void) {
               amap_fog_trail_count(&back, 5) == amap_fog_trail_count(&fog, 5) &&
               amap_fog_trail_cells(&back, &p, records, 2, cells, AMAP_TRAIL_MAX) == n,
         "version 2 reads back with its trail");
-    /* a version 1 file (the areas only): read, the walked bits kept, no trail */
-    v1_size = size - 8 - (size_t)amap_fog_trail_count(&fog, -1) * 8;
-    v1 = malloc(v1_size);
-    memcpy(v1, data, v1_size);
-    v1[8] = 1;
+    /* a version 1 file (the areas only, a bit per cell): read, the walked bits kept, no trail */
+    v1_size = old_file(&fog, 1, NULL, 0, &v1);
     CHECK(amap_fog_deserialize(&back, v1, v1_size) == 0 && amap_fog_count(&back, 5, 1) == 99 + 21 &&
               amap_fog_trail_count(&back, -1) == 0 && back.distance == 0,
         "version 1 still reads (no trail)");
-    CHECK(amap_fog_deserialize(&back, data, v1_size) != 0, "version 2 without its trail is not a file");
+    CHECK(amap_fog_deserialize(&back, data, size - 8 - (size_t)amap_fog_trail_count(&fog, -1) * 8) != 0,
+        "version 3 without its trail is not a file");
     free(data);
     free(v1);
     amap_fog_clear(&back);
@@ -345,6 +528,8 @@ int test_fog_run(void) {
     test_reach();
     test_wall();
     test_walk_and_file();
+    test_walked_across();
+    test_vertical();
     test_trail();
     if (failures == 0) {
         printf("automap fog: all tests passed\n");

@@ -44,7 +44,7 @@ extern "C" {
 void port_state_request_save(int slot);
 void port_state_request_load(int slot);
 int port_state_slot(void);
-void port_state_set_slot(int slot);
+void port_state_choose_slot(int slot);
 const char *port_state_message(void);
 int port_state_pending(void);
 void port_state_slot_file(int slot, char *out, int size);
@@ -295,6 +295,11 @@ const Row gameplay_rows[] = {
      "does not. The PS1 caps it at 20 and fell below that wherever a scene was heavy: 15 is a typical rate there.",
      RowKind::choice, tick_rates, COUNT(tick_rates)},
     {nullptr, "Conveniences", "", RowKind::heading},
+    {"skip_area_blackout", "No Blackout Between Areas",
+     "The world stays in view on entering an area, instead of 2 seconds of black screen before its name shows "
+     "(the game runs and you can walk under the black either way). Only the picture changes. Off: the black "
+     "screen, as on the PS1.",
+     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
     {"auto_key", "Unlock With Keys You Carry",
      "Examining a locked door or gate whose key is in your bag unlocks and opens it, as using the key from the "
      "item menu would (a key the menu uses up is used up). Off: use the key from the menu, as on the PS1.",
@@ -687,7 +692,7 @@ void states_section() {
     ImGui::SameLine(ImGui::GetFontSize() * 13.0f);
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9.5f);
     if (ImGui::SliderInt("##slot", &slot, 0, PORT_STATE_SLOTS - 1, "%d", ImGuiSliderFlags_AlwaysClamp)) {
-        port_state_set_slot(slot);
+        port_state_choose_slot(slot); // (kept in the settings file: save_slot)
     }
     if (ImGui::IsItemHovered() || ImGui::IsItemFocused()) {
         help_text = "The slot F5 / F7 and F2 / F4 use (F6 and Shift+F6 change it).";

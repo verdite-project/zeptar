@@ -2,9 +2,11 @@
  * The native renderer (M2): settings, options, presentation, native frame dumps and the in-game
  * comparison with the oracle. Host code; docs/M2_CORE.md.
  *
- * --renderer oracle (default until the plan's M2i flips it) shows the M1 reference renderer;
- * --renderer native shows this one, and the oracle then never walks an ordering table (a path
- * that is not native yet is simply missing: the census names it). --render-compare DIR keeps the
+ * --renderer native (the default) shows this one, and the oracle then never walks an ordering table
+ * (a path that is not native yet is simply missing: the census names it). --renderer oracle shows the
+ * M1 reference renderer: the tests and the state comparison ask for it by name; the plan's M2i deletes
+ * it. Without a GL context (headless where there is no GL 3.3) the native renderer cannot start, and the
+ * oracle is shown instead (render_platform_ready). --render-compare DIR keeps the
  * oracle on screen and draws the native picture beside it at 1x in the PS1 look, compares the two
  * per picture and writes the numbers (and the pictures over the limit) into DIR.
  */
@@ -66,9 +68,18 @@ extern int port_program_current; /* game/st_overlay.c: the running program (3 = 
 #define VIGNETTE_DEFAULT_NAME "0"
 #define FILM_GRAIN_DEFAULT 0
 #define FILM_GRAIN_DEFAULT_NAME "0"
+/* the settings file's format (settings_version; docs/M2_FEATURES.md, "The settings file"): 1 (no key) the files
+ * builds before 2026-12-06 wrote, whose template said renderer = oracle while the oracle was the default; 2 the
+ * native renderer the default, a renderer = oracle line meant */
+#define SETTINGS_VERSION 2
+#define SETTINGS_VERSION_NAME "2"
+/* the settings file's version as read (0: no file read), and the renderer it chose (after the migration; the
+ * command line not counted): settings_write keeps that renderer when it moves an older file to the current format */
+static int settings_file_version;
+static RenderMode settings_file_mode = RENDER_NATIVE;
 
 RenderSettings render_settings = {
-    RENDER_ORACLE, /* mode */
+    RENDER_NATIVE, /* mode: the native renderer (the oracle by name: --renderer oracle) */
     0,             /* scale: the output's size */
     0,             /* ps1_look */
     FILTER_3D_DEFAULT, /* filter_3d */
@@ -107,6 +118,7 @@ RenderSettings render_settings = {
     FOV_DEFAULT,   /* fov */
     1,             /* message_dim: modern */
     1,             /* auto_key: on */
+    1,             /* skip_area_blackout: on */
     0,             /* tick_rate: 15 with a window, 20 headless (render_options_done) */
     RENDER_GPU_GL, /* gpu */
 };
@@ -370,6 +382,8 @@ static int set_option(const char *key, const char *value) {
             return -1;
         }
         render_settings.fov = (int)n;
+    } else if (strcmp(key, "skip_area_blackout") == 0) {
+        return on_off(value, &render_settings.skip_area_blackout);
     } else if (strcmp(key, "message_dim") == 0) {
         return on_off(value, &render_settings.message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
@@ -381,6 +395,21 @@ static int set_option(const char *key, const char *value) {
         } else {
             return -1;
         }
+    } else if (strcmp(key, "save_slot") == 0) {
+        /* the save states' and quick saves' slot (port/platform/savestate.c): a number, clamped to 0..9 */
+        char *end;
+        long n = strtol(value, &end, 10);
+
+        if (end == value || *end != 0) {
+            return -1;
+        }
+        if (n < 0 || n > PORT_STATE_SLOTS - 1) {
+            long clamped = n < 0 ? 0 : PORT_STATE_SLOTS - 1;
+
+            port_log("[render] save_slot = %ld is not a slot (0..%d): %ld\n", n, PORT_STATE_SLOTS - 1, clamped);
+            n = clamped;
+        }
+        port_state_set_slot((int)n);
     } else if (strcmp(key, "gpu") == 0) {
         if (strcmp(value, "gl") == 0) {
             render_settings.gpu = RENDER_GPU_GL;
@@ -407,7 +436,10 @@ static const char *const option_names[] = {
     "filter_picture", "draw_distance", "debug", "interpolate", "vsync", "frame_cap", "extrapolate_camera",
     "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
-    "fov", "message_dim", "auto_key", "tick_rate", "gpu",
+    "fov", "message_dim", "auto_key", "skip_area_blackout", "tick_rate", "gpu",
+    /* the save states' and quick saves' slot (port/platform/savestate.c keeps it; not in the template: written
+     * only while a player's slot differs from the default, settings_write) */
+    "save_slot",
     /* the automap's (port/automap/automap.c keeps them) */
     "automap", "automap_minimap", "automap_minimap_corner", "automap_minimap_size", "automap_minimap_zoom",
     "automap_minimap_opacity", "automap_full_opacity", "automap_pause", "automap_fog_reach",
@@ -552,6 +584,10 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->film_grain);
     } else if (strcmp(key, "fov") == 0) {
         snprintf(out, (size_t)size, "%d", s->fov);
+    } else if (strcmp(key, "skip_area_blackout") == 0) {
+        snprintf(out, (size_t)size, "%d", s->skip_area_blackout);
+    } else if (strcmp(key, "save_slot") == 0) {
+        snprintf(out, (size_t)size, "%d", port_state_slot());
     } else if (strcmp(key, "message_dim") == 0) {
         snprintf(out, (size_t)size, "%d", s->message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
@@ -602,7 +638,8 @@ static const struct {
     { "--film-grain", "film_grain" }, { "--fov", "fov" }, { "--message-dim", "message_dim" },
     { "--automap-fog-reach", "automap_fog_reach" }, { "--automap-trail", "automap_trail" },
     { "--automap-trail-steps", "automap_trail_steps" },
-    { "--auto-key", "auto_key" }, { "--tick-rate", "tick_rate" }, { "--gpu", "gpu" },
+    { "--auto-key", "auto_key" }, { "--skip-area-blackout", "skip_area_blackout" }, { "--tick-rate", "tick_rate" },
+    { "--gpu", "gpu" },
 };
 
 static void cmdline_set(const char *key, const char *value) {
@@ -709,7 +746,8 @@ int render_parse_option(int argc, char **argv, int *i) {
 
 const char *render_usage(void) {
     return "the renderer (docs/M2_CORE.md):\n"
-           "  --renderer oracle|native  what is shown (default oracle: the M1 reference renderer)\n"
+           "  --renderer native|oracle  what is shown (default native; oracle: the M1 reference renderer, for\n"
+           "                    the tests and comparisons, and shown when the native renderer cannot start)\n"
            "  --gpu gl|vulkan   the graphics API of the window and the native renderer (default gl; vulkan:\n"
            "                    Vulkan 1.1, docs/VULKAN.md; GL when it does not start)\n"
            "  --render-scale N  native internal resolution N x 240 (default 0: the window's size)\n"
@@ -724,6 +762,8 @@ const char *render_usage(void) {
            "                    0 or the PS1 look: the PS1's, bright behind the text; docs/M2_2D.md)\n"
            "  --auto-key 0|1    examining a door locked with a key you carry unlocks it, as the item menu's use\n"
            "                    of the key would (default 1; 0: the PS1's; either renderer; docs/GAMEPLAY.md)\n"
+           "  --skip-area-blackout 0|1  native: the world shows through the 2 seconds of black before an area's\n"
+           "                    title (default 1; display only; 0 or the PS1 look: the PS1's black; docs/GAMEPLAY.md)\n"
            "  --tick-rate 12|15|20|30  the game's ticks a second, its speed: walking, enemies, timers (default 15, a\n"
            "                    typical rate on the console; headless 20, the PS1's limit; docs/GAMEPLAY.md)\n"
            "  --render-filter-2d nearest|bilinear  native: 2D (HUD, text, menus) filtering (default nearest)\n"
@@ -775,8 +815,10 @@ static const char settings_template[] =
     "# Shadow Tower PC: the renderer's settings (docs/M2_FEATURES.md). key = value; '#' starts a comment.\n"
     "# The command line's options (--msaa 8, --aspect 4:3, ...) win over this file.\n"
     "\n"
-    "# oracle (the reference renderer) or native (the PC renderer)\n"
-    "renderer = oracle\n"
+    "# the file's format, written by the game (leave it as it is)\n"
+    "settings_version = " SETTINGS_VERSION_NAME "\n"
+    "# native (the PC renderer) or oracle (the M1 reference renderer, kept for comparisons)\n"
+    "renderer = native\n"
     "# the graphics API: gl (OpenGL 3.3 / GLES 3.0) or vulkan (Vulkan 1.1); the F1 menu switches it live\n"
     "gpu = gl\n"
     "# the PS1's own picture: 320x240, wobble, dither, 20 fps, 4:3; turns every feature below off\n"
@@ -838,6 +880,9 @@ static const char settings_template[] =
     "# the screen stays dimmed while an inscription's text shows, as behind a spoken line (1); 0: the PS1's\n"
     "# (bright behind the text, a dark flash as it closes). The PS1 look restores the PS1's\n"
     "message_dim = 1\n"
+    "# gameplay (docs/GAMEPLAY.md): no black screen for 2 seconds before an area's title, the world shows (1;\n"
+    "# the native renderer, display only); 0: the PS1's blackout. The PS1 look restores the PS1's\n"
+    "skip_area_blackout = 1\n"
     "# gameplay (docs/GAMEPLAY.md): examining a door locked with a key you carry unlocks it, as using the key from\n"
     "# the item menu would (1); 0: use the key from the menu, as on the PS1\n"
     "auto_key = 1\n"
@@ -956,20 +1001,63 @@ static int blank_line(const char *line) {
     return *line == 0;
 }
 
-/* line (a "key = ..." line of a changed key) with the key's current value, its comment after the value kept */
-static void changed_line(const char *line, const char *key, char *out, size_t size) {
-    char value[128];
+/* line (a "key = ..." line) with value, its comment after the value kept */
+static void value_line(const char *line, const char *key, const char *value, char *out, size_t size) {
     const char *eq = strchr(line, '=');
     const char *comment = eq != NULL ? strchr(eq, '#') : NULL;
 
-    render_get_option(key, value, sizeof value);
     snprintf(out, size, "%s = %s%s%s", key, value, comment != NULL ? "  " : "", comment != NULL ? comment : "\n");
 }
+
+/* line (a "key = ..." line of a changed key) with the key's current value, its comment after the value kept */
+static void changed_line(const char *line, const char *key, char *out, size_t size) {
+    char value[128];
+
+    render_get_option(key, value, sizeof value);
+    value_line(line, key, value, out, size);
+}
+
+/* s inserted into l before line at */
+static void lines_insert(Lines *l, int at, const char *s) {
+    int i;
+
+    lines_add(l, s);
+    for (i = l->n - 1; i > at; i--) {
+        char *t = l->v[i];
+
+        l->v[i] = l->v[i - 1];
+        l->v[i - 1] = t;
+    }
+}
+
+/* the comments of the keys the template leaves out (a new file lists them only once a player changes them) */
+static const struct {
+    const char *key, *comment;
+} untemplated_comments[] = {
+    { "save_slot", "# the slot of the save states (F5 / F7) and quick saves (F2 / F4), 0..9; F6 / Shift+F6 and the F1\n"
+                   "# menu choose it, and the next session starts in it\n" },
+};
 
 /* the comment lines right above key's line in the settings template, added to l */
 static void add_template_comment(Lines *l, const char *key) {
     const char *t = settings_template, *block = NULL;
     char line[512], k[64];
+    size_t u;
+
+    for (u = 0; u < sizeof untemplated_comments / sizeof untemplated_comments[0]; u++) {
+        if (strcmp(untemplated_comments[u].key, key) == 0) {
+            const char *c = untemplated_comments[u].comment;
+
+            while (*c != 0) {
+                const char *e = strchr(c, '\n');
+
+                snprintf(line, sizeof line, "%.*s", (int)(e - c + 1), c);
+                lines_add(l, line);
+                c = e + 1;
+            }
+            return;
+        }
+    }
 
     while (*t != 0) {
         const char *nl = strchr(t, '\n');
@@ -991,6 +1079,38 @@ static void add_template_comment(Lines *l, const char *key) {
             block = NULL;
         }
         t += n;
+    }
+}
+
+/* line i of l (a key the template leaves out) and its untemplated comment right above it marked "\002": not
+ * written (settings_write) */
+static void drop_untemplated(Lines *l, int i) {
+    char key[64];
+    size_t u;
+
+    line_key(l->v[i], key);
+    lines_set(l, i, "\002");
+    for (u = 0; u < sizeof untemplated_comments / sizeof untemplated_comments[0]; u++) {
+        const char *c = untemplated_comments[u].comment, *e;
+        int lines = 0, j;
+
+        if (strcmp(untemplated_comments[u].key, key) != 0) {
+            continue;
+        }
+        for (e = c; *e != 0; e++) {
+            lines += *e == '\n';
+        }
+        if (i < lines) {
+            return;
+        }
+        for (j = 0; j < lines; j++, c = strchr(c, '\n') + 1) {
+            if (strncmp(l->v[i - lines + j], c, (size_t)(strchr(c, '\n') - c + 1)) != 0) {
+                return; /* (another comment: kept) */
+            }
+        }
+        for (j = i - lines; j < i; j++) {
+            lines_set(l, j, "\002");
+        }
     }
 }
 
@@ -1064,12 +1184,27 @@ static int settings_write(int with_controls) {
         }
     }
     /* the changed keys: every line of theirs in the general part (and a [render] section) takes the new value;
-     * a changed key the file lacks goes at the general part's end, under its template comment */
+     * a changed key the file lacks goes at the general part's end, under its template comment. A file older than
+     * settings_version 2 (the migration, read_settings) also has its renderer lines rewritten: with the renderer
+     * it was read as (a template's renderer = oracle becomes native), so that the line says what is read once the
+     * file is current */
     {
         unsigned char present[OPTION_COUNT];
         Lines *parts[2] = { &general, &tail };
-        int p;
+        int p, version = 1, version_at = -1, first_key = -1;
 
+        for (j = 0; j < general.n; j++) {
+            if (line_key(general.v[j], key)) {
+                if (strcmp(key, "settings_version") == 0) {
+                    const char *eq = strchr(general.v[j], '=');
+
+                    version = eq != NULL ? atoi(eq + 1) : 1;
+                    version_at = j;
+                } else if (first_key < 0) {
+                    first_key = j;
+                }
+            }
+        }
         memset(present, 0, sizeof present);
         for (p = 0; p < 2; p++) {
             int r = 0;
@@ -1083,20 +1218,49 @@ static int settings_write(int with_controls) {
                 }
                 if ((p == 0 || r == 'r') && line_key(parts[p]->v[j], key) && (k = option_index(key)) >= 0) {
                     present[k] = 1;
-                    if (option_changed[k]) {
+                    if (option_changed[k] && strcmp(key, "save_slot") == 0 &&
+                            port_state_slot() == PORT_STATE_SLOT_DEFAULT) {
+                        drop_untemplated(parts[p], j); /* (back at its default: out of the file, as before) */
+                    } else if (option_changed[k]) {
                         changed_line(parts[p]->v[j], key, out, sizeof out);
+                        lines_set(parts[p], j, out);
+                    } else if (version < SETTINGS_VERSION && strcmp(key, "renderer") == 0) {
+                        value_line(parts[p]->v[j], key, settings_file_mode == RENDER_NATIVE ? "native" : "oracle",
+                            out, sizeof out);
                         lines_set(parts[p], j, out);
                     }
                 }
             }
         }
         for (i = 0; i < OPTION_COUNT; i++) {
-            if (option_changed[i] && !present[i]) {
+            /* (the slot is not in the template: at its default it stays out, as a new file has it) */
+            if (option_changed[i] && !present[i] &&
+                    !(strcmp(option_names[i], "save_slot") == 0 && port_state_slot() == PORT_STATE_SLOT_DEFAULT)) {
                 add_template_comment(&general, option_names[i]);
                 snprintf(line, sizeof line, "%s = \n", option_names[i]);
                 changed_line(line, option_names[i], out, sizeof out);
                 lines_add(&general, out);
             }
+        }
+        /* the format's version: its line set, else added above the first key (and its comment) */
+        if (version_at >= 0) {
+            value_line(general.v[version_at], "settings_version", SETTINGS_VERSION_NAME, out, sizeof out);
+            lines_set(&general, version_at, out);
+        } else {
+            Lines head = { 0 };
+
+            add_template_comment(&head, "settings_version");
+            lines_add(&head, "settings_version = " SETTINGS_VERSION_NAME "\n");
+            if (first_key < 0) {
+                first_key = general.n;
+            }
+            while (first_key > 0 && general.v[first_key - 1][0] == '#') {
+                first_key--; /* (above the first key's comment) */
+            }
+            for (i = head.n - 1; i >= 0; i--) {
+                lines_insert(&general, first_key, head.v[i]);
+            }
+            lines_free(&head);
         }
     }
     /* written beside, then over the file: one blank line before each section, none at the end */
@@ -1109,6 +1273,9 @@ static int settings_write(int with_controls) {
     for (i = 0; i < general.n + tail.n; i++) {
         const char *l = i < general.n ? general.v[i] : tail.v[i - general.n];
 
+        if (l[0] == '\002') {
+            continue; /* (dropped: drop_untemplated) */
+        }
         if (blank_line(l)) {
             blanks++;
             continue;
@@ -1175,10 +1342,15 @@ void render_settings_print(void) {
     fflush(stdout);
 }
 
+/* the file's keys into render_settings. The migration (settings_version): a file without the key (or an older
+ * one) was written by a build whose template said renderer = oracle while the oracle was the default, so its
+ * renderer = oracle is not a choice: it is read as unset (native). renderer = native, and every other key, read
+ * as they are */
 static void read_settings(const char *path, int write_missing) {
     FILE *f = fopen(path, "r");
-    char line[256];
+    char line[256], renderer[16] = "";
     int section = 0; /* line_section's: 0 or 'r' (the general part), 'c' [controls], 'o' another */
+    int version = 1;
 
     if (f == NULL) {
         if (write_missing && (f = fopen(path, "w")) != NULL) {
@@ -1186,6 +1358,7 @@ static void read_settings(const char *path, int write_missing) {
             fclose(f);
             port_log("[render] wrote the default settings to %s\n", path);
         }
+        settings_file_version = 0;
         return; /* (no file: the defaults) */
     }
     while (fgets(line, sizeof line, f)) {
@@ -1208,11 +1381,29 @@ static void read_settings(const char *path, int write_missing) {
         if (section == 'o' || line[0] == '#' || sscanf(line, " %63[a-z_0-9] = %127[^ \t\r\n#]", key, value) != 2) {
             continue;
         }
+        if (strcmp(key, "settings_version") == 0) {
+            version = atoi(value);
+            continue;
+        }
+        if (strcmp(key, "renderer") == 0) {
+            snprintf(renderer, sizeof renderer, "%s", value); /* (applied below, once the version is known) */
+            continue;
+        }
         if (set_option(key, value) != 0) {
             port_log("[render] %s: ignoring %s = %s\n", path, key, value);
         }
     }
     fclose(f);
+    settings_file_version = version;
+    if (renderer[0] != 0) {
+        if (version < 2 && strcmp(renderer, "oracle") == 0) {
+            port_log("[render] %s: renderer = oracle read as the default, native (the file is older than "
+                     "settings_version 2, whose template wrote it; choose the oracle again to keep it)\n", path);
+        } else if (set_option("renderer", renderer) != 0) {
+            port_log("[render] %s: ignoring renderer = %s\n", path, renderer);
+        }
+    }
+    settings_file_mode = render_settings.mode;
 }
 
 static void compare_report(void);
@@ -1237,6 +1428,12 @@ int render_options_done(void) {
         strcat(path, "/settings.ini");
         render_settings.settings_path = path;
         read_settings(path, 1);
+        /* an older file moves to the current format now (settings_version and its renderer line: the migration,
+         * read_settings), so that what it says is what is read. Only the data folder's file: a file the
+         * command line names (the tests' fixtures) is only read */
+        if (settings_file_version > 0 && settings_file_version < SETTINGS_VERSION && settings_write(0) == 0) {
+            port_log("[render] %s: moved to settings_version %d\n", path, SETTINGS_VERSION);
+        }
     }
     for (i = 0; i < cmdline_n; i++) {
         set_option(cmdline[i].key, cmdline[i].value);
@@ -1265,6 +1462,14 @@ int render_options_done(void) {
     render_records_init();
     render_frame_close_hook = close_hook;
     return 0;
+}
+
+void render_platform_ready(void) {
+    if (render_settings.mode == RENDER_NATIVE && backend == NULL) {
+        port_log("[render] the native renderer did not start (no GL context): the oracle is shown instead\n");
+        render_settings.mode = RENDER_ORACLE;
+        apply_fov();
+    }
 }
 
 int render_oracle_draws(void) {
@@ -1543,8 +1748,10 @@ static void draw_prims(const RenderSettings *s, const RFrame *cur, const RFrame 
     if (cur != NULL) {
         u.proj = cur->proj;
         u.proj.h = (float)stgte_scaled_h((uint16_t)cur->proj.h); /* the field of view */
+        u.hands_h = (float)cur->proj.h;                          /* the hands keep the original view */
     } else {
         u.proj.h = 300.0f;
+        u.hands_h = 300.0f;
         u.proj.ofs_x = 160.0f;
         u.proj.ofs_y = 120.0f;
     }
@@ -2046,6 +2253,13 @@ static void pictures_report(void) {
             render_settings.interpolate && !render_settings.ps1_look, render_settings.ps1_look ? ", the PS1 look" : "");
         if (render_2d_message_dims() > 0) {
             port_log("[render] message dim: %lu pictures\n", render_2d_message_dims());
+        }
+        {
+            unsigned long unmatched, skipped = render_2d_blackout_skips(&unmatched);
+
+            if (skipped > 0 || unmatched > 0) {
+                port_log("[render] area blackout: %lu pictures without it, %lu unmatched\n", skipped, unmatched);
+            }
         }
     }
 }

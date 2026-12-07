@@ -144,7 +144,9 @@ def run_leg(leg, opts):
         name, frames = leg.schedule
         rc, problems = run_schedule(name, frames, d, log, env, opts)
     else:
-        cmd = [os.path.abspath(opts.exe), '--disc', opts.disc, '--headless', '--no-audio'] + leg.args
+        # (the oracle by name, as before the native renderer became the default; a leg's own --renderer wins)
+        cmd = [os.path.abspath(opts.exe), '--disc', opts.disc, '--headless', '--no-audio',
+               '--renderer', 'oracle'] + leg.args
         if leg.schedule is not None:
             path = os.path.join(d, 'input.txt')
             with open(path, 'w') as f:

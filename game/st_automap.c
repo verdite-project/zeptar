@@ -63,45 +63,41 @@ static unsigned short drop_of(unsigned int id) {
     return (unsigned short)id;
 }
 
-/* ---- Secret door candidates (docs/AUTOMAP.md "Secret doors": the census) -------------------------------------------
- * The game has no secret door of its own: a door is a door (objects_update), and the decomp has no flag, kind, mode,
- * lock or type field that sets one apart. What hides one is its model, a slab in the walls' own texture (area 11's
- * object #1, type 12: a rock face in a rock wall). The census lists every door whose model (MO.T member type * 3, the
- * common types 0-248 that object_models_sync loads) has most of its faces in the textures the area's world model
- * (FDAT.T member area * 10 + 4) wears, for the owner to check; the map hides only the ones his notes name
- * (port/automap/automap_guide.c). Off the disc, once per area and type. */
-static signed char share_of[48][249]; /* per mille / 10 + 1; 0 not known yet, -1 none (not a model) */
-static u8 share_world[0x20000];       /* area_world_buffer's size */
+/* ---- The door models off the disc (st_automap_model_extent, st_automap_door_wall_share) ------------------------- */
+static u8 share_world[0x20000]; /* area_world_buffer's size */
 static int share_world_area = -1, share_world_size;
 static u8 share_model[0x20000];
 
-int st_automap_door_texture_share(int area, int type) {
-    signed char *s;
+int st_automap_model_extent(int type, int out[6]) {
+    int size;
+    unsigned int at;
 
-    if (area < 0 || area >= 48 || type < 0 || type >= 249 || !st_fdat_ready()) {
+    if (type < 0 || type >= 249 || !st_fdat_ready()) {
         return -1;
     }
-    s = &share_of[area][type];
-    if (*s == 0) {
-        int size, share = -1;
-
-        if (share_world_area != area) {
-            share_world_size = st_fdat_read_member(area * 10 + 4, share_world, sizeof share_world);
-            share_world_area = area;
-        }
-        size = st_mo_read_member(type * 3, share_model, sizeof share_model);
-        if (share_world_size > 0 && size > 16) {
-            unsigned int at = share_model[8] | share_model[9] << 8 | share_model[10] << 16 |
-                              (unsigned int)share_model[11] << 24; /* (StAnimFile.model) */
-
-            if (at < (unsigned int)size) {
-                share = amap_model_texture_share(share_model + at, (unsigned int)size - at, share_world,
-                    (unsigned int)share_world_size, NULL);
-            }
-        }
-        *s = (signed char)(share < 0 ? -1 : share / 10 + 1);
+    size = st_mo_read_member(type * 3, share_model, sizeof share_model);
+    if (size <= 16) {
+        return -1;
     }
-    return *s < 0 ? -1 : (*s - 1) * 10;
+    at = share_model[8] | share_model[9] << 8 | share_model[10] << 16 | (unsigned int)share_model[11] << 24;
+    return at < (unsigned int)size ? amap_model_extent(share_model + at, (unsigned int)size - at, out) : -1;
+}
+
+/* a door's model extent into the thing (amap_object_lid), kept per type: read off the disc once */
+static void door_extent(PortAutomapThing *t) {
+    static int ext[249][6];
+    static signed char known[249]; /* 0 not read, 1 read, -1 none */
+
+    if (t->kind > 1 || t->type < 0 || t->type >= 249) {
+        return;
+    }
+    if (known[t->type] == 0 && st_fdat_ready()) {
+        known[t->type] = st_automap_model_extent(t->type, ext[t->type]) == 0 ? 1 : -1;
+    }
+    if (known[t->type] == 1) {
+        t->has_extent = 1;
+        memcpy(t->extent, ext[t->type], sizeof t->extent);
+    }
 }
 
 /* whether the story flag a key slot's scene sets is set (amap_key_slot_flag): its item is in */
@@ -177,6 +173,8 @@ int st_automap_read_things(PortAutomapThing *out, int max) {
         if (kind <= OBJECT_KIND_GROUP_GATE) {
             t->swing = e->params.door.swing_step;
         }
+        door_extent(t);
+        t->wall_share = kind <= OBJECT_KIND_MODEL_DOOR ? st_automap_door_wall_share(area, i) : -1;
         slot_fields(t, area, 1);
     }
     /* table C: the ground items (0-31 the area's, 32-63 drops); NONE and PICKED_UP are not on the ground */
@@ -331,6 +329,8 @@ int st_automap_disc_things(int area, PortAutomapThing *out, int max) {
         if (kind >= 0 && kind <= OBJECT_KIND_GROUP_GATE) {
             t->swing = rec[16];
         }
+        door_extent(t);
+        t->wall_share = kind >= 0 && kind <= OBJECT_KIND_MODEL_DOOR ? st_automap_door_wall_share(area, r) : -1;
         t->x = rec[0] * 4096 + (s16)(rec[8] | rec[9] << 8);
         t->y = rec[1] * 4096 + (s16)(rec[10] | rec[11] << 8);
         t->z = rec[2] * 4096 + (s16)(rec[12] | rec[13] << 8);
@@ -479,6 +479,86 @@ int st_automap_disc_records(int area, unsigned char *buf, int max) {
         }
     }
     return size;
+}
+
+/* ---- A door in the walls' own look (st_automap_door_wall_share, docs/AUTOMAP.md "Secret doors") ----------------
+ * The share of door object `index`'s model faces whose texture the area's walls wear: the world model's parts
+ * (FDAT.T member area * 10 + 4) of every map block but the doors' swap runs (params.door block_a, block_b, n_blocks:
+ * the record's bytes 18-22). Those runs hold the doorways, shut and open, and a kind 1 door's shut look is its run's
+ * part (objects_update skips its model while it is shut), so they would match any door's model to itself. Off the
+ * disc, kept per area and entry. */
+static short wall_share_of[48][240]; /* per mille + 1; 0 not known yet, -1 none */
+
+int st_automap_door_wall_share(int area, int index) {
+    static u8 blocks[0x10000];
+    static u8 objects[256 * 1024]; /* (its own: st_automap_disc_things walks disc_buf while it asks) */
+    const u8 *types = NULL, *rec, *all;
+    short *s;
+
+    if (area < 0 || area >= 48 || index < 0 || index >= 240 || !st_fdat_ready()) {
+        return -1;
+    }
+    s = &wall_share_of[area][index];
+    if (*s == 0) {
+        int share = -1, size, r, kind;
+        unsigned int type;
+        u8 parts[256], in_run[512];
+
+        *s = -1;
+        if (disc_objects(area, objects, sizeof objects, &all, &types, NULL) != 0) {
+            return -1;
+        }
+        rec = all + index * 24;
+        kind = record_kind(rec, types);
+        type = rec[4] | rec[5] << 8;
+        if ((kind != OBJECT_KIND_DOOR && kind != OBJECT_KIND_MODEL_DOOR) || type >= 249) {
+            return -1;
+        }
+        memset(in_run, 0, sizeof in_run);
+        for (r = 0; r < 240; r++) {
+            const u8 *d = all + r * 24;
+            int k = record_kind(d, types);
+            unsigned int a = d[18] | d[19] << 8, b = d[20] | d[21] << 8, n = d[22], j;
+
+            if (k != OBJECT_KIND_DOOR && k != OBJECT_KIND_MODEL_DOOR) {
+                continue;
+            }
+            for (j = 0; j < n; j++) {
+                if (a + j < 512) {
+                    in_run[a + j] = 1;
+                }
+                if (b + j < 512) {
+                    in_run[b + j] = 1;
+                }
+            }
+        }
+        size = st_fdat_read_member(area * 10 + 1, blocks, sizeof blocks);
+        if (size < 512 * 12) {
+            return -1;
+        }
+        memset(parts, 0, sizeof parts);
+        for (r = 0; r < 512; r++) {
+            if (blocks[r * 12 + 8] != 255 && !in_run[r]) {
+                parts[blocks[r * 12]] = 1;
+            }
+        }
+        if (share_world_area != area) {
+            share_world_size = st_fdat_read_member(area * 10 + 4, share_world, sizeof share_world);
+            share_world_area = area;
+        }
+        size = st_mo_read_member((int)type * 3, share_model, sizeof share_model);
+        if (share_world_size > 0 && size > 16) {
+            unsigned int at = share_model[8] | share_model[9] << 8 | share_model[10] << 16 |
+                              (unsigned int)share_model[11] << 24; /* (StAnimFile.model) */
+
+            if (at < (unsigned int)size) {
+                share = amap_model_texture_share(share_model + at, (unsigned int)size - at, share_world,
+                    (unsigned int)share_world_size, parts);
+            }
+        }
+        *s = (short)(share < 0 ? -1 : share + 1);
+    }
+    return *s < 0 ? -1 : *s - 1;
 }
 
 int st_automap_browse_things(int area, PortAutomapThing *out, int max) {

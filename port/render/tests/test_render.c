@@ -334,6 +334,91 @@ static void test_message_dim(void) {
     render_records_reset();
 }
 
+/* no blackout between areas (docs/GAMEPLAY.md): a record whose tick drew area_draw_entry_fade's black quad of level
+ * `drawn` (render_rec_entry_fade_dark) holds that packet at the head of OT entry 0, then the title-like rest of the
+ * 2D (a flat quad); with skip_area_blackout on, in modern, the packet of exactly that level is left out, nothing
+ * else */
+static int blackout_case(int drawn, int packet_level, int option, int ps1_look, RDrawList *l) {
+    const r_u32 lv = (r_u32)packet_level;
+    /* quad_add_at_depth(0, 0, 320, 240, 0, 224, 15, 15, 1, getTPage(0, 2, 896, 256), getClut(560, 496), lv, lv, lv,
+     * 0): uv2's and uv3's pads hold garbage, as retail's packet buffer does */
+    const r_u32 fade[9] = { 0x2e000000u | lv << 16 | lv << 8 | lv, 0, 0x7c23e000u, 320u, 0x005ee00fu, 240u << 16,
+        0x005bef00u, 240u << 16 | 320u, 0x1234ef0fu };
+    static const r_u32 quad[5] = { 0x28404040u, 0x00100010u, 0x00100020u, 0x00200010u, 0x00200020u };
+    const r_u32 size = (r_u32)sizeof(R2DHeader) + 2u * (r_u32)sizeof(R2DItem) + (r_u32)sizeof fade + (r_u32)sizeof quad;
+    RenderSettings s;
+    RDrawCtx ctx;
+    const RFrame *f;
+    const RChunk *c;
+    unsigned char *base;
+    R2DItem *it;
+
+    render_records_init();
+    port_hook_frame_begin();
+    render_rec_entry_fade_dark(drawn);
+    base = render_rec_alloc(R_EMIT_2D, R_ID(R_KIND_UI, 0, 0, 0), size);
+    if (base == NULL) {
+        return -1;
+    }
+    ((R2DHeader *)(void *)base)->count = 2;
+    ((R2DHeader *)(void *)base)->words = (size - (r_u32)sizeof(R2DHeader)) / 4u;
+    it = (R2DItem *)(void *)(base + sizeof(R2DHeader));
+    memset(it, 0, sizeof *it);
+    it->nwords = 9;
+    it->layer = R_LAYER_2D;
+    it->mode = 0xe1000000u;
+    memcpy(it + 1, fade, sizeof fade);
+    it = (R2DItem *)(void *)((unsigned char *)(it + 1) + sizeof fade);
+    memset(it, 0, sizeof *it);
+    it->nwords = 5;
+    it->layer = R_LAYER_2D;
+    it->mode = 0xe1000000u;
+    memcpy(it + 1, quad, sizeof quad);
+    port_hook_frame_draw();
+    f = render_latest();
+    c = f != NULL && f->chunk_count > 0 ? (const RChunk *)(const void *)(f->arena + f->offsets[0]) : NULL;
+    if (c == NULL) {
+        return -1;
+    }
+    memset(&s, 0, sizeof s);
+    s.skip_area_blackout = option;
+    s.ps1_look = ps1_look;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.cur = f;
+    ctx.t = 1.0f;
+    ctx.settings = &s;
+    ctx.wide = 1.0f;
+    memset(l, 0, sizeof *l);
+    l->path_mask = R_PATH_ALL;
+    render_2d_draw(&ctx, c, NULL, l);
+    free(l->prims);
+    free(l->seq);
+    return l->count;
+}
+
+static void test_area_blackout(void) {
+    RDrawList l;
+    unsigned long unmatched0, unmatched, skipped0 = render_2d_blackout_skips(&unmatched0), skipped;
+    int n;
+
+    n = blackout_case(120, 120, 1, 0, &l);
+    CHECK(n == 1, "skip_area_blackout on, the tick's black quad: left out (%d primitives)", n);
+    n = blackout_case(120, 120, 1, 1, &l);
+    CHECK(n == 2, "the PS1 look: the PS1's black screen (%d primitives)", n);
+    skipped = render_2d_blackout_skips(&unmatched);
+    CHECK(skipped == skipped0 + 1 && unmatched == unmatched0, "counted (%lu left out, %lu unmatched)",
+        skipped - skipped0, unmatched - unmatched0);
+    n = blackout_case(120, 120, 0, 0, &l);
+    CHECK(n == 2, "skip_area_blackout 0: the PS1's black screen (%d primitives)", n);
+    n = blackout_case(-1, 120, 1, 0, &l);
+    CHECK(n == 2, "a tick that drew no black quad: the same packet is drawn (a fade channel; %d primitives)", n);
+    n = blackout_case(118, 120, 1, 0, &l);
+    CHECK(n == 2, "another level than the tick's: drawn (%d primitives)", n);
+    render_2d_blackout_skips(&unmatched);
+    CHECK(unmatched == unmatched0 + 1, "and counted as unmatched");
+    render_records_reset();
+}
+
 /* M2h: the HUD's gauges (records 0 and 1) are drawn between the ticks: a gauge item's x lerps from the previous
  * tick's packet to the latest's; other HUD items, t = 1 and no interpolation draw the latest tick's */
 static const RChunk *gauge_record(int hud, int right) {
@@ -442,6 +527,73 @@ static void test_fov(void) {
         CHECK(fabs(hfov - 106.26) < 0.2, "fov: 90 at 16:9 is about 106 (%.2f)", hfov);
     }
     stgte_h_scale = 1.0;
+}
+
+/* a backend that logs its draws (the H each was given, its first batch's first vertex) and depth clears */
+static char hands_log[16][24];
+static int hands_log_n;
+
+static void hands_log_draw(const RGpuVertex *v, int nverts, const RBatch *batches, int nbatches, const RUniforms *u) {
+    (void)v;
+    (void)nverts;
+    (void)nbatches;
+    if (hands_log_n < 16) {
+        snprintf(hands_log[hands_log_n++], sizeof hands_log[0], "draw %d h%g", batches->first, (double)u->proj.h);
+    }
+}
+
+static void hands_log_clear_depth(void) {
+    if (hands_log_n < 16) {
+        snprintf(hands_log[hands_log_n++], sizeof hands_log[0], "clear");
+    }
+}
+
+/* the hands keep the game's own H while `fov` scales the scene's (their model is open past the original view) */
+static void test_hands_fov(void) {
+    static const char *const want[] = { "draw 0 h200", "clear", "draw 6 h300", "draw 9 h200" };
+    RenderBackend b;
+    RGpuVertex verts[12];
+    RBatch batches[4];
+    RDrawOut out;
+    RUniforms u;
+    int i, ok;
+
+    memset(&b, 0, sizeof b);
+    b.draw = hands_log_draw;
+    b.clear_depth = hands_log_clear_depth;
+    memset(verts, 0, sizeof verts);
+    memset(&out, 0, sizeof out);
+    for (i = 0; i < 4; i++) {
+        memset(&batches[i], 0, sizeof batches[i]);
+        batches[i].first = i * 3; /* scene, under the hands, hands, 2D: one batch each */
+        batches[i].count = 3;
+    }
+    out.verts = verts;
+    out.nverts = 12;
+    out.batches = batches;
+    out.nbatches = 4;
+    out.layer_first[R_LAYER_SCENE] = 0;
+    out.layer_first[R_LAYER_UNDER_HANDS] = 1;
+    out.layer_first[R_LAYER_HANDS] = 2;
+    out.layer_first[R_LAYER_2D] = 3;
+    out.layer_first[R_LAYER_COUNT] = 4;
+    memset(&u, 0, sizeof u);
+    u.proj.h = 200.0f; /* a wide fov */
+    u.hands_h = 300.0f;
+    hands_log_n = 0;
+    render_draw_out(&b, &out, &u);
+    ok = hands_log_n == 4;
+    for (i = 0; ok && i < 4; i++) {
+        ok = strcmp(hands_log[i], want[i]) == 0;
+    }
+    CHECK(ok, "hands fov: the scene at the fov's H, depth cleared, the hands at the game's, the 2D after (%d calls: "
+          "%s / %s / %s / %s)", hands_log_n, hands_log[0], hands_log[1], hands_log[2], hands_log[3]);
+
+    u.hands_h = 0.0f; /* not set: the hands follow proj.h */
+    hands_log_n = 0;
+    render_draw_out(&b, &out, &u);
+    CHECK(hands_log_n == 4 && strcmp(hands_log[2], "draw 6 h200") == 0, "hands fov: no hands_h draws them at proj.h (%s)",
+        hands_log[2]);
 }
 
 static void test_order(void) {
@@ -1417,10 +1569,12 @@ static void test_decal_depth(void) {
  * corners 40 deeper: a solid part) lies `sunk` units under the floor, centred at z 2000; `ot_base` its OT bias.
  * Retail draws the floor first when the floor's key (its farthest corner) is above the part's (its mean depth):
  * then the part shows whole, as the Cune area 12's creature dropped 56 to 74 units under its floor face does.
- * Returns the pixels the part changed in the picture (0: hidden); -2 when the floor itself was not drawn. */
+ * Returns the pixels the part changed in the picture (0: hidden); -2 when the floor itself was not drawn.
+ * `post`: the part also holds a second piece, a post 600 units tall standing beside it with its foot in the floor
+ * (floor-plates: area 5's plates and the vase beside them are one area object part). */
 static unsigned char ground_base[320 * 240 * 4];
 
-static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
+static int ground_scene_post(int kind, int sunk, int floor_far, int ot_base, int post) {
     static RDrawList list;
     static RDrawOut out;
     static const float black[3] = { 0, 0, 0 };
@@ -1433,7 +1587,7 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
     RWorldVec *v;
     RModelPart *m;
     size_t wsize;
-    int i, k, rw, rh, changed = 0, floor = 0;
+    int i, k, rw, rh, changed = 0, floor = 0, nv = post ? 12 : 8;
 
     port_hook_frame_begin();
     wsize = sizeof *w + sizeof *b + sizeof *me + 4 * sizeof(RWorldVec) + sizeof(RWorldVec) + sizeof(RWorldFT4);
@@ -1476,7 +1630,8 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
     v[4].y = -4096; /* the normal: up */
     decal_quad_ft4((RWorldFT4 *)(void *)((unsigned char *)w + me->faces), TP15, 0, 0);
     if (kind != R_KIND_NONE) {
-        size_t msize = sizeof *m + 8 * sizeof(RWorldVec) + 8 * sizeof(RModelVertex) + sizeof(RWorldVec) + sizeof(RWorldFT4);
+        size_t msize = sizeof *m + (size_t)nv * (sizeof(RWorldVec) + sizeof(RModelVertex)) + sizeof(RWorldVec) +
+                       (size_t)(1 + post) * sizeof(RWorldFT4);
 
         m = render_rec_alloc(R_EMIT_MODEL, R_ID(kind, 3, 663, 0), (r_u32)msize);
         memset(m, 0, msize);
@@ -1496,12 +1651,12 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
         }
         m->tr[1] = 600 + sunk;
         m->tr[2] = 2000;
-        m->n_vertices = 8;
+        m->n_vertices = nv;
         m->n_normals = 1;
-        m->n_ft4 = 1;
+        m->n_ft4 = 1 + post;
         m->vertices = sizeof *m;
-        m->screen = m->vertices + 8 * sizeof(RWorldVec);
-        m->normals = m->screen + 8 * sizeof(RModelVertex);
+        m->screen = m->vertices + (r_u32)nv * sizeof(RWorldVec);
+        m->normals = m->screen + (r_u32)nv * sizeof(RModelVertex);
         m->faces = m->normals + sizeof(RWorldVec);
         m->size = (r_u32)msize;
         v = (RWorldVec *)(void *)((unsigned char *)m + m->vertices);
@@ -1510,9 +1665,25 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
             v[k].y = (short)(k < 4 ? 0 : 40);
             v[k].z = (short)(k & 2 ? -400 : 400);
         }
+        /* the post: a second piece of the part, 600 units tall beside the first with its foot in the floor; its
+         * face turned away from the eye (not drawn: only the first piece's pixels are counted) */
+        for (k = 0; post && k < 4; k++) {
+            v[8 + k].x = (short)(k & 1 ? 600 : 700);
+            v[8 + k].y = (short)(k & 2 ? 0 : -600);
+            v[8 + k].z = 0;
+        }
         v = (RWorldVec *)(void *)((unsigned char *)m + m->normals);
         v->y = -4096;
         decal_quad_ft4((RWorldFT4 *)(void *)((unsigned char *)m + m->faces), TP4, CLUT4, 0);
+        if (post) {
+            RWorldFT4 *f = (RWorldFT4 *)(void *)((unsigned char *)m + m->faces) + 1;
+
+            decal_quad_ft4(f, TP4, CLUT4, 0);
+            f->i0 = 64;
+            f->i1 = 72;
+            f->i2 = 80;
+            f->i3 = 88;
+        }
     }
     port_hook_frame_draw();
     memset(&s, 0, sizeof s);
@@ -1559,8 +1730,12 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
     return changed;
 }
 
+static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
+    return ground_scene_post(kind, sunk, floor_far, ot_base, 0);
+}
+
 static void test_ground_embed(void) {
-    int above, item, object, deep, floor_last, creature, wall_floor;
+    int above, item, object, deep, floor_last, creature, wall_floor, post_above, post_item, post_deep;
 
     CHECK(ground_scene(R_KIND_NONE, 0, 5000, 0) == 0, "ground-embed: the floor alone drawn and read back");
     above = ground_scene(R_KIND_ITEM, -2, 5000, 0);       /* (lying on the floor: drawn with or without the fix) */
@@ -1572,6 +1747,12 @@ static void test_ground_embed(void) {
     CHECK(ground_scene(R_KIND_NONE, 0, 2600, 0) == 0, "ground-embed: the short floor alone drawn and read back");
     floor_last = ground_scene(R_KIND_ITEM, 60, 2600, 20);
     wall_floor = ground_scene(R_KIND_ITEM, 60, 2600, 0);  /* the same short floor, no bias (key 62): drawn */
+    /* floor-plates: the part also holds a post 600 tall standing beside it, its foot in the floor; each piece is
+     * judged on its own (the post alone failed "lies on the floor" for the whole part: the sunk piece stayed hidden) */
+    CHECK(ground_scene(R_KIND_NONE, 0, 5000, 0) == 0, "ground-embed: the floor alone drawn and read back again");
+    post_above = ground_scene_post(R_KIND_OBJECT, -2, 5000, 0, 1);
+    post_item = ground_scene_post(R_KIND_OBJECT, 60, 5000, 0, 1);
+    post_deep = ground_scene_post(R_KIND_OBJECT, 300, 5000, 0, 1);
     printf("ground-embed: the part changes %d on the floor, %d 60 under (item), %d 120 under (object), %d 300 under, "
            "%d 60 under (creature), %d under a floor retail draws last, %d under the short floor\n",
         above, item, object, deep, creature, floor_last, wall_floor);
@@ -1585,6 +1766,12 @@ static void test_ground_embed(void) {
     CHECK(floor_last == 0, "ground-embed: a part retail's OT draws the floor over stays hidden (%d pixels)", floor_last);
     CHECK(wall_floor >= above * 8 / 10, "ground-embed: under the short floor with a lower key it is drawn (%d of %d)",
         wall_floor, above);
+    printf("ground-embed: with a post beside it the part changes %d on the floor, %d 60 under, %d 300 under\n", post_above,
+        post_item, post_deep);
+    CHECK(post_above >= above * 9 / 10, "ground-embed: with a post the part on the floor is drawn (%d of %d)", post_above, above);
+    CHECK(post_item >= above * 8 / 10, "ground-embed: a piece 60 under its floor beside a tall piece is drawn over it (%d of %d)",
+        post_item, above);
+    CHECK(post_deep == 0, "ground-embed: with a post a piece 300 under the floor stays hidden (%d pixels)", post_deep);
 }
 
 
@@ -1976,8 +2163,10 @@ int main(int argc, char **argv) {
     test_record_shape();
     test_menu_mouse_map();
     test_fov();
+    test_hands_fov();
     test_order();
     test_message_dim();
+    test_area_blackout();
     test_hud_gauges();
     test_interp();
 #ifdef ST_HAVE_GL

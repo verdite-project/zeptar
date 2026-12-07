@@ -97,6 +97,47 @@ int amap_markers_fit(PortAutomapMarker *list, int n, const PortAutomapThing *thi
  * a floor near it (or with reveal); the list is compacted, its new count returned */
 int amap_markers_place(PortAutomapMarker *list, int n, const PortAutomapPlan *plan, int reveal);
 
+/* whether a table B object is a secret lid: a door (kind 0 or 1) whose model lies flat on the floor instead of
+ * standing in a doorway (at most AMAP_LID_HIGH high, twice as wide as high: area 4's grave slabs, type 28), opened by
+ * examining it (not by itself, the area's script or a lock group). The map keeps it secret until it is open (the
+ * secrets cheat shows it, faint) and an item under it hidden while it is shut (docs/AUTOMAP.md "Secret lids") */
+#define AMAP_LID_HIGH 1300
+int amap_object_lid(const PortAutomapThing *t);
+
+/* whether a table B object is a secret door by the rule: a door (kind 0 or 1, not a lid) opened by examining it (as a
+ * lid: not by itself, the area's script or a lock group) whose model wears the area's walls' textures,
+ * AMAP_SECRET_WALL_SHARE per mille of its faces or more (PortAutomapThing.wall_share: the world's parts less every
+ * door's swap runs). A kind 1 door has no model while shut (objects_update: visibility 2), so its shut look is its
+ * run's part of the wall; a kind 0 door's look is its model. On the retail disc: areas 4 (#11, #42), 5 (#15-#17),
+ * 6 (#15, #16), 11 (#0-#2), 26 (#2, #9, #10) and 27 (#2, #14); the next door down (area 1's #0) is at 637. The owner's
+ * notes (AMAP_NOTE_SECRET_DOOR) can name more. The map keeps one a wall until found (docs/AUTOMAP.md "Secret doors") */
+#define AMAP_SECRET_WALL_SHARE 700
+int amap_object_secret_door(const PortAutomapThing *t);
+
+/* a shut secret lid's footprint kept off the plan (docs/AUTOMAP.md "Secret lids"): area 4's two graves have their
+ * slab and headstone in the cave's own map block under the lid (a floor 140 over the cave's, walled, and one 1120
+ * over), where the cave's other graves have none, so the plan drew two small walled shapes that gave them away.
+ * Within the model's footprint (its x and z extent turned by its yaw, libgte's RotMatrixY), the floors more than
+ * AMAP_LID_OVER over the lid's height are put down at its height, and they and the floor at its height have no wall:
+ * a plain cave floor (seen where the slab was: the fog saw its top). While shut and the secrets cheat (or a hint
+ * with the hints cheat, as its marker) is off. amap_lids_uncover puts back what the last call changed (the height
+ * and the wall bit only: the walked bit is the fog's); then amap_lids_cover changes them again */
+#define AMAP_LID_OVER 64
+typedef struct {
+    long layer;         /* cell * PORT_AUTOMAP_LAYERS + n */
+    int y;              /* its height before */
+    unsigned char wall; /* its PORT_AUTOMAP_WALL bit before */
+} AmapLidCover;
+int amap_lids_cover(PortAutomapPlan *plan, const PortAutomapThing *things, int n, int here, const AmapNames *names,
+    int cheats, AmapLidCover *undo, int max);
+void amap_lids_uncover(PortAutomapPlan *plan, const AmapLidCover *undo, int count);
+
+/* the marker the mouse picks (hover and click on the full map): of those within reach (d2: each one's squared
+ * distance from the mouse, in pixels, a door's from its line; reach2: the reach squared), a way out first (it is drawn
+ * on its door and is the one to click), then in reverse draw order: people, creatures and hazards, the other point
+ * markers, doors last; the nearest of a rank. Its index, -1 none */
+int amap_markers_pick(const PortAutomapMarker *list, const float *d2, int n, float reach2);
+
 #ifdef __cplusplus
 }
 #endif

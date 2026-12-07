@@ -89,6 +89,8 @@ typedef struct {
 typedef struct {
     float screen_w, screen_h; /* the logical screen (320x240 or 640x240) */
     RProjection proj;
+    float hands_h;            /* the H R_LAYER_HANDS is drawn with: the game's own, not scaled by `fov` (the hands
+                                 model is open past the original view); 0: proj.h */
     int ps1_look;             /* snap to the logical pixel grid, affine texturing, 15-bit colour, dither */
     int filter;               /* RF_* for textured faces */
     int aniso;                /* texture AA: the most filtered samples over a 3D pixel's footprint (0, 1: off) */

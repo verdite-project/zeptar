@@ -1,0 +1,5 @@
+# The automap's vertical reach (cmake/automap_fog.cmake, step 6; docs/AUTOMAP.md "Tests"): a new game in area 0
+# (SHADOW TOWER, the start). The player walks forward from where he starts: along the bridge, down the ramp to the
+# corridor's corner (about 4100 lower), in view of the door to area 4 (SOLITARY REGION). Same format as kbm_events.txt.
+400 key down W
+1400 key up W
