@@ -68,7 +68,7 @@ static struct {
     unsigned int pending_frames;
 #ifdef ST_AUDIO_SDL
     SDL_AudioStream *device;
-    AudioRate rate;
+    AudioFeed feed;       /* the playback ratio, and the vblanks the game ran ahead of real time (rate.h) */
     int paused;           /* audio_device_pause: the device stopped (the F1 menu holds the game) */
 #endif
     float gain;           /* audio_set_volume, 0..1 (set before the device opens, applied when it does) */
@@ -337,7 +337,9 @@ int audio_init(int sample_rate) {
             port_log("[audio] SDL audio: %s\n", SDL_GetError());
             return -1;
         }
-        audio_rate_init(&au.rate, SPU_RATE);
+        if (audio_feed_init(&au.feed, SPU_RATE) != 0) {
+            port_log("[audio] no memory for the ahead buffer: a hidden menu load's sound is cut short\n");
+        }
         au.device = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &src, NULL, NULL);
         if (au.device != NULL && au.gain_set) {
             SDL_SetAudioStreamGain(au.device, au.gain);
@@ -394,27 +396,30 @@ void audio_vblank(void) {
 }
 
 /* The vblank's samples to the device, on the host's stack (port/platform/savestate.c runs it after
- * the vblank): the audio library's calls leave nothing on the game's stack. */
-void audio_device_vblank(void) {
+ * the vblank): the audio library's calls leave nothing on the game's stack. `ahead`: the game runs this
+ * vblank ahead of real time, unseen (a hidden pause-menu load): its samples are mixed into the sound to
+ * come, as if paced, and played out in real time (rate.h, audio_feed_vblank). */
+void audio_device_vblank(int ahead) {
     unsigned int n = au.pending_frames;
-    const audio_s16 *buf = au.pending;
 
     au.pending_frames = 0;
-    (void)buf;
     (void)n;
+    (void)ahead;
 #ifdef ST_AUDIO_SDL
     if (au.device != NULL) {
         /* the device plays by its own clock: its stream's playback ratio keeps the queue at the
          * target (rate.c), so nothing is dropped and no gap is played while the game keeps time */
         int queued = SDL_GetAudioStreamQueued(au.device);
-        int silence, drop;
-        double ratio;
+        AudioFeedOut out;
 
         if (queued >= 0) {
-            ratio = audio_rate_update(&au.rate, queued / 4, (int)n, &silence, &drop);
-            SDL_SetAudioStreamFrequencyRatio(au.device, (float)ratio);
-            if (silence > 0) {
+            audio_feed_vblank(&au.feed, queued / 4, au.pending, (int)n, ahead, &out);
+            if (out.set_ratio) {
+                SDL_SetAudioStreamFrequencyRatio(au.device, (float)out.ratio);
+            }
+            if (out.silence > 0) {
                 static const audio_s16 zero[2 * 256];
+                int silence = out.silence;
 
                 while (silence > 0) {
                     int k = silence < 256 ? silence : 256;
@@ -423,8 +428,8 @@ void audio_device_vblank(void) {
                     silence -= k;
                 }
             }
-            if (!drop) {
-                SDL_PutAudioStreamData(au.device, buf, (int)n * 4);
+            if (out.count > 0) {
+                SDL_PutAudioStreamData(au.device, out.frames, out.count * 4);
             }
         }
     }
@@ -499,6 +504,9 @@ void port_audio_state(PortStateIo *io) {
         }
     }
     if (io->loading) {
+#ifdef ST_AUDIO_SDL
+        audio_feed_clear(&au.feed); /* the sound a hidden menu load kept belongs to the game left behind */
+#endif
         au.fade = FADE_SAMPLES;
         au.fade_from[0] = au.last[0];
         au.fade_from[1] = au.last[1];
@@ -540,6 +548,7 @@ void audio_shutdown(void) {
     if (au.device != NULL) {
         SDL_DestroyAudioStream(au.device);
         au.device = NULL;
+        audio_feed_free(&au.feed);
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
     }
 #endif

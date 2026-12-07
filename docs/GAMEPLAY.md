@@ -204,6 +204,28 @@ A load with no screen after it is dropped after 600 vblanks (10 seconds), so a m
 hidden. The window is host state: it is not in a save state, and a program start, a state load and a quick load
 drop any load in progress.
 
+**The sound of a load.** The menu's selection sound (VAB 0, tone 12; tone 13 when a page closes) reaches the SPU on
+the load's first vblank and lasts about 1.5 s with its reverb tail; the load's own code never keys a
+voice on or off (`--spu-trace`: no event between the selection's key-on and the page's first sound). On the PS1
+it plays out over the loading picture. Here the load's 26 to 96 vblanks (ARRANGE ITEMS' opening 26, CREATURE
+BOOK's 30, EQUIP INFO's 40, every closing 96) run in a few milliseconds, so their sound is made at once.
+`audio_device_vblank` used to send it to the device as usual: the device queue passed its 250 ms limit after
+about 12 vblanks and the rest of the load's sound was dropped (the sound cut off about halfway, 200 ms into it),
+and the queue stayed at 250 ms afterwards (every later sound a quarter second late, so the next load dropped
+nearly all of its sound). Now `host_vblank` (`port/platform/savestate.c`) passes `menu_load_hiding` to
+`audio_device_vblank`, and a hidden vblank's samples are summed into a mix buffer of the sound still to play
+(`port/audio/rate.c`, `audio_feed_vblank`; docs/AUDIO.md, "Clocks"): a load's hidden vblank k at k vblanks from
+the play position at the load's start, so the load is heard as if it had been paced. The device is kept at its
+50 ms target from it during the load, and after the load it plays out in real time, mixed under the new page's
+sound. The selection sound plays whole and nothing is later than with the setting off, also when loads follow
+each other closely: a page closed and the next opened while the close's sound still plays (its 96-vblank load
+keeps 1.6 s) overlap, as they would on the PS1 if its loads were that short. (A first version kept the sound in a
+queue: each load's sound waited behind the last one's 1.6 s, and the owner heard each opening's sound at the
+page's close.) Where the load is shorter than the sound (the openings),
+the sound's later part, which the game has made by the load's end, plays under the kept part, so its reverb tail
+(-40 dBFS and below by then) ends about the load's length early; a closing's load outlasts its sound and the
+sound plays exactly as with the setting off. The game's sound (`--dump-audio`) is the same either way.
+
 The setting is off for a replay of retail: `--input` or `--timing` turns it off. `tools/state-compare/run_case.sh`
 also passes `--fast-menu-loads 0`, so its frame dumps keep retail's loading pictures. Headless it defaults to 0
 (the tests, timed as retail) unless `--fast-menu-loads 1` is given; a session with a window reads the setting, 1
@@ -218,7 +240,11 @@ show no loading picture; the page just stops for 4 vblanks a read, so the right 
 ### Tests
 
 `st_menu_load_test` (`ctest -R menu_load`): the window starts only at `menu_load_begin`, ends only at the second
-display flip after a screen's hook (with a menu frame of 1, 4 and 5 vblanks), hides nothing when disabled, and drops a load at 600 vblanks; `reset` ends one.
+display flip after a screen's hook (with a menu frame of 1, 4 and 5 vblanks), hides nothing when disabled, and drops a load at 600 vblanks; `reset` ends one. `st_audio_test` replays a hidden load of 26, 40 and 96 vblanks
+with a simulated device: the old feed cuts the sound's loud part and leaves the next sound about 230 ms late; the
+mix buffer plays the loud part whole, with the game's energy, and the next page's sound is heard within the
+device's 50 ms. A sequence (open 26, 20 paced, close 96, 20 paced, open 40, 20 paced, close 96) starts every sound
+42 to 48 ms after its key-on and plays its loud part whole (the old feed: up to 940 ms late, cut to 17 ms).
 
 With the disc, headless: open and close each page (ARRANGE ITEMS with and without R1, CREATURE BOOK, EQUIP INFO)
 with `--fast-menu-loads 1 --realtime --interpolate 0 --dump-pictures DIR --dump-pictures-at A:B`. The pictures
