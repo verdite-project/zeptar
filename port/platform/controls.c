@@ -178,8 +178,17 @@ static int virt_w = 1280, virt_h = 720; /* --kbm-window: the window the syntheti
 static unsigned int ignore_motion_until;
 static int hover_armed;                /* the pointer moved: the cursor follows it to the entry under it */
 static int hover_fails;
-static int click_request;              /* a left click in a menu, not yet looked at */
+/* a left click in a menu, as Verdite1's MenuPointer: the press takes the cursor to the entry under it (or starts a
+ * slider's drag), the release on that same entry confirms it, a press and release both clear of everything backs
+ * out. Each is looked at the next vblank, with the screen as it is then */
+static int click_request;              /* pressed, not yet looked at */
+static int release_request;            /* let go, not yet looked at */
+static int drag_request;               /* moved with the button down, not yet looked at */
 static int left_down;                  /* the left button is down in a menu (dragging the slider) */
+enum { PRESS_NONE, PRESS_ENTRY, PRESS_BUTTON, PRESS_SLIDE, PRESS_CLEAR };
+static int press_on;                   /* what the press landed on (PRESS_*), until the release */
+static int press_target;               /* PRESS_ENTRY: the entry */
+static unsigned int press_bits;        /* PRESS_BUTTON: what it presses */
 enum { CLICK_NONE, CLICK_ENTRY, CLICK_BUTTON, CLICK_SLIDE };
 static int click_pending;
 static int click_target;
@@ -626,7 +635,7 @@ int port_controls_event(const void *sdl_event) {
             return 0;
         }
         if (code == CODE_MOUSE + SDL_BUTTON_LEFT && menu_screen_up(MENU_VBLANKS)) {
-            click_request = 1; /* (looked at the next vblank, with the screen as it is then) */
+            click_request = 1;
             left_down = 1;
         }
         press(code);
@@ -636,6 +645,7 @@ int port_controls_event(const void *sdl_event) {
             release(CODE_MOUSE + e->button.button);
         }
         if (e->button.button == SDL_BUTTON_LEFT) {
+            release_request = left_down;
             left_down = 0;
         }
         return 0;
@@ -687,8 +697,8 @@ int port_controls_event(const void *sdl_event) {
                 ptr_valid = 1;
                 hover_armed = 1;
                 hover_fails = 0;
-                if (left_down && click_pending == CLICK_NONE) {
-                    click_request = 1; /* (dragging: the slider follows) */
+                if (left_down) {
+                    drag_request = 1; /* (a slider follows) */
                 }
             }
             return 0;
@@ -878,7 +888,8 @@ static const char *const menu_screen_names[PORT_MENU_COUNT] = { "none", "main", 
 static void mm_drop(void) {
     hover_armed = 0;
     click_pending = CLICK_NONE;
-    click_request = 0;
+    click_request = release_request = drag_request = 0;
+    press_on = PRESS_NONE;
     wheel_accum = 0.0f;
     wheel_notches = 0;
     wheel_run = 0;
@@ -900,6 +911,46 @@ static unsigned int mm_press(unsigned int bits, const StMenuMouse *q, int step, 
         port_log("[mouse] vblank %u press %04x %s\n", port_vblank_count, bits & 0xffff, why);
     }
     return bits;
+}
+
+/* the left button went down at (x, y): the cursor heads for the entry under it (the hover's steps), a slider
+ * follows at once; anything else waits for the release */
+static void mm_pressed(const StMenuMouse *q, int x, int y) {
+    press_on = PRESS_NONE;
+    hover_fails = 0;
+    if (q->kind == ST_MM_ENTRY) {
+        press_on = PRESS_ENTRY;
+        press_target = q->target;
+        hover_armed = 1;
+    } else if (q->kind == ST_MM_BUTTON && q->confirm != 0) {
+        press_on = PRESS_BUTTON;
+        press_bits = q->confirm;
+    } else if (q->kind == ST_MM_SLIDE) {
+        press_on = PRESS_SLIDE;
+        click_pending = CLICK_SLIDE;
+        click_since = port_vblank_count;
+    } else if (!st_menu_mouse_near(menu_screen, x, y)) {
+        press_on = PRESS_CLEAR;
+    } /* (beside an entry: nothing, no accidental confirm or back) */
+}
+
+/* the left button came up at (x, y): on the entry or button it went down on, that one's click (the confirm once
+ * the cursor is there); returns 1 for a click clear of everything, down and up, which backs out */
+static int mm_released(const StMenuMouse *q, int x, int y) {
+    int on = press_on;
+
+    press_on = PRESS_NONE;
+    if (on == PRESS_ENTRY && q->kind == ST_MM_ENTRY && q->target == press_target) {
+        click_pending = CLICK_ENTRY;
+        click_target = press_target;
+        click_since = port_vblank_count;
+        hover_fails = 0;
+    } else if (on == PRESS_BUTTON && q->kind == ST_MM_BUTTON && q->confirm == press_bits) {
+        click_pending = CLICK_BUTTON;
+        click_bits = press_bits;
+        click_since = port_vblank_count;
+    }
+    return on == PRESS_CLEAR && q->kind == ST_MM_NONE && !st_menu_mouse_near(menu_screen, x, y);
 }
 
 /* the pointer in the screen's coordinates (far outside when there is none) */
@@ -992,17 +1043,20 @@ static unsigned int menu_mouse_bits(unsigned int keys) {
     }
     if (click_request) {
         click_request = 0;
-        if (q.kind == ST_MM_ENTRY) {
-            click_pending = CLICK_ENTRY;
-            click_target = q.target;
-        } else if (q.kind == ST_MM_BUTTON && q.confirm != 0) {
-            click_pending = CLICK_BUTTON;
-            click_bits = q.confirm;
-        } else if (q.kind == ST_MM_SLIDE) {
+        mm_pressed(&q, x, y);
+    }
+    if (drag_request) {
+        drag_request = 0;
+        if (press_on == PRESS_SLIDE && q.kind == ST_MM_SLIDE && click_pending == CLICK_NONE) {
             click_pending = CLICK_SLIDE;
-        } /* (nowhere: nothing, no accidental confirm) */
-        click_since = port_vblank_count;
-        hover_fails = 0;
+            click_since = port_vblank_count;
+        }
+    }
+    if (release_request) {
+        release_request = 0;
+        if (mm_released(&q, x, y)) {
+            return mm_press(PAD_CIRCLE, &q, 0, "back (clear)");
+        }
     }
     if (wheel_notches != 0) {
         /* each notch: the screen's steps (several in a long list); a turn back drops the steps still waiting */
@@ -1345,7 +1399,7 @@ void port_controls_write_section(void *file) {
                "# the picture turns with the mouse at once, before the game's next 20 Hz tick takes the turn\n"
                "mouse_lead = %d\n"
                "# the mouse in the game's menus: the pointer is free, hover moves the cursor, a click confirms,\n"
-               "# the wheel scrolls\n"
+               "# a click clear of everything backs out, the wheel scrolls\n"
                "menu_mouse = %d\n",
         PORT_CONTROLS_MAX_BINDS, sensitivity, invert_y, mouse_look, mouse_lead, menu_mouse);
     for (a = 0; a < PORT_ACT_COUNT; a++) {
@@ -1502,8 +1556,8 @@ const char *port_controls_usage(void) {
            "  --mouse-sensitivity S  1.0: 0.15 degrees a mouse count (0.05 .. 20)\n"
            "  --mouse-invert-y 0|1, --mouse-look 0|1, --mouse-lead 0|1  (the picture turns with the mouse before\n"
            "                    the game's next tick takes the turn)\n"
-           "  --menu-mouse 0|1  the mouse in the game's menus: hover moves the cursor, a click confirms, the wheel\n"
-           "                    scrolls (default 1)\n"
+           "  --menu-mouse 0|1  the mouse in the game's menus: hover moves the cursor, a click confirms, a click\n"
+           "                    clear of everything backs out, the wheel scrolls (default 1)\n"
            "  --kbm-events FILE synthetic keyboard and mouse events at given vblanks, headless too (tests):\n"
            "                    <vblank> key down|up NAME, button down|up Mouse Left, motion DX DY,\n"
            "                    move X Y (the pointer in a menu), wheel up|down, focus lost|gained\n"

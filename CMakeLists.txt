@@ -1354,12 +1354,25 @@ st_disc_test(kbm_swap
 st_disc_test(kbm_menu_mouse COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-window 1280x720 --kbm-log --max-vblanks 2700)
 set_tests_properties(kbm_menu_mouse PROPERTIES
-    PASS_REGULAR_EXPRESSION "vblank 4(0[0-9]|1[0-5]) screen main cursor 4 scroll 0 target 4 .*screen main cursor 1 scroll 0 target 1 .*screen main cursor 1 scroll 0 target -1 kind 0 at 46 200.*press 4000 confirm.*screen equip cursor 0 .*screen equip cursor 2 scroll 0 target 2 .*screen equip cursor 4 scroll 1 .*screen equip cursor 4 scroll 7 .*pad 2000 menu.*screen main cursor 1 scroll 0 target 5 .*step .click..*screen main cursor 5 scroll 0 target 5 .*press 4000 confirm.*screen options cursor 2 scroll 0 target 2 .*screen equip_info cursor 8 scroll 0 target 8 .*screen area_info cursor 0 .*press 0800 button.*screen area_info cursor 1 scroll 6 .*press 0400 button.*screen area_info cursor 0 scroll 6 .*pad 0000 play"
+    PASS_REGULAR_EXPRESSION "vblank 4(0[0-9]|1[0-5]) screen main cursor 4 scroll 0 target 4 .*screen main cursor 1 scroll 0 target 1 .*screen main cursor 1 scroll 0 target -1 kind 0 at 166 200.*press 4000 confirm.*screen equip cursor 0 .*screen equip cursor 2 scroll 0 target 2 .*screen equip cursor 4 scroll 1 .*screen equip cursor 4 scroll 7 .*pad 2000 menu.*screen main cursor 1 scroll 0 target 5 .*step .click..*screen main cursor 5 scroll 0 target 5 .*press 4000 confirm.*screen options cursor 2 scroll 0 target 2 .*screen equip_info cursor 8 scroll 0 target 8 .*screen area_info cursor 0 .*press 0800 button.*screen area_info cursor 1 scroll 6 .*press 0400 button.*screen area_info cursor 0 scroll 6 .*pad 0000 play"
     FAIL_REGULAR_EXPRESSION "vblank 6[0-5][0-9] press")
 st_disc_test(kbm_menu_mouse_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-log --menu-mouse 0 --max-vblanks 700)
 set_tests_properties(kbm_menu_mouse_off PROPERTIES PASS_REGULAR_EXPRESSION "vblank 611 pad 4000 menu"
     FAIL_REGULAR_EXPRESSION "press [0-9a-f]+ (step|confirm|wheel|button)|screen main cursor")
+# the tick rate (docs/GAMEPLAY.md): at 15 a second the game's frames in play come 4 vblanks apart
+st_disc_test(tick_rate_15 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --kbm-log
+    --tick-rate 15 --max-vblanks 260)
+set_tests_properties(tick_rate_15 PROPERTIES PASS_REGULAR_EXPRESSION "vblank 245 look.*vblank 249 look.*vblank 253 look"
+    FAIL_REGULAR_EXPRESSION "vblank (24[678]|25[012]) look")
+# the click as Verdite1's: pressed on EQUIP and let go on OPTIONS confirms nothing, a click far from the rows backs
+# out to play, clicks inside the 8-pixel margin press nothing
+st_disc_test(kbm_menu_mouse_back COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_back_events.txt --kbm-window 1280x720 --kbm-log
+    --max-vblanks 1000)
+set_tests_properties(kbm_menu_mouse_back PROPERTIES
+    PASS_REGULAR_EXPRESSION "screen main cursor 1 scroll 0 target 1 .*screen main cursor 5 scroll 0 target 5 .*vblank 57[0-9] press 2000 back .clear..*pad 0000 play.*pad 0000 menu"
+    FAIL_REGULAR_EXPRESSION "press 4000|vblank [89][0-9][0-9] press")
 # the speed: a step every game loop (3 vblanks), the main menu's wrap, the arrange list's hover and wheel pages
 st_disc_test(kbm_menu_mouse_fast COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_fast_events.txt --kbm-window 1280x720 --kbm-log
@@ -1415,6 +1428,12 @@ if(ST_STATE_COMPARE)
     set_tests_properties(message_dim_retail message_dim_ps1_look PROPERTIES
         PASS_REGULAR_EXPRESSION "FDAT_042\\.BIN \\(area 4\\).*pictures: [0-9]+ presented"
         FAIL_REGULAR_EXPRESSION "message dim:")
+    # no blackout between areas (docs/GAMEPLAY.md): the walk of s_area over the seamless boundary into area 4; with
+    # skip_area_blackout on the world shows through the entry fade's 2 seconds of black once the load is done, with it
+    # off the pictures stay black until the area's title (cmake/area_blackout_check.cmake)
+    st_disc_test(area_blackout COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDISC=${ST_TEST_DISC}
+        -DDIR=${CMAKE_BINARY_DIR}/test_area_blackout -DINPUT=${CMAKE_SOURCE_DIR}/tools/state-compare/scripts/s_area.txt
+        -P ${CMAKE_SOURCE_DIR}/cmake/area_blackout_check.cmake)
     # with the input replay (its state is in the comparison build's states): the menu open
     # (SELECT), then moved in after the state was saved
     st_state_test(menu 1000 1500

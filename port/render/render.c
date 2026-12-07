@@ -106,6 +106,8 @@ RenderSettings render_settings = {
     FOV_DEFAULT,   /* fov */
     1,             /* message_dim: modern */
     1,             /* auto_key: on */
+    1,             /* skip_area_blackout: on */
+    0,             /* tick_rate: 15 with a window, 20 headless (render_options_done) */
     RENDER_GPU_GL, /* gpu */
 };
 
@@ -368,10 +370,19 @@ static int set_option(const char *key, const char *value) {
             return -1;
         }
         render_settings.fov = (int)n;
+    } else if (strcmp(key, "skip_area_blackout") == 0) {
+        return on_off(value, &render_settings.skip_area_blackout);
     } else if (strcmp(key, "message_dim") == 0) {
         return on_off(value, &render_settings.message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         return on_off(value, &render_settings.auto_key);
+    } else if (strcmp(key, "tick_rate") == 0) {
+        if (strcmp(value, "12") == 0 || strcmp(value, "15") == 0 || strcmp(value, "20") == 0 ||
+                strcmp(value, "30") == 0) {
+            render_settings.tick_rate = atoi(value);
+        } else {
+            return -1;
+        }
     } else if (strcmp(key, "gpu") == 0) {
         if (strcmp(value, "gl") == 0) {
             render_settings.gpu = RENDER_GPU_GL;
@@ -395,7 +406,7 @@ static const char *const option_names[] = {
     "filter_picture", "draw_distance", "debug", "interpolate", "vsync", "frame_cap", "extrapolate_camera",
     "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
-    "fov", "message_dim", "auto_key", "gpu",
+    "fov", "message_dim", "auto_key", "skip_area_blackout", "tick_rate", "gpu",
     /* the automap's (port/automap/automap.c keeps them) */
     "automap", "automap_minimap", "automap_minimap_corner", "automap_minimap_size", "automap_minimap_zoom",
     "automap_minimap_opacity", "automap_full_opacity", "automap_pause", "automap_fog_reach",
@@ -418,6 +429,14 @@ static int option_index(const char *key) {
 }
 
 /* passes the field of view to the GTE; the oracle and the PS1 look always use the original */
+/* the game's tick rate as whole vblanks of the 60 Hz clock (port/sdk/etc.c); the PS1 look leaves it alone: it is
+ * gameplay, not the picture */
+static void apply_tick_rate(void) {
+    if (render_settings.tick_rate > 0) {
+        port_set_tick_vblanks(60 / render_settings.tick_rate);
+    }
+}
+
 static void apply_fov(void) {
     int original = render_settings.mode != RENDER_NATIVE || render_settings.ps1_look;
 
@@ -432,6 +451,7 @@ int render_set_option(const char *key, const char *value) {
     }
     option_changed[i] = 1;
     apply_fov();
+    apply_tick_rate();
     return 0;
 }
 
@@ -528,10 +548,14 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->film_grain);
     } else if (strcmp(key, "fov") == 0) {
         snprintf(out, (size_t)size, "%d", s->fov);
+    } else if (strcmp(key, "skip_area_blackout") == 0) {
+        snprintf(out, (size_t)size, "%d", s->skip_area_blackout);
     } else if (strcmp(key, "message_dim") == 0) {
         snprintf(out, (size_t)size, "%d", s->message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         snprintf(out, (size_t)size, "%d", s->auto_key);
+    } else if (strcmp(key, "tick_rate") == 0) {
+        snprintf(out, (size_t)size, "%d", s->tick_rate);
     } else if (strcmp(key, "gpu") == 0) {
         snprintf(out, (size_t)size, "%s", s->gpu == RENDER_GPU_VULKAN ? "vulkan" : "gl");
     } else if (port_automap_get_option(key, out, size) == 0) {
@@ -574,7 +598,8 @@ static const struct {
     { "--film-grain", "film_grain" }, { "--fov", "fov" }, { "--message-dim", "message_dim" },
     { "--automap-fog-reach", "automap_fog_reach" }, { "--automap-trail", "automap_trail" },
     { "--automap-trail-steps", "automap_trail_steps" },
-    { "--auto-key", "auto_key" }, { "--gpu", "gpu" },
+    { "--auto-key", "auto_key" }, { "--skip-area-blackout", "skip_area_blackout" }, { "--tick-rate", "tick_rate" },
+    { "--gpu", "gpu" },
 };
 
 static void cmdline_set(const char *key, const char *value) {
@@ -696,6 +721,10 @@ const char *render_usage(void) {
            "                    0 or the PS1 look: the PS1's, bright behind the text; docs/M2_2D.md)\n"
            "  --auto-key 0|1    examining a door locked with a key you carry unlocks it, as the item menu's use\n"
            "                    of the key would (default 1; 0: the PS1's; either renderer; docs/GAMEPLAY.md)\n"
+           "  --skip-area-blackout 0|1  native: the world shows through the 2 seconds of black before an area's\n"
+           "                    title (default 1; display only; 0 or the PS1 look: the PS1's black; docs/GAMEPLAY.md)\n"
+           "  --tick-rate 12|15|20|30  the game's ticks a second, its speed: walking, enemies, timers (default 15, a\n"
+           "                    typical rate on the console; headless 20, the PS1's limit; docs/GAMEPLAY.md)\n"
            "  --render-filter-2d nearest|bilinear  native: 2D (HUD, text, menus) filtering (default nearest)\n"
            "  --render-filter-picture nearest|bilinear|sharp  native: movies and pictures shown from VRAM (the title,\n"
            "                    the logos, the loading picture) scaled to the window (default bilinear)\n"
@@ -808,9 +837,15 @@ static const char settings_template[] =
     "# the screen stays dimmed while an inscription's text shows, as behind a spoken line (1); 0: the PS1's\n"
     "# (bright behind the text, a dark flash as it closes). The PS1 look restores the PS1's\n"
     "message_dim = 1\n"
+    "# gameplay (docs/GAMEPLAY.md): no black screen for 2 seconds before an area's title, the world shows (1;\n"
+    "# the native renderer, display only); 0: the PS1's blackout. The PS1 look restores the PS1's\n"
+    "skip_area_blackout = 1\n"
     "# gameplay (docs/GAMEPLAY.md): examining a door locked with a key you carry unlocks it, as using the key from\n"
     "# the item menu would (1); 0: use the key from the menu, as on the PS1\n"
     "auto_key = 1\n"
+    "# the game's ticks a second, and so its speed (walking, turning, enemies, timers; not the music): 12, 15, 20 or\n"
+    "# 30. The PS1 caps it at 20 and fell below wherever a frame took longer than 50 ms; 15 is a typical rate there\n"
+    "tick_rate = 15\n"
     "# the sound's volume, 0..100\n"
     "volume = 100\n"
     "# the F1 menu: the game holds still while it is open (1), a pictures-a-second counter (show_fps), its size\n"
@@ -1213,7 +1248,11 @@ int render_options_done(void) {
 #endif
         }
     }
+    if (render_settings.tick_rate == 0) {
+        render_settings.tick_rate = port_options.headless ? 20 : 15;
+    }
     apply_fov();
+    apply_tick_rate();
     render_records_init();
     render_frame_close_hook = close_hook;
     return 0;
@@ -1998,6 +2037,13 @@ static void pictures_report(void) {
             render_settings.interpolate && !render_settings.ps1_look, render_settings.ps1_look ? ", the PS1 look" : "");
         if (render_2d_message_dims() > 0) {
             port_log("[render] message dim: %lu pictures\n", render_2d_message_dims());
+        }
+        {
+            unsigned long unmatched, skipped = render_2d_blackout_skips(&unmatched);
+
+            if (skipped > 0 || unmatched > 0) {
+                port_log("[render] area blackout: %lu pictures without it, %lu unmatched\n", skipped, unmatched);
+            }
         }
     }
 }

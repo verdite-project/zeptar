@@ -1,8 +1,32 @@
 # Gameplay conveniences
 
 Changes to how the game plays, each with a switch. They are not part of the PS1 look (`ps1_look` only changes
-the picture) and work with either renderer. The state comparison with PCSX-Redux turns them off
-(`tools/state-compare/run_case.sh` passes `--auto-key 0`), since retail has none of them.
+the picture) and work with either renderer, except the blackout's, which only changes the picture (native, modern). The state
+comparison with PCSX-Redux turns off those that change the game (`tools/state-compare/run_case.sh` passes
+`--auto-key 0 --tick-rate 20`), since retail has none of them.
+
+## Tick rate
+
+`tick_rate` in settings.ini, the F1 menu's Gameplay tab "Tick Rate", `--tick-rate 12|15|20|30`. **15 by default**,
+as Verdite1 (its `gameplay.tick_rate`).
+
+The game ticks once a main-loop frame, and `gfx_flip` (src/game/gfx/display.c) ends each frame with `VSync(3)`:
+at least 3 vblanks, so at most 20 ticks a second. That is a ceiling, not a rate: on the PS1 a frame that took
+longer than 50 ms to build waited for the next vblank after it, and the game fell to 15 or 12 wherever a scene was
+heavy. The port's frames never miss, so it would always run at 20. 15 stands for a typical rate on the console
+(not measured). The game counts ticks, not time (`world_state.frame_rate` is measured and never used to scale
+movement), so the rate is the game's speed: at 15 walking, turning, enemies, animation and timers run at three
+quarters of 20's speed, in the menus too. The music and movies keep their tempo (they run on the vblank). The
+interpolated pictures between ticks measure the real interval (docs/M2_HIGHFPS.md), so they follow any rate.
+
+How: the port's `VSync` (port/sdk/etc.c) waits the setting's whole vblanks of the 60 Hz clock (5, 4, 3 or 2)
+where ST.EXE asks for 3. Nothing in the decomp changes; the front end, the ending's movie and versus mode keep
+their own waits. A headless run (the tests, timed as retail) keeps the PS1's 20 unless `--tick-rate` is given;
+a session with a window reads the setting, 15 when settings.ini does not name it. The PS1 look does not change
+it: it is gameplay, not the picture.
+
+Test: `tick_rate_15` (with the disc): headless at 15, the game's frames in play are 4 vblanks apart (245, 249,
+253), and none falls between.
 
 ## Unlock with keys you carry
 
@@ -68,3 +92,63 @@ or without the key, the door stays locked.
 `V:report` (the viewer, the keys held and the area's key-locked doors, gates and mechanisms, logged as
 `[autokey] report:` lines) and `V:equip:SLOT:ITEM` (a hand or reserve, `EQUIP_SLOT_*` 3, 4, 16 or 17, holds the
 item, 65535 for none, its model loaded with `player_load_equipment_model`: the swap keys' test, docs/CONTROLS.md).
+
+## No blackout between areas
+
+| Setting | Command line | F1 menu | Default |
+| --- | --- | --- | --- |
+| `skip_area_blackout` (settings.ini) | `--skip-area-blackout 0\|1` | Gameplay, "No Blackout Between Areas" | 1 (on) |
+
+On entering an area the screen goes black for 2 seconds, then the area's name fades in over the world. The game
+keeps running under the black: creatures move, and the player can walk as soon as the area's data is in. With
+`skip_area_blackout` on, the native renderer (in modern) leaves that black out: the world shows wherever the game draws it.
+The area's name is kept. Only the picture changes (the game draws the black quad as before, the renderer does not
+show it), so the game's state is the same either way and the state comparison needs no switch for it. The oracle
+renderer always shows the black, and so does the PS1 look (the picture as the PS1 drew it; the native-against-oracle
+comparison, `--render-compare`, draws native in the PS1 look and so matches across an area change).
+
+### What the game does (decomp names)
+
+- `area_request_load` (`src/game/area/area_load.c`) sets `area_state.entry_fade_start` to the tick counter
+  (`cd_state.vsync_count`, one per vblank) for an area below the shops (`AREA_SHOP_BUY`, 44); the shops get none.
+  A walk-in passage, a door and `player_warp` load the area itself first (`fade_run_frames` to black, the load,
+  back in), then request its pictures and sounds, which load while the game runs. A seamless boundary loads the
+  next area while the game runs.
+- `area_draw_entry_fade` (`src/game/gfx/fade.c`, 0x80021654), from `world_render_frame` every tick: while the load
+  has not reached step 2 it keeps restarting the timer. Then for 120 vblanks it adds a full-screen POLY_FT4 at OT
+  entry 0, subtractive (tpage 896,256 with ABR 2, CLUT 560,496), its colour `elapsed * 2`: the picture is black
+  within 3 vblanks. From 120 to 240 (longer while the load goes on) the area's title card (the 256x256 picture at
+  960,256) fades in additively over the world, and from 240 to 360 it fades out.
+- Nothing waits on the black itself. Some actions wait on the timer, title included (`entry_fade_start` back to
+  -1, 360 vblanks or more): the menus on SELECT and START (`player_update`) and saving at a save point
+  (`player_examine`). The setting leaves those as they are (it changes only the picture).
+
+Measured in the port (headless, the schedule `s_area` from area 0 into area 4 over the seamless boundary, UP held
+from vblank 878): the timer starts at vblank 847; the disc reads of area 4 run from vblank 849 to 912; the game draws
+no world from 852 to 883 and runs no ticks from 884 to 902 (the load itself); from 903 the world is drawn and the
+player walks (the position changes from vblank 905) under the black until the title at 970. So about 1.1 seconds
+of the 2 seconds is black over a loaded world. On a PS1 (PCSX-Redux's timing replayed) the load takes longer and
+the title fades in over a screen with no world yet, so there the black mostly covers the load; the port reads the
+disc at once. After a door or a teleport the timer runs during the load the door waits for, and the setting shows
+the warp's own fade back in (about 20 vblanks) instead of black.
+
+### What the port does
+
+`port_hook_world_draw` (`game/render/st_render_world.c`; it runs after `area_draw_entry_fade` in the same tick)
+repeats `area_draw_entry_fade`'s tests and records the level of the black quad it drew, or -1
+(`render_rec_entry_fade_dark`, `RFrame.entry_fade_dark`). With `skip_area_blackout` on, `render_2d_draw`
+(`port/render/render_2d.c`) leaves out the first OT-entry-0 2D item that is exactly that packet (code 0x2e, the
+tick's level, the coordinates, tpage, CLUT and texture coordinates; the pads beside uv2 and uv3 are not compared:
+they hold whatever the packet buffer had). Every other fade, the warp fades and the title card are drawn. Where the
+game draws no world (the load itself) the picture stays black. The exit log reports
+`[render] area blackout: N pictures without it, M unmatched` (M: a tick that drew the quad but whose 2D held no
+such packet; nothing is left out then).
+
+### Tests
+
+- `st_render_test` (`test_area_blackout`): a record with the packet: left out with the setting on, drawn with it
+  off or in the PS1 look, drawn when the tick drew no black quad or one of another level.
+- `ctest -R area_blackout` (comparison build, with the disc; `cmake/area_blackout_check.cmake`): `s_area` with the
+  setting on and off, every picture of vblanks 840..1000 dumped: off, 33 of 47 pictures are black (the load's start
+  to the title); on, 10 (the load itself), and the log reports the quads left out, none unmatched.
+- The state comparison (15 schedules) matches with the default on: the setting changes no game state.

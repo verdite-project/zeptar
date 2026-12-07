@@ -334,6 +334,91 @@ static void test_message_dim(void) {
     render_records_reset();
 }
 
+/* no blackout between areas (docs/GAMEPLAY.md): a record whose tick drew area_draw_entry_fade's black quad of level
+ * `drawn` (render_rec_entry_fade_dark) holds that packet at the head of OT entry 0, then the title-like rest of the
+ * 2D (a flat quad); with skip_area_blackout on, in modern, the packet of exactly that level is left out, nothing
+ * else */
+static int blackout_case(int drawn, int packet_level, int option, int ps1_look, RDrawList *l) {
+    const r_u32 lv = (r_u32)packet_level;
+    /* quad_add_at_depth(0, 0, 320, 240, 0, 224, 15, 15, 1, getTPage(0, 2, 896, 256), getClut(560, 496), lv, lv, lv,
+     * 0): uv2's and uv3's pads hold garbage, as retail's packet buffer does */
+    const r_u32 fade[9] = { 0x2e000000u | lv << 16 | lv << 8 | lv, 0, 0x7c23e000u, 320u, 0x005ee00fu, 240u << 16,
+        0x005bef00u, 240u << 16 | 320u, 0x1234ef0fu };
+    static const r_u32 quad[5] = { 0x28404040u, 0x00100010u, 0x00100020u, 0x00200010u, 0x00200020u };
+    const r_u32 size = (r_u32)sizeof(R2DHeader) + 2u * (r_u32)sizeof(R2DItem) + (r_u32)sizeof fade + (r_u32)sizeof quad;
+    RenderSettings s;
+    RDrawCtx ctx;
+    const RFrame *f;
+    const RChunk *c;
+    unsigned char *base;
+    R2DItem *it;
+
+    render_records_init();
+    port_hook_frame_begin();
+    render_rec_entry_fade_dark(drawn);
+    base = render_rec_alloc(R_EMIT_2D, R_ID(R_KIND_UI, 0, 0, 0), size);
+    if (base == NULL) {
+        return -1;
+    }
+    ((R2DHeader *)(void *)base)->count = 2;
+    ((R2DHeader *)(void *)base)->words = (size - (r_u32)sizeof(R2DHeader)) / 4u;
+    it = (R2DItem *)(void *)(base + sizeof(R2DHeader));
+    memset(it, 0, sizeof *it);
+    it->nwords = 9;
+    it->layer = R_LAYER_2D;
+    it->mode = 0xe1000000u;
+    memcpy(it + 1, fade, sizeof fade);
+    it = (R2DItem *)(void *)((unsigned char *)(it + 1) + sizeof fade);
+    memset(it, 0, sizeof *it);
+    it->nwords = 5;
+    it->layer = R_LAYER_2D;
+    it->mode = 0xe1000000u;
+    memcpy(it + 1, quad, sizeof quad);
+    port_hook_frame_draw();
+    f = render_latest();
+    c = f != NULL && f->chunk_count > 0 ? (const RChunk *)(const void *)(f->arena + f->offsets[0]) : NULL;
+    if (c == NULL) {
+        return -1;
+    }
+    memset(&s, 0, sizeof s);
+    s.skip_area_blackout = option;
+    s.ps1_look = ps1_look;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.cur = f;
+    ctx.t = 1.0f;
+    ctx.settings = &s;
+    ctx.wide = 1.0f;
+    memset(l, 0, sizeof *l);
+    l->path_mask = R_PATH_ALL;
+    render_2d_draw(&ctx, c, NULL, l);
+    free(l->prims);
+    free(l->seq);
+    return l->count;
+}
+
+static void test_area_blackout(void) {
+    RDrawList l;
+    unsigned long unmatched0, unmatched, skipped0 = render_2d_blackout_skips(&unmatched0), skipped;
+    int n;
+
+    n = blackout_case(120, 120, 1, 0, &l);
+    CHECK(n == 1, "skip_area_blackout on, the tick's black quad: left out (%d primitives)", n);
+    n = blackout_case(120, 120, 1, 1, &l);
+    CHECK(n == 2, "the PS1 look: the PS1's black screen (%d primitives)", n);
+    skipped = render_2d_blackout_skips(&unmatched);
+    CHECK(skipped == skipped0 + 1 && unmatched == unmatched0, "counted (%lu left out, %lu unmatched)",
+        skipped - skipped0, unmatched - unmatched0);
+    n = blackout_case(120, 120, 0, 0, &l);
+    CHECK(n == 2, "skip_area_blackout 0: the PS1's black screen (%d primitives)", n);
+    n = blackout_case(-1, 120, 1, 0, &l);
+    CHECK(n == 2, "a tick that drew no black quad: the same packet is drawn (a fade channel; %d primitives)", n);
+    n = blackout_case(118, 120, 1, 0, &l);
+    CHECK(n == 2, "another level than the tick's: drawn (%d primitives)", n);
+    render_2d_blackout_skips(&unmatched);
+    CHECK(unmatched == unmatched0 + 1, "and counted as unmatched");
+    render_records_reset();
+}
+
 /* M2h: the HUD's gauges (records 0 and 1) are drawn between the ticks: a gauge item's x lerps from the previous
  * tick's packet to the latest's; other HUD items, t = 1 and no interpolation draw the latest tick's */
 static const RChunk *gauge_record(int hud, int right) {
@@ -1978,6 +2063,7 @@ int main(int argc, char **argv) {
     test_fov();
     test_order();
     test_message_dim();
+    test_area_blackout();
     test_hud_gauges();
     test_interp();
 #ifdef ST_HAVE_GL
