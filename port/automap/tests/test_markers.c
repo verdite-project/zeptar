@@ -50,10 +50,13 @@ static const char *test_hint(int area, int source, int index) {
     return NULL;
 }
 
-/* the test's notes: area 3's object #20 is scenery, #21 a secret door */
+/* the test's notes: area 3's object #20 is scenery, #21 a secret door, #22 hidden until opened */
 static int test_note(int area, int source, int index) {
     if (area == 3 && source == PORT_AUTOMAP_THING_OBJECT && index == 20) {
         return AMAP_NOTE_SCENERY;
+    }
+    if (area == 3 && source == PORT_AUTOMAP_THING_OBJECT && index == 22) {
+        return AMAP_NOTE_HIDDEN;
     }
     return area == 3 && source == PORT_AUTOMAP_THING_OBJECT && index == 21 ? AMAP_NOTE_SECRET_DOOR : AMAP_NOTE_NONE;
 }
@@ -783,6 +786,26 @@ static void test_notes(void) {
     t.state = 2;
     CHECK(amap_markers_build(&t, 1, 3, &names, 0, m, 2) == 1 && strcmp(m[0].text, "Door\nOpen") == 0,
         "open now: a door: %s", m[0].text);
+    /* hidden until opened: a gate (area 6's corpse, #7) and a switch (its wall, #6) */
+    t = object(50, 0xf0, 0);
+    t.index = 22;
+    CHECK(amap_markers_build(&t, 1, 3, &names, 0, m, 2) == 0, "a hidden gate not opened: no marker");
+    CHECK(amap_markers_build(&t, 1, 4, &names, 0, m, 2) == 1, "the same entry in another area: a marker");
+    CHECK(amap_markers_build(&t, 1, 3, &names, AMAP_CHEAT_SECRETS, m, 2) == 1 &&
+              (m[0].flags & PORT_AUTOMAP_MARK_FAINT) && (m[0].flags & PORT_AUTOMAP_MARK_HIDDEN) &&
+              strstr(m[0].text, "\nHidden: nothing shows it until it is opened") != NULL,
+        "... with the secrets cheat: faint, hidden: %s", m[0].text);
+    t.state = 255;
+    CHECK(amap_markers_build(&t, 1, 3, &names, 0, m, 2) == 1 &&
+              !(m[0].flags & (PORT_AUTOMAP_MARK_FAINT | PORT_AUTOMAP_MARK_HIDDEN)) && strstr(m[0].text, "\nOpen"),
+        "opened (held open, as on a later visit): shown: %s", m[0].text);
+    t = object(52, 255, 0);
+    t.index = 22;
+    CHECK(amap_markers_build(&t, 1, 3, &names, 0, m, 2) == 0, "a hidden switch not worked: no marker");
+    t.state = 1;
+    CHECK(amap_markers_build(&t, 1, 3, &names, 0, m, 2) == 1 && strncmp(m[0].text, "Switch", 6) == 0 &&
+              !(m[0].flags & PORT_AUTOMAP_MARK_FAINT),
+        "worked: a switch: %s", m[0].text);
     n = amap_guide_notes(&list);
     for (i = 0; i < n; i++) {
         CHECK(list[i].area >= 0 && list[i].area < 48 && list[i].index >= 0 && list[i].index < 240 &&

@@ -41,6 +41,10 @@ static const AmapHint hints[] = {
 static const AmapNote notes[] = {
     /* kind 50 (a gate) like any gate, its model unnamed: a body that falls over when examined */
     { 6, AMAP_OBJECT, 14, AMAP_NOTE_SCENERY, "a body that falls over when examined" },
+    /* a switch (kind 52) that looks like a stretch of wall and leads to no room, and the gate it works (kind 50, lock
+     * group 240): a corpse that falls once opened. Hidden until each is first opened (the owner, 12-07) */
+    { 6, AMAP_OBJECT, 6, AMAP_NOTE_HIDDEN, "a secret wall of sorts that leads to no room; it works #7" },
+    { 6, AMAP_OBJECT, 7, AMAP_NOTE_HIDDEN, "a corpse that falls down once opened (by #6)" },
     /* a rock face in the rock wall that opens as a door; #0 and #2 are the same model (type 12, the only doors of it) */
     { 11, AMAP_OBJECT, 0, AMAP_NOTE_SECRET_DOOR, "the same rock-face door as #1" },
     { 11, AMAP_OBJECT, 1, AMAP_NOTE_SECRET_DOOR, "a secret door: the wall the player faced opened" },

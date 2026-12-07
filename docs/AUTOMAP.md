@@ -527,7 +527,10 @@ markers and their labels, then places them on the plan.
 - **The owner's notes (M7).** What only playing shows: a small table keyed by area, table and entry
   (`amap_guide_notes`, `port/automap/automap_guide.c`) that overrides what the map makes of an entry, whatever the
   cheats. `AMAP_NOTE_SCENERY`: no marker (area 6's object #14, a body that falls over when examined, was a "Gate");
-  `AMAP_NOTE_SECRET_DOOR`: a secret door (below). To add one, add a line before the end marker, as
+  `AMAP_NOTE_SECRET_DOOR`: a secret door (below); `AMAP_NOTE_HIDDEN`: a gate or switch with nothing to show it is
+  one, no marker until it is first opened (the secrets cheat: faint, "Hidden: nothing shows it until it is opened"; one
+  left open for good stays open, so its marker stays). Area 6's #6 (a switch that looks like a stretch of wall and
+  leads to no room) and #7 (the gate it works, lock group 240: a corpse that falls) are the first (12-07). To add one, add a line before the end marker, as
   `{6, AMAP_OBJECT, 14, AMAP_NOTE_SCENERY, "a body that falls over when examined"}` (the why is for the reader and
   the census), and run `st_automap_test` (it checks the table) and the dump (the census lists each entry).
 - **Secret doors (M7, the rule since 12-06).** The game has no mark for one: no flag, kind, mode, lock or type field
