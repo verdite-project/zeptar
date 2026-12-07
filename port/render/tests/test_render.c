@@ -1645,6 +1645,7 @@ static void test_decal_depth(void) {
  * `post`: the part also holds a second piece, a post 600 units tall standing beside it with its foot in the floor
  * (floor-plates: area 5's plates and the vase beside them are one area object part). */
 static unsigned char ground_base[320 * 240 * 4];
+static int ground_part_z = 2000; /* (cune-under-ground) the part's centre, camera z */
 
 static int ground_scene_post(int kind, int sunk, int floor_far, int ot_base, int post) {
     static RDrawList list;
@@ -1722,7 +1723,7 @@ static int ground_scene_post(int kind, int sunk, int floor_far, int ot_base, int
             m->bk[i] = 4096;
         }
         m->tr[1] = 600 + sunk;
-        m->tr[2] = 2000;
+        m->tr[2] = ground_part_z;
         m->n_vertices = nv;
         m->n_normals = 1;
         m->n_ft4 = 1 + post;
@@ -1808,16 +1809,37 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
 
 static void test_ground_embed(void) {
     int above, item, object, deep, floor_last, creature, wall_floor, post_above, post_item, post_deep;
+    int item_300, object_300, free_300, item_floor_last, ledge_item, ledge_creature;
 
     CHECK(ground_scene(R_KIND_NONE, 0, 5000, 0) == 0, "ground-embed: the floor alone drawn and read back");
     above = ground_scene(R_KIND_ITEM, -2, 5000, 0);       /* (lying on the floor: drawn with or without the fix) */
     item = ground_scene(R_KIND_ITEM, 60, 5000, 0);        /* a ground item 60 under its floor face: the Cune */
     object = ground_scene(R_KIND_OBJECT, 120, 5000, 0);   /* an area object 120 under: area 12's bones */
-    deep = ground_scene(R_KIND_ITEM, 300, 5000, 0);       /* 300 under: an item on the floor of a room below */
     creature = ground_scene(R_KIND_CREATURE, 60, 5000, 0); /* creatures are not ground items: their depth stands */
+    /* cune-under-ground: a ground item under a floor face that lies over it (straight up from it) is drawn up to
+     * 512 units under, the item's own collision body: area 32's Cune, 230 to 300 under its floor face, where
+     * retail's OT draws the floor last. Farther off (centred at z 3500) to keep the deeper parts on the screen; `free`:
+     * the item 300 under with no floor (the pixels it can show) */
+    ground_part_z = 3500;
+    ground_scene(R_KIND_NONE, 0, 1000, 0);
+    free_300 = ground_scene(R_KIND_ITEM, 300, 1000, 0);
+    CHECK(ground_scene(R_KIND_NONE, 0, 5000, 0) == 0, "ground-embed: the floor alone drawn and read back (far part)");
+    item_300 = ground_scene(R_KIND_ITEM, 300, 5000, 0);
+    object_300 = ground_scene(R_KIND_OBJECT, 300, 5000, 0); /* area objects keep the 256 limit */
+    deep = ground_scene(R_KIND_ITEM, 700, 5000, 0);       /* 700 under: an item on the floor of a room below */
+    ground_part_z = 2000;
+    CHECK(ground_scene(R_KIND_NONE, 0, 5000, 0) == 0, "ground-embed: the floor alone drawn and read back");
     /* the floor ends at z 2600 (key 81) and the item has OT bias +20 (key 82): retail draws the floor over it */
     CHECK(ground_scene(R_KIND_NONE, 0, 2600, 0) == 0, "ground-embed: the short floor alone drawn and read back");
-    floor_last = ground_scene(R_KIND_ITEM, 60, 2600, 20);
+    floor_last = ground_scene(R_KIND_OBJECT, 60, 2600, 20);   /* (an area object: the OT rule) */
+    item_floor_last = ground_scene(R_KIND_ITEM, 60, 2600, 20); /* a ground item: the floor lies over it, drawn */
+    /* a ledge: the item lies 120 under the floor's plane but beyond its far edge (centred at z 3200; the floor ends at
+     * 2600), on a lower floor, seen past the edge: the floor hides its near half as it would hide anything there
+     * (no floor face lies over the item): the same pixels as a creature there, which no rule moves */
+    ground_part_z = 3200;
+    ledge_item = ground_scene(R_KIND_ITEM, 120, 2600, 0);
+    ledge_creature = ground_scene(R_KIND_CREATURE, 120, 2600, 0);
+    ground_part_z = 2000;
     wall_floor = ground_scene(R_KIND_ITEM, 60, 2600, 0);  /* the same short floor, no bias (key 62): drawn */
     /* floor-plates: the part also holds a post 600 tall standing beside it, its foot in the floor; each piece is
      * judged on its own (the post alone failed "lies on the floor" for the whole part: the sunk piece stayed hidden) */
@@ -1833,9 +1855,22 @@ static void test_ground_embed(void) {
         item, above);
     CHECK(object >= above * 7 / 10, "ground-embed: an area object 120 units under its floor is drawn over it (%d of %d)",
         object, above);
-    CHECK(deep == 0, "ground-embed: a part 300 units under the floor stays hidden (%d pixels)", deep);
+    printf("ground-embed: %d 300 under (item; %d with no floor), %d 300 under (object), %d 700 under (item), %d item under a floor retail "
+           "draws last, past a ledge %d (item) %d (creature)\n", item_300, free_300, object_300, deep, item_floor_last,
+        ledge_item, ledge_creature);
+    CHECK(free_300 > 1000 && item_300 >= free_300 * 9 / 10,
+        "cune-under-ground: a ground item 300 units under the floor over it is drawn (%d of %d)", item_300, free_300);
+    CHECK(object_300 == 0, "ground-embed: an area object 300 units under the floor stays hidden (%d pixels)", object_300);
+    CHECK(deep == 0, "ground-embed: a ground item 700 units under the floor stays hidden (%d pixels)", deep);
+    CHECK(item_floor_last >= above * 8 / 10,
+        "cune-under-ground: a ground item under the floor over it is drawn though retail's OT draws the floor last (%d of %d)",
+        item_floor_last, above);
+    CHECK(ledge_creature > 0 && ledge_item == ledge_creature,
+        "cune-under-ground: an item past a ledge's edge is hidden by the ledge as a creature is (%d, %d pixels)", ledge_item,
+        ledge_creature);
     CHECK(creature == 0, "ground-embed: a creature under the floor stays hidden (%d pixels)", creature);
-    CHECK(floor_last == 0, "ground-embed: a part retail's OT draws the floor over stays hidden (%d pixels)", floor_last);
+    CHECK(floor_last == 0, "ground-embed: an area object retail's OT draws the floor over stays hidden (%d pixels)",
+        floor_last);
     CHECK(wall_floor >= above * 8 / 10, "ground-embed: under the short floor with a lower key it is drawn (%d of %d)",
         wall_floor, above);
     printf("ground-embed: with a post beside it the part changes %d on the floor, %d 60 under, %d 300 under\n", post_above,
