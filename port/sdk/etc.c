@@ -8,6 +8,7 @@
 #include <LIBETC.H>
 #include <LIBSND.H>
 #include <audio.h>
+#include <port/controls.h>
 #include <port/host.h>
 #include <port/savestate.h>
 #include <port/overlays.h>
@@ -59,11 +60,29 @@ void port_busy_wait(void) {
  * horizontal ones since the last (none here). */
 static unsigned int vsync_last; /* the vblank the last wait returned at */
 static int tick_vblanks = PORT_TICK_VBLANKS_RETAIL;
+/* menu frames (port_menu_frame) */
+static int menu_frame;            /* the frame being drawn is a menu's: its wait is one vblank */
+static int blink_kept = -1;       /* the cursor blink's phase as last let through (-1: none yet) */
+static unsigned int blink_vblank; /* the vblank it was let through at */
 
 extern int port_program_current; /* game/st_overlay.c: the running program (3 = ST.EXE) */
 
 void port_set_tick_vblanks(int vblanks) {
     tick_vblanks = vblanks < 2 ? 2 : vblanks > 5 ? 5 : vblanks;
+}
+
+void port_menu_frame(void) {
+    int phase = st_menu_blink_phase();
+
+    menu_frame = 1;
+    /* each menu loop advances the blink once a frame after drawing it; seen at the next frame's draw, a step taken
+     * sooner than a tick after the last one let through is taken back (a move that sets it to 0 is kept) */
+    if (blink_kept >= 0 && phase == (blink_kept + 1) % 32 && port_vblank_count - blink_vblank < (unsigned int)tick_vblanks) {
+        st_menu_set_blink_phase(blink_kept);
+        return;
+    }
+    blink_kept = phase;
+    blink_vblank = port_vblank_count;
 }
 
 int VSync(int mode) {
@@ -85,7 +104,8 @@ int VSync(int mode) {
         int wait = mode;
 
         if (mode == PORT_TICK_VBLANKS_RETAIL && port_program_current == 3) {
-            wait = tick_vblanks; /* (ST.EXE's frame wait, gfx_flip's: the tick rate) */
+            wait = menu_frame ? 1 : tick_vblanks; /* (ST.EXE's frame wait, gfx_flip's: the tick rate) */
+            menu_frame = 0;
         }
         target = vsync_last + (unsigned int)wait;
         if ((int)(target - port_vblank_count) < 1) {
@@ -111,4 +131,6 @@ int StopCallback(void) {
 void port_etc_state(PortStateIo *io) {
     PORT_STATE(io, port_vblank_count);
     PORT_STATE(io, vsync_last);
+    PORT_STATE(io, blink_kept);
+    PORT_STATE(io, blink_vblank);
 }

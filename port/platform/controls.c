@@ -200,6 +200,11 @@ static int wheel_notches;              /* notches not yet looked at: + up, - dow
 static int wheel_run;                  /* the screen's steps they make, waiting: + up, - down */
 static int wheel_no_page;              /* the page move did nothing (at the list's end): single steps for the rest */
 static int menu_blocked_now;           /* the screen takes any button as data (the button configuration waiting) */
+/* the cursor onto the entry under the pointer at once (st_menu_mouse_jump), or the slider to its value
+ * (st_menu_mouse_slide): asked at a vblank, done by KF_PORT_HOOK(menu_screen) as that screen is next drawn */
+enum { JUMP_NONE, JUMP_CURSOR, JUMP_SLIDE };
+static int jump_request;
+static int jump_screen;
 /* the press under way: 0 none, 1 held, 2 let go (waiting for the game to see it let go) */
 static int mm_stage, mm_seen, mm_was_step, mm_cursor_before, mm_scroll_before;
 static unsigned int mm_bit, mm_since;
@@ -900,6 +905,16 @@ static void mm_drop(void) {
     wheel_run = 0;
     mm_stage = 0;
     mm_bit = 0;
+    jump_request = JUMP_NONE;
+}
+
+/* asks for the cursor (JUMP_CURSOR) or the slider (JUMP_SLIDE) to go to the pointer as the screen is next drawn */
+static void mm_jump(int kind, const StMenuMouse *q, const char *why) {
+    if (port_controls_log && jump_request != kind) {
+        port_log("[mouse] vblank %u jump %s to %d\n", port_vblank_count, why, q->target);
+    }
+    jump_request = kind;
+    jump_screen = menu_screen;
 }
 
 /* starts a press of `bits` (a step, a click's confirm, a wheel notch); `step`: 1 a step towards an entry, 2 a
@@ -1107,6 +1122,9 @@ static unsigned int menu_mouse_bits(unsigned int keys) {
             if (q.confirm != 0) {
                 return mm_press(q.confirm, &q, 0, "confirm");
             }
+        } else if (q.jump != NULL) {
+            mm_jump(JUMP_CURSOR, &q, "(click)"); /* (the confirm once the cursor is drawn there) */
+            return 0;
         } else if (q.step != 0) {
             return mm_press(q.step, &q, 1, "step (click)");
         } else {
@@ -1114,22 +1132,21 @@ static unsigned int menu_mouse_bits(unsigned int keys) {
         }
         break;
     case CLICK_SLIDE:
-        if (q.kind != ST_MM_SLIDE) {
-            click_pending = CLICK_NONE;
-        } else if (q.cursor != q.target && q.step != 0) {
-            return mm_press(q.step, &q, 1, "step (slider)");
-        } else if (q.confirm != 0) {
-            return mm_press(q.confirm, &q, 0, "slider");
-        } else {
-            click_pending = CLICK_NONE; /* (at the value; a drag asks again as the pointer moves) */
-            hover_armed = 0;
+        /* the row and the value at once; a drag asks again as the pointer moves */
+        if (q.kind == ST_MM_SLIDE && (q.cursor != q.target || q.confirm != 0)) {
+            mm_jump(JUMP_SLIDE, &q, "(slider)");
         }
+        click_pending = CLICK_NONE;
+        hover_armed = 0;
         break;
     default:
         break;
     }
     if (hover_armed && (q.kind == ST_MM_ENTRY || q.kind == ST_MM_SLIDE) && q.target >= 0) {
-        if (q.cursor == q.target || q.step == 0) {
+        if (q.cursor != q.target && q.jump != NULL) {
+            hover_armed = 0; /* (until the pointer moves again) */
+            mm_jump(JUMP_CURSOR, &q, "(hover)");
+        } else if (q.cursor == q.target || q.step == 0) {
             hover_armed = 0; /* (there, or no way there: until the pointer moves again) */
         } else {
             return mm_press(q.step, &q, 1, "step (hover)");
@@ -1207,10 +1224,32 @@ void port_hook_menu_page_flip(void) {
 }
 
 void port_hook_menu_screen(int screen) {
-    if (screen > PORT_MENU_NONE && screen < PORT_MENU_COUNT) {
-        menu_screen = screen;
-        menu_screen_vblank = port_vblank_count;
-        menu_screen_seen = 1;
+    int kind = jump_request, x, y, moved;
+
+    if (screen <= PORT_MENU_NONE || screen >= PORT_MENU_COUNT) {
+        return;
+    }
+    menu_screen = screen;
+    menu_screen_vblank = port_vblank_count;
+    menu_screen_seen = 1;
+    /* a frame a vblank, so the menu follows the pointer (not the memory card screens, whose loops count frames as
+     * waits, nor the area list, whose blink is its draw function's own; not in an --input replay: retail's) */
+    if (menu_mouse && screen != PORT_MENU_CARD && screen != PORT_MENU_AREA_INFO && port_options.input == NULL) {
+        port_menu_frame();
+    }
+    if (kind == JUMP_NONE) {
+        return;
+    }
+    /* the loop has taken this loop's input and is about to draw: the cursor goes there as one of its moves would
+     * (a request for another screen, one that closed meanwhile, is dropped) */
+    jump_request = JUMP_NONE;
+    if (screen != jump_screen || !mouse_live() || in_play()) {
+        return;
+    }
+    mm_point(screen, &x, &y);
+    moved = kind == JUMP_SLIDE ? st_menu_mouse_slide(screen, x, y) : st_menu_mouse_jump(screen, x, y);
+    if (port_controls_log && moved) {
+        port_log("[mouse] vblank %u jumped at %d %d\n", port_vblank_count, x, y);
     }
 }
 
