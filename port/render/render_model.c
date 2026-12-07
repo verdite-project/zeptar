@@ -16,7 +16,8 @@
  *   lie on (part_is_decal), and so are single faces lying in a world face (face_on_surface: a closed
  *   door in its doorway); a decal the game lifts by an OT bias out of the wall it is set into comes out
  *   in front of that wall (decal_embed_depth), and a ground item or area object sunk into the floor it lies on
- *   comes out over it when retail's OT draws it after the floor (ground_embed_depth). The hands are their own
+ *   comes out over it when retail's OT draws it after the floor, and a ground item does under any floor face
+ *   lying right over it, within its collision body (ground_embed_depth). The hands are their own
  *   layer (depth cleared first).
  *
  * - PS1 look (--ps1-look, and the comparison with the oracle): a replay of the part drawers in
@@ -891,9 +892,23 @@ static double decal_embed_depth(const MVertex *v, int n, double bound) {
  * plate's face keys were above those of the small floor faces the near plate's edge dips under, so the plates'
  * inner discs (up to 36 units under the floor face, drawn over it by retail's OT) stayed cut off. So the rule is applied to each
  * piece on its own: the vertices the part's faces join (part_pieces), each with its own corners, keys and
- * pull (a vertex no face uses is in no piece: it is not drawn). */
+ * pull (a vertex no face uses is in no piece: it is not drawn).
+ *
+ * A ground item can also lie deeper under a floor face that lies right over it, where retail's OT itself draws the
+ * floor last (cune-under-ground, 2026-12-07): in area 32 a Cune (item model 663) rests 230 to 300 units under a
+ * sloping floor face 1,000 units across (level 0.94). The face's key, its farthest corner (camera z 1,744: 54), is
+ * under the Cune's (its mean depth, z 1,920: 60), so the PS1 and the oracle hide it too: an item the player can
+ * walk to and pick up but never see. The game rests items on its collision floor (ground_items_update: the fall
+ * stops where the floor is 512 under the body's top), and a drawn floor face over an item and within that body is
+ * not a floor it could have landed on: it is the drawn floor of the spot the item lies on. So a piece of a ground
+ * item is also pulled in front of a floor face when a corner of the piece lies straight under the face (along the
+ * world's up, inside it) and every corner is within GROUND_ITEM_EMBED_MAX of its plane, whatever the keys. A floor
+ * the item lies past (a ledge's top face hiding an item on the floor beyond its edge: no corner is under it) and an
+ * item 512 or more under keep the depth test; area objects (pillars, tablets, bones) keep the rule above. */
 #define GROUND_EMBED_MAX 256.0  /* a part's corners at most this far from the floor face's plane */
 #define GROUND_EMBED_LEVEL 0.5  /* a floor: its normal within 60 degrees of up */
+#define GROUND_ITEM_EMBED_MAX 512.0 /* (cune-under-ground) a ground item's corners under a floor face over it: its
+                                       collision body (ground_items_update's req.height) */
 
 static double m_up[3];          /* the world's up in camera space (the picture's camera), m_up_ok 0: unknown */
 static int m_up_ok;
@@ -1110,7 +1125,8 @@ static void ground_camera(const RDrawCtx *ctx) {
 static double ground_embed_depth(const Part *o, const MVertex *v, int n, int piece) {
     double need = 0.0, limit = 1e30, zmax = 0.0;
     float slo[2] = { 1e30f, 1e30f }, shi[2] = { -1e30f, -1e30f };
-    int k, j, c, key_max = 0, keyed = 0;
+    int k, j, c, key_max = 0, keyed = 0, covered;
+    double level;
 
     if (!m_up_ok || n < 1 || surf_list == NULL) {
         return 0.0;
@@ -1183,8 +1199,24 @@ static double ground_embed_depth(const Part *o, const MVertex *v, int n, int pie
             key_max = part_key_max(o, v, n, piece);
             keyed = 1;
         }
-        if (pn[0] * m_up[0] + pn[1] * m_up[1] + pn[2] * m_up[2] >= GROUND_EMBED_LEVEL && p->ot_key > key_max &&
-                reach <= GROUND_EMBED_MAX) {
+        /* cune-under-ground: a ground item under this floor face (a corner of the piece straight under it, from the
+         * world's up) and within its body of it is drawn over it whatever the OT keys say */
+        level = pn[0] * m_up[0] + pn[1] * m_up[1] + pn[2] * m_up[2];
+        covered = 0;
+        if (o->kind == R_KIND_ITEM && level >= GROUND_EMBED_LEVEL && reach <= GROUND_ITEM_EMBED_MAX) {
+            for (j = 0; j < n && !covered; j++) {
+                double e = pn[0] * v[j].x + pn[1] * v[j].y + pn[2] * v[j].z - pd, sh = -e / level, q[3];
+
+                if (m_piece[j] != piece || e >= 0.0) {
+                    continue;
+                }
+                for (c = 0; c < 3; c++) {
+                    q[c] = (&v[j].x)[c] + m_up[c] * sh;
+                }
+                covered = prim_contains(p, nv, pn, q);
+            }
+        }
+        if ((level >= GROUND_EMBED_LEVEL && p->ot_key > key_max && reach <= GROUND_EMBED_MAX) || covered) {
             need = deepest > need ? deepest : need;
         } else {
             limit = shallowest < limit ? shallowest : limit;

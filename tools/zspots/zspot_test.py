@@ -19,7 +19,8 @@ is dumped. Three tests:
 - shown (ground-embed): the same two runs; the share of the models' pixels the world leaves as they are must be
   at least the spot's `shown` in every picture where the models cover 100 pixels or more (a ground item or
   bone pile sunk into the floor that retail's OT draws over it: the floor hid it in every picture; floor-plates:
-  plates whose inner discs dip under the floor, in one part with a vase standing beside them).
+  plates whose inner discs dip under the floor, in one part with a vase standing beside them; cune-under-ground: a
+  Cune under the floor face right over it, which retail's OT hides too).
 
     python tools/zspots/zspot_test.py --exe out/windows-clang-compare/shadowtower.exe \
         --disc "Shadow Tower (USA).cue" --saves E:/code/st-builds/bugs [--keep DIR] [spot...]
@@ -96,6 +97,18 @@ SPOTS = {
         "frames": 360,
         "colour": "shown",
         "shown": 0.6,
+        "from": 41,
+    },
+    # cune-under-ground: area 32's Cune (item model 663), 230 to 300 units under the sloping floor face right over it;
+    # retail's OT draws that floor last too (its key 54, the Cune's 60), so the PS1 and the oracle hide it. The owner's
+    # quick save with the view pitching down; hidden in every picture before the fix
+    "cune_area32": {
+        "save": "cune-under-ground-1207/quick1.stquick",
+        "input": "decal_area4_look.txt",
+        "frames": 360,
+        "colour": "shown",
+        "shown": 0.6,
+        "tol": 12,  # (the full picture's look pass lifts the Cune by about 2 levels a channel here)
         "from": 41,
     },
     # area 12's bone pile (object models 440 and 441), sunk up to 150 units into the floor; the owner's quick save
@@ -206,7 +219,7 @@ def run_shown(name, spot, save, args, out):
         if n < 100:
             continue
         judged += 1
-        c = float(((np.abs(a - b).sum(axis=2) <= 6) & m).sum() / n)
+        c = float(((np.abs(a - b).sum(axis=2) <= spot.get("tol", 6)) & m).sum() / n)
         low = min(low, c)
         if c < spot["shown"]:
             bad.append(f"{os.path.basename(q)} ({c:.3f})")

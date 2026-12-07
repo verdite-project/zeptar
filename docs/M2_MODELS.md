@@ -282,6 +282,37 @@ and wall-writing saves give the same picture before and after). `zspot_test.py`'
 before the fix (88.7% of the models' pixels shown, in all 349 pictures under 95%) and passes after it (at
 least 98.1%); every other spot still passes (`cune_area12` at least 94.2%, `skeleton_area12` 85.4%).
 
+**A Cune under the floor face right over it (cune-under-ground, 2026-12-07).** In the owner's quick save in area 32
+(Water World, the Watery Labyrinth) a Cune (item model 663) lay on the floor in front of the player, and modern
+showed only the floor. Unlike area 12's Cune, the oracle and the PS1 look hide it too. It rests 230 to 300 units
+under a sloping floor face (about 1,000 units across, 20 degrees from level: its normal 0.94 with the world's up),
+the floor of the spot it lies on (the eye is 1,584 units above the face's plane, the player's eye height). The
+face's OT key, its farthest corner (camera z 1,744), is 54; the Cune's faces' mean depths are up to 60 (z 1,920),
+so retail draws the floor last and the floor covers it; the ground-embed rule above follows retail's keys and
+its 256-unit limit (the deepest corner is 296 under), so modern kept it hidden as well. Retail's own picture is
+the artefact here: an item the player can walk to and pick up but never sees.
+
+The fix (`render_model.c`, `ground_embed_depth`): the game rests a ground item on its collision floor
+(`ground_items_update`: the fall stops where the floor is 512 units under the top of the item's body), so a drawn
+floor face lying over the item within that body is not one it could have landed on: it is the drawn floor of the
+spot the item lies on. A piece of a ground item is now also pulled in front of a floor face (level within 60
+degrees, as above) when a corner of the piece lies straight under the face (moved along the world's up onto the
+face's plane, inside the face) and every corner is within 512 units of the face's plane, whatever the OT keys
+say. Everything else stands: a floor the item lies past (a ledge's top face hiding an item on the lower floor
+beyond its edge: no corner is under it) keeps hiding what it hid, so does every other face in front (the pull
+stops a unit short of it), an item 512 or more under stays hidden, and area objects (pillars, tablets, bones)
+and creatures keep their rules. The PS1 look replays the OT and still hides it, as the PS1 does.
+
+The sweep (the tour's 65 arrival points, the player turning on the spot and, a second leg, the view pitched down
+first; every 8th picture at 960x540, logging each item piece the new test pulls): the new test pulled something in
+four places only (areas 4:3, 9:1, 18:2, 20:1), each by 0.1 to 20 units (an item's corner just under the floor), and
+the dumped pictures there are the same before and after. The items of area 3 that lie under the floor across the
+lava (3:5, 3:6, models 663 and 699) are not under a floor face within 512 units (the faces hiding them lie 625 to
+6,200 units from them): they stay hidden, as in the oracle. `zspot_test.py`'s `cune_area32` (the owner's save, the
+view pitching down) fails before the fix (7.0% of the models' pixels shown) and passes after it (at least 94.8%;
+the spot's colour tolerance is 12, as the full picture's look pass lifts the Cune by about 2 levels a channel
+there); every other spot still passes.
+
 Camera-space parts (`camera` set: effects with no view matrix) always use the PS1-look replay; they
 only appear when effects are drawn.
 
@@ -374,18 +405,24 @@ area banner over black at 100), dies, and the title shows from 125. Both are in
   units behind and a flat one 60 units behind stay hidden; with an OT bias of -5 a flat object 120 units
   behind is drawn (decal-embed), one 200 behind, one without the bias and a solid one stay hidden.
   ground-embed: a floor 600 units under the eye and a part on it: a ground item 60 units under the floor
-  and an area object 120 under are drawn over it; one 300 under, a creature 60 under, and an item whose OT
-  key is above the floor's (retail draws the floor last) stay hidden. floor-plates: the same part with a
+  and an area object 120 under are drawn over it; an area object 300 under, a creature 60 under, and an
+  area object whose OT key is above the floor's (retail draws the floor last) stay hidden. floor-plates: the same part with a
   second piece in it, a post 600 units tall beside it with its foot in the floor: the part 60 units under
-  the floor is still drawn over it (0 pixels before the fix), one 300 under still hidden.
+  the floor is still drawn over it (0 pixels before the fix), one 300 under still hidden. cune-under-ground: a
+  ground item 300 units under the floor over it is drawn (as with no floor), so is one under a floor retail's OT
+  draws last (0 pixels before the fix for both); an area object 300 under, an item 700 under, and an area object
+  retail draws under the floor stay hidden; an item 120 under the floor's plane but past its far edge (a ledge)
+  shows exactly the pixels a creature there does.
 - Local, not in ctest (the quick saves are a player's): `tools/zspots/zspot_test.py --exe
   out/windows-clang-compare/shadowtower.exe --disc ... --saves <folder holding zfight-decal-1205/ and
-  zfight-door-1205/, walltext-invisible-1205/, cune-underfloor-1206/ and plates-zfight-1206/>` (section 4): area 4's writing, and the two doors, each
+  zfight-door-1205/, walltext-invisible-1205/, cune-underfloor-1206/, plates-zfight-1206/ and
+  cune-under-ground-1207/>` (section 4): area 4's writing, and the two doors, each
   with the owner's view turning a little (`door_look.txt`) and with the player turning on the spot
   (`door_turn.txt`), area 27's writing set into its wall (`walltext_area27`, which must also be seen
   in half the pictures), and area 12's Cune and bone pile sunk into the floor (`cune_area12`,
   `skeleton_area12`, from `cune-underfloor-1206/`: at least 60% of the models' pixels shown in every
-  picture), and area 5's plates beside a vase (`plates_area5`, from `plates-zfight-1206/`: at least 95%).
+  picture), area 5's plates beside a vase (`plates_area5`, from `plates-zfight-1206/`: at least 95%), and
+  area 32's Cune under the floor right over it (`cune_area32`, from `cune-under-ground-1207/`: at least 60%).
 
 ## 8. Performance
 
