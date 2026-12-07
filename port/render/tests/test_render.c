@@ -419,6 +419,92 @@ static void test_area_blackout(void) {
     render_records_reset();
 }
 
+/* M2h: the HUD's gauges (records 0 and 1) are drawn between the ticks: a gauge item's x lerps from the previous
+ * tick's packet to the latest's; other HUD items, t = 1 and no interpolation draw the latest tick's */
+static const RChunk *gauge_record(int hud, int right) {
+    /* POLY_FT4: colour, (x0, y0), uv0 clut, (x1, y0), uv1 tpage, (x0, y1), uv2, (x1, y1), uv3 */
+    r_u32 w[9] = { 0x2c606060u, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const r_u32 size = (r_u32)sizeof(R2DHeader) + (r_u32)sizeof(R2DItem) + (r_u32)sizeof w;
+    const RFrame *f;
+    unsigned char *base;
+    R2DItem *it;
+
+    w[1] = (16u << 16) | 10u;
+    w[3] = (16u << 16) | (r_u32)right;
+    w[5] = (24u << 16) | 10u;
+    w[7] = (24u << 16) | (r_u32)right;
+    port_hook_frame_begin();
+    base = render_rec_alloc(R_EMIT_2D, R_ID(R_KIND_UI, 0, 0, 0), size);
+    if (base == NULL) {
+        return NULL;
+    }
+    ((R2DHeader *)(void *)base)->count = 1;
+    ((R2DHeader *)(void *)base)->words = (size - (r_u32)sizeof(R2DHeader)) / 4u;
+    it = (R2DItem *)(void *)(base + sizeof(R2DHeader));
+    memset(it, 0, sizeof *it);
+    it->nwords = 9;
+    it->layer = R_LAYER_2D;
+    it->hud = (r_u8)hud;
+    it->mode = 0xe1000000u;
+    memcpy(it + 1, w, sizeof w);
+    port_hook_frame_draw();
+    f = render_latest();
+    return f != NULL && f->chunk_count > 0 ? (const RChunk *)(const void *)(f->arena + f->offsets[0]) : NULL;
+}
+
+/* the right edge of the gauge drawn from a record of width 40 then one of width 80, at t (-1: no interpolation) */
+static float gauge_right(int hud, float t) {
+    static RInterp ip;
+    RenderSettings s;
+    RDrawCtx ctx;
+    RDrawList l;
+    const RChunk *was, *now;
+    float x = -1.0f;
+
+    render_records_init();
+    was = gauge_record(hud, 50);
+    now = gauge_record(hud, 90);
+    if (was == NULL || now == NULL) {
+        render_records_reset();
+        return -1.0f;
+    }
+    memset(&s, 0, sizeof s);
+    memset(&ctx, 0, sizeof ctx);
+    ctx.cur = render_latest();
+    ctx.prev = render_previous();
+    ctx.t = t < 0.0f ? 1.0f : t;
+    ctx.settings = &s;
+    ctx.wide = 1.0f;
+    ctx.ip = t < 0.0f ? NULL : &ip;
+    memset(&l, 0, sizeof l);
+    l.path_mask = R_PATH_ALL;
+    render_2d_draw(&ctx, now, was, &l);
+    if (l.count == 1 && l.prims[0].v[0].x == 10.0f && l.prims[0].v[2].x == 10.0f) {
+        x = l.prims[0].v[1].x == l.prims[0].v[3].x ? l.prims[0].v[1].x : -1.0f;
+    }
+    free(l.prims);
+    free(l.seq);
+    render_records_reset();
+    return x;
+}
+
+static void test_hud_gauges(void) {
+    float x;
+
+    x = gauge_right(1, 0.25f);
+    CHECK(x == 60.0f, "the weapon gauge a quarter of the way: right edge 60 (%g)", (double)x);
+    x = gauge_right(2, 0.5f);
+    CHECK(x == 70.0f, "the magic gauge half way: right edge 70 (%g)", (double)x);
+    x = gauge_right(1, 1.0f);
+    CHECK(x == 90.0f, "t = 1: the latest tick's (%g)", (double)x);
+    x = gauge_right(1, -1.0f);
+    CHECK(x == 90.0f, "no interpolation: the latest tick's (%g)", (double)x);
+    x = gauge_right(14, 0.5f);
+    CHECK(x == 90.0f, "another HUD record (an HP digit): the latest tick's (%g)", (double)x);
+    x = gauge_right(0, 0.5f);
+    CHECK(x == 90.0f, "not a HUD record: the latest tick's (%g)", (double)x);
+}
+
 #include "test_interp.inc"
 
 /* the H the GTE uses for the game's 300 at a field of view */
@@ -1978,6 +2064,7 @@ int main(int argc, char **argv) {
     test_order();
     test_message_dim();
     test_area_blackout();
+    test_hud_gauges();
     test_interp();
 #ifdef ST_HAVE_GL
     if (strcmp(mode, "gl") == 0) {

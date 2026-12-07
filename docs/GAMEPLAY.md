@@ -3,7 +3,30 @@
 Changes to how the game plays, each with a switch. They are not part of the PS1 look (`ps1_look` only changes
 the picture) and work with either renderer, except the blackout's, which only changes the picture (native, modern). The state
 comparison with PCSX-Redux turns off those that change the game (`tools/state-compare/run_case.sh` passes
-`--auto-key 0`), since retail has none of them.
+`--auto-key 0 --tick-rate 20`), since retail has none of them.
+
+## Tick rate
+
+`tick_rate` in settings.ini, the F1 menu's Gameplay tab "Tick Rate", `--tick-rate 12|15|20|30`. **15 by default**,
+as Verdite1 (its `gameplay.tick_rate`).
+
+The game ticks once a main-loop frame, and `gfx_flip` (src/game/gfx/display.c) ends each frame with `VSync(3)`:
+at least 3 vblanks, so at most 20 ticks a second. That is a ceiling, not a rate: on the PS1 a frame that took
+longer than 50 ms to build waited for the next vblank after it, and the game fell to 15 or 12 wherever a scene was
+heavy. The port's frames never miss, so it would always run at 20. 15 stands for a typical rate on the console
+(not measured). The game counts ticks, not time (`world_state.frame_rate` is measured and never used to scale
+movement), so the rate is the game's speed: at 15 walking, turning, enemies, animation and timers run at three
+quarters of 20's speed, in the menus too. The music and movies keep their tempo (they run on the vblank). The
+interpolated pictures between ticks measure the real interval (docs/M2_HIGHFPS.md), so they follow any rate.
+
+How: the port's `VSync` (port/sdk/etc.c) waits the setting's whole vblanks of the 60 Hz clock (5, 4, 3 or 2)
+where ST.EXE asks for 3. Nothing in the decomp changes; the front end, the ending's movie and versus mode keep
+their own waits. A headless run (the tests, timed as retail) keeps the PS1's 20 unless `--tick-rate` is given;
+a session with a window reads the setting, 15 when settings.ini does not name it. The PS1 look does not change
+it: it is gameplay, not the picture.
+
+Test: `tick_rate_15` (with the disc): headless at 15, the game's frames in play are 4 vblanks apart (245, 249,
+253), and none falls between.
 
 ## Unlock with keys you carry
 

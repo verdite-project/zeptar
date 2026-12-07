@@ -20,6 +20,7 @@ The plan is [M2_RENDERER_PLAN.md](M2_RENDERER_PLAN.md) (sections 3, 4 and 6), th
 | `port/render/render_frame.c` | Pairing by identity with repeats (`render_find_pair_nth`, `render_chunk_rank`: the n-th chunk of an identity pairs with the previous record's n-th) |
 | `port/render/render_model.c` | Per-part interpolation (`part_prev`, `part_interp`, `render_model_pose`), vertex lerp when the vertex counts match |
 | `port/render/render_world.c` | The world drawn through the interpolated camera; the extra blocks chosen from it (`select_blocks`, `block_in_view`) |
+| `port/render/render_2d.c` | The HUD gauges between the ticks (`emit_2d`, `lerp_gauge`) |
 | `port/render/render.c` | Settings and options, the per-picture factor and `RInterp` (`draw_prims`), `--picture-log`, `--dump-pictures`, the exit count |
 | `port/platform/platform_sdl.c` | The display loop (`display_loop`), `--display-hz` (headless simulated display), `--realtime`, vsync, the frame cap, the late-picture drop |
 | `port/render/tests/test_interp.inc` | The synthetic test (in `st_render_test`): records at 20/30/60 Hz and at uneven intervals, the snap rules |
@@ -48,7 +49,11 @@ The plan is [M2_RENDERER_PLAN.md](M2_RENDERER_PLAN.md) (sections 3, 4 and 6), th
    elementwise if it is not a rotation), then brought back through the picture's camera. The hands
    (camera-space layer) lerp in camera space. Vertices lerp when the counts match (animated meshes).
    Camera-space effect sprites (`m->camera`) are drawn as they are.
-5. **2D** is the latest record's (the HUD, menus, fades, tints change per tick).
+5. **2D** is the latest record's (the HUD, menus, fades, tints change per tick), except the HUD's weapon and
+   magic gauges (`hud_gauges` in `render_2d.c`): the walk tags each primitive that draws a HUD record with the
+   record's index (`R2DItem.hud`), and a gauge's corners' x lerp by `t` from the previous record's same gauge
+   to the latest's, so the bars fill and drain smoothly instead of in 20 Hz steps. A gauge with no partner in
+   the previous record (it just appeared) is drawn as it is.
 6. **The display loop** (`display_loop`, with a window): while the host waits for the next simulated
    vblank it presents at each display refresh (vsync on), or each `frame_cap` period, or as fast as it
    draws; each picture's time is when it starts, and `render_finish` waits for the GPU (and the swap)
@@ -105,7 +110,8 @@ The native settings line adds `interpolate, vsync, frame cap, extrapolate camera
   a long one after a short one holds: inherent in interpolating over the actual intervals). Then: the
   hands lerp in camera space, repeated identities pair in order, a warp snaps, a new identity appears at
   its latest pose, a record after a load is not interpolated, a hitch over 250 ms gives `t` = 1, `t` = 1
-  is bit-identical to the tick's primitives, `t` = 0.5 moves.
+  is bit-identical to the tick's primitives, `t` = 0.5 moves. `test_hud_gauges` (`test_render.c`): a gauge's edge
+  lerps, and t = 1, interpolation off and the other HUD records draw the latest tick's.
 - ctest `render_highfps` (240 Hz simulated, at least 100 interpolated pictures), `render_highfps_extrapolate`
   (area 20, 144 Hz, extrapolation), `render_highfps_ps1` (the PS1 look: none interpolated).
 - Save-state round trips with interpolation on at a simulated 240 Hz: `state_area0_highfps`,

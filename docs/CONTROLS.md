@@ -49,8 +49,8 @@ front end, dialogue and door scenes.
 - **The game's own button configuration.** In play, the game's actions press whatever button the in-game button
   configuration gives them (`pad_state.buttons`). W still walks after the player swaps buttons in the options.
 - **Out of play.** The mouse's left and right buttons are always CROSS (confirm) and CIRCLE (back), whatever they are
-  bound to. In the game's menus the left button confirms only the entry under the pointer, and the pointer is free
-  (section 4, "Mouse in menus").
+  bound to. In the game's menus the left button confirms only the entry under the pointer, or backs out when it is
+  clicked clear of everything, and the pointer is free (section 4, "Mouse in menus").
 - **Magic.** Retail casts a hand's spell with CIRCLE and then the hand's button within the combination window
   (`pad_read`, `PAD_COMBO_CAST_*`). `cast_right` and `cast_left` press CIRCLE first. They add the hand once the game
   has read CIRCLE (`pad_state.held`), and hold both while the key is down.
@@ -242,9 +242,16 @@ On by default (`menu_mouse = 1` in `[controls]`, the F1 menu's Controls tab "Mou
 In the game's own menus the pointer is free and shown, and:
 
 - **Hover** moves the game's cursor to the entry under the pointer.
-- **A left click** on an entry confirms it (CROSS) once the cursor is there. A click on an entry the cursor has not
-  reached yet goes there first and then confirms. A click beside every entry does nothing: no accidental confirm.
-  A click on a screen's arrow or switch presses its button (the page arrows L1 / R1, ON / OFF).
+- **A left click** on an entry confirms it (CROSS) once the cursor is there. The press takes the cursor to the entry,
+  the release on that same entry confirms: drag off it before letting go and nothing is confirmed. A click on an
+  entry the cursor has not reached yet goes there first and then confirms. A click on a screen's arrow or switch
+  presses its button (the page arrows L1 / R1, ON / OFF), also on the release over it. The volume slider follows
+  from the press, and while dragging.
+- **A left click clear of everything** (pressed and let go more than 8 screen pixels from every entry, arrow and
+  slider; 16 across on the 640-wide screens) backs out: CIRCLE, as the right button. Nearer than that it does
+  nothing, so a click that just misses an entry neither confirms nor backs out. This is Verdite1's menu pointer
+  (libverdite `MenuPointer`, its `margin_px`); `st_menu_mouse_near` checks the margin with the screen's own
+  hit test at the eight points that far round the pointer (every entry is bigger than the margin).
 - **The wheel** scrolls: UP / DOWN where the screen has a list (3 entries a notch in the long lists, 1 in the
   short menus and the creature book's rows), LEFT / RIGHT where it shows one item at a time, L1 / R1 on the
   two-page screens without a list. Notches are never dropped: a fast spin's steps queue up, and where the screen
@@ -316,7 +323,8 @@ Motion in the first 3 vblanks after it goes free is SDL's own and ignored. The F
 
 Tested on the disc (`kbm_menu_mouse`): the main menu, the equip slot list, the options, the equip info slot grid
 (640 wide), the area list; `kbm_menu_mouse_fast`: the speed (a step every 3 vblanks, the main menu's wrap, the
-arrange list's hover and its wheel pages). The other rows follow the decomp's draw and input code and have not
+arrange list's hover and its wheel pages); `kbm_menu_mouse_back`: a press on one row let go on another confirms
+nothing, a click far from the rows backs out to play, clicks inside the margin press nothing. The other rows follow the decomp's draw and input code and have not
 been driven by a
 disc test (they need items, Cunes, a shop visit, a memory card or a game over).
 

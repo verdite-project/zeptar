@@ -118,12 +118,14 @@ static int hud_s16(const unsigned char *r, int at) {
     return (short)(r[at] | r[at + 1] << 8);
 }
 
-/* the anchor of the packet `w` (n words after its tag) when it is one of the HUD's records, else AUTO */
-static int hud_match(const r_u32 *w, int n, const unsigned char *recs, int count) {
+/* the anchor of the packet `w` (n words after its tag) when it is one of the HUD's records, else AUTO;
+ * *record: that record's index (-1: none) */
+static int hud_match(const r_u32 *w, int n, const unsigned char *recs, int count, int *record) {
     unsigned code = n > 0 ? w[0] >> 24 : 0;
     int i, kind; /* 1 sprite, 2 scaled sprite (FT4), 3 rectangle (F4) */
     int x, y, x1 = 0, y2 = 0, u = 0, v = 0, clut = 0, sw = 0, sh = 0;
 
+    *record = -1;
     if (code >= 0x64 && code <= 0x67 && n >= 4) {
         kind = 1;
         x = (short)(w[1] & 0xffff), y = (short)(w[1] >> 16);
@@ -153,13 +155,16 @@ static int hud_match(const r_u32 *w, int n, const unsigned char *recs, int count
         }
         if (kind == 1 && (r[0] & 1) && (rw & 0xffff) == 0xff && u == r[2] && v == r[3] && sw == r[4] && sh == r[5] &&
                 clut == rclut) {
+            *record = i;
             return hud_anchor[i];
         }
         if (kind == 2 && (r[0] & 1) && (rw & 0xffff) != 0xff && u == r[2] && v == r[3] && clut == rclut &&
                 x1 == rx + rw && y2 - y == rh) {
+            *record = i;
             return hud_anchor[i];
         }
         if (kind == 3 && (r[0] & 2) && x1 == rx + rw && y2 - y == rh) {
+            *record = i;
             return hud_anchor[i];
         }
     }
@@ -217,6 +222,7 @@ void render_rec_ot(const void *start, const void *stack_here) {
                 walk[n].item.layer = R_LAYER_2D;
                 walk[n].item.front_end = 0;
                 walk[n].item.anchor = R_ANCHOR_AUTO;
+                walk[n].item.hud = 0;
                 walk[n].item.mode = mode;
                 walk[n].item.ot_key = key;
                 walk[n].pos = pos;
@@ -224,7 +230,10 @@ void render_rec_ot(const void *start, const void *stack_here) {
                     walk[n].w[k] = p[1 + k];
                 }
                 if (hud_count > 0) {
-                    walk[n].item.anchor = (r_u8)hud_match(walk[n].w, nw, hud, hud_count);
+                    int record;
+
+                    walk[n].item.anchor = (r_u8)hud_match(walk[n].w, nw, hud, hud_count, &record);
+                    walk[n].item.hud = (r_u8)(record + 1);
                 }
                 mode = mode_after(walk[n].w, nw, mode);
                 total += (r_u32)nw;
@@ -276,6 +285,7 @@ r_u32 render_2d_rec_prim(const r_u32 *w, int nw, r_u32 mode) {
         it->layer = R_LAYER_2D;
         it->front_end = 1;
         it->anchor = R_ANCHOR_AUTO;
+        it->hud = 0;
         it->mode = mode;
         it->ot_key = 0;
         memcpy(it + 1, w, (size_t)nw * 4u);
@@ -510,6 +520,94 @@ static int entry_fade_packet(const R2DItem *it, const r_u32 *w, int level) {
            w[2] == (ENTRY_FADE_CLUT << 16 | 224u << 8) && w[3] == 320 &&
            w[4] == (ENTRY_FADE_TPAGE << 16 | 224u << 8 | 15u) && w[5] == 240u << 16 && (w[6] & 0xffffu) == 239u << 8 &&
            w[7] == (240u << 16 | 320u) && (w[8] & 0xffffu) == (239u << 8 | 15u); /* (uv2, uv3: the pads above them are garbage) */
+/* M2h: the HUD records whose size the game changes every tick: the weapon (0) and magic (1) gauges (hud_update,
+ * src/game/ui/hud.c: their width from the gauge, the magic gauge's left edge with it). The game moves them in
+ * 20 Hz steps; a picture between the ticks draws their edges between the two ticks' (the rest of the 2D is the
+ * latest tick's) */
+static const r_u8 hud_gauges[] = { 0, 1 };
+
+static int hud_gauge(int hud) {
+    size_t i;
+
+    for (i = 0; i < sizeof hud_gauges; i++) {
+        if (hud == hud_gauges[i] + 1) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* the item of the previous tick's 2D chunk that drew the same HUD record (NULL: none) */
+static const R2DItem *prev_hud_item(const RChunk *prev, int hud) {
+    const unsigned char *base = render_chunk_payload(prev), *at, *end = base + prev->size;
+    const R2DHeader *h = (const R2DHeader *)(const void *)base;
+    r_u32 n;
+
+    if (prev->size < sizeof *h) {
+        return NULL;
+    }
+    for (at = base + sizeof *h, n = 0; n < h->count && at + sizeof(R2DItem) <= end; n++) {
+        const R2DItem *it = (const R2DItem *)(const void *)at;
+
+        if (at + sizeof *it + (size_t)it->nwords * 4u > end) {
+            break;
+        }
+        if (it->hud == hud) {
+            return it;
+        }
+        at += sizeof *it + (size_t)it->nwords * 4u;
+    }
+    return NULL;
+}
+
+/* the word holding corner k's position in a flat-shaded quad packet (F4 or FT4), or -1 */
+static int quad_xy_word(const r_u32 *w, int n, int k) {
+    unsigned code = n > 0 ? w[0] >> 24 : 0;
+    int at;
+
+    if (code < 0x28 || code > 0x2f) {
+        return -1;
+    }
+    at = 1 + k * ((code & 0x04) ? 2 : 1);
+    return at < n ? at : -1;
+}
+
+/* a gauge drawn as the primitives out->prims[from..] (one quad): its corners' x between the previous tick's
+ * packet's (t = 0) and the latest's (t = 1). The y, the texture and the colour stay the latest tick's */
+static void lerp_gauge(const R2DItem *it, const R2DItem *was, float t, RDrawList *out, int from) {
+    const r_u32 *w = (const r_u32 *)(const void *)(it + 1), *pw = (const r_u32 *)(const void *)(was + 1);
+    RPrim *p;
+    int k;
+
+    if (out->count != from + 1 || was->nwords != it->nwords || (pw[0] >> 24) != (w[0] >> 24)) {
+        return;
+    }
+    p = &out->prims[from];
+    for (k = 0; k < 4; k++) {
+        int at = quad_xy_word(w, it->nwords, k);
+        float x0;
+
+        if (at < 0 || sext11(pw[at] >> 16) != sext11(w[at] >> 16)) {
+            return; /* (moved vertically: not the same bar) */
+        }
+        x0 = sext11(pw[at]);
+        p->v[k].x = x0 + t * (p->v[k].x - x0);
+    }
+}
+
+/* one item, its gauge's edges between the ticks when the picture is between them */
+static void emit_2d(const RDrawCtx *ctx, const R2DItem *it, const RChunk *prev, RDrawList *out) {
+    int from = out->count;
+    const R2DItem *was;
+
+    emit_item(it, (const r_u32 *)(const void *)(it + 1), out, ctx->settings->ps1_look);
+    if (ctx->ip == NULL || prev == NULL || ctx->t >= 1.0f || !hud_gauge(it->hud)) {
+        return;
+    }
+    was = prev_hud_item(prev, it->hud);
+    if (was != NULL) {
+        lerp_gauge(it, was, ctx->t, out, from);
+    }
 }
 
 void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RDrawList *out) {
@@ -520,7 +618,6 @@ void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev
     r_u32 i, n = 0, skip = (r_u32)-1;
     int dim;
 
-    (void)prev; /* 2D does not move between ticks (M2h: nothing to interpolate) */
     if (chunk->size < sizeof *h) {
         return;
     }
@@ -572,14 +669,14 @@ void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev
             continue;
         }
         if (it->layer != R_LAYER_SCENE) {
-            emit_item(it, (const r_u32 *)(const void *)(it + 1), out, ctx->settings->ps1_look);
+            emit_2d(ctx, it, prev, out);
         }
     }
     for (i = n; i-- > 0;) {
         const R2DItem *it = (const R2DItem *)(const void *)items[i];
 
         if (it->layer == R_LAYER_SCENE && i != skip) {
-            emit_item(it, (const r_u32 *)(const void *)(it + 1), out, ctx->settings->ps1_look);
+            emit_2d(ctx, it, prev, out);
         }
     }
 }
