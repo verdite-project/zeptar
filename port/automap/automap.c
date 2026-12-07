@@ -426,12 +426,51 @@ static void label_line(char *out, size_t size, const char *text) {
     out[n] = 0;
 }
 
+/* the secret lids' footprints kept off a plan (amap_lids_cover): what the last call changed, and on which plan (a plan
+ * built again for another area or layout has none of it to put back) */
+#define LID_COVERS 512
+typedef struct {
+    AmapLidCover undo[LID_COVERS];
+    int count, area;
+    unsigned int layout;
+    const PortAutomapLayer *layers;
+} LidCovers;
+static LidCovers live_lids, browse_lids;
+
+static void cover_lids(PortAutomapPlan *plan, LidCovers *c, const PortAutomapThing *list, int n, int area) {
+    static AmapLidCover before[LID_COVERS];
+    int had = c->count, same, k;
+
+    if (plan == NULL || plan->layers == NULL) {
+        return;
+    }
+    if (c->area != plan->area || c->layout != plan->layout || c->layers != plan->layers) {
+        had = c->count = 0; /* (a plan built again: nothing of ours in it) */
+    }
+    memcpy(before, c->undo, sizeof before[0] * (size_t)had);
+    amap_lids_uncover(plan, c->undo, c->count);
+    c->count = amap_lids_cover(plan, list, n, area, &game_names, cheats_now(), c->undo, LID_COVERS);
+    c->area = plan->area;
+    c->layout = plan->layout;
+    c->layers = plan->layers;
+    same = c->count == had;
+    for (k = 0; same && k < had; k++) {
+        same = before[k].layer == c->undo[k].layer && before[k].y == c->undo[k].y && before[k].wall == c->undo[k].wall;
+    }
+    if (!same) {
+        amap_plan_changed(plan); /* (the view draws it again) */
+    }
+}
+
 /* the markers from the game's tables, placed on the plan (its floors, the fog) */
 static void update_markers(const PortAutomapGame *g) {
     int n = st_automap_read_things(things, PORT_AUTOMAP_THINGS);
     char line[256];
 
     secrets_found(things, n, g->area, g->records, port_automap_plan());
+    if (port_automap_plan() != NULL) {
+        cover_lids(&live_plan, &live_lids, things, n, g->area);
+    }
     marker_count = amap_markers_build(things, n, g->area, &game_names, cheats_now(), markers, PORT_AUTOMAP_THINGS);
     amap_markers_fit(markers, marker_count, things, port_automap_plan());
     marker_count += amap_markers_secrets(g->area, g->records, cheats_now(), markers + marker_count,
@@ -1318,6 +1357,8 @@ static int browse_build(const BrowseStop *s) {
     }
     n = st_automap_browse_things(s->area, browse_list, PORT_AUTOMAP_THINGS);
     secrets_found(browse_list, n < 0 ? 0 : n, s->area, browse_records, &browse_plan_);
+    browse_lids.count = 0; /* (a plan just built) */
+    cover_lids(&browse_plan_, &browse_lids, browse_list, n < 0 ? 0 : n, s->area);
     count = amap_markers_build(browse_list, n < 0 ? 0 : n, s->area, &game_names, cheats_now(), browse_marks,
         PORT_AUTOMAP_THINGS);
     amap_markers_fit(browse_marks, count, browse_list, &browse_plan_);

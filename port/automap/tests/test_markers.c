@@ -972,6 +972,81 @@ static void test_pick(void) {
 /* a secret lid (area 4's graves, type 28: a door whose model lies flat, opened by examining it): no door marker and the
  * item under it hidden until it is opened; the secrets and items cheats show them, faint. A door that stands, or a flat
  * one the player does not open himself, is a door as before (the owner's report 12-07) */
+/* a shut lid's footprint kept off the plan (amap_lids_cover): area 4's grave 12, its slab (140 over the cave's floor,
+ * walled) and headstone (1120 over) in the cave's own block, two cells deep at the far end of its model */
+static void test_lid_cover(void) {
+    enum { W = 24, H = 24 };
+    static const int grave[6] = { -1024, -1236, -1024, 1024, 0, 1536 };
+    static PortAutomapLayer layers[W * H * PORT_AUTOMAP_LAYERS];
+    PortAutomapPlan plan;
+    PortAutomapThing t;
+    AmapLidCover undo[64];
+    int i, j, n, count, changed;
+    long slab = (long)(12 + 5) * W + 12, beside = (long)(12 + 5) * W + 18;
+
+    memset(&plan, 0, sizeof plan);
+    plan.area = 4;
+    plan.width = W;
+    plan.height = H;
+    plan.layers = layers;
+    for (j = 0; j < H; j++) {
+        for (i = 0; i < W; i++) {
+            PortAutomapLayer *l = &layers[(j * W + i) * PORT_AUTOMAP_LAYERS];
+
+            for (n = 0; n < PORT_AUTOMAP_LAYERS; n++) {
+                l[n].y = PORT_AUTOMAP_NO_Y;
+                l[n].kind = PORT_AUTOMAP_FLOOR;
+                l[n].flags = 0;
+            }
+            l[0].y = 262144;
+            if ((j == 12 + 4 || j == 12 + 5) && ((i >= 12 - 4 && i < 12 + 4) || i == 18)) {
+                l[0].y = 262144 - 1120; /* (the headstone) */
+                l[0].flags = PORT_AUTOMAP_WALKED;
+                l[1].y = 262144 - 140;  /* (the slab) */
+                l[1].flags = PORT_AUTOMAP_WALL;
+                l[2].y = 262144;
+                l[2].flags = PORT_AUTOMAP_WALL;
+            }
+        }
+    }
+    t = object(0, 255, 0);
+    t.mode = 0xfc;
+    t.use_radius = 3072;
+    t.has_extent = 1;
+    memcpy(t.extent, grave, sizeof grave);
+    t.x = 12 * 256 + 128 - 128; /* (cell 12's left edge: the model's x -1024 .. 1024 covers cells 8-15) */
+    t.y = 262144;
+    t.z = 12 * 256;
+    count = amap_lids_cover(&plan, &t, 1, 4, &names, 0, undo, 64);
+    CHECK(count > 0 && layers[slab * PORT_AUTOMAP_LAYERS].y == 262144 &&
+              layers[slab * PORT_AUTOMAP_LAYERS + 1].y == 262144 &&
+              !(layers[slab * PORT_AUTOMAP_LAYERS + 1].flags & PORT_AUTOMAP_WALL) &&
+              !(layers[slab * PORT_AUTOMAP_LAYERS + 2].flags & PORT_AUTOMAP_WALL),
+        "shut, no cheat: the slab and headstone put down at the lid's height, no wall (%d changed)", count);
+    CHECK(layers[slab * PORT_AUTOMAP_LAYERS].flags & PORT_AUTOMAP_WALKED, "the walked bit is kept");
+    CHECK(layers[beside * PORT_AUTOMAP_LAYERS].y == 262144 - 1120 &&
+              (layers[beside * PORT_AUTOMAP_LAYERS + 1].flags & PORT_AUTOMAP_WALL),
+        "a cell outside its model is left as it is");
+    amap_lids_uncover(&plan, undo, count);
+    CHECK(layers[slab * PORT_AUTOMAP_LAYERS].y == 262144 - 1120 && layers[slab * PORT_AUTOMAP_LAYERS + 1].y == 262144 - 140 &&
+              (layers[slab * PORT_AUTOMAP_LAYERS + 1].flags & PORT_AUTOMAP_WALL) &&
+              (layers[slab * PORT_AUTOMAP_LAYERS + 2].flags & PORT_AUTOMAP_WALL) &&
+              (layers[slab * PORT_AUTOMAP_LAYERS].flags & PORT_AUTOMAP_WALKED),
+        "put back as it was");
+    CHECK(amap_lids_cover(&plan, &t, 1, 4, &names, AMAP_CHEAT_SECRETS, undo, 64) == 0, "the secrets cheat: shown");
+    t.state = 2;
+    CHECK(amap_lids_cover(&plan, &t, 1, 4, &names, 0, undo, 64) == 0, "opened: shown");
+    t.state = 0;
+    t.mode = 0xf8;
+    CHECK(amap_lids_cover(&plan, &t, 1, 4, &names, 0, undo, 64) == 0, "no lid (the script opens it): shown");
+    t.mode = 0xfc;
+    t.yaw = 1024; /* (a quarter turn: the slab's cells now lie along x, not z) */
+    count = amap_lids_cover(&plan, &t, 1, 4, &names, 0, undo, 64);
+    changed = layers[slab * PORT_AUTOMAP_LAYERS].y == 262144;
+    amap_lids_uncover(&plan, undo, count);
+    CHECK(!changed, "turned, its footprint turns with it");
+}
+
 static void test_lid(void) {
     static const int grave[6] = { -1024, -1236, -1024, 1024, 0, 1536 }, slab[6] = { -1024, -3072, 0, 1024, 0, 320 };
     PortAutomapThing t[2];
@@ -1021,6 +1096,7 @@ static void test_lid(void) {
 
 int test_markers_run(void) {
     test_lid();
+    test_lid_cover();
     test_door_way();
     test_pick();
     test_hidden_items();

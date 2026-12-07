@@ -104,6 +104,24 @@ int amap_markers_place(PortAutomapMarker *list, int n, const PortAutomapPlan *pl
 #define AMAP_LID_HIGH 1300
 int amap_object_lid(const PortAutomapThing *t);
 
+/* a shut secret lid's footprint kept off the plan (docs/AUTOMAP.md "Secret lids"): area 4's two graves have their
+ * slab and headstone in the cave's own map block under the lid (a floor 140 over the cave's, walled, and one 1120
+ * over), where the cave's other graves have none, so the plan drew two small walled shapes that gave them away.
+ * Within the model's footprint (its x and z extent turned by its yaw, libgte's RotMatrixY), the floors more than
+ * AMAP_LID_OVER over the lid's height are put down at its height, and they and the floor at its height have no wall:
+ * a plain cave floor (seen where the slab was: the fog saw its top). While shut and the secrets cheat (or a hint
+ * with the hints cheat, as its marker) is off. amap_lids_uncover puts back what the last call changed (the height
+ * and the wall bit only: the walked bit is the fog's); then amap_lids_cover changes them again */
+#define AMAP_LID_OVER 64
+typedef struct {
+    long layer;         /* cell * PORT_AUTOMAP_LAYERS + n */
+    int y;              /* its height before */
+    unsigned char wall; /* its PORT_AUTOMAP_WALL bit before */
+} AmapLidCover;
+int amap_lids_cover(PortAutomapPlan *plan, const PortAutomapThing *things, int n, int here, const AmapNames *names,
+    int cheats, AmapLidCover *undo, int max);
+void amap_lids_uncover(PortAutomapPlan *plan, const AmapLidCover *undo, int count);
+
 /* the marker the mouse picks (hover and click on the full map): of those within reach (d2: each one's squared
  * distance from the mouse, in pixels, a door's from its line; reach2: the reach squared), a way out first (it is drawn
  * on its door and is the one to click), then in reverse draw order: people, creatures and hazards, the other point

@@ -1436,3 +1436,85 @@ int amap_markers_fit(PortAutomapMarker *list, int n, const PortAutomapThing *thi
     }
     return turned;
 }
+
+/* ---- A shut secret lid's footprint (amap_lids_cover) --------------------------------------------------------- */
+void amap_lids_uncover(PortAutomapPlan *p, const AmapLidCover *undo, int count) {
+    int k;
+
+    if (p == NULL || p->layers == NULL) {
+        return;
+    }
+    for (k = 0; k < count; k++) {
+        PortAutomapLayer *l = &p->layers[undo[k].layer];
+
+        l->y = undo[k].y;
+        l->flags = (unsigned char)((l->flags & ~PORT_AUTOMAP_WALL) | undo[k].wall);
+    }
+}
+
+int amap_lids_cover(PortAutomapPlan *p, const PortAutomapThing *things, int n, int here, const AmapNames *names,
+    int cheats, AmapLidCover *undo, int max) {
+    int count = 0, i;
+
+    if (p == NULL || p->layers == NULL || p->width <= 0) {
+        return 0;
+    }
+    for (i = 0; i < n; i++) {
+        const PortAutomapThing *t = &things[i];
+        float a, c, s, x0 = 1e30f, x1 = -1e30f, z0 = 1e30f, z1 = -1e30f;
+        int corner, ci0, ci1, cj0, cj1, ci, cj;
+
+        if (!amap_object_lid(t) || thing_open(t->state) || (cheats & AMAP_CHEAT_SECRETS) ||
+            ((cheats & AMAP_CHEAT_HINTS) && names != NULL && names->hint != NULL &&
+                names->hint(here, t->source, t->index) != NULL)) {
+            continue;
+        }
+        a = (float)t->yaw * (TWO_PI / 4096.0f);
+        c = cosf(a);
+        s = sinf(a);
+        for (corner = 0; corner < 4; corner++) { /* (the turned box's bounds, for the cells to try) */
+            float mx = (float)t->extent[corner & 1 ? 3 : 0], mz = (float)t->extent[corner & 2 ? 5 : 2];
+            float wx = (float)t->x + c * mx + s * mz, wz = (float)t->z - s * mx + c * mz;
+
+            x0 = wx < x0 ? wx : x0;
+            x1 = wx > x1 ? wx : x1;
+            z0 = wz < z0 ? wz : z0;
+            z1 = wz > z1 ? wz : z1;
+        }
+        ci0 = (int)floorf((x0 - p->x0) / PORT_AUTOMAP_CELL);
+        ci1 = (int)floorf((x1 - p->x0) / PORT_AUTOMAP_CELL);
+        cj0 = (int)floorf((z0 - p->z0) / PORT_AUTOMAP_CELL);
+        cj1 = (int)floorf((z1 - p->z0) / PORT_AUTOMAP_CELL);
+        for (cj = cj0 < 0 ? 0 : cj0; cj <= cj1 && cj < p->height; cj++) {
+            for (ci = ci0 < 0 ? 0 : ci0; ci <= ci1 && ci < p->width; ci++) {
+                /* the cell's middle, back in the model's frame: inside its x and z extent */
+                float dx = p->x0 + ((float)ci + 0.5f) * PORT_AUTOMAP_CELL - (float)t->x;
+                float dz = p->z0 + ((float)cj + 0.5f) * PORT_AUTOMAP_CELL - (float)t->z;
+                float mx = c * dx - s * dz, mz = s * dx + c * dz;
+                long cell = (long)cj * p->width + ci;
+                int m;
+
+                if (mx < (float)t->extent[0] || mx > (float)t->extent[3] || mz < (float)t->extent[2] ||
+                    mz > (float)t->extent[5]) {
+                    continue;
+                }
+                for (m = 0; m < PORT_AUTOMAP_LAYERS && p->layers[cell * PORT_AUTOMAP_LAYERS + m].y != PORT_AUTOMAP_NO_Y;
+                     m++) {
+                    PortAutomapLayer *l = &p->layers[cell * PORT_AUTOMAP_LAYERS + m];
+                    int over = t->y - l->y > AMAP_LID_OVER; /* (over the lid: its slab, its headstone) */
+
+                    if ((over || abs(l->y - t->y) <= AMAP_LID_OVER) && (over || (l->flags & PORT_AUTOMAP_WALL)) &&
+                        count < max) {
+                        undo[count].layer = cell * PORT_AUTOMAP_LAYERS + m;
+                        undo[count].y = l->y;
+                        undo[count].wall = l->flags & PORT_AUTOMAP_WALL;
+                        count++;
+                        l->y = over ? t->y : l->y;
+                        l->flags &= (unsigned char)~PORT_AUTOMAP_WALL;
+                    }
+                }
+            }
+        }
+    }
+    return count;
+}

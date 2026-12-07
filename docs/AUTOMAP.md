@@ -472,7 +472,17 @@ markers and their labels, then places them on the plan.
     something: not opened yet";
   - open (state 1, 2 or 255): "Lid / Open";
   - hides the items under it (within its model's reach across, from 512 above to 2048 below its origin), while
-    shut: shown only with the `items` cheat, "Under a lid, until it is opened" (Hidden items, below).
+    shut: shown only with the `items` cheat, "Under a lid, until it is opened" (Hidden items, below);
+  - keeps its footprint off the plan while shut (`amap_lids_cover`). The two graves' slab and headstone are in the
+    cave's own map block under the lid (blocks 67 and 70): a floor 140 over the cave's, walled in its middle, and
+    one 1120 over, two cells deep at the far end of the model. The cave's other graves are objects with no
+    collision there. So the plan drew two small walled shapes, and only those two, which gave them away. Within
+    the model's footprint (its x and z extent turned by its yaw, libgte's RotMatrixY), the floors more than 64 over
+    the lid's height are put down at its height, and they and the floor at its height lose their walls: a plain
+    cave floor, seen where the slab was seen. The secrets cheat (or the lid's hint with the hints cheat) shows the
+    footprint, and so does opening the lid. The changes are undone and redone at each marker update (the height
+    and wall bit only: the walked bit is the fog's), and the view redraws only when they differ. Browsed areas get
+    the same.
 
   On the retail disc it is area 4's #12 and #19 only. The other flat doors are left out by the rule: area 3's #8-#13
   (types 86 and 198, lock groups 240-243: a switch opens them), area 8's #9 (type 78, mode 0xf9: opens by itself),
@@ -929,7 +939,10 @@ higher, coloured as follows:
 - `st_automap_test` (secret lids, `test_lid`): a flat door that opens when examined is a lid, not one that stands
   up, opens by itself, by the script or by a group's switch; shut it has no marker without the `secrets` cheat, faint
   with it, "Lid / Open" once open; the item under it is shown only with the `items` cheat, "Under a lid", and as an
-  ordinary item once the lid is open. `automap_dump` checks the census: area 4's #12 and #19 are the disc's only
+  ordinary item once the lid is open. `test_lid_cover`: shut, the slab and headstone are put down at the lid's
+  height, wall-less, the walked bit kept, a cell outside the model untouched; undone exactly; shown with the
+  secrets cheat, once opened, or when it is no lid; turned a quarter, its footprint turns too. `automap_dump` checks
+  the census: area 4's #12 and #19 are the disc's only
   lids, and its item 4 is hidden under one.
 - `st_automap_test` (the stair under the player, `test_stair`): mid-stair, the stair is found with the 2 cells of
   flat floor at each end and no further, wall cells included. It is still found while his height lags a step
