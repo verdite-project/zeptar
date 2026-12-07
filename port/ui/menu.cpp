@@ -285,8 +285,15 @@ const Row audio_rows[] = {
 // the extended stats (port/stats/stats_options.c's keys, docs/STATS.md)
 const Choice stats_spoilers[] = {{"Figures only", "0"}, {"Hidden effects", "1"}, {"Everything", "2"}};
 const Choice stats_sides[] = {{"Both margins", "auto"}, {"Left", "left"}, {"Right", "right"}};
+const Choice tick_rates[] = {{"30 a second (fast)", "30"}, {"20 a second (the PS1's limit)", "20"},
+                             {"15 a second (default, a typical PS1)", "15"}, {"12 a second (slower)", "12"}};
 
 const Row gameplay_rows[] = {
+    {nullptr, "World", "", RowKind::heading},
+    {"tick_rate", "Tick Rate",
+     "How fast the game runs. Walking, turning, enemies and timers all speed up or slow down with it; the music "
+     "does not. The PS1 caps it at 20 and fell below that wherever a scene was heavy: 15 is a typical rate there.",
+     RowKind::choice, tick_rates, COUNT(tick_rates)},
     {nullptr, "Conveniences", "", RowKind::heading},
     {"auto_key", "Unlock With Keys You Carry",
      "Examining a locked door or gate whose key is in your bag unlocks and opens it, as using the key from the "
@@ -819,7 +826,7 @@ void performance_section() {
     std::snprintf(overlay, sizeof overlay, "%.2f ms", mean);
     ImGui::PlotLines("##frames", ordered, n, 0, overlay, 0.0f, worst > 1.0f ? worst * 1.2f : 1.0f,
                      ImVec2(-FLT_MIN, ImGui::GetFontSize() * 3.0f));
-    ImGui::TextColored(colour_dim, "Vblank %u, %lu pictures drawn by the native renderer. The game ticks at 20 Hz.",
+    ImGui::TextColored(colour_dim, "Vblank %u, %lu pictures drawn by the native renderer.",
                        port_vblank_count, render_pictures_presented());
     if (is_open && menu_paused()) {
         ImGui::TextColored(colour_dim, "The game is paused while the menu is open (Pause While Open).");

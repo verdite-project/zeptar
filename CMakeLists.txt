@@ -1498,6 +1498,11 @@ st_disc_test(kbm_menu_mouse_off COMMAND shadowtower --disc ${ST_TEST_DISC} --hea
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-log --menu-mouse 0 --max-vblanks 700)
 set_tests_properties(kbm_menu_mouse_off PROPERTIES PASS_REGULAR_EXPRESSION "vblank 611 pad 4000 menu"
     FAIL_REGULAR_EXPRESSION "press [0-9a-f]+ (step|confirm|wheel|button)|screen main cursor")
+# the tick rate (docs/GAMEPLAY.md): at 15 a second the game's frames in play come 4 vblanks apart
+st_disc_test(tick_rate_15 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --kbm-log
+    --tick-rate 15 --max-vblanks 260)
+set_tests_properties(tick_rate_15 PROPERTIES PASS_REGULAR_EXPRESSION "vblank 245 look.*vblank 249 look.*vblank 253 look"
+    FAIL_REGULAR_EXPRESSION "vblank (24[678]|25[012]) look")
 # the click as Verdite1's: pressed on EQUIP and let go on OPTIONS confirms nothing, a click far from the rows backs
 # out to play, clicks inside the 8-pixel margin press nothing
 st_disc_test(kbm_menu_mouse_back COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend

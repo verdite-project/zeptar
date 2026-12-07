@@ -93,6 +93,9 @@ typedef struct {
     /* gameplay (docs/GAMEPLAY.md); not part of the PS1 look */
     int auto_key;         /* examining a door locked with a key in the bag unlocks it as the item menu would (1,
                              default; game/st_auto_key.c); 0: retail's (use the key from the menu) */
+    int tick_rate;        /* the game's ticks a second: 12, 15, 20 (retail's limit) or 30; 0 until the options are
+                             read: then 15 (a typical rate on the console) with a window, 20 headless (the tests,
+                             timed as retail) */
     int gpu;              /* RENDER_GPU_*: read once, when the window opens */
 } RenderSettings;
 
