@@ -543,6 +543,7 @@ add_library(st_platform STATIC
     port/automap/automap.c
     port/automap/automap_fog.c
     port/automap/automap_guide.c
+    port/automap/automap_label.c
     port/automap/automap_markers.c
     port/automap/automap_plan.c
     port/automap/automap_tower.c
@@ -684,6 +685,7 @@ target_compile_options(st_state_tool PRIVATE -Wall -Wextra)
 # the automap's floor plan builder on synthetic collision parts (docs/AUTOMAP.md, "Tests")
 add_executable(st_automap_test port/automap/tests/test_plan.c port/automap/tests/test_fog.c
     port/automap/tests/test_markers.c port/automap/tests/test_tower.c port/automap/tests/test_guide.c
+    port/automap/tests/test_label.c port/automap/automap_label.c
     port/automap/automap_plan.c port/automap/automap_fog.c port/automap/automap_markers.c
     port/automap/automap_tower.c port/automap/automap_guide.c)
 target_include_directories(st_automap_test PRIVATE port/include port/automap)
@@ -1049,6 +1051,36 @@ if(ST_SDL3)
         "status. test: durability on.*1280x720, [^
 ]*amap_mini_001000.png")
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/status_on ${CMAKE_BINARY_DIR}/test_automap/status_off)
+    # the area's name over the minimap (docs/AUTOMAP.md "The area's name over the minimap"): the longest name on the
+    # disc (area 32) shortened to the minimap's width, between the minimap and the status timers in the bottom right
+    # corner, at 1280x720 and at 3840x2160; hidden until the area's title card is gone; none with the switch off
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/area_name ${CMAKE_BINARY_DIR}/test_automap/area_name_4k
+        ${CMAKE_BINARY_DIR}/test_automap/area_name_entry ${CMAKE_BINARY_DIR}/test_automap/area_name_off)
+    st_disc_test(automap_area_name COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 32:1 --max-vblanks 1100 --renderer native --window 1280x720 --automap
+        --render-settings ${CMAKE_BINARY_DIR}/test_automap/status_hud_settings.ini --status-test 900:all
+        --automap-shot mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area_name)
+    set_tests_properties(automap_area_name PROPERTIES PASS_REGULAR_EXPRESSION
+        "minimap name: .WATERY LABYRINTH. for .WATERY LABYRINTH AREA. .short., 1.76 px a texel, 169 of 173 px wide, at 1091,[0-9]+ in 1280x720.*status. test: durability on.*1280x720, [^
+]*amap_mini_001000.png")
+    st_disc_test(automap_area_name_4k COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 32:1 --max-vblanks 1100 --renderer native --window 3840x2160 --automap
+        --automap-shot mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area_name_4k)
+    set_tests_properties(automap_area_name_4k PROPERTIES PASS_REGULAR_EXPRESSION
+        "minimap name: .WATERY LABYRINTH. for .WATERY LABYRINTH AREA. .short., 5.00 px a texel, 480 of 518 px wide, [^
+]* in 3840x2160.*3840x2160, [^
+]*amap_mini_001000.png")
+    st_disc_test(automap_area_name_entry COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 800 --renderer native --window 1280x720 --automap
+        --automap-shot mini@330,mini@700 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area_name_entry)
+    set_tests_properties(automap_area_name_entry PROPERTIES PASS_REGULAR_EXPRESSION
+        "amap_mini_000330.png.*minimap name: .QUAKING CAVERN. for .QUAKING CAVERN. .whole., 2.00 px a texel.*amap_mini_000700.png"
+        FAIL_REGULAR_EXPRESSION "minimap name.*amap_mini_000330")
+    st_disc_test(automap_area_name_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 800 --renderer native --window 1280x720 --automap --automap-area-name 0
+        --automap-shot mini@700 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area_name_off)
+    set_tests_properties(automap_area_name_off PROPERTIES PASS_REGULAR_EXPRESSION "amap_mini_000700.png"
+        FAIL_REGULAR_EXPRESSION "minimap name")
     st_disc_test(automap_shot_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1200 --window 800x600 --automap --automap-level 1
         --automap-shot full@900,mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/oracle)

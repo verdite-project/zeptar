@@ -428,6 +428,7 @@ int test_fog_run(void);     /* test_fog.c */
 int test_markers_run(void); /* test_markers.c */
 int test_tower_run(void);   /* test_tower.c */
 int test_guide_run(void);   /* test_guide.c */
+int test_label_run(void);   /* test_label.c */
 
 int main(void) {
     make_parts();
@@ -442,6 +443,7 @@ int main(void) {
     failures += test_markers_run();
     failures += test_tower_run();
     failures += test_guide_run();
+    failures += test_label_run();
     if (failures) {
         printf("%d failures\n", failures);
         return 1;

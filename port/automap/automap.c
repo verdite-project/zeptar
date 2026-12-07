@@ -58,7 +58,8 @@ static int tried_area = -1;        /* the plan last built (or tried) */
 static unsigned int tried_layout;
 
 PortAutomapSettings port_automap = {
-    .minimap = 1, .minimap_size = 24, .minimap_zoom = 3, .opacity = 85, .full_opacity = 92, .pause = 1,
+    .minimap = 1, .minimap_size = 24, .minimap_zoom = 3, .opacity = 85, .minimap_name = 1, .full_opacity = 92,
+    .pause = 1,
     .fog_reach = 3, .trail = PORT_AUTOMAP_TRAIL_FULL, .trail_steps = 60,
 };
 
@@ -228,6 +229,7 @@ const char *port_automap_usage(void) {
            "  --automap-cheats  every cheat on (the settings' automap_cheat_* keys): reveal, items, creatures,\n"
            "                    secrets, hints, ids\n"
            "  --automap-fog-reach N  blocks (16 m) around you the fog of war clears, 1..6 (default 3)\n"
+           "  --automap-area-name 0|1  the area's name above the minimap, in the game's font (default 1)\n"
            "  --automap-cheat NAME[,...]  some cheats on: reveal, items, creatures, secrets, hints, ids\n"
            "  --automap-hints FILE  more guide hints from a text file (\"AREA object|item|creature INDEX text\")\n"
            "  --automap-markers-log  every marker's label in the log whenever the markers change (tests)\n"
@@ -255,6 +257,7 @@ static const struct {
     { "automap_minimap_size", &port_automap.minimap_size, 10, 45 },
     { "automap_minimap_zoom", &port_automap.minimap_zoom, 1, 8 },
     { "automap_minimap_opacity", &port_automap.opacity, 20, 100 },
+    { "automap_minimap_area_name", &port_automap.minimap_name, 0, 1 },
     { "automap_full_opacity", &port_automap.full_opacity, 40, 100 },
     { "automap_pause", &port_automap.pause, 0, 1 },
     { "automap_fog_reach", &port_automap.fog_reach, 1, 6 },
@@ -1725,6 +1728,7 @@ void port_automap_vblank(void) {
     st_automap_read(&g);
     fog_session(&g);
     player.in_play = g.ready && !st_controls_menu_open();
+    player.entering = g.entering;
     if (!g.ready) {
         live_flush(0);
         return; /* (the plan and the player stay as they were: a scene, a load, a menu) */

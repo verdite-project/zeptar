@@ -385,6 +385,10 @@ const Row map_rows[] = {
      RowKind::slider, nullptr, 0, 1, 8, 1, "%d"},
     {"automap_minimap_opacity", "Opacity", "How much of the game shows through the minimap (100: none).",
      RowKind::slider, nullptr, 0, 20, 100, 5, "%d%%"},
+    {"automap_minimap_area_name", "Area Name",
+     "The area's name above the minimap, in the game's own font; a long name is shortened to the minimap's width. "
+     "Hidden with the minimap and while the area's own title shows.",
+     RowKind::toggle},
     {nullptr, "Cheats", "", RowKind::heading},
     {nullptr,
      "In place of an online guide: they show what the game keeps from you. All off by default; on, they spoil the "

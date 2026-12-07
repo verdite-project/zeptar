@@ -76,6 +76,7 @@ typedef struct {
     int heading;                  /* viewer.view_rot.vy, 4096 a turn */
     int block;                    /* viewer.block */
     int program;                  /* port_program_current (always set: 3 is ST.EXE) */
+    int entering;                 /* area_draw_entry_fade runs: the blackout, then the area's title card (fade.c) */
 } PortAutomapGame;
 
 /* (game side, host stack) what the map needs now; ready 0 when not in play or the area is not settled */
@@ -190,6 +191,7 @@ typedef struct {
     int minimap_size;   /* automap_minimap_size: its side, percent of the picture's height (10 to 45) */
     int minimap_zoom;   /* automap_minimap_zoom: blocks (4096 units) from its centre to its edge (1 to 8) */
     int opacity;        /* automap_minimap_opacity: percent (20 to 100) */
+    int minimap_name;   /* automap_minimap_area_name: the area's name above the minimap, in the game's font (1) */
     int full_opacity;   /* automap_full_opacity: the full map's background, percent (40 to 100) */
     int pause;          /* automap_pause: the game holds still while the full map is open (as the F1 menu) */
     int fog_reach;      /* automap_fog_reach: blocks (4096 units) around the player the fog clears (1 to 6) */
@@ -239,6 +241,7 @@ typedef struct {
     int in_play;        /* the last poll found him in play (no menu) */
     int has_map;        /* the area is mapped (the stairwell's 0, 40, 41 and the shops 44-47: a title only) */
     char title[96];     /* the area's name (automap_area_name) */
+    int entering;       /* the area's entry runs: its blackout and title card (area_state.entry_fade_start set) */
 } PortAutomapPlayer;
 void port_automap_player(PortAutomapPlayer *out);
 

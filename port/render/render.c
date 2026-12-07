@@ -452,7 +452,8 @@ static const char *const option_names[] = {
     "save_slot",
     /* the automap's (port/automap/automap.c keeps them) */
     "automap", "automap_minimap", "automap_minimap_corner", "automap_minimap_size", "automap_minimap_zoom",
-    "automap_minimap_opacity", "automap_full_opacity", "automap_pause", "automap_fog_reach",
+    "automap_minimap_opacity", "automap_minimap_area_name", "automap_full_opacity", "automap_pause",
+    "automap_fog_reach",
     "automap_cheat_reveal", "automap_cheat_items", "automap_cheat_creatures", "automap_cheat_secrets",
     "automap_cheat_hints", "automap_cheat_ids", "automap_trail", "automap_trail_steps",
     /* the extended stats' (port/stats/stats_options.c keeps them) */
@@ -655,6 +656,7 @@ static const struct {
     { "--film-grain", "film_grain" }, { "--fov", "fov" }, { "--message-dim", "message_dim" },
     { "--automap-fog-reach", "automap_fog_reach" }, { "--automap-trail", "automap_trail" },
     { "--automap-trail-steps", "automap_trail_steps" },
+    { "--automap-area-name", "automap_minimap_area_name" },
     { "--auto-key", "auto_key" }, { "--fast-menu-loads", "fast_menu_loads" },
     { "--skip-area-blackout", "skip_area_blackout" }, { "--tick-rate", "tick_rate" },
     { "--status-display", "status_display" },
@@ -945,13 +947,15 @@ static const char settings_template[] =
     "ui_scale = 100\n"
     "# the automap (docs/AUTOMAP.md): on (1) or off; the corner minimap, its corner (0 top right, 1 bottom right,\n"
     "# 2 top left, 3 bottom left), size (percent of the picture's height), zoom (blocks from its centre to its edge)\n"
-    "# and opacity; the full map's opacity; the game holds still while the full map is open (1)\n"
+    "# and opacity; the area's name above it, in the game's font (1); the full map's opacity; the game holds still\n"
+    "# while the full map is open (1)\n"
     "automap = 0\n"
     "automap_minimap = 1\n"
     "automap_minimap_corner = 0\n"
     "automap_minimap_size = 24\n"
     "automap_minimap_zoom = 3\n"
     "automap_minimap_opacity = 85\n"
+    "automap_minimap_area_name = 1\n"
     "automap_full_opacity = 92\n"
     "automap_pause = 1\n"
     "# the trail your walking leaves on the automap: full (all of it), recent (only the last automap_trail_steps\n"

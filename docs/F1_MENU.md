@@ -73,7 +73,7 @@ live; none needs a restart.
 | | Panel Side | `stats_side` (new) | auto, left, right | yes |
 | | Panel Text Size | `stats_scale` (new) | 50..200 % | yes |
 | Controls | (held for the keyboard and mouse controls) | | | |
-| Map | Automap, Pause While Open, Full Map Opacity, Fog Reach, Trail, Recent Trail Length, Minimap, Corner, Size, Range, Opacity | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
+| Map | Automap, Pause While Open, Full Map Opacity, Fog Reach, Trail, Recent Trail Length, Minimap, Corner, Size, Range, Opacity, Area Name (new: the area's name above the minimap) | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
 | Tools | Slot, Save / Load State (F5 / F7), Quick Save / Load (F2 / F4) | | the slot's file times | the save states' and quick saves' own functions |
 | | Teleport: Area, Place, Teleport (F9 / F10) | | every area's arrival points | `port_teleport_select` + `port_teleport_go` |
 | | Performance | | pictures a second, mean and worst frame time, a graph of the last 240 pictures | |

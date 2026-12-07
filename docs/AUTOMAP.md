@@ -232,7 +232,8 @@ either renderer and at the window's resolution.
 - **Off by default.** With `automap = 0` nothing is read, built or drawn, and the map key does nothing.
 - **The minimap** shows the map around the player in a corner of the window, in play only: not in menus, scenes,
   shops or the front end (`port_automap_player`, `in_play`). The top corners sit under the game's HP and MP gauges,
-  and it moves aside for the game's status icons ("The minimap and the status icons" below). Its range is in the
+  and it moves aside for the game's status icons ("The minimap and the status icons" below). The area's name is
+  drawn above it ("The area's name over the minimap"). Its range is in the
   game's blocks (4096 units, 16 m) from its centre to its edge.
 - **The full map** opens on the map action (M by default, rebindable in the Controls tab, a controller button too).
   It opens only in play. While it is open:
@@ -304,7 +305,8 @@ gauges, the ailments and both timer columns at the picture's left or right edge,
 measured inward from an edge the HUD is the same at every aspect ratio.
 
 **The layout** (`port/automap/status_hud.c`): the minimap and the status timers (below) are one block in the
-minimap's corner. The top corners start under the gauges' frames (y 42 + 4). The block moves inward along its edge
+minimap's corner, with the area's name in a band of its own just above the minimap (below). The top corners start
+under the gauges' frames (y 42 + 4). The block moves inward along its edge
 just far enough to clear every icon the game draws on its side at its height, with 4 logical pixels between: the
 ailments and timed effects while the game draws them (the switch off, the PS1 look, the oracle) and the damage
 numbers. It slides there in about a sixth of a second and comes back only after 4 seconds with nothing needing it,
@@ -343,6 +345,40 @@ only): `poison`, `poison2`, `poison3`, `paralysis`, `paralysis2`, `dark`, `dark2
 game starts it with (`timer_start_peak`). `--status-log N` prints the rows every N vblanks: ticks left, of how many,
 the bar and the seconds.
 
+### The area's name over the minimap
+
+The owner's request (12-07): the area's name above the minimap, in the game's own font, not too large but readable.
+
+- **What and where.** The player's area's title as the map has it (`PortAutomapPlayer.title`: `automap_area_name`,
+  so `st_names_area` off the disc, [NAMES.md](NAMES.md); nothing hand-written), centred just above the minimap, within
+  its width. `status_hud.c` keeps a band of `AMAP_LABEL_BAND` (10 logical pixels of the 240-line picture) for it
+  above the minimap in every corner: in a top corner the minimap moves down by it (the band starts under the gauges),
+  in a bottom corner the status timers sit above it. The band is part of the minimap's block, so the block's slide
+  clear of the game's icons and the damage numbers and its fade under the quick item row take it along. It is kept
+  whenever the minimap shows with the switch on, also while the name itself is hidden, so the minimap never jumps.
+- **The font.** The game's menu font (STAT.T member 0, the glyphs its pages draw the area names with: the Triangle page,
+  the card screen), read out of the disc at run time, as the extended stats draw it (`stats_look_font`,
+  `port/ui/stats_view.cpp`), in the font's own colour, with a black outline of the same glyphs (the 8 neighbours at
+  half a texel, at 60 %, and a drop shadow) so it reads over any background. The area's title card is a picture
+  (`area_draw_entry_fade`, VRAM 960,256), not glyphs, so it is not reused.
+- **Its size** (`port/automap/automap_label.c`, pure code): at most 0.6 of the game's own text size (7.2 logical
+  pixels high: 22 pixels at 720 lines, 65 at 2160) and as large as fits the minimap's width less a texel each side.
+  Sizes are made whole screen pixels a texel where that is within a fifth (drawn with nearest sampling, crisp as the
+  game's text); others are drawn with the linear filter.
+- **Long names.** The whole name while it fits at 0.5 of the game's size or more; else the name without its last word
+  when that only says what kind of place it is (AREA, REGION, CAVERN, CAVE, DOMAIN, LAYER: WATERY LABYRINTH AREA
+  shows as WATERY LABYRINTH at the default size); else the longer of the two that fits at 0.4 (4.8 logical pixels,
+  14 at 720 lines); else the short form cut a letter at a time and ended with a `.` (WATERY L. on the smallest
+  minimap, 10 %). At the largest minimap (45 %) every name fits whole.
+- **When.** Only while the minimap shows (in play, the automap and the minimap on, an area with a map; not in menus,
+  scenes, shops or the full map). Hidden while the area's entry runs (`PortAutomapPlayer.entering`:
+  `area_state.loading` or `area_state.entry_fade_start` set, from the load through the blackout and the game's own
+  title card, `src/game/gfx/fade.c`), then faded in over a fifth of a second. It follows the minimap in the PS1 look
+  and the oracle too. Display only: it reads the game's memory and writes nothing.
+- **The switch:** `automap_minimap_area_name` (default 1), the Map tab's Area Name row, `--automap-area-name 0|1`.
+- **The log:** `[automap] minimap name: "SHOWN" for "TITLE" (whole|short|cut), T px a texel, W of B px wide, at X,Y
+  in WxH` whenever any of it changes (the tests read it).
+
 ### The stairwell (M7)
 
 The owner's call in M7: the stairwell gets a full map like any area (plan, fog, markers, ways out), where M3 to M6
@@ -379,6 +415,7 @@ command line wins over the file.
 | `automap_minimap_size` | 10..45 | 24 | its side, in percent of the picture's height |
 | `automap_minimap_zoom` | 1..8 | 3 | blocks from its centre to its edge |
 | `automap_minimap_opacity` | 20..100 | 85 | the minimap's opacity |
+| `automap_minimap_area_name` | 0, 1 | 1 | the area's name above the minimap, in the game's font ("The area's name over the minimap"); `--automap-area-name 0\|1` |
 | `status_display` | 0, 1 | 1 | the status timers by the minimap in place of the game's icons (native, modern; display only; `--status-display 0\|1`) |
 | `automap_fog_reach` | 1..6 | 3 | how far around the player the fog clears, in blocks (4096 units, 16 m), across and as far up or down ("The fog of war"); `--automap-fog-reach N` |
 | `automap_trail` | `off`, `recent`, `full` (or 0, 1, 2) | `full` | the trail the player's walking leaves ("The trail"); `--automap-trail MODE` |
@@ -932,6 +969,7 @@ The walked floor ("Walked" above) is the trail the player leaves. The owner's ca
 | `--automap-markers-log` | every marker and its label in the log whenever the area's markers change ("Markers") |
 | `--automap-hover X,Z\|KIND[:N]` | the full map's mouse on a world point, or on the N-th marker of KIND (`door`, `locked`, `exit`, `save`, `healing`, `message`, `item`, `person`, `creature`, `secret`; gates count as doors): its label is drawn and logged (`[automap] hover: ...`, lines split by `\|`) |
 | `--automap-fog-reach N` | the `automap_fog_reach` key: blocks around the player the fog clears (1..6) |
+| `--automap-area-name 0\|1` | the `automap_minimap_area_name` key: the area's name above the minimap |
 | `--automap-trail MODE` | the `automap_trail` key: `off`, `recent` or `full` ("The trail") |
 | `--automap-trail-steps N` | the `automap_trail_steps` key: the Recent trail's steps (10..400) |
 | `--automap-shot full@VBLANK\|mini@VBLANK\|tower@VBLANK[,...]` | the full map opened (or the minimap waited for, or the full map opened on the Tower view) once in play from that vblank; the window's picture written 4 pictures later as `DIR/amap_KIND_VBLANK.png`. Headless too; needs `--automap` |
@@ -1091,6 +1129,15 @@ higher, coloured as follows:
 - `automap_shot_native` and `automap_shot_oracle` take the full map and the minimap in area 12, at 1280x720 over
   the native renderer and at 800x600 over the oracle (the oracle's full map one level up, `--automap-level 1`).
 - `automap_off`: without `--automap` no plan is built and the map never opens.
+- `st_automap_test` also runs the area name's tests (`port/automap/tests/test_label.c`): with the font's widths (6
+  texels a character), the sizes at 720 and 2160 lines, whole pixels where they fit and never under the least, the
+  long names shortened (WATERY LABYRINTH AREA, LINGERING CURSE LAYER), cut on the smallest minimap with no space
+  before the `.`, nothing without room.
+- `automap_area_name` (native, 1280x720, the minimap in the bottom right corner, every status on): area 32's WATERY
+  LABYRINTH AREA shows as WATERY LABYRINTH at 1.76 pixels a texel, 169 of the minimap's 173 pixels, under the status
+  timers. `automap_area_name_4k`: the same at 3840x2160, 5 pixels a texel. `automap_area_name_entry`: no name in
+  area 12 at vblank 330 (the title card shows), QUAKING CAVERN at 2 pixels a texel by vblank 700.
+  `automap_area_name_off`: `--automap-area-name 0` draws none.
 - `automap_keys` (events in `tools/kbm/automap_events.txt`, settings in `tools/kbm/automap_settings.ini`):
   - M opens the full map, and W held while it is open does not move the player;
   - PgDn and Escape go to the map: Escape closes it;
