@@ -22,6 +22,7 @@
 #include <port/programs.h>
 #include <port/replay.h>
 #include "keys.h"
+#include "data_dir.h"
 #include <port/savestate.h>
 #include "../render/render.h"
 #include <audio.h>
@@ -42,9 +43,10 @@ static void usage(void) {
         "  --max-vblanks N   stop with exit code 2 if N vblanks pass first (default 0: never)\n"
         "  -v, --verbose     log each SDK stub's first call and the images\n"
         "  --rand-seed N     the BIOS rand() seed at start (default 1)\n"
-        "  --card FILE       a memory card in slot 1: a raw 128 KiB image (PCSX-Redux .mcd),\n"
-        "                    created formatted when missing, written as the game saves\n"
-        "                    (default: no card in either slot)\n"
+        "  --card FILE|none  the memory card in slot 1: a raw 128 KiB image (PCSX-Redux .mcd),\n"
+        "                    created formatted when missing, written as the game saves. Default\n"
+        "                    with a window: card1.mcd in the data folder (beside settings.ini);\n"
+        "                    headless: none. none: no card in either slot\n"
         "  --start PROGRAM   the first program: str (default), title, optxt, st or end\n"
         "  --until-program P exit 0 when program P (str, title, optxt, st, end, vs) starts\n"
         "  --skip-frontend   skip STR, TITLE (as a new game), OPTXT and END, as M0 did\n"
@@ -138,6 +140,7 @@ static void port_programs_run_entry(void) {
 
 int main(int argc, char **argv) {
     const char *dump_names = NULL;
+    int card_given = 0; /* --card was given (a file, or none) */
 
     audio_scan_args(argc, argv); /* --headless (port/platform) also means no audio device */
     for (int i = 1; i < argc; i++) {
@@ -211,6 +214,7 @@ int main(int argc, char **argv) {
             dump_names = argv[++i];
         } else if (strcmp(arg, "--card") == 0 && i + 1 < argc) {
             port_options.card_path = argv[++i];
+            card_given = 1;
         } else if (strcmp(arg, "--rand-seed") == 0 && i + 1 < argc) {
             port_options.has_rand_seed = 1;
             port_options.rand_seed = (unsigned int)strtoul(argv[++i], NULL, 0);
@@ -281,6 +285,17 @@ int main(int argc, char **argv) {
     /* a comparison run is a test: never a window */
     if (port_options.input != NULL || port_options.timing != NULL || port_options.state_out != NULL) {
         port_options.headless = 1;
+    }
+    if (card_given && strcmp(port_options.card_path, "none") == 0) {
+        port_options.card_path = NULL; /* --card none: both slots empty, as in a headless run */
+    } else if (!card_given && !port_options.headless) {
+        /* with a window the game has a memory card by default: card1.mcd in the data folder, created formatted on
+         * first use (port/sdk/card.c). Headless runs (the tests, the comparison) have none unless --card is given */
+        static char default_card[1100];
+
+        port_data_folder(default_card, sizeof default_card - 16, NULL, 1);
+        strcat(default_card, "/card1.mcd");
+        port_options.card_path = default_card;
     }
     if (render_options_done() != 0) {
         return 1;
