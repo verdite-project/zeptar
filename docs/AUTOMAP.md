@@ -231,8 +231,9 @@ either renderer and at the window's resolution.
 
 - **Off by default.** With `automap = 0` nothing is read, built or drawn, and the map key does nothing.
 - **The minimap** shows the map around the player in a corner of the window, in play only: not in menus, scenes,
-  shops or the front end (`port_automap_player`, `in_play`). The top corners sit under the game's HP and MP gauges.
-  Its range is in the game's blocks (4096 units, 16 m) from its centre to its edge.
+  shops or the front end (`port_automap_player`, `in_play`). The top corners sit under the game's HP and MP gauges,
+  and it moves aside for the game's status icons ("The minimap and the status icons" below). Its range is in the
+  game's blocks (4096 units, 16 m) from its centre to its edge.
 - **The full map** opens on the map action (M by default, rebindable in the Controls tab, a controller button too).
   It opens only in play. While it is open:
   - it holds the input, as the F1 menu does: the game sees no keys, buttons or mouse;
@@ -279,6 +280,67 @@ either renderer and at the window's resolution.
 - **Walked floor** is drawn a little lighter and warmer than the floor around it: the way the player came ("The
   trail": all of it, only the last steps, or none).
 
+### The minimap and the status icons
+
+Retail draws its status icons from fixed records of `hud_sprites` (decomp `src/game/core/main.c`), turned on by
+`hud_update` (`src/game/ui/hud.c`) and drawn by `world_render_frame` (`src/game/world/world_frame.c`) while
+`game_settings.show_status` is set and the area is not a shop (`area < AREA_SHOP_BUY`). On the 320 x 240 screen:
+
+| What | Records | Where (x, y), size | Timer (`viewer.timers`) |
+| --- | --- | --- | --- |
+| HP, MP: labels, digits, gauges and their frames | 0-3, 13-24 | y 16 .. 42 across the top (x 13 .. 125, 195 .. 307) | |
+| Poison (yellow at level 2, red at 3), paralysis, darkness (red at level 2), slow, curse | 4, 7, 9, 11, 12 | x 291, y 144, 160, 176, 192, 208; 16 x 16 | 0, 1, 2, 3, 4 |
+| Timed item effects, left column | 37-40 | x 13, y 40, 64, 88, 112; 24 x 24 | 5, 12, 7, 8 |
+| Timed item effects, right column; the durability warning under them | 41-43; 44 | x 283, y 40, 64, 88; 112; 24 x 24 | 9, 10, 11; none |
+| Damage numbers | 32-35 | x 10 .. 42, y 144 + 16 * slot (5 slots), 8 x 16 digits | 60 frames |
+| Quick item row (choosing a quick item only) | 26-30 | x 27 .. 283, y 192; 24 x 24 | |
+
+Every icon has its own place: none moves up when another is off, and they never stack. Records 5, 6, 8 and 10 (more
+poison, paralysis and darkness icons to the left) are never turned on. A timer counts in game ticks:
+`player_step_status_timer` (`src/game/player/player_status.c`) climbs the level to the peak a tick at a time, clears
+the peak and falls back to 0, so a timer lasts `2 * peak - level` more ticks while the peak is set, then `level`.
+The port's widescreen keeps each record at its distance from its edge (`port/render/render_2d.c` `hud_anchor`: the
+gauges, the ailments and both timer columns at the picture's left or right edge, the quick item row centred), so
+measured inward from an edge the HUD is the same at every aspect ratio.
+
+**The layout** (`port/automap/status_hud.c`): the minimap and the status timers (below) are one block in the
+minimap's corner. The top corners start under the gauges' frames (y 42 + 4). The block moves inward along its edge
+just far enough to clear every icon the game draws on its side at its height, with 4 logical pixels between: the
+ailments and timed effects while the game draws them (the switch off, the PS1 look, the oracle) and the damage
+numbers. It slides there in about a sixth of a second and comes back only after 4 seconds with nothing needing it,
+so damage numbers in a fight or an effect ending and starting again do not make it bounce. With nothing showing it
+sits in its corner as before; it is never moved for icons that are off. While the quick item row would be under it,
+it fades out. Everything is stepped once a vblank from the game's state, so headless pictures are the same every run.
+
+**The status timers** (`status_display`, default on; `port/ui/status_view.cpp`): with the native renderer in its
+modern look, the game's icons leave the screen's edges (`render_2d.c` `status_icon` leaves those records' primitives
+out; the game draws them as ever) and show as a list by the minimap: each one's icon, the seconds left and a bar of
+the time left (an effect with no timer, such as the durability warning, shows its icon alone). Above the minimap in a
+bottom corner, under it in a top one, lined up with its outer edge and as wide as it; with the minimap not shown the
+list takes the minimap's place in its corner. When there are more rows than fit between the gauges and the minimap,
+the list goes on in a column further in. It fades in at once and out over half a second after the last one ends.
+The behaviour is holyland's timers by the minimap (`port/overlay/stats_timers.cpp` there), with the game's icons in
+place of names. The seconds are the timer's ticks at the tick rate (`tick_rate`); the bar is the share left of the
+whole time the timer lasts, read from game memory alone, so a state load, a quick load or an area change keeps it:
+every timer starts with the level 0 and a peak (`item_use.c`, `player_damage.c`; a hit again or a refresh sets the
+level 20 and the same peak) and lasts `2 * peak` ticks. While the peak is set it is the peak itself; once it clears
+(the second half) it is the peak the timer starts with (`game/st_status_hud.c` `timer_start_peak`): the item's
+constant (the torch: 3000 or 18000 by its flag), or for poison, paralysis, darkness and slow the game's own clamp by
+the status recovery and the status time scale (`player_damage.c` `limits:`), as the player's stats are now. The look is read out of VRAM at run time: the icons are
+the records' own textures with the HUD's tints and the digits the damage numbers' glyphs, texel by texel; the box is
+`ui_draw_window`'s frame as the extended stats draw it (`port/ui/stats_view.cpp` `stats_look_frame`, the tiles out of
+VRAM, at half the game's tile size). The minimap's border is the same frame's lines (`stats_look_border`: of the
+outer tiles only their outer quarter, as every texel of the tiles is the window's half-transparent body, which would
+wash the map over), in every corner, so the two match. It is drawn over the map on an opaque backing, and the map
+is clipped to its inner edge, so nothing of the map shows under it; the minimap's opacity fades both together; the full map keeps its own look (it fills the window, with its own panels). Off, the
+PS1 look or the oracle: the game's icons.
+
+`--status-test [VBLANK:]NAME[,...]` puts statuses on once in play, as the game's own code does (tests and pictures
+only): `poison`, `poison2`, `poison3`, `paralysis`, `paralysis2`, `dark`, `dark2`, `slow`, `curse`, `t5`, `t5long`
+(the long torch), `t7` .. `t12`, `durability`, or the groups `ailments`, `timed`, `all`; each timer at the peak the
+game starts it with (`timer_start_peak`). `--status-log N` prints the rows every N vblanks: ticks left, of how many,
+the bar and the seconds.
+
 ### The stairwell (M7)
 
 The owner's call in M7: the stairwell gets a full map like any area (plan, fog, markers, ways out), where M3 to M6
@@ -315,6 +377,7 @@ command line wins over the file.
 | `automap_minimap_size` | 10..45 | 24 | its side, in percent of the picture's height |
 | `automap_minimap_zoom` | 1..8 | 3 | blocks from its centre to its edge |
 | `automap_minimap_opacity` | 20..100 | 85 | the minimap's opacity |
+| `status_display` | 0, 1 | 1 | the status timers by the minimap in place of the game's icons (native, modern; display only; `--status-display 0\|1`) |
 | `automap_fog_reach` | 1..6 | 3 | how far around the player the fog clears, in blocks (4096 units, 16 m), across and as far up or down ("The fog of war"); `--automap-fog-reach N` |
 | `automap_trail` | `off`, `recent`, `full` (or 0, 1, 2) | `full` | the trail the player's walking leaves ("The trail"); `--automap-trail MODE` |
 | `automap_trail_steps` | 10..400 | 60 | the Recent trail's length in steps of 2048 units (about 2 a second of walking); `--automap-trail-steps N` |

@@ -119,6 +119,7 @@ RenderSettings render_settings = {
     1,             /* message_dim: modern */
     1,             /* auto_key: on */
     1,             /* skip_area_blackout: on */
+    1,             /* status_display: on */
     0,             /* tick_rate: 15 with a window, 20 headless (render_options_done) */
     RENDER_GPU_GL, /* gpu */
     1,             /* smooth_texture_anim: on */
@@ -385,6 +386,8 @@ static int set_option(const char *key, const char *value) {
         render_settings.fov = (int)n;
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         return on_off(value, &render_settings.skip_area_blackout);
+    } else if (strcmp(key, "status_display") == 0) {
+        return on_off(value, &render_settings.status_display);
     } else if (strcmp(key, "smooth_texture_anim") == 0) {
         return on_off(value, &render_settings.smooth_texture_anim);
     } else if (strcmp(key, "message_dim") == 0) {
@@ -439,7 +442,8 @@ static const char *const option_names[] = {
     "filter_picture", "draw_distance", "debug", "interpolate", "vsync", "frame_cap", "extrapolate_camera",
     "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
-    "fov", "message_dim", "auto_key", "skip_area_blackout", "tick_rate", "gpu", "smooth_texture_anim",
+    "fov", "message_dim", "auto_key", "skip_area_blackout", "status_display", "tick_rate", "gpu",
+    "smooth_texture_anim",
     /* the save states' and quick saves' slot (port/platform/savestate.c keeps it; not in the template: written
      * only while a player's slot differs from the default, settings_write) */
     "save_slot",
@@ -589,6 +593,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->fov);
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         snprintf(out, (size_t)size, "%d", s->skip_area_blackout);
+    } else if (strcmp(key, "status_display") == 0) {
+        snprintf(out, (size_t)size, "%d", s->status_display);
     } else if (strcmp(key, "save_slot") == 0) {
         snprintf(out, (size_t)size, "%d", port_state_slot());
     } else if (strcmp(key, "smooth_texture_anim") == 0) {
@@ -645,6 +651,7 @@ static const struct {
     { "--automap-fog-reach", "automap_fog_reach" }, { "--automap-trail", "automap_trail" },
     { "--automap-trail-steps", "automap_trail_steps" },
     { "--auto-key", "auto_key" }, { "--skip-area-blackout", "skip_area_blackout" }, { "--tick-rate", "tick_rate" },
+    { "--status-display", "status_display" },
     { "--gpu", "gpu" },
 };
 
@@ -770,6 +777,8 @@ const char *render_usage(void) {
            "                    of the key would (default 1; 0: the PS1's; either renderer; docs/GAMEPLAY.md)\n"
            "  --skip-area-blackout 0|1  native: the world shows through the 2 seconds of black before an area's\n"
            "                    title (default 1; display only; 0 or the PS1 look: the PS1's black; docs/GAMEPLAY.md)\n"
+           "  --status-display 0|1  native: the status icons as timers by the minimap (icon, bar, seconds left;\n"
+           "                    default 1; display only; 0 or the PS1 look: the PS1's icons; docs/AUTOMAP.md)\n"
            "  --tick-rate 12|15|20|30  the game's ticks a second, its speed: walking, enemies, timers (default 15, a\n"
            "                    typical rate on the console; headless 20, the PS1's limit; docs/GAMEPLAY.md)\n"
            "  --render-filter-2d nearest|bilinear  native: 2D (HUD, text, menus) filtering (default nearest)\n"
@@ -894,6 +903,9 @@ static const char settings_template[] =
     "# gameplay (docs/GAMEPLAY.md): no black screen for 2 seconds before an area's title, the world shows (1;\n"
     "# the native renderer, display only); 0: the PS1's blackout. The PS1 look restores the PS1's\n"
     "skip_area_blackout = 1\n"
+    "# the status icons (ailments, timed effects) as a list by the minimap: icon, a bar of the time left, seconds\n"
+    "# (1; the native renderer, display only); 0: the PS1's icons. The PS1 look restores the PS1's\n"
+    "status_display = 1\n"
     "# gameplay (docs/GAMEPLAY.md): examining a door locked with a key you carry unlocks it, as using the key from\n"
     "# the item menu would (1); 0: use the key from the menu, as on the PS1\n"
     "auto_key = 1\n"
@@ -2004,6 +2016,21 @@ static double picture_aspect(int target_w, int target_h) {
     }
     a = render_settings.aspect > 0.0f ? (double)render_settings.aspect : (double)target_w / (double)target_h;
     return a < 4.0 / 3.0 ? 4.0 / 3.0 : a > 32.0 / 9.0 ? 32.0 / 9.0 : a;
+}
+
+void render_window_picture(int win_w, int win_h, double *left, double *top, double *width, double *height) {
+    double a = win_w > 0 && win_h > 0 ? picture_aspect(win_w, win_h) : 4.0 / 3.0;
+
+    /* the picture fitted into the window, centred (render_present, render_map_point) */
+    if ((double)win_w > (double)win_h * a) {
+        *height = win_h;
+        *width = (double)win_h * a;
+    } else {
+        *width = win_w;
+        *height = (double)win_w / a;
+    }
+    *left = ((double)win_w - *width) / 2.0;
+    *top = ((double)win_h - *height) / 2.0;
 }
 
 void render_window_to_screen(int win_w, int win_h, double x, double y, int screen_w, int screen_h, double *sx,

@@ -396,6 +396,78 @@ static int blackout_case(int drawn, int packet_level, int option, int ps1_look, 
     return l->count;
 }
 
+/* the status timers (port/include/port/status_hud.h): with status_display on, in modern, the 2D items the walk
+ * matched to a status icon's HUD record (4-12, 37-44) are left out; every other HUD record is drawn */
+static int status_case(int hud_a, int hud_b, int option, int ps1_look) {
+    static const r_u32 quad[5] = { 0x28404040u, 0x00100010u, 0x00100020u, 0x00200010u, 0x00200020u };
+    const int huds[2] = { hud_a, hud_b };
+    const r_u32 size = (r_u32)sizeof(R2DHeader) + 2u * ((r_u32)sizeof(R2DItem) + (r_u32)sizeof quad);
+    RenderSettings s;
+    RDrawCtx ctx;
+    RDrawList l;
+    const RFrame *f;
+    const RChunk *c;
+    unsigned char *base, *at;
+    int k;
+
+    render_records_init();
+    port_hook_frame_begin();
+    base = render_rec_alloc(R_EMIT_2D, R_ID(R_KIND_UI, 0, 0, 0), size);
+    if (base == NULL) {
+        return -1;
+    }
+    ((R2DHeader *)(void *)base)->count = 2;
+    ((R2DHeader *)(void *)base)->words = (size - (r_u32)sizeof(R2DHeader)) / 4u;
+    at = base + sizeof(R2DHeader);
+    for (k = 0; k < 2; k++) {
+        R2DItem *it = (R2DItem *)(void *)at;
+
+        memset(it, 0, sizeof *it);
+        it->nwords = 5;
+        it->layer = R_LAYER_2D;
+        it->mode = 0xe1000000u;
+        it->hud = (r_u8)huds[k];
+        memcpy(it + 1, quad, sizeof quad);
+        at += sizeof *it + sizeof quad;
+    }
+    port_hook_frame_draw();
+    f = render_latest();
+    c = f != NULL && f->chunk_count > 0 ? (const RChunk *)(const void *)(f->arena + f->offsets[0]) : NULL;
+    if (c == NULL) {
+        return -1;
+    }
+    memset(&s, 0, sizeof s);
+    s.status_display = option;
+    s.ps1_look = ps1_look;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.cur = f;
+    ctx.t = 1.0f;
+    ctx.settings = &s;
+    ctx.wide = 1.0f;
+    memset(&l, 0, sizeof l);
+    l.path_mask = R_PATH_ALL;
+    render_2d_draw(&ctx, c, NULL, &l);
+    free(l.prims);
+    free(l.seq);
+    return l.count;
+}
+
+static void test_status_icons(void) {
+    int n;
+
+    n = status_case(4 + 1, 1, 1, 0);
+    CHECK(n == 1, "status_display on: the poison icon (record 4) left out, the gauge drawn (%d primitives)", n);
+    n = status_case(44 + 1, 37 + 1, 1, 0);
+    CHECK(n == 0, "status_display on: the timed icons and the durability warning left out (%d primitives)", n);
+    n = status_case(36 + 1, 13 + 1, 1, 0);
+    CHECK(n == 2, "status_display on: the HP label and other records drawn (%d primitives)", n);
+    n = status_case(4 + 1, 12 + 1, 0, 0);
+    CHECK(n == 2, "status_display 0: the PS1's icons (%d primitives)", n);
+    n = status_case(4 + 1, 12 + 1, 1, 1);
+    CHECK(n == 2, "the PS1 look: the PS1's icons (%d primitives)", n);
+    render_records_reset();
+}
+
 static void test_area_blackout(void) {
     RDrawList l;
     unsigned long unmatched0, unmatched, skipped0 = render_2d_blackout_skips(&unmatched0), skipped;
@@ -2257,6 +2329,7 @@ int main(int argc, char **argv) {
     test_order();
     test_message_dim();
     test_area_blackout();
+    test_status_icons();
     test_hud_gauges();
     test_interp();
     test_texanim();

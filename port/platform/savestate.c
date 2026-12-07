@@ -47,6 +47,7 @@
 
 #include <port/asan.h>
 #include <port/automap.h>
+#include <port/status_hud.h>
 #include <port/controls.h>
 #include <port/host.h>
 #include <port/images.h>
@@ -634,6 +635,7 @@ static void service(void) {
 static void host_vblank(void) {
     audio_device_vblank();
     port_automap_vblank(); /* the automap's poll: reads the game, before the picture (port/automap/automap.c) */
+    port_status_hud_vblank(); /* the status icons' poll, the minimap's place (port/automap/status_hud.c) */
     platform_vblank();
     port_keys_vblank(); /* --press (port/platform/keys.c) */
     port_quick_vblank(); /* quick saves: move a request on (port/platform/quicksave.c) */

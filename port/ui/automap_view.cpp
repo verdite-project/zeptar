@@ -41,6 +41,7 @@ void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 }
 
 #include "automap_view.h"
+#include "status_view.h"
 #include "../automap/automap_markers.h"
 #include "../automap/automap_plan.h"
 #include "../automap/automap_tower.h"
@@ -1391,30 +1392,28 @@ void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) 
 }
 
 // ---- The minimap ------------------------------------------------------------------------------------------------
-// its square in the picture g0-g1, from the settings: a corner of the window; the top ones under the game's HP and
-// MP gauges (the top 16% of the picture, either side)
-void minimap_square(ImVec2 g0, ImVec2 g1, ImVec2 &lo, ImVec2 &hi) {
-    float gh = g1.y - g0.y;
-    float side = gh * (float)port_automap.minimap_size / 100.0f, margin = gh * 0.025f;
-    int corner = port_automap.minimap_corner;
-    bool right = corner == 0 || corner == 1, bottom = corner == 1 || corner == 3;
-    float top = bottom ? g1.y - side - margin : g0.y + gh * 0.17f;
-    lo = ImVec2(right ? g1.x - side - margin : g0.x + margin, top);
-    hi = ImVec2(lo.x + side, lo.y + side);
-}
-
+// its square in the window g0-g1, from the settings: a corner of the picture, the top ones under the game's HP and MP
+// gauges, moved inward clear of the status icons the game draws at its height (port/automap/status_hud.c,
+// port/ui/status_view.cpp); faded while the quick item row would be under it
 void draw_minimap(const PortAutomapPlayer &player, ImVec2 g0, ImVec2 g1) {
     const PortAutomapPlan *p = current_plan(port_automap_plan(), player, false);
     if (p == nullptr) {
         return;
     }
     ImVec2 lo, hi;
-    minimap_square(g0, g1, lo, hi);
+    float fade;
+    status_view_minimap_square(g1.x - g0.x, g1.y - g0.y, lo, hi, fade);
+    if (fade <= 0.01f) {
+        return;
+    }
     float side = hi.x - lo.x;
     ImDrawList *dl = ImGui::GetBackgroundDrawList();
-    float alpha = (float)port_automap.opacity / 100.0f;
-    dl->AddRectFilled(lo, hi, col(10, 9, 8, 0.75f * alpha / 0.85f), side * 0.04f);
-    dl->PushClipRect(lo, hi, true);
+    float alpha = (float)port_automap.opacity / 100.0f * fade;
+    // the contents inside the border and clipped to it; the border over them, opaque, all at the opacity together
+    ImVec2 in_lo, in_hi;
+    status_view_frame_inner(g1.x - g0.x, g1.y - g0.y, lo, hi, in_lo, in_hi);
+    dl->AddRectFilled(in_lo, in_hi, col(10, 9, 8, 0.75f * alpha / 0.85f));
+    dl->PushClipRect(in_lo, in_hi, true);
     View v;
     v.o = ImVec2((lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f);
     v.cx = player.x;
@@ -1425,7 +1424,7 @@ void draw_minimap(const PortAutomapPlayer &player, ImVec2 g0, ImVec2 g1) {
     draw_markers(dl, p, v, lo, hi, false, std::fmax(4.0f, side * 0.022f), 0.0f);
     draw_player(dl, v, player, std::fmax(5.0f, side * 0.045f));
     dl->PopClipRect();
-    dl->AddRect(lo, hi, col(200, 180, 130, 0.8f), side * 0.04f, 0, 1.5f);
+    status_view_frame(g1.x - g0.x, g1.y - g0.y, lo, hi, alpha, col(10, 9, 8, 1.0f)); // the status timers' frame
 }
 
 // ---- The map browser's buttons (holyland's browse_buttons) -------------------------------------------------------

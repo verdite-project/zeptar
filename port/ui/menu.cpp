@@ -29,6 +29,7 @@
 #include "imgui_internal.h" // (the context's windowing keys)
 
 #include "automap_view.h"
+#include "status_view.h"
 #include "menu_gpu.h"
 #include "menu_rows.h"
 #include "stats_view.h"
@@ -252,6 +253,11 @@ const Row graphics_rows[] = {
      NEEDS_NATIVE | NEEDS_MODERN},
     {"film_grain", "Film Grain", "Moving grain over the 3D. 0 is off.", RowKind::slider, nullptr, 0, 0, 100, 5, "%d",
      NEEDS_NATIVE | NEEDS_MODERN},
+    {nullptr, "HUD", "", RowKind::heading},
+    {"status_display", "Status Timers",
+     "Poison, the other ailments and the items' timed effects as a list by the minimap: each one's icon, the seconds "
+     "left and a bar of the time left. Off: the PS1's icons at the screen's edges.",
+     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
     {nullptr, "PS1 Quirks", "", RowKind::heading},
     {"message_dim", "Dim Behind Inscriptions",
      "The screen stays dimmed while a wall's inscription is read, as it does behind spoken lines. Off: the PS1's, "
@@ -1370,7 +1376,8 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     bool fps = int_of("show_fps") != 0;
     bool stats = stats_view_wanted(); // (the extended stats' panels: port/ui/stats_view.cpp)
     bool map = automap_view_visible();
-    if (!is_open && !fps && !map && !stats && !shot_opened) {
+    bool status = status_view_wanted() && !port_automap_full_open(); // (the status timers: port/ui/status_view.cpp)
+    if (!is_open && !fps && !map && !stats && !status && !shot_opened) {
         return;
     }
     float scale = wanted_scale(h);
@@ -1388,6 +1395,9 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     help_text = nullptr;
     if (map) {
         automap_view_draw((float)w, (float)h); // (under the menu's windows)
+    }
+    if (status) {
+        status_view_draw((float)w, (float)h);
     }
     if (stats) {
         stats_view_draw(w, h, scale); // (under the menu's windows)

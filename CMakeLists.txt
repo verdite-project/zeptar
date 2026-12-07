@@ -389,6 +389,7 @@ add_library(st_sdk STATIC
     game/st_teleport.c
     game/st_fdat.c
     game/st_automap.c
+    game/st_status_hud.c
     game/st_controls.c
     game/st_menu_mouse.c
     game/st_auto_key.c
@@ -541,6 +542,7 @@ add_library(st_platform STATIC
     port/automap/automap_markers.c
     port/automap/automap_plan.c
     port/automap/automap_tower.c
+    port/automap/status_hud.c
     port/platform/data_dir.c
     port/platform/disc.c
     port/platform/fiber.c
@@ -584,9 +586,10 @@ if(ST_SDL3)
     set_target_properties(st_imgui PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_imgui PRIVATE -fno-exceptions -fno-rtti)
     target_sources(st_platform PRIVATE port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp
-        port/ui/menu_gl.cpp port/ui/stats_view.cpp)
-    set_source_files_properties(port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp port/ui/menu_gl.cpp
-        port/ui/stats_view.cpp PROPERTIES
+        port/ui/status_view.cpp port/ui/menu_gl.cpp port/ui/stats_view.cpp)
+    set_source_files_properties(port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp
+        port/ui/status_view.cpp port/ui/menu_gl.cpp port/ui/stats_view.cpp
+        PROPERTIES
         COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
     target_link_libraries(st_platform PUBLIC st_imgui)
     if(ST_VULKAN)
@@ -1018,6 +1021,25 @@ if(ST_SDL3)
 ]*.*1280x720, [^
 ]*amap_full_000900.png.*1280x720, [^
 ]*amap_mini_001000.png")
+    # the status timers (docs/AUTOMAP.md "The minimap and the status icons"): every status on at vblank 900, the
+    # minimap in the bottom right corner; the timers by it, and with status_display 0 the game's icons
+    configure_file(tools/state_tests/status_hud_settings.ini ${CMAKE_BINARY_DIR}/test_automap/status_hud_settings.ini
+        COPYONLY)
+    st_disc_test(status_hud_shot COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 1100 --renderer native --window 1280x720 --automap
+        --render-settings ${CMAKE_BINARY_DIR}/test_automap/status_hud_settings.ini --status-test 900:all
+        --automap-shot mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/status_on)
+    set_tests_properties(status_hud_shot PROPERTIES PASS_REGULAR_EXPRESSION
+        "status. test: durability on.*1280x720, [^
+]*amap_mini_001000.png")
+    st_disc_test(status_hud_shot_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --teleport 12:1 --max-vblanks 1100 --renderer native --window 1280x720 --automap --status-display 0
+        --render-settings ${CMAKE_BINARY_DIR}/test_automap/status_hud_settings.ini --status-test 900:all
+        --automap-shot mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/status_off)
+    set_tests_properties(status_hud_shot_off PROPERTIES PASS_REGULAR_EXPRESSION
+        "status. test: durability on.*1280x720, [^
+]*amap_mini_001000.png")
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/status_on ${CMAKE_BINARY_DIR}/test_automap/status_off)
     st_disc_test(automap_shot_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1200 --window 800x600 --automap --automap-level 1
         --automap-shot full@900,mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/oracle)
