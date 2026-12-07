@@ -11,6 +11,7 @@
 #include <port/stubs.h>
 #include <port/savestate.h>
 #include "sdk.h"
+#include "intro_skip.h"
 
 static unsigned char *pad_buffers[2];
 static int pad_running;
@@ -48,7 +49,7 @@ void port_pad_vblank(void) {
          * not the newer ones (s_combat frame 318). */
         unsigned int held = port_options.input != NULL
                                 ? port_input_buttons(last_poll != 0 ? last_poll + 1 : port_vblank_count)
-                                : platform_pad_buttons(0);
+                                : intro_skip_buttons(platform_pad_buttons(0));
 
         last_poll = port_vblank_count;
 
