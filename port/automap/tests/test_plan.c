@@ -1,7 +1,8 @@
 /*
  * The automap's floor plan builder on synthetic collision parts (port/automap/automap_plan.c, docs/AUTOMAP.md
  * "Tests"): a room (a square floor with four walls), a ramp turned each of the four quarter turns, two floors one
- * above the other, a water surface, a stair riser that is no wall, the layout hash following a part swap, and the stair under the player.
+ * above the other, a water surface, a stair riser that is no wall, the layout hash following a part swap, the stair under the player,
+ * and a bridge over lava (the lava under it covered, the rest exposed).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,7 +23,7 @@ static int failures;
     } while (0)
 
 /* ---- a collision file being written ------------------------------------------------------------------------ */
-#define MAX_PARTS 4
+#define MAX_PARTS 5
 #define MAX_VERTS 64
 #define MAX_FACES 32
 
@@ -136,13 +137,15 @@ static const PortAutomapLayer *layer_at(const PortAutomapPlan *p, float x, float
 }
 
 /* part 0: a room, 0..4096 in x and z, floor at y 0, walls to y -2048; part 1: a ramp rising (y falling) along +x
- * from 0 to -1024, 0..4096 x 0..2048; part 2: a floor with a water surface 512 over it and a 256 riser across it */
+ * from 0 to -1024, 0..4096 x 0..2048; part 2: a floor with a water surface 512 over it and a 256 riser across it; part
+ * 3: a lava river (fire floor, 0x81) along z over x 1024..3072 between two banks at y 0, a bridge across it 512 over it
+ * (z 1536..2560), a walkway 3000 over it (z 3072..3584) and a lava ledge 300 over it (z 512..1024) */
 static void make_parts(void) {
     Part *p;
     int a, b, c, d, e, f, g, h;
 
     memset(parts, 0, sizeof parts);
-    nparts = 3;
+    nparts = 4;
     p = &parts[0];
     a = vert(p, 0, 0, 0);
     b = vert(p, 4096, 0, 0);
@@ -180,6 +183,37 @@ static void make_parts(void) {
     c = vert(p, 0, -512, 4096);
     d = vert(p, 1024, -512, 4096);
     quad(p, 1 | 0x400 | 0x40, a, b, c, d); /* water over x 0..1024 */
+    p = &parts[3];
+    a = vert(p, 0, 0, 0);
+    b = vert(p, 1024, 0, 0);
+    c = vert(p, 0, 0, 4096);
+    d = vert(p, 1024, 0, 4096);
+    quad(p, 1, a, b, c, d); /* the west bank */
+    a = vert(p, 3072, 0, 0);
+    b = vert(p, 4096, 0, 0);
+    c = vert(p, 3072, 0, 4096);
+    d = vert(p, 4096, 0, 4096);
+    quad(p, 1, a, b, c, d); /* the east bank */
+    a = vert(p, 1024, 0, 0);
+    b = vert(p, 3072, 0, 0);
+    c = vert(p, 1024, 0, 4096);
+    d = vert(p, 3072, 0, 4096);
+    quad(p, 1 | 0x80, a, b, c, d); /* the lava */
+    a = vert(p, 1024, -512, 1536);
+    b = vert(p, 3072, -512, 1536);
+    c = vert(p, 1024, -512, 2560);
+    d = vert(p, 3072, -512, 2560);
+    quad(p, 1, a, b, c, d); /* the bridge */
+    a = vert(p, 1024, -3000, 3072);
+    b = vert(p, 3072, -3000, 3072);
+    c = vert(p, 1024, -3000, 3584);
+    d = vert(p, 3072, -3000, 3584);
+    quad(p, 1, a, b, c, d); /* the walkway, high over it */
+    a = vert(p, 1024, -300, 512);
+    b = vert(p, 3072, -300, 512);
+    c = vert(p, 1024, -300, 1024);
+    d = vert(p, 3072, -300, 1024);
+    quad(p, 1 | 0x80, a, b, c, d); /* a lava ledge over it */
     write_file();
 }
 
@@ -347,12 +381,43 @@ static void test_kinds(void) {
     amap_plan_free(&plan);
 }
 
+/* a bridge over lava (amap_cover_hazards): the lava under it covered, the lava beside it exposed; a walkway further
+ * over it than AMAP_COVER_GAP and a hazard over it cover nothing */
+static void test_bridge(void) {
+    PortAutomapPlan plan = { .area = -1 };
+    const PortAutomapLayer *l;
+    float ox = 30 * 4096.0f, oz = 30 * 4096.0f;
+    int y = 10 * 4096;
+
+    memset(records, 0, sizeof records);
+    block(0, 3, 0, 30, 10, 30, 128);
+    CHECK(amap_plan_build(&plan, 3, records, file, file_size) == 0, "the bridge builds");
+    l = layer_at(&plan, ox + 2048, oz + 2048, y);
+    CHECK(l != NULL && l->kind == PORT_AUTOMAP_FIRE && (l->flags & PORT_AUTOMAP_COVERED), "the lava under the bridge");
+    CHECK(l != NULL && l[-1].y == y - 512 && l[-1].kind == PORT_AUTOMAP_FLOOR && !(l[-1].flags & PORT_AUTOMAP_COVERED),
+        "the bridge over it");
+    l = layer_at(&plan, ox + 2048, oz + 1300, y);
+    CHECK(l != NULL && l->kind == PORT_AUTOMAP_FIRE && !(l->flags & PORT_AUTOMAP_COVERED) && l->y == y &&
+              l == &plan.layers[amap_plan_cell(&plan, ox + 2048, oz + 1300) * PORT_AUTOMAP_LAYERS],
+        "the lava beside it, exposed");
+    l = layer_at(&plan, ox + 500, oz + 2048, y);
+    CHECK(l != NULL && l->kind == PORT_AUTOMAP_FLOOR && !(l->flags & PORT_AUTOMAP_COVERED), "the bank");
+    l = layer_at(&plan, ox + 2048, oz + 3300, y);
+    CHECK(l != NULL && l->kind == PORT_AUTOMAP_FIRE && !(l->flags & PORT_AUTOMAP_COVERED) && l[-1].y == y - 3000,
+        "a walkway 3000 over it covers nothing (its own level)");
+    l = layer_at(&plan, ox + 2048, oz + 800, y);
+    CHECK(l != NULL && l->kind == PORT_AUTOMAP_FIRE && !(l->flags & PORT_AUTOMAP_COVERED) && l[-1].y == y - 300 &&
+              l[-1].kind == PORT_AUTOMAP_FIRE,
+        "a hazard over a hazard covers nothing");
+    amap_plan_free(&plan);
+}
+
 static void test_bad_input(void) {
     PortAutomapPlan plan = { .area = -1 };
 
     memset(records, 0, sizeof records);
     CHECK(amap_plan_build(&plan, 0, records, file, file_size) != 0, "no block: no plan");
-    block(0, 3, 0, 10, 10, 10, 128); /* a part the file has not */
+    block(0, nparts, 0, 10, 10, 10, 128); /* a part the file has not */
     CHECK(amap_plan_build(&plan, 0, records, file, file_size) != 0, "a part out of the file: no plan");
     block(0, 0, 0, 10, 10, 10, 128);
     CHECK(amap_plan_build(&plan, 0, records, file, 20) != 0, "a short file: no plan");
@@ -371,6 +436,7 @@ int main(void) {
     test_levels();
     test_kinds();
     test_stair();
+    test_bridge();
     test_bad_input();
     failures += test_fog_run();
     failures += test_markers_run();

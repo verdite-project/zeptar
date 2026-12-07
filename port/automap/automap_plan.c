@@ -465,6 +465,28 @@ static const struct {
     int area, block;
 } deadly_blocks[] = { { 6, 68 } };
 
+void amap_cover_hazards(PortAutomapPlan *p) {
+    long cells = (long)p->width * p->height, c;
+    int n;
+
+    if (p->layers == NULL) {
+        return;
+    }
+    for (c = 0; c < cells; c++) {
+        PortAutomapLayer *l = &p->layers[c * PORT_AUTOMAP_LAYERS];
+
+        l[0].flags &= (unsigned char)~PORT_AUTOMAP_COVERED;
+        for (n = 1; n < PORT_AUTOMAP_LAYERS && l[n].y != PORT_AUTOMAP_NO_Y; n++) {
+            l[n].flags &= (unsigned char)~PORT_AUTOMAP_COVERED;
+            /* (the floor just over it: plain, a railing's wall and all; a hazard over a hazard covers nothing) */
+            if (l[n].kind > PORT_AUTOMAP_FLOOR && l[n - 1].kind == PORT_AUTOMAP_FLOOR &&
+                l[n].y - l[n - 1].y <= AMAP_COVER_GAP) {
+                l[n].flags |= PORT_AUTOMAP_COVERED;
+            }
+        }
+    }
+}
+
 int amap_plan_build(PortAutomapPlan *p, int area, const unsigned char *records, const unsigned char *collision,
     unsigned int collision_size) {
     File f;
@@ -575,6 +597,7 @@ int amap_plan_build(PortAutomapPlan *p, int area, const unsigned char *records, 
     }
     free(r.surface_y);
     free(r.surface_kind);
+    amap_cover_hazards(p);
     p->layout = amap_layout_hash(area, records);
     amap_plan_changed(p);
     return 0;
