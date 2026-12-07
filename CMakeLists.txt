@@ -929,8 +929,17 @@ if(ST_VULKAN)
     st_disc_test(vulkan_menu_shot COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 700 --gpu vulkan --renderer native --window 1280x720 --ui-shot display@500,tools@560
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/vulkan)
+    # the F1 menu's Graphics API switched live (docs/VULKAN.md "Use"): GL -> Vulkan -> GL -> Vulkan with the menu
+    # open, and once more while the oracle's picture is shown; each switch reopens the window on the other GPU
+    st_disc_test(vulkan_gpu_switch COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 700 --gpu gl --renderer native --window 1280x720 --ui-shot display@400,graphics@480
+        --ui-set 405:gpu=vulkan,485:gpu=gl,540:gpu=vulkan,580:renderer=oracle,620:gpu=gl
+        --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/vulkan_switch)
     if(ST_HAVE_DISC)
-        set_tests_properties(vulkan_render_compare_all vulkan_play_features vulkan_oracle vulkan_menu_shot PROPERTIES
+        set_tests_properties(vulkan_gpu_switch PROPERTIES PASS_REGULAR_EXPRESSION
+            "on vulkan .was gl.*ui_display_000400.png.*on gl .was vulkan.*ui_graphics_000480.png.*on vulkan .was gl.*on gl .was vulkan")
+        set_tests_properties(vulkan_render_compare_all vulkan_play_features vulkan_oracle vulkan_menu_shot
+            vulkan_gpu_switch PROPERTIES
             ENVIRONMENT "${vk_env}" FAIL_REGULAR_EXPRESSION "\\[vulkan\\] error|did not open|did not start")
         set_tests_properties(vulkan_render_compare_all PROPERTIES PASS_REGULAR_EXPRESSION
             "compare: [1-9][0-9]* pictures, 0 over the limit")

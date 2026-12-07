@@ -754,7 +754,7 @@ static const char settings_template[] =
     "\n"
     "# oracle (the reference renderer) or native (the PC renderer)\n"
     "renderer = oracle\n"
-    "# the graphics API: gl (OpenGL 3.3 / GLES 3.0) or vulkan (Vulkan 1.1); read when the game starts\n"
+    "# the graphics API: gl (OpenGL 3.3 / GLES 3.0) or vulkan (Vulkan 1.1); the F1 menu switches it live\n"
     "gpu = gl\n"
     "# the PS1's own picture: 320x240, wobble, dither, 20 fps, 4:3; turns every feature below off\n"
     "ps1_look = 0\n"
@@ -1267,6 +1267,9 @@ static int ensure_pixels(int w, int h) {
     return 0;
 }
 
+static r_u32 gpu_vram_serial; /* 0: the live store (use_vram) */
+static int reported_at_exit;
+
 int render_init(const RenderBackend *b, int es) {
     if (b == NULL || b->init(es) != 0) {
         port_log("[render] the native renderer's %s backend did not start\n", b != NULL ? b->name : "(no)");
@@ -1303,7 +1306,11 @@ int render_init(const RenderBackend *b, int es) {
         }
     }
     vram_store_touch_all();
-    atexit(pictures_report);
+    gpu_vram_serial = 0; /* (a new backend starts from the live store: a record's copy is uploaded again) */
+    if (!reported_at_exit) {
+        atexit(pictures_report); /* (once: the backend may start again, the F1 menu's Graphics API) */
+        reported_at_exit = 1;
+    }
 #ifdef PORT_DRAW_CENSUS
     if (render_settings.compare_dir != NULL && render_settings.draw_only != R_PATH_ALL) {
         gpu_prim_filter = oracle_filter;
@@ -1325,8 +1332,6 @@ int render_ready(void) {
 
 /* the VRAM on the GPU: the live store (its changes uploaded by dirty tiles), or a closed record's copy
  * (RFrame.vram: the textures as they were when it was drawn), uploaded whole once */
-static r_u32 gpu_vram_serial; /* 0: the live store */
-
 static void use_vram(const RFrame *f) {
     VramRect rects[64];
     int n;
