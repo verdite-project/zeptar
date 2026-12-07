@@ -2190,13 +2190,17 @@ static void test_texanim(void) {
     n = render_texanim_setup(b, a, 0.25f, &p);
     CHECK(n == 1 && p.scroll_count == 1 && fabsf(p.scroll[0].rows - 3.0f) < 1e-5f, "page: 4 * (1 - t) rows (%d %g)", n,
         n ? (double)p.scroll[0].rows : 0.0);
-    CHECK(render_texanim_setup(b, a, 1.0f, &p) == 0, "page: at the tick as it is");
-    CHECK(render_texanim_setup(b, NULL, 0.5f, &p) == 0, "page: no previous tick");
+    CHECK(p.moving == 1, "page: moving");
+    /* the pages that do not move are listed all the same (their tiles meet seamlessly in every picture) */
+#define STILL(e) ((e) == 1 && p.scroll_count == 1 && p.scroll[0].rows == 0.0f && p.moving == 0)
+    CHECK(STILL(render_texanim_setup(b, a, 1.0f, &p)), "page: at the tick as it is");
+    CHECK(STILL(render_texanim_setup(b, NULL, 0.5f, &p)), "page: no previous tick");
     b->texanim[0].phase = 8;
-    CHECK(render_texanim_setup(b, a, 0.5f, &p) == 0, "page: a phase that jumped is drawn as it is");
+    CHECK(STILL(render_texanim_setup(b, a, 0.5f, &p)), "page: a phase that jumped is drawn as it is");
     b->texanim[0].phase = 0;
     b->index = 12;
-    CHECK(render_texanim_setup(b, a, 0.5f, &p) == 0, "page: records not one tick apart");
+    CHECK(STILL(render_texanim_setup(b, a, 0.5f, &p)), "page: records not one tick apart");
+#undef STILL
     b->index = 11;
     /* the vertices: a 4-bit face inside the page (tpage 12: x 768), one beside it, one 15-bit face */
     render_texanim_setup(b, a, 0.5f, &p);
@@ -2208,13 +2212,16 @@ static void test_texanim(void) {
         v[i].uv_max[1] = 63;
     }
     v[0].tpage = 12;
+    v[0].u = 63.0f;
     v[1].tpage = 12;
     v[1].uv_min[0] = 64;
     v[1].uv_max[0] = 127; /* (x 784..799: the source, not the page) */
     v[2].tpage = 12 | (2 << 7);
     render_texanim_verts(&p, v, 3);
-    CHECK(fabsf(v[0].v - 12.0f) < 1e-5f && v[0].pad == (0 | (64 << 8)), "page: the face moves 2 rows and wraps in "
-        "rows 0..63 (%g %04x)", (double)v[0].v, v[0].pad);
+    /* the tiles' 0..63 stretched to 0..64 (the seam: a tile ends on the next one's first texel), then 2 rows on */
+    CHECK(fabsf(v[0].v - (10.0f * 64.0f / 63.0f + 2.0f)) < 1e-4f && fabsf(v[0].u - 64.0f) < 1e-4f &&
+        v[0].pad == (0 | (64 << 8)), "page: the face stretches, moves 2 rows and wraps in rows 0..63 (%g %g %04x)",
+        (double)v[0].v, (double)v[0].u, v[0].pad);
     CHECK(v[1].v == 10.0f && v[1].pad == 0, "page: a face beside it stays");
     CHECK(v[2].v == 10.0f && v[2].pad == 0, "page: a 15-bit face over the page's halfwords x 768..831 stays");
     /* area 24's colour cycle (type 49) is left in its steps */

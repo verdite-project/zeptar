@@ -1588,15 +1588,17 @@ int render_ready(void) {
 static RTexAnimPicture pic_texanim;
 static int pic_texanim_on;
 
-/* smooth texture animation: the scrolling pages of a picture between the ticks (where the camera interpolates) */
+/* smooth texture animation: the scrolling pages of a picture (where the camera interpolates): seamless in every
+ * picture, moved between the ticks */
 static void texanim_picture(const RenderSettings *s, const RFrame *cur, const RFrame *prev, uint64_t now_ns) {
     pic_texanim_on = 0;
-    if (!s->smooth_texture_anim || s->ps1_look || !s->interpolate || cur == NULL || prev == NULL ||
+    if (!s->smooth_texture_anim || s->ps1_look || !s->interpolate || cur == NULL ||
             (platform_headless() && s->display_hz <= 0 && !s->realtime)) {
         return;
     }
-    pic_texanim_on = render_texanim_setup(cur, prev,
-                         render_tick_factor(prev->tick_ns, cur->tick_ns, now_ns, R_TICK_GAP_NS), &pic_texanim) > 0;
+    pic_texanim_on = render_texanim_setup(cur, prev, prev != NULL ?
+                         render_tick_factor(prev->tick_ns, cur->tick_ns, now_ns, R_TICK_GAP_NS) : 1.0f,
+                         &pic_texanim) > 0;
 }
 
 /* the VRAM on the GPU: the live store (its changes uploaded by dirty tiles), or a closed record's copy
@@ -2154,7 +2156,7 @@ void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_n
     backend->present(fbo, target_w, target_h, (target_w - vw) / 2, (target_h - vh) / 2, vw, vh,
         render_settings.ps1_look, osd, ow, oh, ov_w < vw ? (vw - ov_w) / 2 : 0, ov_w < vw ? ov_w : vw);
     pictures_presented++;
-    pictures_texanim += pic_texanim_on;
+    pictures_texanim += pic_texanim_on && pic_texanim.moving > 0;
     if (pic_ctx_valid) {
         pictures_interpolated += pic_interp.on;
         pictures_snapped += pic_interp.snap;

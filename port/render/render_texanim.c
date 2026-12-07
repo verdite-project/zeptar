@@ -9,7 +9,9 @@
  *
  * Between two ticks the native renderer shows a page where its steady motion is at the picture's time (one tick
  * behind, as the camera and the models): the page's faces sample `rows` further down with the taps wrapping inside
- * the page (render_texanim_verts, the scene shader's texel()). VRAM, the records and the game are untouched.
+ * the page (render_texanim_verts, the scene shader's texel()). In every picture the page's faces are also stretched
+ * so its tiles meet seamlessly (retail's one-texel seam, plain once the page glides; render_texanim_verts). VRAM,
+ * the records and the game are untouched.
  *
  * Area 24's colour cycle (type 49: fourteen CLUT entries at (512, 483) rotated every third tick) is left in its
  * steps: a crossfade between the rotated palettes was tried and dims the lava's contrast at every mid-point, a
@@ -42,7 +44,7 @@ int render_texanim_setup(const RFrame *cur, const RFrame *prev, float t, RTexAni
     int i;
 
     memset(out, 0, sizeof *out);
-    if (cur == NULL || prev == NULL || cur->index != prev->index + 1) {
+    if (cur == NULL) {
         return 0;
     }
     if (t < 0.0f) {
@@ -50,17 +52,25 @@ int render_texanim_setup(const RFrame *cur, const RFrame *prev, float t, RTexAni
     } else if (t > 1.0f) {
         t = 1.0f;
     }
-    for (i = 0; i < cur->texanim_count; i++) {
+    for (i = 0; i < cur->texanim_count && out->scroll_count < R_TEXANIM_MAX; i++) {
         const RTexAnim *c = &cur->texanim[i], *p;
         int since, period = c->period;
-        float x;
+        float x = 0.0f;
 
-        if (!is_scroll(c->type) || c->dst[2] <= 0 || c->dst[3] <= 0 || c->dst[3] > 255 || c->src[3] != c->dst[3]) {
+        if (!is_scroll(c->type) || c->dst[2] <= 1 || c->dst[3] <= 1 || c->dst[3] > 255 || c->src[3] != c->dst[3]) {
             continue;
         }
-        p = find_slot(prev, c);
+        /* every scrolling page is listed, so its tiles meet seamlessly in every picture (render_texanim_verts); it
+         * moves (rows) only between two ticks one apart that continue its steady motion */
+        out->scroll[out->scroll_count].x = c->dst[0];
+        out->scroll[out->scroll_count].y = c->dst[1];
+        out->scroll[out->scroll_count].w = c->dst[2];
+        out->scroll[out->scroll_count].h = c->dst[3];
+        out->scroll[out->scroll_count].rows = 0.0f;
+        out->scroll_count++;
+        p = prev != NULL && cur->index == prev->index + 1 ? find_slot(prev, c) : NULL;
         if (p == NULL) {
-            continue; /* started this tick: as it is */
+            continue; /* started this tick, or no previous tick: as it is */
         }
         /* one tick on: texanim_update stepped it (the countdown was 0: the phase grew by step, wrapping at the
          * page's rows) or counted down (the phase held). Anything else (a state load, the slots moved) is drawn as
@@ -84,21 +94,22 @@ int render_texanim_setup(const RFrame *cur, const RFrame *prev, float t, RTexAni
          * plain interpolation between the two ticks; a slower slot (area 24's wind-down after its scene raises the
          * period) glides over its whole period instead of moving in one tick and holding */
         x = ((float)since - 1.0f + t) / (float)(period + 1);
-        if (x == 0.0f) {
-            continue; /* (at the tick: as it is) */
-        }
         /* the page holds the source rolled down by the latest phase; the picture's phase is the latest + step * x,
          * so the faces sample step * x rows higher up: -step * x rows down */
-        out->scroll[out->scroll_count].x = c->dst[0];
-        out->scroll[out->scroll_count].y = c->dst[1];
-        out->scroll[out->scroll_count].w = c->dst[2];
-        out->scroll[out->scroll_count].h = c->dst[3];
-        out->scroll[out->scroll_count].rows = -(float)c->step * x;
-        out->scroll_count++;
+        out->scroll[out->scroll_count - 1].rows = -(float)c->step * x;
+        if (x != 0.0f) {
+            out->moving++;
+        }
     }
     return out->scroll_count;
 }
 
+/* The seam. The game's tiles map a page edge to edge with texel coordinates 0 .. size - 1 (area 3's floor: u and v
+ * 0..63 across each tile, the faces cut by the lava's edge at 31, 54, 7 between), so the page's last row and column
+ * are squeezed into nothing and two tiles meet one texel out of step: a seam the PS1 has too (the oracle shows it),
+ * faint on a still page, plain once the page glides across it. The page's faces stretch their coordinates by
+ * size / (size - 1) from its first row and column, so a tile ends on the next one's first texel (the rows wrap in the
+ * shader; the columns end on the last, clamped) */
 void render_texanim_verts(const RTexAnimPicture *p, RGpuVertex *v, int n) {
     int i, k;
 
@@ -121,12 +132,14 @@ void render_texanim_verts(const RTexAnimPicture *p, RGpuVertex *v, int n) {
         y0 = by + o->uv_min[1];
         y1 = by + o->uv_max[1];
         for (k = 0; k < p->scroll_count; k++) {
-            int top = p->scroll[k].y - by;
+            int top = p->scroll[k].y - by, left = (p->scroll[k].x - bx) << shift, w = p->scroll[k].w << shift;
+            int h = p->scroll[k].h;
 
             if (x0 >= p->scroll[k].x && x1 < p->scroll[k].x + p->scroll[k].w && y0 >= p->scroll[k].y &&
-                    y1 < p->scroll[k].y + p->scroll[k].h && top >= 0 && top + p->scroll[k].h <= 256) {
-                o->v += p->scroll[k].rows;
-                o->pad = (r_u16)(top | (p->scroll[k].h << 8));
+                    y1 < p->scroll[k].y + h && top >= 0 && top + h <= 256 && left >= 0 && left + w <= 256) {
+                o->u = (float)left + (o->u - (float)left) * (float)w / (float)(w - 1);
+                o->v = (float)top + (o->v - (float)top) * (float)h / (float)(h - 1) + p->scroll[k].rows;
+                o->pad = (r_u16)(top | (h << 8));
                 break;
             }
         }

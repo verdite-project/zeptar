@@ -440,19 +440,22 @@ void render_draw_out_ms(const RenderBackend *b, const RDrawOut *out, const RUnif
  * rolled down by `step` rows per update), sampled `rows` further down, wrapping inside the rectangle */
 typedef struct {
     int scroll_count;
+    int moving;               /* of them, how many move (rows != 0) */
     struct {
         int x, y, w, h;       /* the VRAM rectangle (x and w in halfwords) */
         float rows;
     } scroll[R_TEXANIM_MAX];
 } RTexAnimPicture;
-/* the picture at factor t (render_tick_factor) between `prev` and `cur`: each slot of cur that continues prev's
- * (the same slot, one tick on: its countdown or phase stepped as texanim_update steps them) is placed where its
- * steady motion is at the picture's time, spread over the slot's period. 0: nothing moves (no prev, a slot
- * started, stopped or jumped: the latest tick as it is) */
+/* the picture at factor t (render_tick_factor) between `prev` and `cur` (NULL: none): every scrolling page of cur,
+ * listed; one that continues prev's slot (one tick on: its countdown or phase stepped as texanim_update steps them)
+ * is placed where its steady motion is at the picture's time, spread over the slot's period (rows; `moving` counts
+ * them). The others (no prev, a slot started, stopped or jumped) keep rows 0: the latest tick as it is. Returns
+ * scroll_count */
 int render_texanim_setup(const RFrame *cur, const RFrame *prev, float t, RTexAnimPicture *out);
-/* the picture's vertices: a textured primitive whose texel rectangle lies inside a scrolling page gets its v
- * moved by the page's rows and RGpuVertex.pad set to the page's rows (page-relative first row | rows << 8), so the
- * shader wraps its taps inside the page */
+/* the picture's vertices: a textured primitive whose texel rectangle lies inside a scrolling page gets its u and v
+ * stretched by size / (size - 1) from the page's corner (the tiles' 0 .. size - 1 coordinates meet seamlessly), its
+ * v moved by the page's rows and RGpuVertex.pad set to the page's rows (page-relative first row | rows << 8), so
+ * the shader wraps its taps inside the page */
 void render_texanim_verts(const RTexAnimPicture *p, RGpuVertex *v, int n);
 
 /* M2g: a record whose picture is 4:3 in a widescreen picture (1: drawn pillarboxed, into the 4:3 box): the front

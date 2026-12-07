@@ -232,6 +232,16 @@ face's texel rectangle. The filters stay exact (bicubic, sharp, texture AA): the
 read the page's real neighbouring rows. A slot that started, stopped or jumped (a state load, an area change) is
 drawn as it is; at `t` = 1 the picture is the tick's.
 
+**The seam.** The game's tiles map a scrolling page edge to edge with texel coordinates 0 .. size - 1: area 3's
+floor faces run u and v 0..63 across each tile (the faces cut by the lava's edge meet at 31, 54 and 7), the area
+24 cone 128..191 by 64..159. A page's last row and column are squeezed into nothing, so two tiles meet one texel
+out of step: a seam retail has too (the oracle and the PS1 look show it, and the native picture with the switch
+off), faint on a still page and plain once the page glides across it, the eye following the flow. With the switch
+on, every page's faces are stretched by size / (size - 1) from the page's corner, in u and v, in every picture
+(the ticks' too, so nothing pops): a tile ends on the next one's first texel, the rows wrapping in the shader and
+the columns ending on the last, clamped. Faces outside the pages are untouched; the PS1 look and the switch off keep
+retail's seam.
+
 **The colour cycle is left in its steps.** A crossfade (each entry blended toward the colour the next rotation
 gives it, uploaded over the VRAM mirror for the picture) was tried on area 24: at the mid-points between two
 rotations every texel is halfway between two palette colours, so the lava's bright and dark blobs lose their
