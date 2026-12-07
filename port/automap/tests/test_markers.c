@@ -969,7 +969,58 @@ static void test_pick(void) {
     CHECK(amap_markers_pick(list, d2, 4, 400.0f) == -1, "none in reach");
 }
 
+/* a secret lid (area 4's graves, type 28: a door whose model lies flat, opened by examining it): no door marker and the
+ * item under it hidden until it is opened; the secrets and items cheats show them, faint. A door that stands, or a flat
+ * one the player does not open himself, is a door as before (the owner's report 12-07) */
+static void test_lid(void) {
+    static const int grave[6] = { -1024, -1236, -1024, 1024, 0, 1536 }, slab[6] = { -1024, -3072, 0, 1024, 0, 320 };
+    PortAutomapThing t[2];
+    PortAutomapMarker m[2];
+    int n;
+
+    t[0] = object(0, 255, 0);
+    t[0].mode = 0xfc;
+    t[0].use_radius = 3072;
+    t[0].has_extent = 1;
+    memcpy(t[0].extent, grave, sizeof grave);
+    t[0].y = 262144;
+    t[1] = thing(PORT_AUTOMAP_THING_ITEM, 266, 2); /* (resting, 768 under it: area 4's CUNES in grave 19) */
+    t[1].index = 4;
+    t[1].x = t[0].x;
+    t[1].y = t[0].y + 768;
+    t[1].z = t[0].z;
+    CHECK(amap_object_lid(&t[0]) == 1, "a grave's slab is a lid");
+    n = amap_markers_build(t, 2, 4, &names, 0, m, 2);
+    CHECK(n == 0, "shut, no cheat: neither the lid nor the item under it (%d)", n);
+    n = amap_markers_build(t, 2, 4, &names, AMAP_CHEAT_SECRETS | AMAP_CHEAT_ITEMS, m, 2);
+    CHECK(n == 2 && (m[0].flags & PORT_AUTOMAP_MARK_HIDDEN) && strncmp(m[0].text, "Secret lid", 10) == 0 &&
+              (m[1].flags & PORT_AUTOMAP_MARK_FAINT) && strstr(m[1].text, "Under a lid") != NULL,
+        "the cheats: the lid and its item, faint (%d: %s / %s)", n, m[0].text, n > 1 ? m[1].text : "");
+    t[0].state = 2; /* (opened) */
+    n = amap_markers_build(t, 2, 4, &names, 0, m, 2);
+    CHECK(n == 2 && strcmp(m[0].text, "Lid\nOpen") == 0 && !(m[1].flags & PORT_AUTOMAP_MARK_FAINT),
+        "opened: the lid, and the item lying there (%d: %s)", n, m[0].text);
+    t[0].state = 0;
+    t[1].x = t[0].x + 4096; /* (an item beside it, not under it) */
+    n = amap_markers_build(t, 2, 4, &names, 0, m, 2);
+    CHECK(n == 1 && m[0].kind == PORT_AUTOMAP_MARK_ITEM, "an item beside a shut lid shows (%d)", n);
+    t[0].mode = 249;
+    CHECK(amap_object_lid(&t[0]) == 0, "a flat door that opens by itself is not a lid");
+    t[0].mode = 0xf8;
+    CHECK(amap_object_lid(&t[0]) == 0, "nor one the area's script opens");
+    t[0].mode = 0;
+    t[0].lock = 0xf1;
+    CHECK(amap_object_lid(&t[0]) == 0, "nor one a lock group opens (area 3's floor plates)");
+    t[0].lock = 255;
+    memcpy(t[0].extent, slab, sizeof slab);
+    CHECK(amap_object_lid(&t[0]) == 0, "a door that stands (3072 high) is not a lid");
+    t[0].has_extent = 0;
+    memcpy(t[0].extent, grave, sizeof grave);
+    CHECK(amap_object_lid(&t[0]) == 0, "nor one whose model is not known");
+}
+
 int test_markers_run(void) {
+    test_lid();
     test_door_way();
     test_pick();
     test_hidden_items();

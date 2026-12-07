@@ -104,6 +104,38 @@ int st_automap_door_texture_share(int area, int type) {
     return *s < 0 ? -1 : (*s - 1) * 10;
 }
 
+int st_automap_model_extent(int type, int out[6]) {
+    int size;
+    unsigned int at;
+
+    if (type < 0 || type >= 249 || !st_fdat_ready()) {
+        return -1;
+    }
+    size = st_mo_read_member(type * 3, share_model, sizeof share_model);
+    if (size <= 16) {
+        return -1;
+    }
+    at = share_model[8] | share_model[9] << 8 | share_model[10] << 16 | (unsigned int)share_model[11] << 24;
+    return at < (unsigned int)size ? amap_model_extent(share_model + at, (unsigned int)size - at, out) : -1;
+}
+
+/* a door's model extent into the thing (amap_object_lid), kept per type: read off the disc once */
+static void door_extent(PortAutomapThing *t) {
+    static int ext[249][6];
+    static signed char known[249]; /* 0 not read, 1 read, -1 none */
+
+    if (t->kind > 1 || t->type < 0 || t->type >= 249) {
+        return;
+    }
+    if (known[t->type] == 0 && st_fdat_ready()) {
+        known[t->type] = st_automap_model_extent(t->type, ext[t->type]) == 0 ? 1 : -1;
+    }
+    if (known[t->type] == 1) {
+        t->has_extent = 1;
+        memcpy(t->extent, ext[t->type], sizeof t->extent);
+    }
+}
+
 /* whether the story flag a key slot's scene sets is set (amap_key_slot_flag): its item is in */
 static int slot_flag_set(int word, int bit) {
     unsigned int w = word == 0 ? game_progress.event_flags.word : game_progress.event_flags2.word;
@@ -177,6 +209,7 @@ int st_automap_read_things(PortAutomapThing *out, int max) {
         if (kind <= OBJECT_KIND_GROUP_GATE) {
             t->swing = e->params.door.swing_step;
         }
+        door_extent(t);
         slot_fields(t, area, 1);
     }
     /* table C: the ground items (0-31 the area's, 32-63 drops); NONE and PICKED_UP are not on the ground */
@@ -331,6 +364,7 @@ int st_automap_disc_things(int area, PortAutomapThing *out, int max) {
         if (kind >= 0 && kind <= OBJECT_KIND_GROUP_GATE) {
             t->swing = rec[16];
         }
+        door_extent(t);
         t->x = rec[0] * 4096 + (s16)(rec[8] | rec[9] << 8);
         t->y = rec[1] * 4096 + (s16)(rec[10] | rec[11] << 8);
         t->z = rec[2] * 4096 + (s16)(rec[12] | rec[13] << 8);

@@ -192,6 +192,37 @@ int amap_model_texture_share(const unsigned char *model, unsigned int model_size
     return faces <= 0 ? -1 : share.shared * 1000 / faces;
 }
 
+int amap_model_extent(const unsigned char *m, unsigned int size, int out[6]) {
+    unsigned int parts, p, n = 0;
+
+    if (m == NULL || size < 12) {
+        return -1;
+    }
+    parts = le16(m + 8) | le16(m + 10) << 16;
+    if (parts == 0 || parts > 4096 || 12u + parts * 40u > size) {
+        return -1;
+    }
+    out[0] = out[1] = out[2] = 0x7fffffff;
+    out[3] = out[4] = out[5] = -0x7fffffff;
+    for (p = 0; p < parts; p++) {
+        const unsigned char *h = m + 12 + p * 40;
+        unsigned int at = 12u + (le16(h + 0) | le16(h + 2) << 16), count = le16(h + 4) | le16(h + 6) << 16, v, k;
+
+        if (at > size || count > (size - at) / 8) {
+            return -1;
+        }
+        for (v = 0; v < count; v++, n++) {
+            for (k = 0; k < 3; k++) {
+                int c = (short)le16(m + at + v * 8 + k * 2);
+
+                out[k] = c < out[k] ? c : out[k];
+                out[3 + k] = c > out[3 + k] ? c : out[3 + k];
+            }
+        }
+    }
+    return n > 0 ? 0 : -1;
+}
+
 static const char *name_or(const char *(*get)(int), int id, const char *fallback, char *buf, size_t size) {
     const char *s = get != NULL ? get(id) : NULL;
 
@@ -588,9 +619,59 @@ int amap_item_held(int area, int item) {
 }
 
 /* why ground item `t` (of area `here`, among the things) is not one lying plainly there to pick up, or NULL */
+int amap_object_lid(const PortAutomapThing *t) {
+    int high, wide;
+
+    if (t->source != PORT_AUTOMAP_THING_OBJECT || (t->kind != KIND_DOOR && t->kind != KIND_MODEL_DOOR) ||
+        !t->has_extent) {
+        return 0;
+    }
+    high = t->extent[4] - t->extent[1];
+    wide = t->extent[3] - t->extent[0] > t->extent[5] - t->extent[2] ? t->extent[3] - t->extent[0]
+                                                                       : t->extent[5] - t->extent[2];
+    if (high > AMAP_LID_HIGH || wide < 2 * high) {
+        return 0; /* (it stands: a door in a doorway) */
+    }
+    /* opened by examining it: not by itself near the player (249, 250), the area's script (0xf8), a lock group (area
+     * 3's six floor plates, groups 0xf0-0xf3) or nothing (use radius 0) */
+    return t->mode != 249 && t->mode != 250 && t->mode != 0xf8 && t->use_radius > 0 &&
+           !(t->lock >= LOCK_GROUP_FIRST && t->lock <= LOCK_GROUP_LAST);
+}
+
+/* a shut secret lid the item lies under: within the lid's reach across (its model's farthest corner from its origin)
+ * and from 512 over its origin to 2048 under it (area 4's CUNES, item 4, lies 768 under grave 19); NULL none */
+static const PortAutomapThing *lid_over(const PortAutomapThing *t, const PortAutomapThing *things, int n) {
+    int k;
+
+    for (k = 0; k < n; k++) {
+        const PortAutomapThing *o = &things[k];
+        float dx, dz, r = 0.0f;
+        int c, dy;
+
+        if (!amap_object_lid(o) || thing_open(o->state)) {
+            continue;
+        }
+        for (c = 0; c < 6; c++) {
+            if (c != 1 && c != 4) {
+                r = (float)abs(o->extent[c]) > r ? (float)abs(o->extent[c]) : r;
+            }
+        }
+        dx = (float)(t->x - o->x);
+        dz = (float)(t->z - o->z);
+        dy = t->y - o->y;
+        if (dx * dx + dz * dz <= r * r && dy >= -512 && dy <= 2048) {
+            return o;
+        }
+    }
+    return NULL;
+}
+
 static const char *item_hidden(const PortAutomapThing *t, const PortAutomapThing *things, int n, int here) {
     int k, h;
 
+    if (lid_over(t, things, n) != NULL) {
+        return "Under a lid, until it is opened";
+    }
     if (t->index < 32) {
         for (k = 0; k < n; k++) { /* (in a chest: an item gate's, while it is shut) */
             if (things[k].source == PORT_AUTOMAP_THING_OBJECT && things[k].kind == KIND_ITEM_GATE &&
@@ -767,6 +848,18 @@ int amap_markers_build(const PortAutomapThing *things, int n, int here, const Am
                         snprintf(m->text, sizeof m->text, "Secret door\nLooks like the wall: not found yet");
                     } else if (cheats & AMAP_CHEAT_SECRETS) {
                         add_line(m, "A secret door (it looks like the wall)");
+                    }
+                } else if (amap_object_lid(t)) {
+                    /* a secret lid (a grave's slab): it lies flat, no door to the eye. Before it is opened only with
+                     * the secrets cheat, faint; open, a lid */
+                    if (!thing_open(t->state)) {
+                        if (!(cheats & AMAP_CHEAT_SECRETS) && !guided) {
+                            continue;
+                        }
+                        m->flags |= PORT_AUTOMAP_MARK_FAINT | PORT_AUTOMAP_MARK_CHEAT | PORT_AUTOMAP_MARK_HIDDEN;
+                        snprintf(m->text, sizeof m->text, "Secret lid\nIt lies flat over something: not opened yet");
+                    } else {
+                        snprintf(m->text, sizeof m->text, "Lid\nOpen");
                     }
                 }
                 break;

@@ -323,6 +323,7 @@ markers and their labels, then places them on the plan.
 | the map changes here (a purple bar) | a map block an area's script swaps (area 27's block 38): with the `secrets` cheat only | "The map changes here", "The area's script swaps this block for another" |
 | deadly drop (a yellow warning triangle) | a block whose floors the plan gives the deadly kind (area 6's block 68, below), once any of them is seen: one marker a block, at its seen deadly cell nearest their middle; on another level dimmed less than other markers | "Deadly drop", "Instant death: the spikes below", "(the area's script kills whoever lands in it)"; the hatched cells themselves label too |
 | secret door (a door, faint) | a door the owner's notes name a secret door (below), not found: with the `secrets` cheat only | "Secret door", "Looks like the wall: not found yet"; once found or open, an ordinary door |
+| secret lid (a door, faint) | a door that lies flat over something (below, "Secret lids"), shut: with the `secrets` cheat only | "Secret lid", "It lies flat over something: not opened yet"; once open, "Lid / Open" |
 | key slot (a red keyhole plate, hollow once used) | a key slot (below): table A or B entries of `amap_key_slots` | "Key slot", "Needs <item>" (the game's item name, as a locked door's key); "<item> put in" once its story flag is set; the `secrets` cheat: what it works, linked to what it opens |
 | mechanism, a key slot's | what a key slot opens (area 27's crystal coffin, object 15) | "Mechanism", "The key slot beside it opens it"; "Open" once the slot has its item (or the game holds it open) |
 
@@ -441,6 +442,25 @@ markers and their labels, then places them on the plan.
     a secret door. The census lists each door at 90% or more not in the notes as "a secret door candidate" to check in
     play: areas 4 (#11, #42), 6 (#15, #16), 10 (#4, #5), 25 (#13-#17), 26 (#2, #9, #10), 27 (#2, #14) and 28 (#0, #3).
     A door found secret in play goes into the notes.
+- **Secret lids.** Area 4's graveyard cave has two graves, objects #12 and #19 (type 28, a gravestone slab lying
+  flat: its model 1236 high and 2560 across, mode 0xfc, lock 255, use radius 3072). They are doors to the game (kind
+  0), so the map drew them as doors, and the item under #19 (item #4, CUNES) as lying there: both give away what the
+  player has to find by examining the grave (opening #19 raises a skeleton, creature 32 of table A, once its frame
+  passes 2560: `src/maps/042_solitary_region/map.c`). The rule is general, read off the model, not a list:
+  `amap_object_lid` takes a door (kind 0 or 1) whose model lies flat (`st_automap_model_extent`, the vertices of
+  its `MO.T` member: at most `AMAP_LID_HIGH` 1300 high, at least twice as wide as high) that opens when examined (a
+  mode other than 0xf8-0xfa (opens by the script or by itself), a use radius, not in lock groups 0xf0-0xf3 (a
+  group's switch opens it)). Such a door:
+  - shut: no marker without the `secrets` cheat (or the guide); with it a faint door, "Secret lid / It lies flat over
+    something: not opened yet";
+  - open (state 1, 2 or 255): "Lid / Open";
+  - hides the items under it (within its model's reach across, from 512 above to 2048 below its origin), while
+    shut: shown only with the `items` cheat, "Under a lid, until it is opened" (Hidden items, below).
+
+  On the retail disc it is area 4's #12 and #19 only. The other flat doors are left out by the rule: area 3's #8-#13
+  (types 86 and 198, lock groups 240-243: a switch opens them), area 8's #9 (type 78, mode 0xf9: opens by itself),
+  area 27's #19 (type 205) and area 28's #3 (type 36, both mode 0xf8). The census lists each lid ("area NN: door
+  object #N (type T, mode 0xMM) lies flat (its model H high, W across): a secret lid").
 - **A gate's span is not known.** Gates stand in alcoves and side openings, often 512 past their block, and do not
   swap the map blocks, so they are an icon at their place.
 - **A door is drawn across its doorway (M7).** A door's yaw is its model's, and some models face along their way
@@ -511,12 +531,13 @@ faint, with a line saying why it was left out. `item_hidden` (`port/automap/auto
   of every overlay's table C references (`held_items`, as `by_script` and `key_slots` are; `amap_item_held`): area 2's
   items 5 and 6, 9's 5, 11's 7 and 26's 5 (a person hands them over), 27's 10 and 11 (in the crystal coffin: the key
   slot's scene hands one over; once its flag is set the other lies there), 21's 28 and 29, 26's 7-10, 27's 28 (the
-  scripts' own), and 28's 2 (inside object 26: it drops out as that opens).
+  scripts' own), and 28's 2 (inside object 26: it drops out as that opens);
+- an item under a shut secret lid (above): area 4's item 4, under grave #19 ("Under a lid, until it is opened").
 
 A chest itself shows once seen (the fog), and "Locked chest / A key opens it" names no key without the `items` or
 `hints` cheat. A creature's drops not dropped yet show only with the `items` cheat, as before; a drop on the ground is an
 ordinary item. The census lists, for every area as a browse finds it, each item only the cheat shows and why, and its
-count ("area NN items: N on the ground, M more with the items cheat"): 42 over 17 areas on the retail disc, a new game.
+count ("area NN items: N on the ground, M more with the items cheat"): 43 over 18 areas on the retail disc, a new game.
 
 ## The cheats
 
@@ -888,6 +909,11 @@ higher, coloured as follows:
   "(the top)". `automap_stairwell_tower` (every cheat): the Tower view's row of area 41 opens its map.
 - `automap_hazard` (native, every cheat, M7): area 6 has one hazard marker, the mouse on it labels "Deadly drop", and
   object #14 (the owner's notes: scenery) has no marker.
+- `st_automap_test` (secret lids, `test_lid`): a flat door that opens when examined is a lid, not one that stands
+  up, opens by itself, by the script or by a group's switch; shut it has no marker without the `secrets` cheat, faint
+  with it, "Lid / Open" once open; the item under it is shown only with the `items` cheat, "Under a lid", and as an
+  ordinary item once the lid is open. `automap_dump` checks the census: area 4's #12 and #19 are the disc's only
+  lids, and its item 4 is hidden under one.
 - `automap_secret_door` (oracle, reveal and ids, M7): area 11's secret doors (#0-#2) have no marker;
   `automap_secret_door_cheat` (with secrets): #1 is a faint "Secret door / Looks like the wall: not found yet".
 - `st_automap_test` (M7): the notes (scenery skipped even with cheats; a secret door hidden, faint with secrets, a

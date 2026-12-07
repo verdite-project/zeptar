@@ -52,7 +52,11 @@ foreach(want "live area 12 markers: " "ways between areas: 0 with no way back"
         "area 21: gate object #2 (type 149, kind 52, mode 0xfc, key 276, radius 1200): on a floor: Locked switch"
         "area 12 items: 10 on the ground, 0 more with the items cheat"
         "area 27 items: 8 on the ground, 3 more with the items cheat"
-        "area 28 items: 3 on the ground, 5 more with the items cheat")
+        "area 28 items: 3 on the ground, 5 more with the items cheat"
+        # the secret lids (docs/AUTOMAP.md "Secret lids"): area 4's two graves, and no other door on the disc
+        "area 04: door object #12 (type 28, mode 0xfc) lies flat (its model 1236 high, 2560 across): a secret lid"
+        "area 04: door object #19 (type 28, mode 0xfc) lies flat (its model 1236 high, 2560 across): a secret lid"
+        "area 04 items: 8 on the ground, 1 more with the items cheat")
     string(FIND "${out}" "${want}" at)
     if(at LESS 0)
         message(FATAL_ERROR "automap_dump: no \"${want}\" in the log:\n${out}")
@@ -65,7 +69,8 @@ foreach(want "area 27: item #10 [(][^)]*[)] is not shown without the items cheat
         "area 27: item #11 [(][^)]*[)] is not shown without the items cheat: Handed over in a scene"
         "area 08: item #12 [(][^)]*[)] is not shown without the items cheat: Inside a chest"
         "area 28: item #2 [(][^)]*[)] is not shown without the items cheat: Inside something the area's script opens"
-        "area 21: item #28 [(][^)]*[)] is not shown without the items cheat: Held by the area's script")
+        "area 21: item #28 [(][^)]*[)] is not shown without the items cheat: Held by the area's script"
+        "area 04: item #4 [(][^)]*[)] is not shown without the items cheat: Under a lid, until it is opened")
     string(REGEX MATCH "${want}" hit "${out}")
     if(NOT hit)
         message(FATAL_ERROR "automap_dump: no \"${want}\" in the log:\n${out}")

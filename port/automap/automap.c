@@ -602,6 +602,13 @@ static int door_audit(int area, const PortAutomapThing *list, PortAutomapMarker 
             }
             secrets += secret;
             candidates += !secret && share >= SECRET_CANDIDATE;
+            if (amap_object_lid(t)) {
+                /* a secret lid (amap_object_lid): no door to the eye until it is opened */
+                port_log("[automap] area %02d: door object #%d (type %d, mode 0x%02x) lies flat (its model %d high, %d "
+                         "across): a secret lid\n", area, t->index, t->type, t->mode, t->extent[4] - t->extent[1],
+                    t->extent[3] - t->extent[0] > t->extent[5] - t->extent[2] ? t->extent[3] - t->extent[0]
+                                                                              : t->extent[5] - t->extent[2]);
+            }
         }
         if (t->source == PORT_AUTOMAP_THING_OBJECT && t->kind >= 50 && t->kind <= 52) {
             /* every gate marked: its type record, how it opens, the floor across it, and what the map makes of it */
