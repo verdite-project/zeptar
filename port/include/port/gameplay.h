@@ -13,6 +13,9 @@ extern "C" {
 
 /* KF_PORT_HOOK(examine_object, b) (src/game/item/item.c, player_examine): b is the AreaObject reached */
 void port_hook_examine_object(void *object);
+/* KF_PORT_HOOK(menu_load): a pause-menu page's load starts (menu_show_loading_screen, menu_reload_assets,
+ * menu_equip_info_run). Hides the load's pictures until the next menu screen draws (port/sdk/menu_load.c). */
+void port_hook_menu_load(void);
 /* render_settings.auto_key (port/render/render.c: set_option, settings.ini, --auto-key) */
 int port_auto_key_enabled(void);
 /* doors unlocked this run, and the last key used (-1: none); the tests' */

@@ -153,3 +153,74 @@ such packet; nothing is left out then).
   setting on and off, every picture of vblanks 840..1000 dumped: off, 33 of 47 pictures are black (the load's start
   to the title); on, 10 (the load itself), and the log reports the quads left out, none unmatched.
 - The state comparison (15 schedules) matches with the default on: the setting changes no game state.
+
+## No loading screens in the pause menu
+
+| Setting | Command line | F1 menu | Default |
+| --- | --- | --- | --- |
+| `fast_menu_loads` (settings.ini) | `--fast-menu-loads 0\|1` | Gameplay, "No Loading Screens In Menus" | 1 with a window; 0 headless unless given |
+
+On the PS1, three pause-menu pages show a loading picture while the game reads from the CD, in both directions:
+
+| Page (pause menu row) | Opening | Closing |
+| --- | --- | --- |
+| ARRANGE ITEMS (`menu_arrange_list_run`; R1 held: `menu_arrange_icons_run`) | "Now Loading" (LOAD02.TIM), then the reads | "Now Loading", then the reloads |
+| CREATURE BOOK (`menu_creature_book_run`) | "Now Loading", then the reads | "Now Loading", then the reloads |
+| EQUIP INFO (`menu_equip_info_run`) | a 16-frame fade to black, then the reads | "Now Loading", then the reloads |
+
+The port reads the disc almost at once, but every read still waits on simulated vblanks (`cd_read_sectors` does
+`VSync(4)` before each), and a window paces those to real time, so the loading picture stays up for a visible
+time. With `fast_menu_loads` on, the player goes straight from the pause menu to the page and straight back: no
+loading picture, no fade, no wait.
+
+### What the game does (decomp names)
+
+- **Opening**: `menu_show_loading_screen` (`src/game/menu/menu_main.c`) calls `loading_screen_show` (the LOAD02
+  picture under a dark quad), `loading_screen_end`, then the page's reads. `menu_equip_info_run`
+  (`src/game/menu/equip_info.c`) instead starts with `ResetGraph(1)` and `fade_screen_to_black` (16 `VSync(0)`
+  frames), then its reads.
+- **Closing**: all four close paths end in `menu_reload_assets` (`menu_main.c`): the loading picture, the menu
+  messages, `area_reload_images`, the four equipment models and two spells, then `loading_screen_end`.
+- **The waits**: `cd_read_sectors` (`src/game/cd/cd_file.c`) waits 4 vblanks before every read, so the creature
+  book's opening (about 20 reads) takes more than a second; the loading screen's own `loading_screen_step` draws a
+  frame during each CD wait.
+
+### What the port does
+
+The decomp carries `KF_PORT_HOOK(menu_load)` at the start of `menu_show_loading_screen`, `menu_reload_assets` and
+`menu_equip_info_run` (retail expands it to nothing; `include/kf/lib/port_hook.h`). `port_hook_menu_load`
+(`port/platform/controls.c`) starts a window in `port/sdk/menu_load.c`; `port_hook_menu_screen` ends it when the
+new page (or the pause menu, after a close) draws. While the window is open, `platform_vblank`
+(`port/platform/platform_sdl.c`) shows no picture, does not dump one, and does not pace the vblank to real time:
+the load's vblanks pass as fast as the CPU runs them, and the first picture afterwards is the new page's first.
+
+The game itself is not changed: it runs every vblank of every load, exactly as it does with the setting off
+(only the host hides the pictures and drops the wait). The end is found on the host side: the load hides through
+the menu screen's hook and two more vblanks, because the game flips the display before it draws the frame and the
+renderer's record is one picture behind, so the load's last picture would otherwise still be the first one shown.
+A load with no screen after it is dropped after 600 vblanks (10 seconds), so a missed end cannot leave the game
+hidden. The window is host state: it is not in a save state, and a program start, a state load and a quick load
+drop any load in progress.
+
+The setting is off for a replay of retail: `--input` or `--timing` turns it off. `tools/state-compare/run_case.sh`
+also passes `--fast-menu-loads 0`, so its frame dumps keep retail's loading pictures. Headless it defaults to 0
+(the tests, timed as retail) unless `--fast-menu-loads 1` is given; a session with a window reads the setting, 1
+when settings.ini does not name it. The PS1 look (`ps1_look`) does not turn it off: it is about loading, not the
+picture.
+
+Not covered (unchanged): the EQUIP page's close when equipment changed (`menu_equip_close`,
+`src/game/menu/equip_open.c`, still shows its loading picture), area changes, and the hitches inside a page
+(turning a creature book page, scrolling the arrange icons, changing the equip info's list). Those in-page reads
+show no loading picture; the page just stops for 4 vblanks a read, so the right fix there is a different one.
+
+### Tests
+
+`st_menu_load_test` (`ctest -R menu_load`): the window starts only at `menu_load_begin`, ends only after a
+screen's hook and its two vblanks, hides nothing when disabled, and drops a load at 600 vblanks; `reset` ends one.
+
+With the disc, headless: open and close each page (ARRANGE ITEMS with and without R1, CREATURE BOOK, EQUIP INFO)
+with `--fast-menu-loads 1 --realtime --interpolate 0 --dump-pictures DIR --dump-pictures-at A:B`. The pictures
+between the pause menu and each page, and back, are the pause menu and then the page (and back): no "Now
+Loading" picture and no darkening fade. The same run with `--fast-menu-loads 0` shows the loading picture and
+the equip info's fade. The two runs also save the same states at the same vblanks (`st_state_tool same` says the
+game is the same; only host stack bytes differ).

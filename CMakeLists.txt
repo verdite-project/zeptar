@@ -367,6 +367,9 @@ add_test(NAME st_xa_test COMMAND st_xa_test)
 add_executable(st_intro_skip_test port/sdk/tests/test_intro_skip.c port/sdk/intro_skip.c)
 target_compile_options(st_intro_skip_test PRIVATE -Wall -Wextra)
 add_test(NAME st_intro_skip_test COMMAND st_intro_skip_test)
+add_executable(st_menu_load_test port/sdk/tests/test_menu_load.c port/sdk/menu_load.c)
+target_compile_options(st_menu_load_test PRIVATE -Wall -Wextra)
+add_test(NAME st_menu_load_test COMMAND st_menu_load_test)
 
 add_library(st_sdk STATIC
     port/sdk/api.c
@@ -377,6 +380,7 @@ add_library(st_sdk STATIC
     port/sdk/gpu.c
     port/sdk/heap.c
     port/sdk/intro_skip.c
+    port/sdk/menu_load.c
     port/sdk/libc.c
     port/sdk/pad.c
     port/sdk/pad_etc.c

@@ -7,6 +7,7 @@
 #include <port/platform.h>
 
 #include "../gpu/gpu.h"
+#include "../sdk/menu_load.h"
 
 int platform_init(int flags) {
     if (!(flags & PLATFORM_HEADLESS)) {
@@ -116,6 +117,10 @@ int port_controls_lead(double *yaw, double *pitch) {
 void port_hook_menu_page_flip(void) {
 }
 
+void port_hook_menu_load(void) {
+}
+
 void port_hook_menu_screen(int screen) {
     (void)screen;
+    menu_load_screen();
 }
