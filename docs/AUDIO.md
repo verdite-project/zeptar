@@ -117,15 +117,20 @@ hands-on run, 2026-12-05):
   after the device ran dry the queue is refilled to the target at once.
 - **Hidden menu loads.** With `fast_menu_loads` (docs/GAMEPLAY.md) a pause-menu page's load runs 26 to 96
   vblanks unpaced, in a few milliseconds, while the selection sound it starts with plays. Those vblanks are "ahead"
-  of real time (`audio_device_vblank(ahead)`, from `menu_load_hiding`): their samples go to an ahead buffer
-  (`AudioFeed` in rate.c, up to 4 s), the device is topped up from it to the 50 ms target while the load runs, and
-  once the vblanks are paced again each vblank's samples are summed with the buffer's oldest until it is empty (its
-  last 50 ms fading out). So the load's sound plays whole in real time, and no latency is added: the sounds after
-  the load are heard at once, over the end of the load's. Sent as before, the queue passed 250 ms after about 12
+  of real time (`audio_device_vblank(ahead)`, from `menu_load_hiding`): their samples are summed into a mix
+  buffer of the sound still to play (`AudioFeed` in rate.c, 4 s, indexed from the play position), a load's hidden
+  vblank k at k vblanks from the play position at the load's start. The device is topped up from it to the 50 ms
+  target while the load runs, and once the vblanks are paced again each vblank's samples go out summed with the
+  buffer's next ones (the last 50 ms a load wrote fading out). So a load's sound starts when the load starts and
+  plays whole in real time, and no latency is added: the sounds after the load are heard at once, over the end of
+  the load's, and a load that starts while an earlier one's sound still plays overlaps it instead of waiting. (The
+  first version was a queue: a close keeps 1.6 s, and the next open's sound waited behind it, heard about when that
+  page closed.) Sent as before, the queue passed 250 ms after about 12
   hidden vblanks and the rest was dropped, and the queue then stayed at 250 ms (the rate control takes 0.5%: 40 s
   to drain 200 ms). The trade-off: a sound that outlasts the load overlaps its own later part, which the game
   has already made, so its tail ends the load's length early. The alternatives were worse: queuing the load's
-  sound in sequence makes everything after the load up to 1.6 s late, and pacing the load while its sound plays
+  sound in sequence makes everything after the load up to 1.6 s late (and each load's sound waits behind the
+  last), and pacing the load while its sound plays
   makes the load as long as on the PS1. Fast forward (Tab) still drops: there the game is meant to run ahead.
   A save state's load empties the buffer.
 

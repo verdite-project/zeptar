@@ -38,18 +38,25 @@ double audio_rate_update(AudioRate *r, int queued, int frames, int *silence, int
  * first vblank and lasts longer than the 200 ms the device queue takes beyond its target before
  * audio_rate_update drops: sent as usual, the rest of the sound was dropped, cut off about halfway.
  *
- * So those vblanks' samples are kept here instead (the "ahead" buffer): the device is topped up from it to its
- * target while the load runs, and once the game is paced again each vblank's samples are mixed (summed) with
- * the buffer's oldest, which plays out in real time. Nothing is dropped and nothing waits: the sound the load
- * made plays whole, and the next page's sounds are heard at once over its end. The cost: a sound that outlasts
- * the load overlaps its own later part (its tail, quiet by then) for the rest of the buffer. */
+ * So those vblanks' samples go to a mix buffer of the sound still to play, indexed from the play position (its
+ * first frame is the next to play), instead of the device. A load's hidden vblank k is summed in at k vblanks
+ * from the play position at the load's start, so the load's sound plays as if the load had been paced: it
+ * starts when the load starts, whatever an earlier load left in the buffer (that tail and this load's sound
+ * overlap; nothing waits behind it). While the load runs the device is topped up to its target from the buffer;
+ * once the game is paced again each vblank's own samples go out summed with the buffer's next ones. Nothing is
+ * dropped and nothing is later than with the setting off. The cost: a sound that outlasts its load overlaps
+ * its own later part (its tail, quiet by then), which the game makes after the load. */
 #define AUDIO_AHEAD_MS 4000 /* the most kept (the longest load is about 1.6 s; MENU_LOAD_MAX_VBLANKS is 10 s) */
-#define AUDIO_AHEAD_FADE 2205 /* the kept sound's last 50 ms fade out */
+#define AUDIO_AHEAD_FADE 2205 /* the last 50 ms of what a load kept fade out */
 
 typedef struct {
     AudioRate rate;
-    short *ring; /* stereo frames, AUDIO_AHEAD_MS of them */
-    unsigned int capacity, head, count;
+    short *ring; /* stereo frames, AUDIO_AHEAD_MS of them: frame p of the future at ring[p % capacity] */
+    unsigned int capacity;
+    unsigned long long play; /* the next frame to play */
+    unsigned long long write; /* where the running load's next hidden vblank goes */
+    unsigned long long end; /* past the last frame any load wrote (zero from there on) */
+    int was_ahead; /* the last vblank was hidden (the next hidden one continues that load) */
     unsigned int dropped; /* frames that did not fit (counted; a load that long is mostly silence) */
     short *topup; /* the frames sent while ahead: up to the target */
 } AudioFeed;
@@ -72,7 +79,7 @@ void audio_feed_free(AudioFeed *f);
 void audio_feed_vblank(AudioFeed *f, int queued, short *buf, int frames, int ahead, AudioFeedOut *out);
 /* Forgets what is kept (a save state's load: the game's sound jumps). */
 void audio_feed_clear(AudioFeed *f);
-/* frames kept and not yet played */
+/* frames in the buffer from the play position to the end of what loads wrote */
 unsigned int audio_feed_ahead(const AudioFeed *f);
 
 #endif

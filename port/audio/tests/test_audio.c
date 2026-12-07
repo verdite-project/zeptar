@@ -17,7 +17,8 @@
  *    millisecond each while the menu's selection sound plays. Fed as usual, the device queue passed
  *    250 ms and the rest of the load's sound was dropped (the sound cut off about halfway). With the
  *    ahead buffer (rate.h) the sound plays whole in real time, the device queue stays at its target
- *    (no delay for the sounds after the load), and the kept sound mixes under the next page's.
+ *    (no delay for the sounds after the load), and the kept sound mixes under the next page's. A
+ *    sequence of loads with short gaps (open, close, open, close) keeps every sound on time.
  */
 #include <math.h>
 #include <stdarg.h>
@@ -503,6 +504,191 @@ static void test_menu_load(void) {
     }
 }
 
+/* The owner's sequence: open a page (26 hidden vblanks), ~20 paced, close it (96), ~20 paced, open the next
+ * (40), ~20 paced, close it (96). Each load starts with its selection or close sound. With the first ahead
+ * buffer (a queue) the close's 1.6 s of kept sound was still waiting when the next page opened, so that open's
+ * sound was appended behind it and came out about when the page closed. Each sound must start within 50 ms of
+ * its key-on vblank's real time and play its loud part whole. */
+#define SEQ_LOADS 4
+#define SEQ_GAP 20
+#define SEQ_MAX_SOUNDS 4
+
+typedef struct {
+    double onset_ms[SEQ_MAX_SOUNDS]; /* from the real time of the key-on vblank's end to the device playing it */
+    double loud_ms[SEQ_MAX_SOUNDS]; /* how long it stays above LOUD_LEVEL (the game's: SOUND_LOUD_S) */
+} SeqReport;
+
+static SeqReport seq_run(int ahead_buffer) {
+    static const int loads[SEQ_LOADS] = { 26, 96, 40, 96 };
+    static short fifo[2 * SIM_FIFO], played[2 * SIM_FIFO], buf[2 * 800];
+    unsigned int fifo_head = 0, fifo_count = 0, played_n = 0, i;
+    unsigned long long frac = 0, sample = 0, key_sample[SEQ_MAX_SOUNDS];
+    double now = 0, next_pull = 0.010, key_time[SEQ_MAX_SOUNDS];
+    int start[SEQ_LOADS], v, s, total;
+    SeqReport rep;
+    AudioFeed feed;
+
+    /* the schedule: 60 paced vblanks, then each load and SEQ_GAP paced after it, then 120 more */
+    total = 60;
+    for (s = 0; s < SEQ_LOADS; s++) {
+        start[s] = total;
+        total += loads[s] + SEQ_GAP;
+    }
+    total += 120;
+    CHECK(audio_feed_init(&feed, SPU_RATE) == 0, "audio_feed_init");
+    for (v = 0; v < total; v++) {
+        int hidden = 0;
+        unsigned int n;
+        AudioFeedOut out;
+
+        for (s = 0; s < SEQ_LOADS; s++) {
+            if (v >= start[s] && v < start[s] + loads[s]) {
+                hidden = 1;
+            }
+            if (v == start[s]) {
+                key_sample[s] = sample;
+            }
+        }
+        frac += AUDIO_VBLANK_NUM;
+        n = (unsigned int)(frac / AUDIO_VBLANK_DEN);
+        frac %= AUDIO_VBLANK_DEN;
+        for (i = 0; i < n; i++) {
+            int x = 0;
+
+            for (s = 0; s < SEQ_LOADS; s++) {
+                if (v >= start[s]) {
+                    x += load_sample(sample + i, key_sample[s], ~0ull);
+                }
+            }
+            buf[i * 2] = buf[i * 2 + 1] = (short)(x < -32768 ? -32768 : x > 32767 ? 32767 : x);
+        }
+        sample += n;
+        now += hidden ? HIDDEN_VBLANK_S : (double)AUDIO_VBLANK_NUM / (double)AUDIO_VBLANK_DEN / SPU_RATE;
+        for (s = 0; s < SEQ_LOADS; s++) {
+            if (v == start[s]) {
+                key_time[s] = now;
+            }
+        }
+        while (next_pull <= now) {
+            for (i = 0; i < 441 && played_n < SIM_FIFO; i++, played_n++) {
+                played[played_n * 2] = played[played_n * 2 + 1] = 0;
+                if (fifo_count > 0) {
+                    played[played_n * 2] = fifo[fifo_head * 2];
+                    played[played_n * 2 + 1] = fifo[fifo_head * 2 + 1];
+                    fifo_head = (fifo_head + 1) % SIM_FIFO;
+                    fifo_count--;
+                }
+            }
+            next_pull += 0.010;
+        }
+        audio_feed_vblank(&feed, (int)fifo_count, buf, (int)n, ahead_buffer && hidden, &out);
+        for (i = 0; i < (unsigned int)(out.silence + out.count); i++) {
+            unsigned int at = (fifo_head + fifo_count) % SIM_FIFO;
+            int from = (int)i - out.silence;
+
+            fifo[at * 2] = from < 0 ? 0 : out.frames[from * 2];
+            fifo[at * 2 + 1] = from < 0 ? 0 : out.frames[from * 2 + 1];
+            fifo_count++;
+        }
+    }
+    /* each sound's onset: its first sample above 2,500 after its key-on (the loud part; the earlier sounds' tails
+     * stay under 700); its loud part: to the last sample above LOUD_LEVEL within 0.4 s, before the next onset */
+    {
+        unsigned int first[SEQ_LOADS];
+        int found[SEQ_LOADS];
+
+        for (s = 0; s < SEQ_LOADS; s++) {
+            found[s] = 0;
+            first[s] = 0;
+            for (i = (unsigned int)(key_time[s] * SPU_RATE); i < played_n; i++) {
+                if (abs(played[i * 2]) > 2500) {
+                    first[s] = i;
+                    found[s] = 1;
+                    break;
+                }
+            }
+            rep.onset_ms[s] = found[s] ? ((double)first[s] / SPU_RATE - key_time[s]) * 1000.0 : -1;
+        }
+        for (s = 0; s < SEQ_LOADS; s++) {
+            unsigned int end = first[s] + (unsigned int)(0.4 * SPU_RATE), last = first[s];
+
+            if (s + 1 < SEQ_LOADS && found[s + 1] && first[s + 1] > first[s] && first[s + 1] - 88 < end) {
+                end = first[s + 1] - 88; /* (2 ms before: the next sound's rise) */
+            }
+            for (i = first[s]; found[s] && i < played_n && i < end; i++) {
+                if (abs(played[i * 2]) > LOUD_LEVEL) {
+                    last = i;
+                }
+            }
+            rep.loud_ms[s] = found[s] ? (double)(last - first[s]) * 1000.0 / SPU_RATE : 0;
+        }
+    }
+    audio_feed_free(&feed);
+    return rep;
+}
+
+static void test_menu_sequence(void) {
+    SeqReport old_rep = seq_run(0), rep = seq_run(1);
+    int s;
+
+    for (s = 0; s < SEQ_LOADS; s++) {
+        printf("menu sequence, sound %d: old feed onset %+.0f ms, loud %.0f ms; ahead buffer onset %+.0f ms, loud "
+               "%.0f ms\n",
+               s, old_rep.onset_ms[s], old_rep.loud_ms[s], rep.onset_ms[s], rep.loud_ms[s]);
+        CHECK(rep.onset_ms[s] >= 0 && rep.onset_ms[s] < 60, "sequence sound %d: onset %.0f ms", s, rep.onset_ms[s]);
+        CHECK(fabs(rep.loud_ms[s] - SOUND_LOUD_S * 1000.0) < 5.0, "sequence sound %d: loud part %.0f ms", s,
+              rep.loud_ms[s]);
+    }
+}
+
+/* a load that starts while an earlier load's sound is still in the buffer: summed in at the play position, not
+ * queued behind it (the first ahead buffer was a queue: the owner heard each open's sound at the page's close) */
+static void test_feed_overlap(void) {
+    AudioFeed f;
+    AudioFeedOut out;
+    static short buf[2 * 800];
+    int target = SPU_RATE * AUDIO_RATE_TARGET_MS / 1000, i, k;
+
+    CHECK(audio_feed_init(&f, SPU_RATE) == 0, "init");
+    /* load A: six hidden vblanks of 100, the device at its target (past AUDIO_AHEAD_FADE: no fade below) */
+    for (k = 0; k < 6; k++) {
+        for (i = 0; i < 737 * 2; i++) {
+            buf[i] = 100;
+        }
+        audio_feed_vblank(&f, target, buf, 737, 1, &out);
+        CHECK(out.count == 0, "load A sent %d", out.count);
+    }
+    CHECK(audio_feed_ahead(&f) == 6 * 737, "load A kept %u", audio_feed_ahead(&f));
+    /* one paced vblank of silence plays A's first */
+    memset(buf, 0, sizeof(buf));
+    audio_feed_vblank(&f, target, buf, 737, 0, &out);
+    CHECK(out.count == 737 && buf[0] == 100 && buf[736 * 2] == 100, "paced: %d %d", buf[0], buf[736 * 2]);
+    /* load B: its first frames go to the play position, over A's rest; the device 10 frames short */
+    for (i = 0; i < 737 * 2; i++) {
+        buf[i] = 1;
+    }
+    audio_feed_vblank(&f, target - 10, buf, 737, 1, &out);
+    CHECK(out.count == 10 && out.frames[0] == 101 && out.frames[9 * 2 + 1] == 101, "load B top-up %d: %d", out.count,
+          out.frames[0]);
+    CHECK(audio_feed_ahead(&f) == 5 * 737 - 10, "after B %u", audio_feed_ahead(&f));
+    /* B's second vblank (2) follows its first, not the play position */
+    for (i = 0; i < 737 * 2; i++) {
+        buf[i] = 2;
+    }
+    audio_feed_vblank(&f, target, buf, 737, 1, &out);
+    CHECK(out.count == 0 && audio_feed_ahead(&f) == 5 * 737 - 10, "B's second: %d sent, %u", out.count,
+          audio_feed_ahead(&f));
+    memset(buf, 0, sizeof(buf));
+    audio_feed_vblank(&f, target, buf, 737, 0, &out);
+    CHECK(buf[0] == 101 && buf[726 * 2] == 101 && buf[727 * 2] == 102, "B over A: %d %d %d", buf[0], buf[726 * 2],
+          buf[727 * 2]);
+    for (k = 0; k < 5; k++) {
+        audio_feed_vblank(&f, target, buf, 737, 0, &out);
+    }
+    CHECK(audio_feed_ahead(&f) == 0, "played out %u", audio_feed_ahead(&f));
+    audio_feed_free(&f);
+}
+
 /* the ahead buffer's own arithmetic: kept while ahead, the device topped up to its target, mixed and clamped
  * afterwards, a full buffer counts its drops, a clear forgets */
 static void test_feed_buffer(void) {
@@ -579,7 +765,9 @@ int main(void) {
     test_xa();
     test_device();
     test_feed_buffer();
+    test_feed_overlap();
     test_menu_load();
+    test_menu_sequence();
     if (failures) {
         printf("%d failures\n", failures);
         return 1;

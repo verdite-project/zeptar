@@ -397,8 +397,8 @@ void audio_vblank(void) {
 
 /* The vblank's samples to the device, on the host's stack (port/platform/savestate.c runs it after
  * the vblank): the audio library's calls leave nothing on the game's stack. `ahead`: the game runs this
- * vblank ahead of real time, unseen (a hidden pause-menu load): its samples are kept and played out
- * afterwards (rate.h, audio_feed_vblank). */
+ * vblank ahead of real time, unseen (a hidden pause-menu load): its samples are mixed into the sound to
+ * come, as if paced, and played out in real time (rate.h, audio_feed_vblank). */
 void audio_device_vblank(int ahead) {
     unsigned int n = au.pending_frames;
 
