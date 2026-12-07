@@ -722,7 +722,7 @@ objects' types, are not in the table: the first is found as taken out when it ha
 Hand-written hover hints for puzzles, locks and secrets, as KF4 holyland's `game/automap_guide.c` and KF3's
 `Automap.Guide.cs` have them: the owner writes them as he finds things out, and nothing in the guide comes from a
 walkthrough (the project's rule: no game content beyond what the owner writes). The table grows as the owner plays:
-the first (12-07) are two in area 24 (objects #3 and #4). The hints are spoilers: they show only with the `hints` cheat.
+the first (12-07) are in areas 6 and 24. The hints are spoilers: they show only with the `hints` cheat.
 
 A hint is keyed by the area and the table entry: an object (table B: doors, gates, ways out, save and healing points,
 message stones), a ground item (table C: the area's own are 0-31, the same on every visit; drops, 32-63, change) or a
