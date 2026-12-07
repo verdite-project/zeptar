@@ -514,7 +514,9 @@ markers and their labels, then places them on the plan.
   each at a passage of the event button out of its area.
 - **Triggers within an area (M7).** A passage that loads the area it is in, with no event button, has nothing to see:
   area 5's objects 10 and 11 stand in the cells beside its two doors of the event button to SOLITARY
-  REGION. The secrets cheat only, faint. One of the event button within its area stays "A passage within this area".
+  REGION. No marker, cheats or not: they were faint "A trigger within this area" markers under the secrets cheat until
+  12-07, when the owner found them only clutter beside the doors. One of the event button within its area stays "A
+  passage within this area".
 - **The spike pit (M7).** Area 6's spikes (objects 24 and 25, type 123) are gates of mode 0xfb that only animate:
   nothing in them hurts. What kills is the area's script: `map_update_events` calls `player_kill` while the player's
   block (`viewer.block`, the record of the floor under him) is 68 (`src/maps/062_forgotten_region/map.c`), the only
@@ -527,7 +529,10 @@ markers and their labels, then places them on the plan.
 - **The owner's notes (M7).** What only playing shows: a small table keyed by area, table and entry
   (`amap_guide_notes`, `port/automap/automap_guide.c`) that overrides what the map makes of an entry, whatever the
   cheats. `AMAP_NOTE_SCENERY`: no marker (area 6's object #14, a body that falls over when examined, was a "Gate");
-  `AMAP_NOTE_SECRET_DOOR`: a secret door (below). To add one, add a line before the end marker, as
+  `AMAP_NOTE_SECRET_DOOR`: a secret door (below); `AMAP_NOTE_HIDDEN`: a gate or switch with nothing to show it is
+  one, no marker until it is first opened (the secrets cheat: faint, "Hidden: nothing shows it until it is opened"; one
+  left open for good stays open, so its marker stays). Area 6's #6 (a switch that looks like a stretch of wall and
+  leads to no room) and #7 (the gate it works, lock group 240: a corpse that falls) are the first (12-07). To add one, add a line before the end marker, as
   `{6, AMAP_OBJECT, 14, AMAP_NOTE_SCENERY, "a body that falls over when examined"}` (the why is for the reader and
   the census), and run `st_automap_test` (it checks the table) and the dump (the census lists each entry).
 - **Secret doors (M7, the rule since 12-06).** The game has no mark for one: no flag, kind, mode, lock or type field
@@ -721,7 +726,8 @@ objects' types, are not in the table: the first is found as taken out when it ha
 
 Hand-written hover hints for puzzles, locks and secrets, as KF4 holyland's `game/automap_guide.c` and KF3's
 `Automap.Guide.cs` have them: the owner writes them as he finds things out, and nothing in the guide comes from a
-walkthrough. The table ships empty (the project's rule: no game content beyond what the owner writes).
+walkthrough (the project's rule: no game content beyond what the owner writes). The table grows as the owner plays:
+the first (12-07) are in areas 6 and 24. The hints are spoilers: they show only with the `hints` cheat.
 
 A hint is keyed by the area and the table entry: an object (table B: doors, gates, ways out, save and healing points,
 message stones), a ground item (table C: the area's own are 0-31, the same on every visit; drops, 32-63, change) or a

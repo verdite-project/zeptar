@@ -25,7 +25,9 @@
  *   areas: member 0, MSG_AREA_NAMES 700 + area (menu_area_info_draw, src/game/menu/menu_draw.c);
  *   worlds: member 0, MSG_WORLD_NAMES 610 + world, 617 the unknown world;
  *   creatures: member 2 (STAT_CREATURE_NAMES), by CreatureType.kind (creature_book_draw.c);
- *   items: member 3 (STAT_ITEM_NAMES), by item id (equip_open.c, shop.c, equip_draw.c).
+ *   items: member 3 (STAT_ITEM_NAMES), by item id (equip_open.c, shop.c, equip_draw.c);
+ *   item descriptions: member 3, 374 + item id, the line USE ITEM shows under its list
+ *   (menu_use_item_draw, src/game/menu/menu_draw.c), which lists ids 268.. (use_item.c).
  * The shops (areas 44..47) have no name message (their slots hold a filler): their titles are made
  * of the game's words for what each runs (MSG_SHOP_BUY 105, the healing and magic potions' item
  * names 284 and 285, MSG_SHOP_REPAIR 106; area_ids.h names the shops for these).
@@ -61,6 +63,7 @@ static char *areas[ST_NAMES_AREAS];
 static char *worlds[ST_NAMES_WORLDS];
 static char *creatures[ST_NAMES_CREATURES];
 static char *items[ST_NAMES_ITEMS];
+static char *descriptions[ST_NAMES_ITEMS]; /* NULL below ST_NAMES_DESCRIBED_FIRST */
 
 /* ---- The fonts' character order ---------------------------------------------------------------- */
 
@@ -264,6 +267,33 @@ static char *name_of(const Member *m, int id) {
     return dup_trimmed("", 0);
 }
 
+/* a description: message `id`'s lines that hold anything, trimmed, joined by a space */
+static char *text_of(const Member *m, int id) {
+    char text[MAX_TEXT], out[MAX_TEXT];
+    const char *line;
+    size_t len = 0;
+    int unknown = 0;
+
+    decode_message(m, id, text, &unknown);
+    unknown_glyphs += unknown;
+    out[0] = '\0';
+    for (line = text; line != NULL && *line;) {
+        const char *end = strchr(line, '\n');
+        size_t n = end ? (size_t)(end - line) : strlen(line);
+        char *part = dup_trimmed(line, n);
+
+        if (part != NULL && part[0] != '\0') {
+            if (len > 0) {
+                append(out, &len, " ");
+            }
+            append(out, &len, part);
+        }
+        free(part);
+        line = end ? end + 1 : NULL;
+    }
+    return dup_trimmed(out, len);
+}
+
 static char *joined(const char *a, const char *b, const char *c) {
     size_t n = strlen(a) + strlen(b) + strlen(c);
     char *s = malloc(n + 1);
@@ -379,6 +409,8 @@ void st_names_reset(void) {
     for (i = 0; i < ST_NAMES_ITEMS; i++) {
         free(items[i]);
         items[i] = NULL;
+        free(descriptions[i]);
+        descriptions[i] = NULL;
     }
     unknown_glyphs = 0;
     loaded = 0;
@@ -442,6 +474,9 @@ int st_names_load_from(const unsigned char *stat_t, unsigned int size) {
     for (i = 0; i < ST_NAMES_ITEMS; i++) {
         items[i] = name_of(&members[3], i);
     }
+    for (i = ST_NAMES_DESCRIBED_FIRST; i < ST_NAMES_ITEMS; i++) {
+        descriptions[i] = text_of(&members[3], ST_NAMES_DESCRIPTIONS + i);
+    }
     for (i = 0; i < MEMBERS; i++) {
         members[i].text = NULL;
         members[i].text_size = 0;
@@ -501,6 +536,10 @@ const char *st_names_creature(int kind) {
 
 const char *st_names_item(int item) {
     return ready() && item >= 0 && item < ST_NAMES_ITEMS ? items[item] : NULL;
+}
+
+const char *st_names_item_description(int item) {
+    return ready() && item >= ST_NAMES_DESCRIBED_FIRST && item < ST_NAMES_ITEMS ? descriptions[item] : NULL;
 }
 
 const char *st_names_message(int member, int id) {
@@ -700,6 +739,7 @@ int st_names_dump(const char *path) {
     dump_list(f, "worlds", worlds, ST_NAMES_WORLDS);
     dump_list(f, "creatures", creatures, ST_NAMES_CREATURES);
     dump_list(f, "items", items, ST_NAMES_ITEMS);
+    dump_list(f, "item descriptions", descriptions, ST_NAMES_ITEMS);
     if (fclose(f) != 0) {
         return -1;
     }

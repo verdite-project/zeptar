@@ -13,6 +13,8 @@
 #define ST_NAMES_WORLDS 8 /* world 0..6 ("human" .. "death"), 7 the unknown one */
 #define ST_NAMES_CREATURES 151 /* CreatureType.kind 0..150: the creature book's entries */
 #define ST_NAMES_ITEMS 314 /* item ids 0..313 (ITEM_TYPES) */
+#define ST_NAMES_DESCRIBED_FIRST 268 /* the first item USE ITEM lists (use_item.c), so the first with a description */
+#define ST_NAMES_DESCRIPTIONS 374 /* member 3: an item's description is message 374 + id (menu_use_item_draw) */
 
 /* reads STAT.T off the open disc; 0 on success (also when already loaded) */
 int st_names_load(void);
@@ -29,6 +31,12 @@ const char *st_names_world(int world);
 const char *st_names_creature(int kind);
 /* an item's name as the menus show it */
 const char *st_names_item(int item);
+/*
+ * an item's description, the line USE ITEM shows under its list (member 3, message 374 + id), its lines joined by a
+ * space; for ids ST_NAMES_DESCRIBED_FIRST..313 only (the ones USE ITEM can list), else NULL. What is there for an id
+ * that is no real item is the slot's filler: the caller picks the items (stats_item_described)
+ */
+const char *st_names_item_description(int item);
 /* any message of a STAT.T message table (members 0..4), lines split by '\n'; NULL past the table */
 const char *st_names_message(int member, int id);
 

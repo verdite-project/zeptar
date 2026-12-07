@@ -1,0 +1,7 @@
+# The extended stats' shop description test (CMakeLists.txt, stats_shop_item; docs/STATS.md): area 44's shop opens
+# by itself once its keeper has spoken (Cunes given first); S to the BUY list's second item, a consumable, then F:
+# its confirm box.
+1100 key down S
+1104 key up S
+1140 key down F
+1144 key up F

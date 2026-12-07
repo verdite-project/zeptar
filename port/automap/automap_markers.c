@@ -847,7 +847,18 @@ int amap_markers_build(const PortAutomapThing *things, int n, int here, const Am
             case KIND_ITEM_GATE:
             case KIND_GROUP_GATE:
                 door(t, things, n, names, cheats, m);
-                if ((note == AMAP_NOTE_SECRET_DOOR && (t->kind == KIND_DOOR || t->kind == KIND_MODEL_DOOR)) ||
+                if (note == AMAP_NOTE_HIDDEN) {
+                    /* the owner's notes: nothing shows it is a gate or switch until it is opened (area 6's #6, a
+                     * stretch of wall that works #7, a corpse that falls); before that only with the secrets cheat,
+                     * faint */
+                    if (!(m->flags & PORT_AUTOMAP_MARK_DONE)) {
+                        if (!(cheats & AMAP_CHEAT_SECRETS) && !guided) {
+                            continue;
+                        }
+                        m->flags |= PORT_AUTOMAP_MARK_FAINT | PORT_AUTOMAP_MARK_CHEAT | PORT_AUTOMAP_MARK_HIDDEN;
+                        add_line(m, "Hidden: nothing shows it until it is opened");
+                    }
+                } else if ((note == AMAP_NOTE_SECRET_DOOR && (t->kind == KIND_DOOR || t->kind == KIND_MODEL_DOOR)) ||
                     amap_object_secret_door(t)) {
                     /* a secret door (amap_object_secret_door, or the owner's notes): a wall to the eye until it is
                      * found (opened, or its doorway walked through); before that only with the secrets cheat, faint */
@@ -895,16 +906,9 @@ int amap_markers_build(const PortAutomapThing *things, int n, int here, const Am
                 }
                 if (t->lock == here) {
                     /* the area loaded again from a cell with no event button: beside a door of the event button (the
-                     * cell its sequence may leave the player in), nothing there to see or use. The secrets cheat
-                     * only, faint */
-                    if (!(cheats & AMAP_CHEAT_SECRETS) && !guided) {
-                        continue;
-                    }
-                    m->flags |= PORT_AUTOMAP_MARK_FAINT | PORT_AUTOMAP_MARK_CHEAT;
-                    snprintf(m->text, sizeof m->text,
-                        "A trigger within this area\nNothing to see: it loads this area again (beside a door of the "
-                        "event button)");
-                    break;
+                     * cell its sequence may leave the player in), nothing there to see or use: no marker, cheats or
+                     * not (the owner, 12-07: under the secrets cheat it only cluttered the doors) */
+                    continue;
                 }
                 snprintf(m->text, sizeof m->text, "To %s\n%s",
                     name_or(names->area, t->lock, "Area %d", buf, sizeof buf),

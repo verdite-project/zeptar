@@ -38,6 +38,8 @@ enum {
     AMAP_NOTE_NONE,
     AMAP_NOTE_SCENERY,     /* no marker: a prop the data cannot tell from a gate (area 6's falling body) */
     AMAP_NOTE_SECRET_DOOR, /* a door that looks like the wall: hidden until found (the secrets cheat: faint) */
+    AMAP_NOTE_HIDDEN,      /* a gate or switch with nothing to show it is one: no marker until it is first opened (the
+                            * secrets cheat: faint). One left open for good keeps its state, so the marker stays */
 };
 typedef struct {
     int area, source, index, note;
