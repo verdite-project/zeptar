@@ -31,6 +31,16 @@
 /* ---- The hints ------------------------------------------------------------------------------------------------- */
 static const AmapHint hints[] = {
     /* { area, AMAP_OBJECT, index, "hint" }, */
+    /* area 6: the corpse on the bed holds a cell key */
+    { 6, AMAP_OBJECT, 1, "A corpse on a bed. Examine it and it falls off;\n"
+                         "examine it again on the ground for a cell key." },
+    /* area 24: the pull chain stops the lava, and the lava's stopping kills ABRAXUS where he blocks the way */
+    { 24, AMAP_OBJECT, 3, "Lava flows from here.\n"
+                          "The pull chain nearby stops it: that kills ABRAXUS,\n"
+                          "who blocks the way, and lets you pass." },
+    { 24, AMAP_OBJECT, 4, "A pull chain: pulling it stops the lava flowing\n"
+                          "from the mechanism nearby. That kills ABRAXUS,\n"
+                          "who blocks the way, and lets you pass." },
     { -1, 0, 0, NULL } /* (the end) */
 };
 
