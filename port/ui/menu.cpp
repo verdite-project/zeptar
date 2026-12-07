@@ -1,5 +1,6 @@
-// The F1 menu (port/include/port/menu.h, docs/F1_MENU.md): Dear ImGui (third_party/imgui) with its SDL3 and
-// OpenGL 3 backends, drawn into the window after the game's picture (either renderer), on the host's stack.
+// The F1 menu (port/include/port/menu.h, docs/F1_MENU.md): Dear ImGui (third_party/imgui) with its SDL3 backend and
+// the renderer backend of the window's GPU (menu_gpu.h: OpenGL 3 or Vulkan), drawn into the window after the game's
+// picture (either renderer), on the host's stack.
 //
 // The settings tabs are tables of Rows (menu_rows.h): each row is a settings-file key, changed live through
 // render_set_option and written into settings.ini at once. The Tools tab has the save states, the quick saves,
@@ -23,13 +24,12 @@
 #include <ctime>
 #include <sys/stat.h>
 
-#include "backends/imgui_impl_opengl3.h"
-#include "backends/imgui_impl_opengl3_loader.h"
 #include "backends/imgui_impl_sdl3.h"
 #include "imgui.h"
 #include "imgui_internal.h" // (the context's windowing keys)
 
 #include "automap_view.h"
+#include "menu_gpu.h"
 #include "menu_rows.h"
 #include "stats_view.h"
 
@@ -66,6 +66,7 @@ namespace {
 
 // ---- State ------------------------------------------------------------------------------------------------------
 SDL_Window *window;
+const MenuGpu *gpu; // (set while ready)
 bool ready;
 bool headless;
 bool is_open;
@@ -147,6 +148,7 @@ void set_status(const char *text) {
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
 const Choice renderers[] = {{"Native (the PC renderer)", "native"}, {"Oracle (the PS1 reference)", "oracle"}};
+const Choice gpus[] = {{"OpenGL", "gl"}, {"Vulkan", "vulkan"}};
 const Choice windows[] = {{"960 x 720", "960x720"},     {"1280 x 720", "1280x720"},   {"1280 x 960", "1280x960"},
                           {"1600 x 900", "1600x900"},   {"1920 x 1080", "1920x1080"}, {"2560 x 1080", "2560x1080"},
                           {"2560 x 1440", "2560x1440"}, {"3440 x 1440", "3440x1440"}, {"3840 x 2160", "3840x2160"}};
@@ -175,6 +177,10 @@ const Row display_rows[] = {
      "Native: the PC renderer (widescreen, MSAA, high frame rate). Oracle: the PS1's GPU in software, the "
      "comparison's reference. Switches at once; the screen shown may be off until the next one.",
      RowKind::choice, renderers, COUNT(renderers)},
+    {"gpu", "Graphics API",
+     "OpenGL 3.3 or Vulkan 1.1. The picture is the same; Vulkan may run better on some drivers. Switches at once "
+     "(the window opens again); OpenGL is used when Vulkan does not start.",
+     RowKind::choice, gpus, COUNT(gpus)},
     {"ps1_look", "PS1 Look",
      "The PS1's own picture: 320x240, wobble, dither, 20 fps, 4:3. Turns every picture feature off.", RowKind::toggle,
      nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE},
@@ -959,8 +965,6 @@ void draw_fps_counter() {
 }
 
 // ---- --ui-shot ----------------------------------------------------------------------------------------------------
-typedef void(APIENTRYP BindFramebufferProc)(GLenum target, GLuint framebuffer);
-
 void shot_write_named(unsigned int fbo, int w, int h, const char *name);
 
 void shot_write(unsigned int fbo, int w, int h) {
@@ -972,25 +976,11 @@ void shot_write(unsigned int fbo, int w, int h) {
 
 // the window's picture as DIR/NAME.png
 void shot_write_named(unsigned int fbo, int w, int h, const char *name) {
-    static BindFramebufferProc bind_framebuffer;
-    if (bind_framebuffer == nullptr) {
-        bind_framebuffer = (BindFramebufferProc)SDL_GL_GetProcAddress("glBindFramebuffer");
-    }
     unsigned char *rgba = (unsigned char *)std::malloc((size_t)w * (size_t)h * 4);
-    unsigned char *row = (unsigned char *)std::malloc((size_t)w * 4);
-    if (rgba == nullptr || row == nullptr || bind_framebuffer == nullptr) {
+    if (rgba == nullptr || !gpu->read_rgba(fbo, w, h, rgba)) {
+        port_log("[menu] vblank %u: the picture was not read back\n", port_vblank_count);
         std::free(rgba);
-        std::free(row);
         return;
-    }
-    bind_framebuffer(0x8CA8 /* GL_READ_FRAMEBUFFER */, fbo);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
-    for (int y = 0; y < h / 2; y++) { // (GL's rows are bottom up)
-        unsigned char *a = rgba + (size_t)y * w * 4, *b = rgba + (size_t)(h - 1 - y) * w * 4;
-        std::memcpy(row, a, (size_t)w * 4);
-        std::memcpy(a, b, (size_t)w * 4);
-        std::memcpy(b, row, (size_t)w * 4);
     }
     char path[1100];
     std::snprintf(path, sizeof path, "%s/%s.png", shot_dir, name);
@@ -1000,7 +990,6 @@ void shot_write_named(unsigned int fbo, int w, int h, const char *name) {
         port_log("[menu] cannot write %s\n", path);
     }
     std::free(rgba);
-    std::free(row);
 }
 
 } // namespace
@@ -1163,7 +1152,7 @@ extern "C" const char *menu_usage(void) {
            "                    shown and logged\n";
 }
 
-extern "C" int menu_init(void *sdl_window, void *sdl_gl_context, int es, int is_headless) {
+extern "C" int menu_init(void *sdl_window, int menu_gpu, int is_headless) {
     if (ready) {
         return 0;
     }
@@ -1171,13 +1160,20 @@ extern "C" int menu_init(void *sdl_window, void *sdl_gl_context, int es, int is_
     if (headless && open_tab_at_start == nullptr && shot_count == 0 && !stats_view_has_shots()) {
         return -1; // (headless: only for --ui-open and --ui-shot; tests and comparisons never start it)
     }
-    window = static_cast<SDL_Window *>(sdl_window);
-    // the GL functions from SDL (the context may be GLES 3.0): before ImGui_ImplOpenGL3_Init, which then does not
-    // load its own
-    if (imgl3wInit2((GL3WGetProcAddressProc)SDL_GL_GetProcAddress) != 0) {
-        port_log("[menu] no GL functions: no F1 menu\n");
+    static const MenuGpu *const gpus[] = {
+        &menu_gpu_gl,
+        &menu_gpu_gles,
+#ifdef ST_HAVE_VULKAN
+        &menu_gpu_vulkan,
+#else
+        nullptr,
+#endif
+    };
+    if (menu_gpu < 0 || menu_gpu >= (int)(sizeof gpus / sizeof gpus[0]) || gpus[menu_gpu] == nullptr) {
+        port_log("[menu] no drawing for GPU %d: no F1 menu\n", menu_gpu);
         return -1;
     }
+    window = static_cast<SDL_Window *>(sdl_window);
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
@@ -1190,17 +1186,26 @@ extern "C" int menu_init(void *sdl_window, void *sdl_gl_context, int es, int is_
     ImGui::GetCurrentContext()->ConfigNavWindowingWithGamepad = false;
     load_font();
     apply_style(1.0f);
-    if (!ImGui_ImplSDL3_InitForOpenGL(window, sdl_gl_context) ||
-        !ImGui_ImplOpenGL3_Init(es ? "#version 300 es" : "#version 330 core")) {
-        port_log("[menu] Dear ImGui did not start: no F1 menu\n");
+    if (!gpus[menu_gpu]->init(window)) {
+        port_log("[menu] Dear ImGui did not start on %s: no F1 menu\n", gpus[menu_gpu]->name);
         ImGui::DestroyContext();
         return -1;
     }
+    gpu = gpus[menu_gpu];
     ready = true;
-    if (open_tab_at_start != nullptr) {
+    static bool started; // (menu_init comes again when the Graphics API switches: the menu stays as it was)
+    if (is_open) {
+        if (tab_request < 0) {
+            tab_request = tab_now; // (a new ImGui context: its tab bar starts on the first tab)
+        }
+        focus_request = true;
+        io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange; // (as set_open leaves it while open)
+        shot_draws = 0; // (a --ui-shot due waits for the new context's pictures to settle)
+    } else if (open_tab_at_start != nullptr && !started) {
         tab_request = tab_index(open_tab_at_start);
         set_open(true);
     }
+    started = true;
     return 0;
 }
 
@@ -1208,9 +1213,9 @@ extern "C" void menu_shutdown(void) {
     if (!ready) {
         return;
     }
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplSDL3_Shutdown();
+    gpu->shutdown();
     ImGui::DestroyContext();
+    gpu = nullptr;
     ready = false;
 }
 
@@ -1357,8 +1362,7 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     if (scale != style_scale) {
         apply_style(scale);
     }
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
+    gpu->new_frame();
     ImGuiIO &io = ImGui::GetIO();
     if (headless) { // (the hidden window's size is not the offscreen picture's)
         io.DisplaySize = ImVec2((float)w, (float)h);
@@ -1383,14 +1387,7 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
         draw_fps_counter();
     }
     ImGui::Render();
-    static BindFramebufferProc bind_framebuffer;
-    if (bind_framebuffer == nullptr) {
-        bind_framebuffer = (BindFramebufferProc)SDL_GL_GetProcAddress("glBindFramebuffer");
-    }
-    if (bind_framebuffer != nullptr) {
-        bind_framebuffer(0x8D40 /* GL_FRAMEBUFFER */, fbo);
-    }
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    gpu->render(fbo);
     if (const char *name = stats_view_shot_due()) {
         shot_write_named(fbo, w, h, name); // (--stats-shot: the picture with the panels as they are)
         stats_view_shot_done();

@@ -107,6 +107,7 @@ RenderSettings render_settings = {
     FOV_DEFAULT,   /* fov */
     1,             /* message_dim: modern */
     1,             /* auto_key: on */
+    RENDER_GPU_GL, /* gpu */
 };
 
 static const RenderBackend *backend;
@@ -372,6 +373,14 @@ static int set_option(const char *key, const char *value) {
         return on_off(value, &render_settings.message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         return on_off(value, &render_settings.auto_key);
+    } else if (strcmp(key, "gpu") == 0) {
+        if (strcmp(value, "gl") == 0) {
+            render_settings.gpu = RENDER_GPU_GL;
+        } else if (strcmp(value, "vulkan") == 0) {
+            render_settings.gpu = RENDER_GPU_VULKAN;
+        } else {
+            return -1;
+        }
     } else {
         if (port_stats_set_option(key, value) == 0) {
             return 0; /* (stats_*: port/stats/stats_options.c) */
@@ -390,7 +399,7 @@ static const char *const option_names[] = {
     "filter_picture", "draw_distance", "debug", "interpolate", "vsync", "frame_cap", "extrapolate_camera",
     "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
-    "fov", "message_dim", "auto_key",
+    "fov", "message_dim", "auto_key", "gpu",
     /* the automap's (port/automap/automap.c keeps them) */
     "automap", "automap_minimap", "automap_minimap_corner", "automap_minimap_size", "automap_minimap_zoom",
     "automap_minimap_opacity", "automap_full_opacity", "automap_pause", "automap_fog_reach",
@@ -530,6 +539,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         snprintf(out, (size_t)size, "%d", s->auto_key);
+    } else if (strcmp(key, "gpu") == 0) {
+        snprintf(out, (size_t)size, "%s", s->gpu == RENDER_GPU_VULKAN ? "vulkan" : "gl");
     } else if (port_stats_get_option(key, out, size) == 0) {
         /* (a stats_* key) */
     } else if (port_automap_get_option(key, out, size) == 0) {
@@ -572,7 +583,7 @@ static const struct {
     { "--film-grain", "film_grain" }, { "--fov", "fov" }, { "--message-dim", "message_dim" },
     { "--automap-fog-reach", "automap_fog_reach" }, { "--automap-trail", "automap_trail" },
     { "--automap-trail-steps", "automap_trail_steps" },
-    { "--auto-key", "auto_key" },
+    { "--auto-key", "auto_key" }, { "--gpu", "gpu" },
 };
 
 static void cmdline_set(const char *key, const char *value) {
@@ -680,6 +691,8 @@ int render_parse_option(int argc, char **argv, int *i) {
 const char *render_usage(void) {
     return "the renderer (docs/M2_CORE.md):\n"
            "  --renderer oracle|native  what is shown (default oracle: the M1 reference renderer)\n"
+           "  --gpu gl|vulkan   the graphics API of the window and the native renderer (default gl; vulkan:\n"
+           "                    Vulkan 1.1, docs/VULKAN.md; GL when it does not start)\n"
            "  --render-scale N  native internal resolution N x 240 (default 0: the window's size)\n"
            "  --ps1-look        native: the PS1's picture (1x, snapped, affine, OT order, 15-bit, dither)\n"
            "  --render-filter nearest|bilinear|3point|sharp|bicubic  native: 3D texture filtering (default\n"
@@ -743,6 +756,8 @@ static const char settings_template[] =
     "\n"
     "# oracle (the reference renderer) or native (the PC renderer)\n"
     "renderer = oracle\n"
+    "# the graphics API: gl (OpenGL 3.3 / GLES 3.0) or vulkan (Vulkan 1.1); the F1 menu switches it live\n"
+    "gpu = gl\n"
     "# the PS1's own picture: 320x240, wobble, dither, 20 fps, 4:3; turns every feature below off\n"
     "ps1_look = 0\n"
     "# the window's first size, and fullscreen at start (F11 or Alt+Enter toggles)\n"
@@ -1262,18 +1277,16 @@ static int ensure_pixels(int w, int h) {
     return 0;
 }
 
-int render_init(int es) {
-#ifdef ST_HAVE_GL
-    backend = &render_backend_gl;
-#else
-    (void)es;
-    return -1;
-#endif
-    if (backend->init(es) != 0) {
-        port_log("[render] the native renderer's GL backend did not start\n");
+static r_u32 gpu_vram_serial; /* 0: the live store (use_vram) */
+static int reported_at_exit;
+
+int render_init(const RenderBackend *b, int es) {
+    if (b == NULL || b->init(es) != 0) {
+        port_log("[render] the native renderer's %s backend did not start\n", b != NULL ? b->name : "(no)");
         backend = NULL;
         return -1;
     }
+    backend = b;
     if (ensure_pixels(640, 480) != 0) {
         return -1;
     }
@@ -1303,7 +1316,11 @@ int render_init(int es) {
         }
     }
     vram_store_touch_all();
-    atexit(pictures_report);
+    gpu_vram_serial = 0; /* (a new backend starts from the live store: a record's copy is uploaded again) */
+    if (!reported_at_exit) {
+        atexit(pictures_report); /* (once: the backend may start again, the F1 menu's Graphics API) */
+        reported_at_exit = 1;
+    }
 #ifdef PORT_DRAW_CENSUS
     if (render_settings.compare_dir != NULL && render_settings.draw_only != R_PATH_ALL) {
         gpu_prim_filter = oracle_filter;
@@ -1325,8 +1342,6 @@ int render_ready(void) {
 
 /* the VRAM on the GPU: the live store (its changes uploaded by dirty tiles), or a closed record's copy
  * (RFrame.vram: the textures as they were when it was drawn), uploaded whole once */
-static r_u32 gpu_vram_serial; /* 0: the live store */
-
 static void use_vram(const RFrame *f) {
     VramRect rects[64];
     int n;

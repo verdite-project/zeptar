@@ -1,8 +1,8 @@
 /*
  * The platform layer on SDL3 (port/include/port/platform.h): the window and
- * its GL context, or with --headless a hidden window's context drawing
- * offscreen; the event pump; pad 1 from the keyboard and pads 1 and 2 from
- * gamepads; showing frames and pacing the simulated vblanks to real time.
+ * its GPU (display.h: OpenGL or Vulkan), or with --headless a hidden window
+ * drawing offscreen; the event pump; pad 1 from the keyboard and pads 1 and 2
+ * from gamepads; showing frames and pacing the simulated vblanks to real time.
  */
 #include <stdio.h>
 #include <string.h>
@@ -18,8 +18,8 @@
 #include <port/platform.h>
 
 #include "../gpu/gpu.h"
+#include "display.h"
 #include "keys.h"
-#include "present_gl.h"
 #include "../render/render.h"
 #include "audio.h"
 
@@ -37,8 +37,8 @@ static Uint64 vblank_time_ns(unsigned int n) {
 static int headless;
 static int sdl_up;
 static SDL_Window *window;
-static SDL_GLContext gl;
-static int gl_ready;
+static const Display *display; /* the window's GPU (set while it is open) */
+static int picture_ready;       /* a display is open: pictures can be drawn */
 static SDL_Gamepad *gamepads[2];
 static unsigned int last_shown = ~0u;
 static Uint64 pace_start;
@@ -46,6 +46,7 @@ static unsigned int pace_vblanks;
 static int fast_forward;
 static unsigned int fast_forward_vblanks; /* the vblanks since Tab went down (pace() restarts pace_vblanks) */
 static int applied_w, applied_h; /* the window size setting last applied (a resize by hand is kept until it changes) */
+static int applied_gpu;            /* the gpu setting the open display was chosen for (a change opens the other) */
 static Uint64 picture_ns;          /* the time of the picture being shown: real, or simulated headless */
 static unsigned int render_shown = ~0u; /* the frames-shown count the native renderer last saw */
 /* M2h, the display loop (docs/M2_HIGHFPS.md): how long a picture takes from its start until the next could start
@@ -92,43 +93,60 @@ static const struct {
     { SDL_GAMEPAD_BUTTON_DPAD_LEFT, PAD_LEFT }, { SDL_GAMEPAD_BUTTON_DPAD_RIGHT, PAD_RIGHT },
 };
 
-static int create_gl(int hidden) {
-    static const struct {
-        int es, major, minor;
-    } tries[] = { { 0, 3, 3 }, { 1, 3, 0 } };
-    size_t i;
+static const char *window_title(void) {
+    if (render_settings.mode != RENDER_NATIVE) {
+        return "Shadow Tower (M1 reference renderer)";
+    }
+    return display == &display_gl || display == NULL ? "Shadow Tower (native renderer)"
+                                                      : "Shadow Tower (native renderer, Vulkan)";
+}
 
-    for (i = 0; i < sizeof tries / sizeof tries[0]; i++) {
-        SDL_GL_ResetAttributes();
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, tries[i].major);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, tries[i].minor);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
-            tries[i].es ? SDL_GL_CONTEXT_PROFILE_ES : SDL_GL_CONTEXT_PROFILE_CORE);
-        SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-        window = SDL_CreateWindow(render_settings.mode == RENDER_NATIVE ? "Shadow Tower (native renderer)"
-                                                                       : "Shadow Tower (M1 reference renderer)",
-            render_settings.window_w > 0 ? render_settings.window_w : 1280,
-            render_settings.window_h > 0 ? render_settings.window_h : 720,
-            SDL_WINDOW_OPENGL | (hidden ? SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE) |
-                (!hidden && render_settings.fullscreen ? SDL_WINDOW_FULLSCREEN : 0));
-        if (window == NULL) {
-            continue;
+/* The window and its GPU: the settings' gpu, else GL (hidden: headless, drawing offscreen). 0: open */
+static int open_display(int hidden) {
+    static const Display *const displays[] = {
+        &display_gl,
+#ifdef ST_HAVE_VULKAN
+        &display_vulkan,
+#endif
+    };
+    DisplayWindow want;
+    size_t i, wanted = 0;
+
+    for (i = 0; i < sizeof displays / sizeof displays[0]; i++) {
+        if (strcmp(displays[i]->name, render_settings.gpu == RENDER_GPU_VULKAN ? "vulkan" : "gl") == 0) {
+            wanted = i;
         }
-        gl = SDL_GL_CreateContext(window);
-        if (gl != NULL && SDL_GL_MakeCurrent(window, gl) && present_gl_init(tries[i].es) == 0) {
-            /* the native renderer on the same context (port/render; it is drawn with --renderer native
-             * and beside the oracle with --render-compare) */
-            (void)render_init(tries[i].es);
-            /* the F1 menu (port/ui/menu.cpp) on the same context; headless only for --ui-open / --ui-shot */
-            (void)menu_init(window, gl, tries[i].es, hidden);
+    }
+    if (render_settings.gpu == RENDER_GPU_VULKAN && wanted == 0) {
+        port_log("[platform] gpu = vulkan: this build has no Vulkan (OpenGL instead)\n");
+    }
+    want.w = render_settings.window_w > 0 ? render_settings.window_w : 1280;
+    want.h = render_settings.window_h > 0 ? render_settings.window_h : 720;
+    want.flags = hidden ? SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE;
+    if (!hidden && render_settings.fullscreen) {
+        want.flags |= SDL_WINDOW_FULLSCREEN;
+    }
+    want.headless = hidden;
+    /* (the offscreen picture: --window's size, else 640x480) */
+    want.picture_w = render_settings.window_w > 0 ? render_settings.window_w : 640;
+    want.picture_h = render_settings.window_h > 0 ? render_settings.window_h : 480;
+    applied_gpu = render_settings.gpu; /* (a fallback to GL is not tried again at each picture) */
+    /* the wanted GPU, then GL */
+    for (i = 0; i < 2; i++) {
+        const Display *d = i == 0 ? displays[wanted] : &display_gl;
+
+        if (i == 1 && d == displays[wanted]) {
+            break;
+        }
+        display = d;
+        want.title = window_title();
+        window = d->open(&want);
+        if (window != NULL) {
             return 0;
         }
-        if (gl != NULL) {
-            SDL_GL_DestroyContext(gl);
-            gl = NULL;
-        }
-        SDL_DestroyWindow(window);
-        window = NULL;
+        port_log("[platform] the window on %s did not open (%s)%s\n", d->name, SDL_GetError(),
+            i == 0 && d != &display_gl ? ": OpenGL instead" : "");
+        display = NULL;
     }
     return -1;
 }
@@ -148,14 +166,10 @@ int platform_init(int flags) {
             }
         }
         sdl_up = 1;
-        /* (the offscreen picture: --window's size, else 640x480) */
-        if (create_gl(1) == 0 &&
-                present_gl_offscreen(render_settings.window_w > 0 ? render_settings.window_w : 640,
-                    render_settings.window_h > 0 ? render_settings.window_h : 480) == 0) {
-            gl_ready = 1;
+        if (open_display(1) == 0) {
+            picture_ready = 1;
         } else {
-            port_log("[platform] headless without a GL context (%s): frames are dumped from VRAM only\n",
-                SDL_GetError());
+            port_log("[platform] headless without a GPU (%s): frames are dumped from VRAM only\n", SDL_GetError());
         }
         pace_start = SDL_GetTicksNS(); /* (--realtime: paced like a window) */
         return 0;
@@ -165,16 +179,16 @@ int platform_init(int flags) {
         return -1;
     }
     sdl_up = 1;
-    if (create_gl(0) != 0) {
+    if (open_display(0) != 0) {
         port_log("[platform] no OpenGL 3.3 or GLES 3.0 context: %s\n", SDL_GetError());
         return -1;
     }
-    gl_ready = 1;
+    picture_ready = 1;
     applied_w = render_settings.window_w;
     applied_h = render_settings.window_h;
     port_controls_set_window(window); /* (the mouse is held in it while playing) */
     /* M2h: vsync (the default: one picture per display refresh) or not (the frame cap, or as many as it draws) */
-    SDL_GL_SetSwapInterval(render_settings.vsync ? 1 : 0);
+    display->vsync(render_settings.vsync);
     pace_start = SDL_GetTicksNS();
     return 0;
 }
@@ -316,38 +330,61 @@ int platform_pad_connected(int port) {
     return port == 1 && gamepads[1] != NULL;
 }
 
-void platform_present(void) {
-    int w = 0, h = 0;
+/* The gpu setting changed (the F1 menu's Graphics API): the window opens again on the other GPU, before a picture
+ * (never inside one: the menu changes the setting while it draws). The menu, the renderer and the GPU close; the new
+ * window takes the old one's place and size, then the old one goes (one window is always open). The game's state,
+ * the records and VRAM are the host's and stay; the renderer uploads VRAM again. */
+static void switch_display(void) {
+    SDL_Window *old = window;
+    const Display *was = display;
+    int x = 0, y = 0, w = 0, h = 0;
+    SDL_WindowFlags flags = SDL_GetWindowFlags(old);
+    const char *wanted = render_settings.gpu == RENDER_GPU_VULKAN ? "vulkan" : "gl";
 
-    if (!gl_ready) {
-        return;
+    applied_gpu = render_settings.gpu;
+#ifndef ST_HAVE_VULKAN
+    wanted = "gl"; /* (open_display's fallback: this build has no Vulkan) */
+#endif
+    if (strcmp(display->name, wanted) == 0) {
+        port_log("[platform] gpu: the window is already on %s\n", display->name);
+        return; /* (the API drawing already: a build without Vulkan, or OpenGL after Vulkan did not start) */
     }
-    if (render_settings.mode == RENDER_NATIVE) {
-        unsigned int fbo = 0;
-
-        if (headless) {
-            fbo = present_gl_target(&w, &h);
-        } else {
-            SDL_GetWindowSizeInPixels(window, &w, &h);
-        }
-        render_present(fbo, w, h, picture_ns);
-        menu_draw(fbo, w, h); /* the F1 menu over the picture, at the window's resolution */
-        if (!headless) {
-            SDL_GL_SwapWindow(window);
-        }
-        return;
+    if (!SDL_GetWindowPosition(old, &x, &y) || !SDL_GetWindowSize(old, &w, &h)) {
+        x = y = SDL_WINDOWPOS_UNDEFINED;
+        w = h = 0;
     }
+    port_log("[platform] gpu = %s: the window opens again\n", wanted);
+    display->close();
+    picture_ready = 0;
+    if (open_display(headless) != 0) {
+        port_exit(1, "the window did not open again on any GPU");
+    }
+    SDL_DestroyWindow(old);
+    picture_ready = 1;
+    port_log("[platform] the window is on %s (was %s)\n", display->name, was->name);
     if (headless) {
-        unsigned int fbo = present_gl_target(&w, &h);
-
-        present_gl_draw(0, 0);
-        menu_draw(fbo, w, h);
         return;
     }
-    SDL_GetWindowSizeInPixels(window, &w, &h);
-    present_gl_draw(w, h);
-    menu_draw(0, w, h);
-    SDL_GL_SwapWindow(window);
+    if (!(flags & SDL_WINDOW_FULLSCREEN) && w > 0 && h > 0) {
+        (void)SDL_SetWindowSize(window, w, h); /* (a size set by hand is kept) */
+        (void)SDL_SetWindowPosition(window, x, y);
+    }
+    if (flags & SDL_WINDOW_MAXIMIZED) {
+        (void)SDL_MaximizeWindow(window);
+    }
+    (void)SDL_RaiseWindow(window);
+    port_controls_set_window(window);
+    display->vsync(render_settings.vsync);
+}
+
+void platform_present(void) {
+    if (!picture_ready) {
+        return;
+    }
+    if (render_settings.gpu != applied_gpu) {
+        switch_display();
+    }
+    display->show(window, picture_ns); /* (the picture, the F1 menu over it, shown) */
 }
 
 /* the simulated vblank at real time: 59.826 a second, with a window (Tab held: as fast as it
@@ -371,7 +408,7 @@ static void pace(void) {
 /* a new frame shown: native --dump-frames, --render-compare (on the host's stack, after the first picture of
  * the vblank) */
 static void frame_shown(unsigned int shown) {
-    if (gl_ready && shown != render_shown) {
+    if (picture_ready && shown != render_shown) {
         if (render_shown != ~0u || shown > 0) {
             render_frame_shown(shown - 1);
         }
@@ -381,7 +418,7 @@ static void frame_shown(unsigned int shown) {
 
 /* M2h: pictures between the game's ticks are interpolated: native, not the PS1 look (20 fps), interpolation on */
 static int high_rate(void) {
-    return gl_ready && render_settings.mode == RENDER_NATIVE && render_settings.interpolate && !render_settings.ps1_look;
+    return picture_ready && render_settings.mode == RENDER_NATIVE && render_settings.interpolate && !render_settings.ps1_look;
 }
 
 /* M2h, the display loop: while the host waits for the next simulated vblank, a picture per display refresh (vsync),
@@ -468,9 +505,8 @@ void platform_apply_settings(void) {
     if (!sdl_up || headless || window == NULL) {
         return;
     }
-    SDL_GL_SetSwapInterval(render_settings.vsync ? 1 : 0);
-    SDL_SetWindowTitle(window, render_settings.mode == RENDER_NATIVE ? "Shadow Tower (native renderer)"
-                                                                     : "Shadow Tower (M1 reference renderer)");
+    display->vsync(render_settings.vsync);
+    SDL_SetWindowTitle(window, window_title());
     if (render_settings.fullscreen != ((SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0)) {
         SDL_SetWindowFullscreen(window, render_settings.fullscreen);
     }
@@ -502,7 +538,7 @@ void platform_vblank(void) {
          * (headless: simulated time, so runs repeat exactly) */
         picture_ns = vblank_time_ns(port_vblank_count);
         render_records_stamp(picture_ns);
-        if (gl_ready && render_settings.mode == RENDER_NATIVE && render_settings.display_hz > 0) {
+        if (picture_ready && render_settings.mode == RENDER_NATIVE && render_settings.display_hz > 0) {
             /* M2h: a simulated display at display_hz: a picture at each of its refreshes until the next vblank
              * (deterministic: a one-picture glitch reproduces; with interpolation off or the PS1 look the same
              * picture repeats, as a real display shows 20 fps) */
@@ -560,8 +596,11 @@ void platform_shutdown(void) {
             (double)(loop_stats.pictures - 1) * 1e9 / (double)(loop_stats.last_ns - loop_stats.first_ns),
             loop_stats.dropped, loop_stats.late_vblanks);
     }
-    menu_shutdown();
-    render_shutdown();
+    if (display != NULL) {
+        display->close(); /* (the menu, the renderer, the GPU) */
+        display = NULL;
+        picture_ready = 0;
+    }
     if (!sdl_up) {
         return;
     }
@@ -570,10 +609,6 @@ void platform_shutdown(void) {
             SDL_CloseGamepad(gamepads[i]);
             gamepads[i] = NULL;
         }
-    }
-    if (gl != NULL) {
-        SDL_GL_DestroyContext(gl);
-        gl = NULL;
     }
     if (window != NULL) {
         SDL_DestroyWindow(window);

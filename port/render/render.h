@@ -18,6 +18,12 @@ typedef enum {
     RENDER_NATIVE = 1, /* the native renderer is shown; the oracle never walks an OT */
 } RenderMode;
 
+/* the graphics API the window and the native renderer use (port/platform/display.h) */
+enum {
+    RENDER_GPU_GL = 0,     /* OpenGL 3.3 core, or GLES 3.0 (default) */
+    RENDER_GPU_VULKAN = 1, /* Vulkan 1.1 (docs/VULKAN.md); GL when it does not start */
+};
+
 enum {
     RENDER_DEBUG_NONE = 0,
     RENDER_DEBUG_VRAM, /* the VRAM store, 15-bit, over the picture */
@@ -87,6 +93,7 @@ typedef struct {
     /* gameplay (docs/GAMEPLAY.md); not part of the PS1 look */
     int auto_key;         /* examining a door locked with a key in the bag unlocks it as the item menu would (1,
                              default; game/st_auto_key.c); 0: retail's (use the key from the menu) */
+    int gpu;              /* RENDER_GPU_*: read once, when the window opens */
 } RenderSettings;
 
 extern RenderSettings render_settings;
@@ -417,8 +424,9 @@ void render_map_point(double aspect, int win_w, int win_h, double x, double y, i
 
 /* ---- presentation (render.c) ----------------------------------------------------------------- */
 
-/* the platform's GL context is current: start the backend (es: GLES 3.0); 0: ready */
-int render_init(int es);
+/* the platform's GPU is ready (a GL context current, or the Vulkan device open): start `backend` on it (es: a GLES
+ * 3.0 context); 0: ready */
+int render_init(const RenderBackend *backend, int es);
 void render_shutdown(void);
 int render_ready(void);
 /* draws the picture into framebuffer `fbo` (0: the window) of target_w x target_h, with the OSD;
