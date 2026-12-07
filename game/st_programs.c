@@ -55,6 +55,7 @@ int prg_title_main(void);
 int prg_optxt_main(void);
 int prg_end_main(void);
 void port_st_bounds_init(void);
+void intro_skip_program(int program); /* port/sdk/intro_skip.h */
 
 typedef struct {
     const char *image;
@@ -123,6 +124,7 @@ _Noreturn void port_programs_run(void) {
     }
     for (;;) {
         port_program_current = program;
+        intro_skip_program(program); /* the boot movies' skip (port/sdk/intro_skip.c) */
         if (program == until) {
             port_log("[programs] %s starts: the run ends here (--until-program)\n", program_names[program]);
             port_exit(0, "program reached");

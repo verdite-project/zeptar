@@ -37,6 +37,18 @@ checks the `prg_` globals lie inside their markers.
 Without input a run never reaches ST on its own, as on the PS1: the title
 times out to the attract movie and back.
 
+## Skipping the boot movies
+
+On the PS1, START cannot skip AGETEC.STR and the FromSoftware logo reads no
+input. The port lets a new START or CROSS press (Enter on the keyboard) while
+STR.EXE runs skip the piece on screen, without changing the decomp
+(`port/sdk/intro_skip.c`): in a movie, the next frame StGetNext hands out says
+it is past the end frame, so the game's own end-of-movie path stops it; on the
+logo, VSync returns at once until the next movie starts. The press is kept from
+the game until it is released, so one press skips one piece (the logo's press
+does not also end OPEN.STR). Replays (`--input`) are not affected.
+`st_intro_skip_test` tests the logic.
+
 END.EXE writes one PS1 address by number (`STAFF_ROLL_WORD`, 0x8002fd7c, a
 word of its own `.sbss` nothing reads). The decomp spells it through
 `kf/lib/abi.h`'s `KF_FIXED_ADDRESS`, which the port's override defines as the

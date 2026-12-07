@@ -23,6 +23,7 @@
 #include <port/host.h>
 #include <port/savestate.h>
 #include "sdk.h"
+#include "intro_skip.h"
 
 #define SECTOR_BYTES 2048
 #define HEADER_BYTES 32 /* sizeof(StHEADER) */
@@ -82,6 +83,7 @@ void StSetRing(u_long *ring_addr, u_long ring_size) {
     idle_waits = 0;
     frames_ready = 0;
     vblank_set = port_vblank_count;
+    intro_skip_stream_set();
 }
 
 void StUnSetRing(void) {
@@ -91,6 +93,7 @@ void StUnSetRing(void) {
     }
     StClearRing();
     ring = NULL;
+    intro_skip_stream_unset();
 }
 
 /* mode: 24-bit (1) or 16-bit (0) playback, which on the PS1 decides whether the CD's
@@ -232,6 +235,11 @@ u_long StGetNext(u_long **addr, u_long **header) {
     best->state = SLOT_TAKEN;
     *header = (u_long *)(ring + best->offset);
     *addr = (u_long *)(ring + best->offset + HEADER_BYTES);
+    if (intro_skip_take_stream_end()) {
+        /* a skip (intro_skip.c): the frame says it is past any end frame, so the movie player
+         * stops after it, as when the stream runs out */
+        ((StHEADER *)*header)->frameCount = 0xffff;
+    }
     return 0;
 }
 
