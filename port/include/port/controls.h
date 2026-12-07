@@ -220,6 +220,11 @@ typedef struct {
     int page_steps;                    /* steps waiting take it as soon as they are this many */
     int blocked;          /* the screen takes any button as data now (the button configuration waiting): the mouse
                            * presses nothing */
+    /* puts the screen's cursor on `target` at once, with the cursor sound, as one move of the screen's own would
+     * (game side; called through st_menu_mouse_jump, from the screen's draw). NULL: the cursor gets there by
+     * `step` presses instead */
+    void (*jump)(int target);
+    int slide_value;      /* ST_MM_SLIDE: the value under the pointer (the options' volume, 0 .. 63) */
 } StMenuMouse;
 
 /* the screen's logical width (320, or 640 for the equip info, arrange and creature book screens); 240 high */
@@ -232,6 +237,16 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q);
 #define ST_MENU_MOUSE_NEAR_PX 8
 /* (x, y) within that margin of something on the screen to point at */
 int st_menu_mouse_near(int screen, int x, int y);
+
+/* from KF_PORT_HOOK(menu_screen), at the start of the screen's draw (its loop has taken this loop's input): the
+ * cursor onto the entry under (x, y) through its `jump`; returns 1 when it moved. st_menu_mouse_slide: the slider
+ * under (x, y) to the value there (its row taken too); returns 1 when anything changed */
+int st_menu_mouse_jump(int screen, int x, int y);
+int st_menu_mouse_slide(int screen, int x, int y);
+/* (game side) the menus' cursor blink, 0 .. 31 (MENU_SCRATCH->blink_phase): port_menu_frame holds it to the tick
+ * rate while the menus run a frame a vblank */
+int st_menu_blink_phase(void);
+void st_menu_set_blink_phase(int phase);
 
 /* (game side) --kbm-log: one line per player_update_look */
 extern int port_controls_log;

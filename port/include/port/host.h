@@ -88,5 +88,10 @@ extern unsigned int port_vblank_count;
  * counts ticks, not time, so this is its speed. port/sdk/etc.c; set by port/render/render.c */
 #define PORT_TICK_VBLANKS_RETAIL 3
 void port_set_tick_vblanks(int vblanks);
+/* A menu frame (docs/CONTROLS.md, "Menu frames"): KF_PORT_HOOK(menu_screen) marks the frame its screen is drawing,
+ * and that frame's wait (gfx_flip's VSync(3)) is one vblank, so the menu reads its input and draws 60 times a
+ * second, as the pointer moves. The game's speed is unchanged: play never marks a frame. The cursor's blink, which
+ * the menu loops advance once a frame, is held to the tick rate. port/sdk/etc.c */
+void port_menu_frame(void);
 
 #endif

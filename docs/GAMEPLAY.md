@@ -16,7 +16,8 @@ longer than 50 ms to build waited for the next vblank after it, and the game fel
 heavy. The port's frames never miss, so it would always run at 20. 15 stands for a typical rate on the console
 (not measured). The game counts ticks, not time (`world_state.frame_rate` is measured and never used to scale
 movement), so the rate is the game's speed: at 15 walking, turning, enemies, animation and timers run at three
-quarters of 20's speed, in the menus too. The music and movies keep their tempo (they run on the vblank). The
+quarters of 20's speed, in the menus too (whose loops draw every vblank with the menu mouse on, docs/CONTROLS.md
+"Menu frames", their blink still at the tick rate). The music and movies keep their tempo (they run on the vblank). The
 interpolated pictures between ticks measure the real interval (docs/M2_HIGHFPS.md), so they follow any rate.
 
 How: the port's `VSync` (port/sdk/etc.c) waits the setting's whole vblanks of the 60 Hz clock (5, 4, 3 or 2)
