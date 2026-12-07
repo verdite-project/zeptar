@@ -49,6 +49,8 @@ typedef struct {
                              timer is 0: kept by something else) */
     int frames;           /* game ticks until that timer ends (player_step_status_timer: 2 * peak - level while
                              the peak is set, then the level); -1 no timer */
+    int full_frames;      /* the ticks that timer lasts in all, from game memory (2 * its peak; the peak it starts
+                             with once the peak cleared, game/st_status_hud.c timer_full_frames); -1 no timer */
 } PortStatusIcon;
 
 typedef struct {
@@ -90,7 +92,7 @@ typedef struct {
 /* one row of the status timers */
 typedef struct {
     PortStatusIcon icon;
-    float fraction;       /* of the most it had since it started (or last grew); 0 .. 1 */
+    float fraction;       /* of the ticks its timer lasts in all (full_frames), left; 0 .. 1 */
     int seconds;          /* left, rounded up, at the tick rate; -1 no timer */
 } PortStatusRow;
 

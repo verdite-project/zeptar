@@ -321,7 +321,12 @@ list takes the minimap's place in its corner. When there are more rows than fit 
 the list goes on in a column further in. It fades in at once and out over half a second after the last one ends.
 The behaviour is holyland's timers by the minimap (`port/overlay/stats_timers.cpp` there), with the game's icons in
 place of names. The seconds are the timer's ticks at the tick rate (`tick_rate`); the bar is the share left of the
-most the timer had since it started or was last made longer. The look is read out of VRAM at run time: the icons are
+whole time the timer lasts, read from game memory alone, so a state load, a quick load or an area change keeps it:
+every timer starts with the level 0 and a peak (`item_use.c`, `player_damage.c`; a hit again or a refresh sets the
+level 20 and the same peak) and lasts `2 * peak` ticks. While the peak is set it is the peak itself; once it clears
+(the second half) it is the peak the timer starts with (`game/st_status_hud.c` `timer_start_peak`): the item's
+constant (the torch: 3000 or 18000 by its flag), or for poison, paralysis, darkness and slow the game's own clamp by
+the status recovery and the status time scale (`player_damage.c` `limits:`), as the player's stats are now. The look is read out of VRAM at run time: the icons are
 the records' own textures with the HUD's tints and the digits the damage numbers' glyphs, texel by texel; the box is
 `ui_draw_window`'s frame as the extended stats draw it (`port/ui/stats_view.cpp` `stats_look_frame`, the tiles out of
 VRAM, at half the game's tile size). The minimap's border is the same frame's lines (`stats_look_border`: of the
@@ -331,8 +336,10 @@ is clipped to its inner edge, so nothing of the map shows under it; the minimap'
 PS1 look or the oracle: the game's icons.
 
 `--status-test [VBLANK:]NAME[,...]` puts statuses on once in play, as the game's own code does (tests and pictures
-only): `poison`, `poison2`, `poison3`, `paralysis`, `paralysis2`, `dark`, `dark2`, `slow`, `curse`, `t5`, `t7` ..
-`t12`, `durability`, or the groups `ailments`, `timed`, `all`.
+only): `poison`, `poison2`, `poison3`, `paralysis`, `paralysis2`, `dark`, `dark2`, `slow`, `curse`, `t5`, `t5long`
+(the long torch), `t7` .. `t12`, `durability`, or the groups `ailments`, `timed`, `all`; each timer at the peak the
+game starts it with (`timer_start_peak`). `--status-log N` prints the rows every N vblanks: ticks left, of how many,
+the bar and the seconds.
 
 ### The stairwell (M7)
 

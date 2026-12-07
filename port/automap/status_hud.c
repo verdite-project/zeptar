@@ -42,8 +42,7 @@ static struct {
     int done;
 } test;
 
-static int peak_frames[64];     /* per record: the most ticks its timer had since it started or last grew */
-static int last_frames[64];
+static unsigned int log_every; /* --status-log: the rows every this many vblanks (0: never) */
 static float shift_held;
 static unsigned int held_until;
 static float alpha;
@@ -54,7 +53,6 @@ int port_status_display_on(void) {
 
 /* ---- the rows ------------------------------------------------------------------------------------------------ */
 static void rows_step(const PortStatusHud *h, int on) {
-    int seen[64] = { 0 };
     int i, n = 0;
     int tick_vblanks = render_settings.tick_rate > 0 ? 60 / render_settings.tick_rate : PORT_TICK_VBLANKS_RETAIL;
     int active = on && h->ready && h->hud && h->count > 0;
@@ -62,28 +60,15 @@ static void rows_step(const PortStatusHud *h, int on) {
     for (i = 0; i < h->count && active; i++) {
         const PortStatusIcon *ic = &h->icons[i];
         PortStatusRow *r = &port_status_rows[n++];
-        int rec = ic->record & 63;
-
-        seen[rec] = 1;
         r->icon = *ic;
         if (ic->frames < 0) {
             r->fraction = 1.0f;
             r->seconds = -1;
-            peak_frames[rec] = last_frames[rec] = 0;
             continue;
         }
-        /* a timer that rose (cast again, hit again) starts its bar again from there */
-        if (peak_frames[rec] <= 0 || ic->frames > last_frames[rec]) {
-            peak_frames[rec] = ic->frames;
-        }
-        last_frames[rec] = ic->frames;
-        r->fraction = peak_frames[rec] > 0 ? (float)ic->frames / (float)peak_frames[rec] : 0.0f;
+        /* of the whole time, from game memory (not what this view saw: a load or an area change keeps the bar) */
+        r->fraction = ic->full_frames > 0 ? fminf(1.0f, (float)ic->frames / (float)ic->full_frames) : 0.0f;
         r->seconds = (ic->frames * tick_vblanks + 59) / 60;
-    }
-    for (i = 0; i < 64; i++) {
-        if (!seen[i]) {
-            peak_frames[i] = last_frames[i] = 0;
-        }
     }
     if (active) {
         port_status_row_count = n;
@@ -226,6 +211,19 @@ void port_status_hud_vblank(void) {
     port_status_hud = h;
     rows_step(&h, on);
     layout_step(&h, on);
+    if (log_every > 0 && port_vblank_count % log_every == 0 && h.ready) {
+        int i;
+
+        for (i = 0; i < port_status_row_count && i < h.count; i++) {
+            const PortStatusRow *r = &port_status_rows[i];
+
+            if (r->seconds >= 0) {
+                fprintf(stderr, "[status] vblank %u: record %d timer %d: %d of %d ticks left, bar %.4f, %d s\n",
+                    port_vblank_count, r->icon.record, r->icon.timer, r->icon.frames, r->icon.full_frames,
+                    (double)r->fraction, r->seconds);
+            }
+        }
+    }
 }
 
 /* ---- --status-test ------------------------------------------------------------------------------------------- */
@@ -249,6 +247,10 @@ static void test_add(const char *name) {
 int port_status_hud_parse_option(int argc, char **argv, int *i) {
     char buf[512], *item, *colon, *end;
 
+    if (strcmp(argv[*i], "--status-log") == 0 && *i + 1 < argc) {
+        log_every = (unsigned int)strtoul(argv[++*i], NULL, 10);
+        return 1;
+    }
     if (strcmp(argv[*i], "--status-test") != 0 || *i + 1 >= argc) {
         return 0;
     }

@@ -188,7 +188,7 @@ int port_automap_parse_option(int argc, char **argv, int *i) {
     /* (--automap, --automap-cheats and --automap-cheat are settings: port/render/render.c takes them, so the command
      * line wins over the settings file) */
     if (port_status_hud_parse_option(argc, argv, i)) {
-        return 1; /* --status-test (port/automap/status_hud.c) */
+        return 1; /* --status-test, --status-log (port/automap/status_hud.c) */
     }
     if (strcmp(arg, "--automap-markers-log") == 0) {
         markers_log = 1;
@@ -234,7 +234,8 @@ const char *port_automap_usage(void) {
            "  --automap-dump DIR  once in play, every area's floor plan from the disc as DIR/area_NN.png and\n"
            "                    DIR/area_NN.txt, then exit\n"
            "  --status-test [VBLANK:]NAME[,...]  puts statuses on once in play (tests, pictures): poison[2|3],\n"
-           "                    paralysis[2], dark[2], slow, curse, t5, t7 .. t12, durability; ailments, timed, all\n";
+           "                    paralysis[2], dark[2], slow, curse, t5[long], t7 .. t12, durability; ailments, timed, all\n"
+           "  --status-log N    the status timers' rows (ticks left, of all, the bar) every N vblanks\n";
 }
 
 const PortAutomapPlan *port_automap_plan(void) {

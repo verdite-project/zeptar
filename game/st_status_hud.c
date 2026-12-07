@@ -61,6 +61,39 @@ static int timer_frames(int i) {
     return level > 0 ? level : -1;
 }
 
+/* the peak timer i starts with (item_use.c, player_damage.c: the level 0, the peak this; a hit again or a refresh
+ * sets the level 20 and the same peak), so a timer lasts 2 * peak ticks: the constants, but for the torch (268: 3000,
+ * flag 0x10000; 269: 18000, flag 0x20000) and the ailments 0-3, which player_damage.c's `limits:` clamps by the
+ * player's status recovery and status time scale (the same arithmetic) */
+static int timer_start_peak(int i) {
+    static const short peaks[13] = { 600, 75, 600, 300, 6000, 3000, 300, 3000, 600, 300, 6000, 3000, 6000 };
+    int peak = peaks[i];
+
+    if (i == 5 && (viewer.status_flags & 0x20000)) {
+        peak = 18000;
+    }
+    if (i <= 3) {
+        int base = (112 - viewer.status_recovery) * 50 / 59 + 50;
+        int limit = base * peak / 100;
+
+        limit = limit * viewer.status_time_scale / 100;
+        if (limit < peak) {
+            peak = limit;
+        }
+    }
+    return peak;
+}
+
+/* the ticks timer i lasts in all: twice its peak, from game memory alone (it survives a state load, a quick load
+ * and an area change): the peak itself while it is set (the first half; exact, a refresh too), after it clears the
+ * peak it started with (timer_start_peak); at least what is left */
+static int timer_full_frames(int i, int frames) {
+    int peak = viewer.timers.halves[i][1];
+    int full = 2 * (peak != 0 ? peak : timer_start_peak(i));
+
+    return full < frames ? frames : full;
+}
+
 void st_status_hud_read(PortStatusHud *out) {
     int i, n = 0;
 
@@ -105,36 +138,37 @@ void st_status_hud_read(PortStatusHud *out) {
         if (o->frames < 0) {
             o->timer = -1;
         }
+        o->full_frames = o->frames >= 0 ? timer_full_frames(o->timer, o->frames) : -1;
     }
     out->count = n;
 }
 
 /* ---- --status-test ------------------------------------------------------------------------------------------ */
-/* a status as the game puts it on: its flag bits, its timer and the timer's peak (half the ticks it lasts) */
+/* a status as the game puts it on: its flag bits and its timer (its peak the game's: timer_start_peak) */
 static const struct {
     const char *name;
     u32 flags;
     signed char timer;
-    short peak;
 } test_statuses[] = {
-    { "poison", STATUS_POISON_1, 0, 600 },
-    { "poison2", STATUS_POISON_2, 0, 600 },
-    { "poison3", STATUS_POISON_3, 0, 600 },
-    { "paralysis", STATUS_PARALYZE_1, 1, 75 },
-    { "paralysis2", STATUS_PARALYZE_1 | STATUS_PARALYZE_2, 1, 75 },
-    { "dark", 0x20, 2, 600 },
-    { "dark2", STATUS_DARK, 2, 600 },
-    { "slow", STATUS_SLOW, 3, 300 },
-    { "curse", STATUS_CURSED, 4, 900 },
-    /* the timed effects, at item_use's peaks (src/game/item/item_use.c) */
-    { "t5", 0x10000, 5, 3000 },
-    { "t7", STATUS_FIRE_WARD, 7, 3000 },
-    { "t8", STATUS_POISON_WARD, 8, 600 },
-    { "t9", STATUS_ATTACK_BOOST, 9, 300 },
-    { "t10", 0x400000, 10, 6000 },
-    { "t11", STATUS_ACID_WARD, 11, 3000 },
-    { "t12", 0x800, 12, 6000 },
-    { "durability", STATUS_DURABILITY_WARNING, -1, 0 },
+    { "poison", STATUS_POISON_1, 0 },
+    { "poison2", STATUS_POISON_2, 0 },
+    { "poison3", STATUS_POISON_3, 0 },
+    { "paralysis", STATUS_PARALYZE_1, 1 },
+    { "paralysis2", STATUS_PARALYZE_1 | STATUS_PARALYZE_2, 1 },
+    { "dark", 0x20, 2 },
+    { "dark2", STATUS_DARK, 2 },
+    { "slow", STATUS_SLOW, 3 },
+    { "curse", STATUS_CURSED, 4 },
+    /* the timed effects (src/game/item/item_use.c) */
+    { "t5", 0x10000, 5 },
+    { "t5long", 0x20000, 5 }, /* (the long torch, item 269) */
+    { "t7", STATUS_FIRE_WARD, 7 },
+    { "t8", STATUS_POISON_WARD, 8 },
+    { "t9", STATUS_ATTACK_BOOST, 9 },
+    { "t10", 0x400000, 10 },
+    { "t11", STATUS_ACID_WARD, 11 },
+    { "t12", 0x800, 12 },
+    { "durability", STATUS_DURABILITY_WARNING, -1 },
 };
 
 static void poke_one(const char *name, int length) {
@@ -151,7 +185,8 @@ static void poke_one(const char *name, int length) {
             viewer.status_flags |= test_statuses[i].flags;
             if (test_statuses[i].timer >= 0) {
                 viewer.timers.halves[(int)test_statuses[i].timer][0] = 0;
-                viewer.timers.halves[(int)test_statuses[i].timer][1] = test_statuses[i].peak;
+                viewer.timers.halves[(int)test_statuses[i].timer][1] =
+                    (short)timer_start_peak(test_statuses[i].timer);
             }
             port_log("[status] test: %s on\n", n);
             return;
