@@ -67,6 +67,11 @@ int amap_key_slot(int area, int source, int index);
  * carts on their rails (objects 89, 90, 99, 111, type 200: its params all zero, so "lock 0", the FIERY KEY) */
 int amap_object_fixed(const PortAutomapThing *t, const PortAutomapThing *things, int n, int area);
 
+/* nonzero for a trigger within its area: a passage (kind 224) that loads the area it is in, with no event button.
+ * It stands in a cell beside a door of the event button (area 5's #10 and #11) with nothing to see or use: no
+ * marker, cheats or not (docs/AUTOMAP.md "Triggers within an area") */
+int amap_object_area_trigger(const PortAutomapThing *t, int area);
+
 /* whether ground item `item` (table C, 0-31) of `area` is one an overlay holds out of the player's reach: handed over
  * in a scene, hidden or moved by its script, or inside an object it opens (docs/AUTOMAP.md "Hidden items"; the table
  * is transcribed from the overlays' survey): its index in the table, -1 none */

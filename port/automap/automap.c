@@ -819,6 +819,11 @@ static int disc_census(int area, char *line, size_t size, PortAutomapPlan *plan)
             port_log("[automap] area %02d: object #%d (type %d, kind %d) is scenery by the owner's notes: no marker\n",
                 area, list[i].index, list[i].type, list[i].kind);
             noted++;
+        } else if (amap_object_area_trigger(&list[i], area)) {
+            /* (a trigger within its area: no marker, cheats or not) */
+            port_log("[automap] area %02d: object #%d (type %d) loads this area again with no event button: a trigger, "
+                     "no marker\n", area, list[i].index, list[i].type);
+            noted++;
         } else if (amap_object_fixed(&list[i], list, n, area)) {
             /* (a door or gate nothing works: its type's use radius is 0, and nothing else opens it) */
             char key[24];
