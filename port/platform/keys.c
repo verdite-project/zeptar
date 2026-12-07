@@ -13,6 +13,8 @@
 #include <port/quicksave.h>
 #include <port/savestate.h>
 
+#include "../render/render.h"
+
 #define MAX_PRESSES 32
 
 typedef struct {
@@ -22,6 +24,15 @@ typedef struct {
 
 static Press presses[MAX_PRESSES];
 static int press_count, press_next;
+
+void port_state_choose_slot(int slot) {
+    char value[16];
+
+    port_state_set_slot(slot);
+    snprintf(value, sizeof value, "%d", port_state_slot());
+    render_set_option("save_slot", value); /* (marks the key changed: settings_write writes it) */
+    render_settings_save();                /* (no settings file in this run, headless: nothing written) */
+}
 
 void port_key(int key, int shift) {
     int slot = port_state_slot();
@@ -34,7 +45,7 @@ void port_key(int key, int shift) {
         port_state_request_load(slot);
         break;
     case PORT_KEY_F6:
-        port_state_set_slot(slot + (shift ? -1 : 1));
+        port_state_choose_slot(slot + (shift ? -1 : 1));
         port_state_notify("Slot %d", port_state_slot());
         break;
     case PORT_KEY_F2:

@@ -17,6 +17,12 @@ apart) and for bug reports (a state reproduces the moment exactly):
 | F9 / Shift+F9 | pick the next / previous teleport target (the line on screen names it) |
 | F10 | teleport to it |
 
+The slot is remembered: F6 and the F1 menu's Slot write it into the settings file (`save_slot`, through
+`settings_write`, docs/M2_FEATURES.md), and the next session starts in it. The default, slot 1, is not written (a
+file without the key starts in slot 1; going back to slot 1 takes the line out); a value outside 0..9 is clamped. Headless runs read no settings file
+unless `--render-settings` names one, so the tests start in slot 1. Test: `quick_slot_settings`
+(`cmake/quick_slot_settings.cmake`).
+
 ### Where they work
 
 | Where | F5 save | F7 load | F2 quick save | F4 quick load | F10 teleport |
@@ -41,7 +47,7 @@ picked starts the game. Refused cases say why on the screen:
 - "waits": the request is taken when the game can (within two seconds for a key), else dropped
   with a message.
 
-A line at the top left of the picture says what happened ("State saved: slot 1", or why not);
+A line at the top left of the picture says what happened ("State saved: slot 1", or why not; a path's backslashes drawn as '/', the game's font has none);
 the log gets the same line. The files are in the data folder: `ST_DATA_DIR` if set, else
 `%APPDATA%\shadowtower` on Windows, `$XDG_DATA_HOME/shadowtower` or `~/.local/share/shadowtower`
 on Linux:

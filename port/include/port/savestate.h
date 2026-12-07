@@ -28,9 +28,14 @@ void port_state_request_load(int slot);
 /* the same with a file (the path is copied) */
 void port_state_request_save_file(const char *path);
 void port_state_request_load_file(const char *path);
-/* The slot F5 and F7 use (F6 and Shift+F6 change it), and F2/F4's (the same number). */
+/* The slot F5 and F7 use (F6 and Shift+F6 change it), and F2/F4's (the same number). It is the settings file's
+ * save_slot (port/render/render.c), so a session starts in the slot the last one chose; PORT_STATE_SLOT_DEFAULT
+ * without the key. port_state_set_slot only sets it (out of range wraps: F6 past 9 is 0); port_state_choose_slot
+ * is a player's choice (F6, the F1 menu): set, and written into the settings file (port/platform/keys.c). */
+#define PORT_STATE_SLOT_DEFAULT 1
 int port_state_slot(void);
 void port_state_set_slot(int slot);
+void port_state_choose_slot(int slot);
 /* 1 while a save or load request waits for its safe point (the F1 menu lets the game run until it is taken) */
 int port_state_pending(void);
 /* slot's file (it may not exist) */

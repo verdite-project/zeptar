@@ -77,6 +77,9 @@ picture is N x 240 lines at that shape.
   when drawing (`stgte_scaled_h`), so a paused frame (the F1 menu) follows the slider; effects
   the game already projected catch up on its next tick. Wider screens see more at the sides
   (Hor+): 90 is about 106 degrees at 16:9. The oracle and the PS1 look always use 56.
+  The hands (`R_LAYER_HANDS`) keep the game's own H at any `fov` (`RUniforms.hands_h`, used by
+  `draw_range` in port/render/render_pipeline.c): their model is open past the original view, and a
+  wider view showed the arm's cut end and missing faces.
 - **2D** (screen-space primitives), by the primitive's anchor (`RPrim.anchor`, bits 10-11 of the
   vertex flags):
   - centred (the default): the 4:3 screen sits in the middle of the picture, with the 3D (so the
@@ -200,7 +203,9 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
   `smooth_shading`, `texture_deband`, `dither`, `texture_aa`, `fov`, `message_dim` or `auto_key`: they were added
   to the template later, and read at their defaults). This is by design: a default written into the file would
   pin it when a later build changes the default, which is exactly what happened to `renderer`. A missing file is
-  written whole from the template.
+  written whole from the template. `save_slot` (the save states' and quick saves' slot, F6) is not in the template at
+  all: it is in the file only while it differs from its default (slot 1), with its own comment; back at slot 1, the
+  line and that comment leave the file again (docs/SAVE_STATES.md).
 - **The format's version** (`settings_version`, the first key; `render.c`, `SETTINGS_VERSION`): 2 since the native
   renderer became the default (2026-12-06). Files written before have no such key: their template wrote
   `renderer = oracle` into every new file while the oracle was the default, so a player who always ran

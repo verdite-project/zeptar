@@ -46,7 +46,7 @@
 #define MEMBER_MAX (256 * 1024)
 #define RECORDS_BYTES 0xF800 /* member area * 10 + 1: vis_records, vis_source_masks, vis_axis_masks */
 #define EYE_HEIGHT 1600      /* the player's eye over the floor (the teleport's arrival points) */
-#define SECRET_CANDIDATE 900 /* the census: a door with this share (per mille) of its model in the area's own textures */
+#define SECRET_CANDIDATE 500 /* the census lists a door with this share (per mille) of its model in the walls' textures */
 
 static char dump_dir_buf[1024];
 static const char *dump_dir;
@@ -115,10 +115,12 @@ static int trail_n;
 
 static const char *const trail_names[] = { "off", "recent", "full" };
 
-/* the secret doors (the owner's notes) the player has found: been through their doorway (the fog's walked marks within
- * SECRET_FOUND of the door where the plan, the door shut, has no floor: its gap, walked while it stood open; kept with
- * the fog), or open now (amap_markers_build) */
+/* the secret doors (amap_object_secret_door, or the owner's notes) the player has found: been through their doorway (the
+ * fog's walked marks within SECRET_FOUND of the door where the plan, the door shut, has no floor: its gap, walked while
+ * it stood open; kept with the fog), or open now (amap_markers_build) */
 #define SECRET_FOUND 512.0f
+#define SECRET_ACROSS 1536.0f /* or walked within this of its middle on both sides of its line, */
+#define SECRET_SIDE 256.0f    /* each this far off it past the slab's half thickness */
 static void secrets_found(PortAutomapThing *list, int n, int area, const unsigned char *records,
     const PortAutomapPlan *plan) {
     int i;
@@ -127,8 +129,23 @@ static void secrets_found(PortAutomapThing *list, int n, int area, const unsigne
         PortAutomapThing *t = &list[i];
 
         if (t->source == PORT_AUTOMAP_THING_OBJECT && t->kind <= 1 &&
-            amap_guide_note(area, t->source, t->index) == AMAP_NOTE_SECRET_DOOR) {
+            (amap_guide_note(area, t->source, t->index) == AMAP_NOTE_SECRET_DOOR || amap_object_secret_door(t))) {
             t->found = amap_fog_walked_near(&fog, area, records, plan, (float)t->x, t->y, (float)t->z, SECRET_FOUND);
+            if (!t->found && t->has_extent) {
+                /* or walked on both sides of its slab (a kind 1 door's shut part keeps the floor under its wall, so
+                 * the plan has no gap there). The slab's line: its model's wide axis through the middle of its thin
+                 * one, turned by its yaw as the game draws it (libgte's RotMatrixY: model x to world (cos, -sin),
+                 * model z to (sin, cos)). (Not the plan's fit: with a floor at its place that takes the narrow floor
+                 * run, along the corridor for a door in a corridor's side wall, so walking past would find it) */
+                float a = (float)t->yaw * (6.2831853f / 4096.0f), c = cosf(a), s = sinf(a);
+                float mx = 0.5f * (float)(t->extent[0] + t->extent[3]), mz = 0.5f * (float)(t->extent[2] + t->extent[5]);
+                int thin_x = t->extent[3] - t->extent[0] < t->extent[5] - t->extent[2];
+                float half = 0.5f * (float)(thin_x ? t->extent[3] - t->extent[0] : t->extent[5] - t->extent[2]);
+
+                t->found = amap_fog_walked_across(&fog, area, records, (float)t->x + c * mx + s * mz, t->y,
+                    (float)t->z - s * mx + c * mz, thin_x ? atan2f(c, s) : atan2f(-s, c), SECRET_ACROSS,
+                    half + SECRET_SIDE);
+            }
         }
     }
 }
@@ -635,18 +652,23 @@ static int door_audit(int area, const PortAutomapThing *list, PortAutomapMarker 
         const PortAutomapThing *t = &list[marks[i].thing];
 
         if (t->source == PORT_AUTOMAP_THING_OBJECT && t->kind <= 1) {
-            /* every door: how much of its model wears the area's own textures. Most of it: a secret door candidate
-             * (a slab in the walls' texture) for the owner to check; the owner's notes name the secret doors */
-            int share = st_automap_door_texture_share(area, t->type);
-            int secret = amap_guide_note(area, PORT_AUTOMAP_THING_OBJECT, t->index) == AMAP_NOTE_SECRET_DOOR;
+            /* every door: how much of its model wears the area's walls' textures (st_automap_door_wall_share). At
+             * AMAP_SECRET_WALL_SHARE, opened by examining it: a secret door (amap_object_secret_door); a door near
+             * that, or in the walls' look but opened otherwise, is listed for checking in play */
+            int wall = t->wall_share;
+            int noted = amap_guide_note(area, PORT_AUTOMAP_THING_OBJECT, t->index) == AMAP_NOTE_SECRET_DOOR;
+            int ruled = amap_object_secret_door(t);
 
-            if (secret || share >= SECRET_CANDIDATE) {
-                port_log("[automap] area %02d: door object #%d (type %d): %d%% of its model in the area's own textures: "
-                         "%s\n", area, t->index, t->type, share / 10,
-                    secret ? "a secret door (the owner's notes)" : "a secret door candidate, not in the notes");
+            if (noted || ruled || wall >= SECRET_CANDIDATE) {
+                port_log("[automap] area %02d: door object #%d (kind %d, type %d, mode 0x%02x, lock %d): %d.%d%% of its "
+                         "model in the walls' textures: %s\n", area, t->index, t->kind, t->type, t->mode, t->lock,
+                    wall / 10, wall % 10,
+                    ruled ? "a secret door" : noted ? "a secret door (the owner's notes)"
+                    : wall >= AMAP_SECRET_WALL_SHARE ? "in the walls' look, but not opened by examining it: not secret"
+                                                     : "near the rule, not secret");
             }
-            secrets += secret;
-            candidates += !secret && share >= SECRET_CANDIDATE;
+            secrets += noted || ruled;
+            candidates += !noted && !ruled && wall >= SECRET_CANDIDATE;
             if (amap_object_lid(t)) {
                 /* a secret lid (amap_object_lid): no door to the eye until it is opened */
                 port_log("[automap] area %02d: door object #%d (type %d, mode 0x%02x) lies flat (its model %d high, %d "
@@ -762,7 +784,7 @@ static int door_audit(int area, const PortAutomapThing *list, PortAutomapMarker 
     kinds[at] = 0;
     port_log("[automap] area %02d doors: %d, %d turned across their doorway; %d markers shown of %d with the area seen; "
              "%d scenery gates; %d other objects not marked (kinds %s); %d doors of table A, %d with their passage; "
-             "%d mechanisms; %d secret doors (%d more candidates)\n",
+             "%d mechanisms; %d secret doors (%d more doors listed, not secret)\n",
         area, doors, turned, kept, count, scenery, others, at ? kinds : "none", leaves, paired, mechanisms, secrets,
         candidates);
     {

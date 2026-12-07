@@ -102,6 +102,12 @@ int amap_fog_trail_count(const AmapFog *fog, int area);
  * door's doorway, a gap in the plan, walked through while it stood open (M7). Read only */
 int amap_fog_walked_near(const AmapFog *fog, int area, const unsigned char *records, const PortAutomapPlan *plan,
     float x, int y, float z, float reach);
+/* whether the player has walked on both sides of a door's line within `reach` units of its middle (x, z), in blocks
+ * near height y as amap_fog_walked_near: cells more than `side` units off the line through (x, z) along `angle`
+ * (radians, 0 along +x, toward +z: the way the door spans), one on each side. Been through its doorway, wherever the
+ * plan has floor (a kind 1 door's shut part keeps the floor under its wall). Read only */
+int amap_fog_walked_across(const AmapFog *fog, int area, const unsigned char *records, float x, int y, float z,
+    float angle, float reach, float side);
 
 /* the file (and save state section) form: AMAP_FOG_MAGIC, the version, the area count, then per area its number,
  * its packed size and its AMAP_FOG_AREA_BYTES (versions 1 and 2: AMAP_FOG_OLD_AREA_BYTES) run-length packed; then

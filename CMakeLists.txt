@@ -1429,6 +1429,11 @@ set_tests_properties(state_keys_load PROPERTIES FIXTURES_REQUIRED state_keys
 st_disc_test(quick_image
     COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${state_dir} -DDISC=${ST_TEST_DISC}
         -P ${CMAKE_SOURCE_DIR}/cmake/quick_round_trip.cmake)
+# the slot remembered (docs/SAVE_STATES.md): F6 writes save_slot into the settings file, a new run starts in it and
+# quick saves there; at the default it stays out of the file; out of range clamps
+st_disc_test(quick_slot_settings
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${CMAKE_BINARY_DIR}/test_quick_slot
+        -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/quick_slot_settings.cmake)
 # a shop's warp back (player_warp_back): a new character has no Cunes, so the buy shop's keeper
 # sends it away after her XA line, the potion shops after theirs. The XA leaves the drive in
 # whole-sector mode (xa_stop_stream) and the area load back reads through the request ring:
