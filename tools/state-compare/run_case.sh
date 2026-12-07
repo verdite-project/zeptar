@@ -78,6 +78,9 @@ rm -rf "$p"; mkdir -p "$p"
 args=(--disc "$ST_DISC" --headless --no-audio --frames "$frames" --max-vblanks 200000 --rand-seed "$ST_RAND_SEED"
       --state-out "$p/state.txt" --input "$schedule" --input-sync "$sync" --input-delay "$ST_INPUT_DELAY"
       --fe-state-out "$p/fe" --movie-dump "$p/movie")
+# the oracle (the M1 reference renderer) draws, by name: the native renderer is the default, and the comparison
+# (VRAM, the frame dumps) is the oracle's
+args+=(--renderer oracle)
 # the port's gameplay conveniences off: retail has none (an interact at a door whose key is carried would unlock it
 # in the port only; docs/GAMEPLAY.md)
 args+=(--auto-key 0 --tick-rate 20)

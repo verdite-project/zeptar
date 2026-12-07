@@ -19,7 +19,7 @@ endforeach()
 file(REMOVE_RECURSE ${DIR})
 file(MAKE_DIRECTORY ${DIR})
 set(ENV{ST_DATA_DIR} ${DIR}/data)
-set(common --disc ${DISC} --headless --no-audio --render-settings none --skip-frontend --automap
+set(common --disc ${DISC} --headless --no-audio --renderer oracle --render-settings none --skip-frontend --automap
     --automap-shot-dir ${DIR})
 
 # run `name` with the arguments after it; its log in `log_${name}`

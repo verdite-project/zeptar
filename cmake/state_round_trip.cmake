@@ -19,7 +19,7 @@ set(b ${DIR}/${NAME}_b.ststate)
 set(c ${DIR}/${NAME}_c.ststate)
 file(REMOVE ${a} ${b} ${c})
 math(EXPR stop "${CHECK_AT} + 2")
-set(common --disc ${DISC} --headless --no-audio --max-vblanks ${stop})
+set(common --disc ${DISC} --headless --no-audio --renderer oracle --max-vblanks ${stop})
 
 execute_process(COMMAND ${EXE} ${common} ${ARGS} --save-state-at ${SAVE_AT}:${a},${CHECK_AT}:${b}
     RESULT_VARIABLE r OUTPUT_FILE ${DIR}/${NAME}_1.log ERROR_FILE ${DIR}/${NAME}_1.log)

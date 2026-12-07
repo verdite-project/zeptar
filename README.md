@@ -27,6 +27,8 @@ M0 is done, except a real save and load, which is deferred. ST.EXE and the 36 ma
 
 M1, front end and movies: the port runs STR.EXE, TITLE.EXE, OPTXT.EXE and END.EXE in PSX.EXE's order (VS.EXE not yet), with an MDEC model, STR streaming at the 2x drive's rate and XA audio ([docs/FRONTEND_AND_MOVIES.md](docs/FRONTEND_AND_MOVIES.md)). The front-end programs' frames match retail on the recorded schedules except the end of STR.EXE's movie, whose frame pacing differs; movie pixels differ from PCSX-Redux's MDEC by rounding (mostly 1). The movies show in 24-bit colour on the reference renderer, and their XA sound plays through the SPU's CD input.
 
+M2, the native renderer, draws every picture the game makes and is the default since 2026-12-06 (widescreen, MSAA, texture filtering, lighting options, high frame rates; the F1 menu and `settings.ini`: [docs/M2_FEATURES.md](docs/M2_FEATURES.md)). The M1 reference renderer stays selectable with `--renderer oracle` for the tests and the comparison with retail until it is deleted. A `settings.ini` written by an earlier build says `renderer = oracle` only because that was its template's default: it is read as native ([docs/M2_FEATURES.md](docs/M2_FEATURES.md), "The format's version").
+
 Save states (F5/F7, exact, for the build that made them), quick saves that survive updates (F2/F4) and a teleport to any area's arrival points (F9/F10, `--teleport`): [docs/SAVE_STATES.md](docs/SAVE_STATES.md).
 
 The game's own area, world, creature and item names are decoded from the disc's STAT.T at run time for host-side labels (`port/include/port/names.h`, `--dump-names FILE`): [docs/NAMES.md](docs/NAMES.md).

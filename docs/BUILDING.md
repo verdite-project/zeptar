@@ -54,9 +54,10 @@ out/windows-clang/shadowtower --disc "Shadow Tower (USA).cue" --headless --frame
 
 The first opens a window and plays at the PS1's speed; the second runs
 headless (no window, as fast as it goes) and writes every 30th frame shown as
-a PNG. M1 draws through a temporary reference renderer: the PS1 GPU's work in
-software at its own resolution, scaled 4:3 to the window
-([RENDERER_ORACLE.md](RENDERER_ORACLE.md)).
+a PNG. The picture is the native renderer's (M2, the default: [M2_CORE.md](M2_CORE.md)); with
+`--renderer oracle` it is the temporary M1 reference renderer's, the PS1 GPU's work in software at its
+own resolution, scaled 4:3 to the window ([RENDERER_ORACLE.md](RENDERER_ORACLE.md)), which the tests
+and the state comparison name.
 
 | Option | Meaning |
 | --- | --- |
@@ -70,9 +71,9 @@ software at its own resolution, scaled 4:3 to the window
 | `--spu-oracle-clock` | render 735 SPU samples a vblank, PCSX-Redux's clock, instead of the PS1's 737.24 (tools/state-compare passes it; docs/AUDIO.md) |
 | `--rand-seed N` | the BIOS `rand()` seed at start (default 1, Sony's BIOS; OpenBIOS, the comparison's reference BIOS, starts at 0) |
 | `--headless` | no window and no real-time pacing; a hidden offscreen GL context (or Vulkan device, `--gpu vulkan`) when there is one (tests, dumps; the comparison options imply it) |
-| `--dump-frames DIR` | write each frame the game shows (each `PutDispEnv`) as `DIR/frame_NNNNNN.png`, the display area at 1x |
+| `--dump-frames DIR` | write each frame the game shows (each `PutDispEnv`) as `DIR/frame_NNNNNN.png`: with the oracle the display area at 1x, with the native renderer its picture at its internal resolution |
 | `--dump-every N` | only every Nth frame shown (default 1) |
-| `--renderer oracle\|native` | what draws the picture: the reference renderer (default) or the native renderer (M2, in progress: black until its phases land). `--render-scale N`, `--ps1-look`, `--render-filter nearest\|bilinear\|3point\|sharp\|bicubic`, `--sharpness N`, `--texture-aa N` ([M2_TEXTURES.md](M2_TEXTURES.md)), `--render-debug vram`, `--render-settings FILE`, `--msaa N`, `--supersample N`, `--aspect A`, `--fov N`, `--window WxH`, `--fullscreen` ([M2_FEATURES.md](M2_FEATURES.md)), `--render-compare DIR`, `--draw-only PATHS`: [M2_CORE.md](M2_CORE.md), section 7. `--gpu gl\|vulkan`: the graphics API ([VULKAN.md](VULKAN.md)). In native mode `--dump-frames` writes the native picture at its internal resolution |
+| `--renderer native\|oracle` | what draws the picture: the native renderer (default) or the M1 reference renderer (the oracle: the tests and comparisons name it; also shown when the native renderer cannot start, without a GL 3.3 / GLES 3.0 context). `--render-scale N`, `--ps1-look`, `--render-filter nearest\|bilinear\|3point\|sharp\|bicubic`, `--sharpness N`, `--texture-aa N` ([M2_TEXTURES.md](M2_TEXTURES.md)), `--render-debug vram`, `--render-settings FILE`, `--msaa N`, `--supersample N`, `--aspect A`, `--fov N`, `--window WxH`, `--fullscreen` ([M2_FEATURES.md](M2_FEATURES.md)), `--render-compare DIR`, `--draw-only PATHS`: [M2_CORE.md](M2_CORE.md), section 7. `--gpu gl\|vulkan`: the graphics API ([VULKAN.md](VULKAN.md)). In native mode `--dump-frames` writes the native picture at its internal resolution |
 | `--load-state [VBLANK:]SLOT\|FILE` | load a save state at the start, or at that vblank ([SAVE_STATES.md](SAVE_STATES.md)) |
 | `--save-state-at VBLANK:SLOT\|FILE[,...]` | save a state at the end of that vblank (headless bug reports, tests) |
 | `--build-id` | print this build's id (a state loads only in the build that made it) and exit |
