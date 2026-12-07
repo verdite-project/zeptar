@@ -6,8 +6,8 @@
 304 key up Escape
 400 move 865 483
 520 move 865 339
-# a click beside the rows confirms nothing
-600 move 300 600
+# a click just beside the rows (6 screen pixels left of them, inside the 8-pixel margin) presses nothing
+600 move 658 600
 610 button down Mouse Left
 614 button up Mouse Left
 # a click on EQUIP opens it; hover the slot list's row 2 (y 44 + 36 * 2), then the wheel down three notches

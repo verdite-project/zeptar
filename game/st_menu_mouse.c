@@ -591,6 +591,24 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q) {
     }
 }
 
+/* within MENU_NEAR_PX of something to point at: the point, or one of the eight points that far round it, is on
+ * an entry, a button or a slider. Every one of them is bigger than the margin, so the eight cover it. */
+int st_menu_mouse_near(int screen, int x, int y) {
+    int mx = ST_MENU_MOUSE_NEAR_PX * st_menu_mouse_width(screen) / 320, my = ST_MENU_MOUSE_NEAR_PX;
+    int dx, dy;
+    StMenuMouse q;
+
+    for (dy = -1; dy <= 1; dy++) {
+        for (dx = -1; dx <= 1; dx++) {
+            st_menu_mouse_query(screen, x + dx * mx, y + dy * my, &q);
+            if (q.kind != ST_MM_NONE) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 int st_controls_quick_items_open(void) {
     return viewer.state == VIEWER_STATE_QUICK_ITEM;
 }
