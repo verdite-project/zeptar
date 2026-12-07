@@ -6,8 +6,8 @@
 //   damage code uses, the defences, the weight against the limit, the attributes that change).
 // - Special: what the item does that no screen shows (regeneration, double damage, drain, light, seal, its element
 //   and what that element does from this slot, the shield's figures that count only while raised), its durability
-//   and repair price. Our own words; the game's names (items, attributes, elements) come off the disc at run time
-//   (port/include/port/names.h).
+//   and repair price; a ring's magics (the spells it lets you equip, with the spell card's figures). Our own
+//   words; the game's names (items, attributes, elements) come off the disc at run time (port/include/port/names.h).
 //
 // - Pick-up card (in play): only what the held item itself gives, its non-zero figures; a consumable the game's own
 //   description and its measured duration.
@@ -912,6 +912,9 @@ void compare_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
     end_panel();
 }
 
+int spell_shots(int kind);
+int spell_level(const StatsRetail &x, int kind);
+
 // what an item does that no screen shows: our words, from its record
 void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived &with, const StatsDerived &without,
                    bool named) {
@@ -1003,6 +1006,23 @@ void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
         if (hp != 0 || mp != 0) {
             shown++;
             line("Worn, its attributes add %d max HP and %d max MP.", hp, mp);
+        }
+        // a ring: the magics it lets you equip (the disc's spell word for the ring, as the equip screen's magic list
+        // and EQUIP INFO's ring grid read it), each with what the spell card shows: the game has no description
+        int spells = cat == STATS_CAT_RING ? st_names_ring_spells(f.item) : -1;
+        if (spells > 0) {
+            shown++;
+            rule();
+            title("Magic");
+            log_line("Magic");
+            for (int k = 0; k < STATS_SPELLS; k++) {
+                if ((spells >> k & 1) == 0 || spell_shots(k) == 0) {
+                    continue;
+                }
+                line("%s", spell_name(k));
+                note("%s, %d MP, %d shot%s, level %d", element_name(k / 3), game.spell_mp[k], spell_shots(k),
+                     spell_shots(k) == 1 ? "" : "s", spell_level(with.retail, k));
+            }
         }
     }
     if (shown == 0) {
@@ -1290,6 +1310,14 @@ int item_duration_ticks(int item) {
 int spell_shots(int kind) {
     static const int shots[18] = {1, 1, 0, 4, 1, 0, 1, 2, 0, 3, 1, 0, 2, 1, 0, 1, 1, 0};
     return kind >= 0 && kind < 18 ? shots[kind] : 0;
+}
+
+// the level a spell's hit carries with figures `x` (effect_emit: magic base + the spell's element power + PARTICLE /
+// MELTING / SOUL / 6; the hit then x3), as the spell card shows it
+int spell_level(const StatsRetail &x, int kind) {
+    int e = kind / 3, attr = 11 + kind / 6;
+    int a = x.attributes[attr] < 0 ? 0 : x.attributes[attr] > 999 ? 999 : x.attributes[attr];
+    return x.magic_base + game.spell_element_damage[kind][e] + a / 6;
 }
 
 // ticks from a cast to the gauge full again (player_start_cast, player_update_cast: both hands' runs each tick,

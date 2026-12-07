@@ -259,8 +259,23 @@ static void test_made_up(void) {
     message(3, 374 + 268, " DOES A THING \n\nTWICE ");
     message(3, 374 + 313, "LAST WORDS");
     message(3, 374 + 267, "NOT LISTED");
+    /* the rings' spell words: member 1's block after its font picture, a word per ring from 196 */
+    {
+        unsigned char *rings = builds[1].base + 4 + TEXT_CHUNK + 4 + TIM_BYTES;
+
+        put32(rings, 36 * 4);
+        put32(rings + 4, 0x3);                  /* 196: spells 0 and 1 */
+        put32(rings + 4 + 27 * 4, 0x6c0);       /* 223: spells 6, 7, 9 and 10 */
+        put32(rings + 4 + 35 * 4, 0x100000u | 0x10000u); /* 231: past the 18 spells is not a spell */
+    }
 
     CHECK(st_names_load_from(archive, sizeof archive) == 0);
+    CHECK(st_names_ring_spells(196) == 0x3);
+    CHECK(st_names_ring_spells(223) == 0x6c0);
+    CHECK(st_names_ring_spells(231) == 0x10000);
+    CHECK(st_names_ring_spells(197) == 0);
+    CHECK(st_names_ring_spells(195) == -1);
+    CHECK(st_names_ring_spells(232) == -1);
     CHECK_STR(st_names_area(4), "MADE UP AREA");
     CHECK_STR(st_names_area(0), "AFTER A BLANK LINE");
     /* an unknown code, and a known one whose cell is blank, show their codes; a blank unknown is a space */
@@ -301,6 +316,7 @@ static void test_made_up(void) {
     build_archive(1);
     CHECK(st_names_load_from(archive, sizeof archive) == 0);
     CHECK(st_names_check_tables(report, sizeof report) == 4); /* letters and digits: full width / the two others */
+    CHECK(st_names_ring_spells(196) == -1); /* (this member 1 has no spell block) */
 
     /* not a STAT.T */
     memset(archive, 0, 4096);
@@ -374,6 +390,17 @@ static int test_disc(const char *disc, const char *dump) {
             failures++;
         }
     }
+    /* the rings' spells (member 1's block): every ring has its word, only spells with a name (not 2, 5, .., 17,
+     * which magic_name_messages leaves unnamed); the first ring casts spell 0 */
+    for (i = ST_NAMES_FIRST_RING; i < ST_NAMES_FIRST_RING + ST_NAMES_RINGS; i++) {
+        int bits = st_names_ring_spells((int)i);
+
+        if (bits < 0 || (bits & 0x24924) != 0) {
+            printf("FAIL: ring %u spells 0x%x\n", i, (unsigned int)bits);
+            failures++;
+        }
+    }
+    CHECK(st_names_ring_spells(ST_NAMES_FIRST_RING) == 1);
     if (dump != NULL) {
         CHECK(st_names_dump(dump) == 0);
     }

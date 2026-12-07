@@ -64,6 +64,10 @@ static char *worlds[ST_NAMES_WORLDS];
 static char *creatures[ST_NAMES_CREATURES];
 static char *items[ST_NAMES_ITEMS];
 static char *descriptions[ST_NAMES_ITEMS]; /* NULL below ST_NAMES_DESCRIBED_FIRST */
+/* member 1's third block: a word of spell bits per ring (menu_equip_open, menu_equip_info_run); have_ring_spells 0
+ * when the member has no such block (a made-up STAT.T) */
+static unsigned int ring_spells[ST_NAMES_RINGS];
+static int have_ring_spells;
 
 /* ---- The fonts' character order ---------------------------------------------------------------- */
 
@@ -412,6 +416,8 @@ void st_names_reset(void) {
         free(descriptions[i]);
         descriptions[i] = NULL;
     }
+    memset(ring_spells, 0, sizeof ring_spells);
+    have_ring_spells = 0;
     unknown_glyphs = 0;
     loaded = 0;
 }
@@ -439,6 +445,22 @@ int st_names_load_from(const unsigned char *stat_t, unsigned int size) {
             st_names_reset();
             loaded = -1;
             return -1;
+        }
+    }
+    /* the rings' spells: member 1's [u32 size][messages] [u32 size][TIM] is followed by [u32 size][36 words]
+     * (menu_equip_open skips the first two blocks and copies the words) */
+    {
+        unsigned int first = le16(stat_t + 2 + 1 * 2) * 2048u, end = le16(stat_t + 2 + 2 * 2) * 2048u;
+        unsigned int at = first + 4 + le32(stat_t + first);
+
+        if (at + 4 <= end) {
+            at += 4 + le32(stat_t + at);
+        }
+        if (at + 4 + ST_NAMES_RINGS * 4 <= end && le32(stat_t + at) >= ST_NAMES_RINGS * 4) {
+            for (j = 0; j < ST_NAMES_RINGS; j++) {
+                ring_spells[j] = le32(stat_t + at + 4 + j * 4);
+            }
+            have_ring_spells = 1;
         }
     }
     /* every message table whole (st_names_message): their own unknown codes are not counted */
@@ -540,6 +562,13 @@ const char *st_names_item(int item) {
 
 const char *st_names_item_description(int item) {
     return ready() && item >= ST_NAMES_DESCRIBED_FIRST && item < ST_NAMES_ITEMS ? descriptions[item] : NULL;
+}
+
+int st_names_ring_spells(int item) {
+    if (!ready() || !have_ring_spells || item < ST_NAMES_FIRST_RING || item >= ST_NAMES_FIRST_RING + ST_NAMES_RINGS) {
+        return -1;
+    }
+    return (int)(ring_spells[item - ST_NAMES_FIRST_RING] & ST_NAMES_SPELL_BITS);
 }
 
 const char *st_names_message(int member, int id) {
@@ -740,6 +769,20 @@ int st_names_dump(const char *path) {
     dump_list(f, "creatures", creatures, ST_NAMES_CREATURES);
     dump_list(f, "items", items, ST_NAMES_ITEMS);
     dump_list(f, "item descriptions", descriptions, ST_NAMES_ITEMS);
+    if (have_ring_spells) {
+        int i, k;
+
+        fprintf(f, "\n[ring spells]\n");
+        for (i = 0; i < ST_NAMES_RINGS; i++) {
+            fprintf(f, "%d\t0x%05x\t", ST_NAMES_FIRST_RING + i, ring_spells[i]);
+            for (k = 0; k < ST_NAMES_SPELLS; k++) {
+                if (ring_spells[i] >> k & 1) {
+                    fprintf(f, " %d", k);
+                }
+            }
+            fprintf(f, "\n");
+        }
+    }
     if (fclose(f) != 0) {
         return -1;
     }

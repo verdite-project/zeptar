@@ -13,6 +13,7 @@ const char *st_names_world(int world);    /* 0..6, 7 = the unknown world (stats 
 const char *st_names_creature(int kind);  /* CreatureType.kind 0..150, as the creature book names it */
 const char *st_names_item(int item);      /* item id 0..313 */
 const char *st_names_item_description(int item); /* USE ITEM's line for ids 268..313, else NULL */
+int st_names_ring_spells(int item);       /* ring 196..231: the spells it lets you equip, bit k = spell k; else -1 */
 const char *st_names_message(int member, int id); /* any STAT.T message, members 0..4 */
 ```
 
@@ -67,6 +68,9 @@ the game. The file also records the glyph check below.
   - item descriptions: member 3, message 374 + id, the line USE ITEM shows under its list
     (`menu_use_item_draw`), which lists ids 268.. only; lines joined by a space. Unused ids hold
     filler ("BLANK"); the extended stats pick the real items by category (docs/STATS.md).
+- the rings' spells (not text, but STAT.T's too): member 1's block after its font picture, `[u32 size]`
+  then 36 u32 words, one per ring from item 196, bit k = spell (effect definition) k (`menu_equip_open`,
+  `menu_equip_info_run`). The disc test checks every ring has one and only the 12 named spells are set.
 - The shops (44..47) have no name message: their slots hold "NEW GAME" filler. Their titles are
   built from the game's own words for what each shop does: BUY, the HEALING POTION and MAGIC POTION
   item names, and REPAIR.
