@@ -6,7 +6,8 @@
 #   3. the walk again with a save state at vblank 600, loaded at 1100: the fog comes back as it was at 600;
 #   4. a card save at area 1's save point on a new card (tools/kbm/automap_card_save.txt): the sidecar is written,
 #      named by the save's hash;
-#   5. a new game that loads that save from the pause menu (tools/kbm/automap_card_load.txt): its fog comes back.
+#   5. a new game that loads that save from the pause menu (tools/kbm/automap_card_load.txt): its fog comes back;
+#   6. the vertical reach in area 0 at the start of a new game, and the way out on the door found there.
 # ST_DATA_DIR is a folder of the test's own (the live file and the card sidecars go there).
 #
 #   cmake -DEXE=shadowtower -DDIR=out -DDISC=... -DKBM=tools/kbm -P automap_fog.cmake
@@ -84,4 +85,39 @@ if(NOT card_loaded EQUAL card_saved OR NOT log_card_load MATCHES "FDAT_012.BIN \
     message(FATAL_ERROR "automap_fog: the card load gave ${card_loaded} cells, the save had ${card_saved} "
         "(${DIR}/card_load.log)")
 endif()
-message("automap_fog: walk ${walked} cells, quick load ${back}, state ${saved}/${loaded}, card ${card_saved}/${card_loaded}")
+# 6. the vertical reach (as far up and down as across: 3 blocks, 12288) in area 0 at the start of a new game: the
+#    floors of the stairwell 23,500-26,100 under the bridge he starts on stay fogged (they were seen at once before:
+#    the owner's report 12-07); walking down the ramp (tools/kbm/automap_start_walk.txt) reveals it as he goes, the
+#    door to area 4 at the corridor's end comes into view and its way out shows on it, and the mouse a little off the
+#    door's middle, along it, picks the way out, not the door
+run(vertical --kbm-events ${KBM}/automap_start_walk.txt --automap-shot full@380,full@1450
+    --automap-hover 282924,266496 --automap-markers-log --max-vblanks 1520)
+string(REGEX MATCHALL "fog: area 0: [0-9]+ floors seen, from [0-9]+ over to [0-9]+ under his feet" heights
+    "${log_vertical}")
+list(LENGTH heights n)
+if(NOT n EQUAL 2)
+    message(FATAL_ERROR "automap_fog: the vertical run logged ${n} fog heights, not 2 (${DIR}/vertical.log)")
+endif()
+foreach(k 0 1)
+    list(GET heights ${k} h)
+    string(REGEX MATCH "([0-9]+) floors seen, from ([0-9]+) over to ([0-9]+) under" m "${h}")
+    set(seen${k} ${CMAKE_MATCH_1})
+    set(over${k} ${CMAKE_MATCH_2})
+    set(under${k} ${CMAKE_MATCH_3})
+endforeach()
+if(under0 GREATER 12288 OR over0 GREATER 12288 OR seen0 LESS 100)
+    message(FATAL_ERROR "automap_fog: at the start ${seen0} floors seen, ${over0} over and ${under0} under his feet: "
+        "past the vertical reach 12288 (${DIR}/vertical.log)")
+endif()
+if(NOT seen1 GREATER seen0 OR over1 LESS 3000 OR under1 GREATER 12288)
+    message(FATAL_ERROR "automap_fog: after the walk down ${seen1} floors seen (${seen0} at the start), ${over1} over "
+        "(the ramp walked down) and ${under1} under his feet (${DIR}/vertical.log)")
+endif()
+if(NOT log_vertical MATCHES "area 0 markers: 1 doors [^\n]* 1 exits"
+   OR NOT log_vertical MATCHES "hover: To SOLITARY REGION")
+    message(FATAL_ERROR "automap_fog: the door to area 4 seen, its way out not shown or not picked over the door "
+        "(${DIR}/vertical.log)")
+endif()
+message("automap_fog: walk ${walked} cells, quick load ${back}, state ${saved}/${loaded}, card ${card_saved}/${card_loaded}"
+    "; area 0: ${seen0} floors seen at the start (${over0} over, ${under0} under), ${seen1} after the walk down "
+    "(${over1} over, ${under1} under)")

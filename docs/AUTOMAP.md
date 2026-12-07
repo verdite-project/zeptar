@@ -806,7 +806,12 @@ higher, coloured as follows:
   2. a new game that loads the quick save's image: the fog starts empty, then comes back with the same count;
   3. the walk with a save state at vblank 600, loaded at 1100: the fog as it was at 600;
   4. a card save at area 1's save point on a new card (`tools/kbm/automap_card_save.txt`): one sidecar;
-  5. a new game that loads that save from the pause menu (`tools/kbm/automap_card_load.txt`): the same count.
+  5. a new game that loads that save from the pause menu (`tools/kbm/automap_card_load.txt`): the same count;
+  6. the vertical reach and the way out on its door: a new game in area 0, the full map at the start and after a walk
+     forward down the ramp to the corridor's corner (`tools/kbm/automap_start_walk.txt`), the log's `[automap] fog:`
+     line (floors seen, how far over and under his feet): at the start none past 12,288 (before, 26,112 under), after
+     the walk more seen and the ramp 4096 over him; the door to area 4 seen with its way out (1 door, 1 exit), and the
+     mouse 300 units off the door's middle along it picks the way out (`hover: To SOLITARY REGION`).
 - `automap_area4`: teleported to area 4, the plan is built and the full map opens.
 - `automap_trail` (`cmake/automap_trail.cmake`): the fog test's walk in area 3 with `automap_trail` off, recent
   (10 steps) and full, the full map and the minimap of each at 1280x720 over the native renderer. Every mode records
