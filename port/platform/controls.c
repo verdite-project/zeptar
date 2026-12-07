@@ -22,6 +22,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <port/automap.h>
 #include <port/controls.h>
 #include <port/host.h>
 #include <port/replay.h>
@@ -69,7 +70,8 @@ enum {
 #define CODE_MOUSE 1000 /* + SDL_BUTTON_LEFT .. SDL_BUTTON_X2 (1 .. 5) */
 #define CODE_WHEEL_UP 1100
 #define CODE_WHEEL_DOWN 1101
-#define CODE_COUNT 1102
+#define CODE_PAD 1200 /* + SDL_GamepadButton */
+#define CODE_COUNT (CODE_PAD + SDL_GAMEPAD_BUTTON_COUNT)
 #define CODE_NONE (-1)
 
 #define WHEEL_VBLANKS 6      /* a wheel notch is a press this long (two ticks: the game's read sees it) */
@@ -126,6 +128,7 @@ static const struct {
     [PORT_ACT_PAD_R1] = { "pad_r1", "R1 (a menu's next page)", GAME_NONE, PAD_R1, PAD_R1, "C" },
     [PORT_ACT_CANCEL] = { "cancel", "CIRCLE (cancel)", GAME_NONE, PAD_CIRCLE, PAD_CIRCLE, "Backspace" },
     [PORT_ACT_RELEASE_MOUSE] = { "release_mouse", "Let the mouse go / take it back", GAME_NONE, 0, 0, "F8" },
+    [PORT_ACT_MAP] = { "map", "Map (the automap; on in the Map tab)", GAME_NONE, 0, 0, "M" },
 };
 
 #define DEFAULT_SENSITIVITY 1.0
@@ -175,8 +178,17 @@ static int virt_w = 1280, virt_h = 720; /* --kbm-window: the window the syntheti
 static unsigned int ignore_motion_until;
 static int hover_armed;                /* the pointer moved: the cursor follows it to the entry under it */
 static int hover_fails;
-static int click_request;              /* a left click in a menu, not yet looked at */
+/* a left click in a menu, as Verdite1's MenuPointer: the press takes the cursor to the entry under it (or starts a
+ * slider's drag), the release on that same entry confirms it, a press and release both clear of everything backs
+ * out. Each is looked at the next vblank, with the screen as it is then */
+static int click_request;              /* pressed, not yet looked at */
+static int release_request;            /* let go, not yet looked at */
+static int drag_request;               /* moved with the button down, not yet looked at */
 static int left_down;                  /* the left button is down in a menu (dragging the slider) */
+enum { PRESS_NONE, PRESS_ENTRY, PRESS_BUTTON, PRESS_SLIDE, PRESS_CLEAR };
+static int press_on;                   /* what the press landed on (PRESS_*), until the release */
+static int press_target;               /* PRESS_ENTRY: the entry */
+static unsigned int press_bits;        /* PRESS_BUTTON: what it presses */
 enum { CLICK_NONE, CLICK_ENTRY, CLICK_BUTTON, CLICK_SLIDE };
 static int click_pending;
 static int click_target;
@@ -227,6 +239,16 @@ static const char *const mouse_names[] = { NULL, "Mouse Left", "Mouse Middle", "
     "Mouse X2" };
 
 static const char *code_name(int code) {
+    if (code >= CODE_PAD && code < CODE_COUNT) {
+        static char names[SDL_GAMEPAD_BUTTON_COUNT][40];
+        const char *s = SDL_GetGamepadStringForButton((SDL_GamepadButton)(code - CODE_PAD));
+
+        if (s == NULL) {
+            return "";
+        }
+        snprintf(names[code - CODE_PAD], sizeof names[0], "Pad %s", s);
+        return names[code - CODE_PAD];
+    }
     if (code >= CODE_MOUSE + 1 && code <= CODE_MOUSE + 5) {
         return mouse_names[code - CODE_MOUSE];
     }
@@ -258,6 +280,11 @@ static int code_of(const char *name) {
     }
     if (SDL_strcasecmp(name, "Wheel Down") == 0) {
         return CODE_WHEEL_DOWN;
+    }
+    if (SDL_strncasecmp(name, "Pad ", 4) == 0) {
+        SDL_GamepadButton b = SDL_GetGamepadButtonFromString(name + 4);
+
+        return b != SDL_GAMEPAD_BUTTON_INVALID ? CODE_PAD + (int)b : CODE_NONE;
     }
     i = (int)SDL_GetScancodeFromName(name);
     return i > 0 ? i : CODE_NONE;
@@ -499,6 +526,8 @@ static int listen_take(int code) {
     return 1;
 }
 
+static int is_combo(int a);
+
 static int bound_to(int code, int action) {
     int s;
 
@@ -517,6 +546,45 @@ static void press(int code) {
         update_capture();
         port_log("[controls] mouse %s\n", wants_capture ? "taken back" : "let go");
     }
+    if (bound_to(code, PORT_ACT_MAP) && !swallowed[code] && !blocked) {
+        port_automap_set_full_open(1); /* (only in play, with the automap on; it closes in its own view) */
+    }
+}
+
+/* the code of a press event (a key, a mouse button, a controller button down); CODE_NONE for anything else */
+static int press_code(const SDL_Event *e) {
+    switch (e->type) {
+    case SDL_EVENT_KEY_DOWN:
+        return !e->key.repeat && e->key.scancode > 0 && e->key.scancode < SDL_SCANCODE_COUNT ? (int)e->key.scancode
+                                                                                           : CODE_NONE;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        return e->button.button >= 1 && e->button.button <= 5 ? CODE_MOUSE + e->button.button : CODE_NONE;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        return e->gbutton.button < SDL_GAMEPAD_BUTTON_COUNT ? CODE_PAD + e->gbutton.button : CODE_NONE;
+    default:
+        return CODE_NONE;
+    }
+}
+
+int port_controls_event_is(const void *sdl_event, int action) {
+    int code = press_code(sdl_event);
+
+    return code != CODE_NONE && action >= 0 && action < PORT_ACT_COUNT && bound_to(code, action);
+}
+
+int port_controls_pad_reserved(int sdl_button) {
+    int code = CODE_PAD + sdl_button, a;
+
+    if (sdl_button < 0 || sdl_button >= SDL_GAMEPAD_BUTTON_COUNT) {
+        return 0;
+    }
+    for (a = 0; a < PORT_ACT_COUNT; a++) {
+        if (actions[a].game == GAME_NONE && actions[a].play == 0 && actions[a].menu == 0 && !is_combo(a) &&
+            a != PORT_ACT_LOOK_CENTER && bound_to(code, a)) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static void release(int code) {
@@ -567,7 +635,7 @@ int port_controls_event(const void *sdl_event) {
             return 0;
         }
         if (code == CODE_MOUSE + SDL_BUTTON_LEFT && menu_screen_up(MENU_VBLANKS)) {
-            click_request = 1; /* (looked at the next vblank, with the screen as it is then) */
+            click_request = 1;
             left_down = 1;
         }
         press(code);
@@ -577,7 +645,23 @@ int port_controls_event(const void *sdl_event) {
             release(CODE_MOUSE + e->button.button);
         }
         if (e->button.button == SDL_BUTTON_LEFT) {
+            release_request = left_down;
             left_down = 0;
+        }
+        return 0;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        if (e->gbutton.button >= SDL_GAMEPAD_BUTTON_COUNT) {
+            return 0;
+        }
+        code = CODE_PAD + e->gbutton.button;
+        if (listen_action >= 0) {
+            return listen_take(code);
+        }
+        press(code);
+        return 0;
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        if (e->gbutton.button < SDL_GAMEPAD_BUTTON_COUNT) {
+            release(CODE_PAD + e->gbutton.button);
         }
         return 0;
     case SDL_EVENT_MOUSE_WHEEL:
@@ -613,8 +697,8 @@ int port_controls_event(const void *sdl_event) {
                 ptr_valid = 1;
                 hover_armed = 1;
                 hover_fails = 0;
-                if (left_down && click_pending == CLICK_NONE) {
-                    click_request = 1; /* (dragging: the slider follows) */
+                if (left_down) {
+                    drag_request = 1; /* (a slider follows) */
                 }
             }
             return 0;
@@ -804,7 +888,8 @@ static const char *const menu_screen_names[PORT_MENU_COUNT] = { "none", "main", 
 static void mm_drop(void) {
     hover_armed = 0;
     click_pending = CLICK_NONE;
-    click_request = 0;
+    click_request = release_request = drag_request = 0;
+    press_on = PRESS_NONE;
     wheel_accum = 0.0f;
     wheel_notches = 0;
     wheel_run = 0;
@@ -826,6 +911,46 @@ static unsigned int mm_press(unsigned int bits, const StMenuMouse *q, int step, 
         port_log("[mouse] vblank %u press %04x %s\n", port_vblank_count, bits & 0xffff, why);
     }
     return bits;
+}
+
+/* the left button went down at (x, y): the cursor heads for the entry under it (the hover's steps), a slider
+ * follows at once; anything else waits for the release */
+static void mm_pressed(const StMenuMouse *q, int x, int y) {
+    press_on = PRESS_NONE;
+    hover_fails = 0;
+    if (q->kind == ST_MM_ENTRY) {
+        press_on = PRESS_ENTRY;
+        press_target = q->target;
+        hover_armed = 1;
+    } else if (q->kind == ST_MM_BUTTON && q->confirm != 0) {
+        press_on = PRESS_BUTTON;
+        press_bits = q->confirm;
+    } else if (q->kind == ST_MM_SLIDE) {
+        press_on = PRESS_SLIDE;
+        click_pending = CLICK_SLIDE;
+        click_since = port_vblank_count;
+    } else if (!st_menu_mouse_near(menu_screen, x, y)) {
+        press_on = PRESS_CLEAR;
+    } /* (beside an entry: nothing, no accidental confirm or back) */
+}
+
+/* the left button came up at (x, y): on the entry or button it went down on, that one's click (the confirm once
+ * the cursor is there); returns 1 for a click clear of everything, down and up, which backs out */
+static int mm_released(const StMenuMouse *q, int x, int y) {
+    int on = press_on;
+
+    press_on = PRESS_NONE;
+    if (on == PRESS_ENTRY && q->kind == ST_MM_ENTRY && q->target == press_target) {
+        click_pending = CLICK_ENTRY;
+        click_target = press_target;
+        click_since = port_vblank_count;
+        hover_fails = 0;
+    } else if (on == PRESS_BUTTON && q->kind == ST_MM_BUTTON && q->confirm == press_bits) {
+        click_pending = CLICK_BUTTON;
+        click_bits = press_bits;
+        click_since = port_vblank_count;
+    }
+    return on == PRESS_CLEAR && q->kind == ST_MM_NONE && !st_menu_mouse_near(menu_screen, x, y);
 }
 
 /* the pointer in the screen's coordinates (far outside when there is none) */
@@ -918,17 +1043,20 @@ static unsigned int menu_mouse_bits(unsigned int keys) {
     }
     if (click_request) {
         click_request = 0;
-        if (q.kind == ST_MM_ENTRY) {
-            click_pending = CLICK_ENTRY;
-            click_target = q.target;
-        } else if (q.kind == ST_MM_BUTTON && q.confirm != 0) {
-            click_pending = CLICK_BUTTON;
-            click_bits = q.confirm;
-        } else if (q.kind == ST_MM_SLIDE) {
+        mm_pressed(&q, x, y);
+    }
+    if (drag_request) {
+        drag_request = 0;
+        if (press_on == PRESS_SLIDE && q.kind == ST_MM_SLIDE && click_pending == CLICK_NONE) {
             click_pending = CLICK_SLIDE;
-        } /* (nowhere: nothing, no accidental confirm) */
-        click_since = port_vblank_count;
-        hover_fails = 0;
+            click_since = port_vblank_count;
+        }
+    }
+    if (release_request) {
+        release_request = 0;
+        if (mm_released(&q, x, y)) {
+            return mm_press(PAD_CIRCLE, &q, 0, "back (clear)");
+        }
     }
     if (wheel_notches != 0) {
         /* each notch: the screen's steps (several in a long list); a turn back drops the steps still waiting */
@@ -1260,7 +1388,8 @@ void port_controls_write_section(void *file) {
     fprintf(f, "[controls]\n"
                "# The keyboard and mouse (docs/CONTROLS.md). Each action takes up to %d keys or mouse buttons,\n"
                "# comma-separated: SDL's key names (W, Up, Space, Left Ctrl, PageUp, Return, Escape, F8, ...),\n"
-               "# Mouse Left, Mouse Right, Mouse Middle, Mouse X1, Mouse X2, Wheel Up, Wheel Down; empty: none.\n"
+               "# Mouse Left, Mouse Right, Mouse Middle, Mouse X1, Mouse X2, Wheel Up, Wheel Down, a controller's\n"
+               "# Pad a, Pad b, Pad x, Pad y, Pad back, Pad start, Pad leftshoulder, Pad rightstick, ...; empty: none.\n"
                "# In play the game's actions press the buttons of the game's own button configuration.\n"
                "# mouse_sensitivity: 1.0 turns 0.15 degrees a mouse count (0.05 .. 20)\n"
                "mouse_sensitivity = %.3f\n"
@@ -1270,7 +1399,7 @@ void port_controls_write_section(void *file) {
                "# the picture turns with the mouse at once, before the game's next 20 Hz tick takes the turn\n"
                "mouse_lead = %d\n"
                "# the mouse in the game's menus: the pointer is free, hover moves the cursor, a click confirms,\n"
-               "# the wheel scrolls\n"
+               "# a click clear of everything backs out, the wheel scrolls\n"
                "menu_mouse = %d\n",
         PORT_CONTROLS_MAX_BINDS, sensitivity, invert_y, mouse_look, mouse_lead, menu_mouse);
     for (a = 0; a < PORT_ACT_COUNT; a++) {
@@ -1339,6 +1468,17 @@ static int load_synthetic(const char *path) {
             s.e.type = strcmp(a1, "down") == 0 ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
             s.e.button.button = (Uint8)(code - CODE_MOUSE);
             s.e.button.down = s.e.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+        } else if (strcmp(kind, "pad") == 0 && n == 4) {
+            int code = code_of(rest);
+
+            if (code < CODE_PAD || code >= CODE_COUNT) {
+                port_log("[controls] %s: no controller button %s\n", path, rest);
+                fclose(f);
+                return -1;
+            }
+            s.e.type = strcmp(a1, "down") == 0 ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
+            s.e.gbutton.button = (Uint8)(code - CODE_PAD);
+            s.e.gbutton.down = s.e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
         } else if (strcmp(kind, "motion") == 0 && sscanf(line, " %*u %*s %f %f", &x, &y) == 2) {
             s.e.type = SDL_EVENT_MOUSE_MOTION;
             s.e.motion.xrel = x;
@@ -1416,8 +1556,8 @@ const char *port_controls_usage(void) {
            "  --mouse-sensitivity S  1.0: 0.15 degrees a mouse count (0.05 .. 20)\n"
            "  --mouse-invert-y 0|1, --mouse-look 0|1, --mouse-lead 0|1  (the picture turns with the mouse before\n"
            "                    the game's next tick takes the turn)\n"
-           "  --menu-mouse 0|1  the mouse in the game's menus: hover moves the cursor, a click confirms, the wheel\n"
-           "                    scrolls (default 1)\n"
+           "  --menu-mouse 0|1  the mouse in the game's menus: hover moves the cursor, a click confirms, a click\n"
+           "                    clear of everything backs out, the wheel scrolls (default 1)\n"
            "  --kbm-events FILE synthetic keyboard and mouse events at given vblanks, headless too (tests):\n"
            "                    <vblank> key down|up NAME, button down|up Mouse Left, motion DX DY,\n"
            "                    move X Y (the pointer in a menu), wheel up|down, focus lost|gained\n"

@@ -1,10 +1,13 @@
-// The F1 menu (port/include/port/menu.h, docs/F1_MENU.md): Dear ImGui (third_party/imgui) with its SDL3 and
-// OpenGL 3 backends, drawn into the window after the game's picture (either renderer), on the host's stack.
+// The F1 menu (port/include/port/menu.h, docs/F1_MENU.md): Dear ImGui (third_party/imgui) with its SDL3 backend and
+// the renderer backend of the window's GPU (menu_gpu.h: OpenGL 3 or Vulkan), drawn into the window after the game's
+// picture (either renderer), on the host's stack.
 //
 // The settings tabs are tables of Rows (menu_rows.h): each row is a settings-file key, changed live through
 // render_set_option and written into settings.ini at once. The Tools tab has the save states, the quick saves,
 // the teleport, the pictures-a-second readout and the renderer's debug view. The Controls tab is
-// menu_controls.cpp's.
+// menu_controls.cpp's. The Map tab has the automap's settings; the automap itself (port/ui/automap_view.cpp,
+// docs/AUTOMAP.md) is drawn in this menu's ImGui frame, under its windows, and its full map holds the input and the
+// game as the menu does.
 //
 // F1, or a controller's L3 + R3, opens and closes it; Escape, Start, or B with nothing open in the menu close it.
 // While it is open the game sees no input, the mouse cursor is shown, and the keyboard and the controller move
@@ -21,14 +24,15 @@
 #include <ctime>
 #include <sys/stat.h>
 
-#include "backends/imgui_impl_opengl3.h"
-#include "backends/imgui_impl_opengl3_loader.h"
 #include "backends/imgui_impl_sdl3.h"
 #include "imgui.h"
 #include "imgui_internal.h" // (the context's windowing keys)
 
+#include "automap_view.h"
+#include "menu_gpu.h"
 #include "menu_rows.h"
 
+#include <port/automap.h>
 #include <port/menu.h>
 #include <port/platform.h>
 #include <port/quicksave.h>
@@ -61,6 +65,7 @@ namespace {
 
 // ---- State ------------------------------------------------------------------------------------------------------
 SDL_Window *window;
+const MenuGpu *gpu; // (set while ready)
 bool ready;
 bool headless;
 bool is_open;
@@ -84,14 +89,17 @@ Uint64 last_draw_ns;
 
 // ---- --ui-open, --ui-shot, --ui-set -------------------------------------------------------------------------------
 const char *open_tab_at_start;
+enum ShotKind { SHOT_MENU, SHOT_MAP_FULL, SHOT_MAP_MINI, SHOT_MAP_TOWER }; // --ui-shot's, --automap-shot's three
 struct Shot {
     char tab[32];
     unsigned int vblank;
+    ShotKind kind;
+    bool end; // --ui-shot TAB:end@VBLANK: the tab scrolled to its end (the Map tab's cheats)
 };
 const int MAX_SHOTS = 16;
 Shot shots[MAX_SHOTS];
 int shot_count, shot_next;
-bool shot_opened;   // shots[shot_next]'s menu is open
+bool shot_opened;   // shots[shot_next]'s menu (or map) is open
 int shot_draws;     // pictures drawn since it opened
 const int SHOT_SETTLE = 4; // pictures before it is written (the windows' sizes settle in two)
 const char *shot_dir = ".";
@@ -139,6 +147,7 @@ void set_status(const char *text) {
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
 const Choice renderers[] = {{"Native (the PC renderer)", "native"}, {"Oracle (the PS1 reference)", "oracle"}};
+const Choice gpus[] = {{"OpenGL", "gl"}, {"Vulkan", "vulkan"}};
 const Choice windows[] = {{"960 x 720", "960x720"},     {"1280 x 720", "1280x720"},   {"1280 x 960", "1280x960"},
                           {"1600 x 900", "1600x900"},   {"1920 x 1080", "1920x1080"}, {"2560 x 1080", "2560x1080"},
                           {"2560 x 1440", "2560x1440"}, {"3440 x 1440", "3440x1440"}, {"3840 x 2160", "3840x2160"}};
@@ -167,6 +176,10 @@ const Row display_rows[] = {
      "Native: the PC renderer (widescreen, MSAA, high frame rate). Oracle: the PS1's GPU in software, the "
      "comparison's reference. Switches at once; the screen shown may be off until the next one.",
      RowKind::choice, renderers, COUNT(renderers)},
+    {"gpu", "Graphics API",
+     "OpenGL 3.3 or Vulkan 1.1. The picture is the same; Vulkan may run better on some drivers. Switches at once "
+     "(the window opens again); OpenGL is used when Vulkan does not start.",
+     RowKind::choice, gpus, COUNT(gpus)},
     {"ps1_look", "PS1 Look",
      "The PS1's own picture: 320x240, wobble, dither, 20 fps, 4:3. Turns every picture feature off.", RowKind::toggle,
      nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE},
@@ -267,7 +280,15 @@ const Row audio_rows[] = {
      5, "%d%%", 0, true},
 };
 
+const Choice tick_rates[] = {{"30 a second (fast)", "30"}, {"20 a second (the PS1's limit)", "20"},
+                             {"15 a second (default, a typical PS1)", "15"}, {"12 a second (slower)", "12"}};
+
 const Row gameplay_rows[] = {
+    {nullptr, "World", "", RowKind::heading},
+    {"tick_rate", "Tick Rate",
+     "How fast the game runs. Walking, turning, enemies and timers all speed up or slow down with it; the music "
+     "does not. The PS1 caps it at 20 and fell below that wherever a scene was heavy: 15 is a typical rate there.",
+     RowKind::choice, tick_rates, COUNT(tick_rates)},
     {nullptr, "Conveniences", "", RowKind::heading},
     {"auto_key", "Unlock With Keys You Carry",
      "Examining a locked door or gate whose key is in your bag unlocks and opens it, as using the key from the "
@@ -282,6 +303,67 @@ const Row menu_rows[] = {
      200, 10, "%d%%"},
 };
 
+// the automap (port/automap/automap.c's keys, docs/AUTOMAP.md)
+const Choice map_corners[] = {{"Top right", "0"}, {"Bottom right", "1"}, {"Top left", "2"}, {"Bottom left", "3"}};
+const Choice map_trails[] = {{"Off", "off"}, {"Recent", "recent"}, {"Full", "full"}};
+
+const Row map_rows[] = {
+    {nullptr, "Automap", "", RowKind::heading},
+    {"automap", "Automap",
+     "A map of the areas as you walk them: the full map on the Map key (M, Controls tab), and a minimap in a "
+     "corner. Off: the PS1's game, no map.",
+     RowKind::toggle},
+    {"automap_pause", "Pause While Open", "The game holds still while the full map is open.", RowKind::toggle},
+    {"automap_full_opacity", "Full Map Opacity", "How much of the game shows through the full map (100: none).",
+     RowKind::slider, nullptr, 0, 40, 100, 5, "%d%%"},
+    {"automap_fog_reach", "Fog Reach",
+     "How far around you the fog of war clears as you go, in the game's blocks (16 m each). Walls stop it.",
+     RowKind::slider, nullptr, 0, 1, 6, 1, "%d"},
+    {"automap_trail", "Trail",
+     "The trail your walking leaves on the map, a lighter, warmer floor. Full: everywhere you have walked. Recent: "
+     "only your last steps, fading behind you. Off: none. The map keeps the whole trail either way.",
+     RowKind::choice, map_trails, COUNT(map_trails)},
+    {"automap_trail_steps", "Recent Trail Length",
+     "How many steps the Recent trail keeps, each half a block (about two a second of walking: 60 is about 30 "
+     "seconds). Standing still erases nothing.",
+     RowKind::slider, nullptr, 0, 10, 400, 10, "%d"},
+    {nullptr, "Minimap", "", RowKind::heading},
+    {"automap_minimap", "Minimap", "The map around you in a corner while you play (with the automap on).",
+     RowKind::toggle},
+    {"automap_minimap_corner", "Corner", "Where the minimap sits; the top corners keep clear of the game's gauges.",
+     RowKind::choice, map_corners, COUNT(map_corners)},
+    {"automap_minimap_size", "Size", "The minimap's side, in hundredths of the picture's height.", RowKind::slider,
+     nullptr, 0, 10, 45, 1, "%d%%"},
+    {"automap_minimap_zoom", "Range", "How far the minimap reaches from you, in the game's blocks (16 m each).",
+     RowKind::slider, nullptr, 0, 1, 8, 1, "%d"},
+    {"automap_minimap_opacity", "Opacity", "How much of the game shows through the minimap (100: none).",
+     RowKind::slider, nullptr, 0, 20, 100, 5, "%d%%"},
+    {nullptr, "Cheats", "", RowKind::heading},
+    {nullptr,
+     "In place of an online guide: they show what the game keeps from you. All off by default; on, they spoil the "
+     "exploring.",
+     "", RowKind::note},
+    {"automap_cheat_reveal", "Reveal Map", "The whole map of every area, explored or not, with everything on it.",
+     RowKind::toggle},
+    {"automap_cheat_items", "Items",
+     "Items hidden until their gate opens (faint), what each such gate hides, and what each creature may drop.",
+     RowKind::toggle},
+    {"automap_cheat_creatures", "Creatures",
+     "The creatures there now, named even before your creature book has them, and where waiting ones may appear "
+     "(faint).",
+     RowKind::toggle},
+    {"automap_cheat_secrets", "Secrets",
+     "What the areas' scripts change: doors they open, things they hide or take out (faint), map blocks they swap, "
+     "and the doors a switch opens (linked).",
+     RowKind::toggle},
+    {"automap_cheat_hints", "Hints",
+     "The guide's hand-written hints for puzzles, locks and secrets: a small ? on the marker, the hint on hover.",
+     RowKind::toggle},
+    {"automap_cheat_ids", "Object Ids",
+     "Each marker's table entry on hover, \"(object #N in area A)\": what a hint is written for (docs/AUTOMAP.md).",
+     RowKind::toggle},
+};
+
 void tools_tab();
 
 const Tab tabs[] = {
@@ -291,6 +373,7 @@ const Tab tabs[] = {
     {"audio", "Audio", audio_rows, COUNT(audio_rows), nullptr},
     {"gameplay", "Gameplay", gameplay_rows, COUNT(gameplay_rows), nullptr},
     {"controls", "Controls", nullptr, 0, controls_tab},
+    {"map", "Map", map_rows, COUNT(map_rows), nullptr},
     {"tools", "Tools", nullptr, 0, tools_tab},
 };
 const int TAB_COUNT = COUNT(tabs);
@@ -364,6 +447,7 @@ void set_open(bool want) {
     is_open = want;
     ImGuiIO &io = ImGui::GetIO();
     if (is_open) {
+        port_automap_set_full_open(0); // (the menu over the full map: the map closes)
         io.ClearInputKeys();
         io.ClearInputMouse();
         focus_request = true;
@@ -448,6 +532,12 @@ void draw_row(const Row &row) {
         ImGui::PopStyleColor();
         return;
     }
+    if (row.kind == RowKind::note) {
+        ImGui::PushStyleColor(ImGuiCol_Text, colour_dim);
+        ImGui::TextWrapped("%s", row.label);
+        ImGui::PopStyleColor();
+        return;
+    }
     const char *blocked = row_blocked(row);
     value_of(row.key, value, sizeof value);
     std::snprintf(id, sizeof id, "##%s", row.key);
@@ -523,6 +613,7 @@ void draw_row(const Row &row) {
         break;
     }
     case RowKind::heading:
+    case RowKind::note:
         break;
     }
     ImGui::EndDisabled();
@@ -706,7 +797,7 @@ void performance_section() {
     std::snprintf(overlay, sizeof overlay, "%.2f ms", mean);
     ImGui::PlotLines("##frames", ordered, n, 0, overlay, 0.0f, worst > 1.0f ? worst * 1.2f : 1.0f,
                      ImVec2(-FLT_MIN, ImGui::GetFontSize() * 3.0f));
-    ImGui::TextColored(colour_dim, "Vblank %u, %lu pictures drawn by the native renderer. The game ticks at 20 Hz.",
+    ImGui::TextColored(colour_dim, "Vblank %u, %lu pictures drawn by the native renderer.",
                        port_vblank_count, render_pictures_presented());
     if (is_open && menu_paused()) {
         ImGui::TextColored(colour_dim, "The game is paused while the menu is open (Pause While Open).");
@@ -801,6 +892,9 @@ void draw_menu(int w, int h) {
                     if (tabs[i].draw != nullptr) {
                         tabs[i].draw();
                     }
+                    if (shot_opened && shot_next < shot_count && shots[shot_next].end) {
+                        ImGui::SetScrollY(ImGui::GetScrollMaxY());
+                    }
                 }
                 ImGui::EndChild();
                 ImGui::EndTabItem();
@@ -850,38 +944,22 @@ void draw_fps_counter() {
 }
 
 // ---- --ui-shot ----------------------------------------------------------------------------------------------------
-typedef void(APIENTRYP BindFramebufferProc)(GLenum target, GLuint framebuffer);
-
 void shot_write(unsigned int fbo, int w, int h) {
-    static BindFramebufferProc bind_framebuffer;
-    if (bind_framebuffer == nullptr) {
-        bind_framebuffer = (BindFramebufferProc)SDL_GL_GetProcAddress("glBindFramebuffer");
-    }
     unsigned char *rgba = (unsigned char *)std::malloc((size_t)w * (size_t)h * 4);
-    unsigned char *row = (unsigned char *)std::malloc((size_t)w * 4);
-    if (rgba == nullptr || row == nullptr || bind_framebuffer == nullptr) {
+    if (rgba == nullptr || !gpu->read_rgba(fbo, w, h, rgba)) {
+        port_log("[menu] vblank %u: the picture was not read back\n", port_vblank_count);
         std::free(rgba);
-        std::free(row);
         return;
     }
-    bind_framebuffer(0x8CA8 /* GL_READ_FRAMEBUFFER */, fbo);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
-    for (int y = 0; y < h / 2; y++) { // (GL's rows are bottom up)
-        unsigned char *a = rgba + (size_t)y * w * 4, *b = rgba + (size_t)(h - 1 - y) * w * 4;
-        std::memcpy(row, a, (size_t)w * 4);
-        std::memcpy(a, b, (size_t)w * 4);
-        std::memcpy(b, row, (size_t)w * 4);
-    }
     char path[1100];
-    std::snprintf(path, sizeof path, "%s/ui_%s_%06u.png", shot_dir, shots[shot_next].tab, shots[shot_next].vblank);
+    std::snprintf(path, sizeof path, "%s/%s_%s%s_%06u.png", shot_dir, shots[shot_next].kind == SHOT_MENU ? "ui" : "amap",
+                  shots[shot_next].tab, shots[shot_next].end ? "_end" : "", shots[shot_next].vblank);
     if (render_write_png(path, rgba, w, h) == 0) {
         port_log("[menu] vblank %u: %dx%d, %s\n", port_vblank_count, w, h, path);
     } else {
         port_log("[menu] cannot write %s\n", path);
     }
     std::free(rgba);
-    std::free(row);
 }
 
 } // namespace
@@ -935,7 +1013,7 @@ extern "C" int menu_parse_option(int argc, char **argv, int *i) {
     }
     if (std::strcmp(arg, "--ui-open") == 0) {
         if (tab_index(next) < 0) {
-            std::fprintf(stderr, "--ui-open: no tab %s (display, graphics, framerate, audio, controls, tools)\n", next);
+            std::fprintf(stderr, "--ui-open: no tab %s (display, graphics, framerate, audio, controls, map, tools)\n", next);
             std::exit(1);
         }
         open_tab_at_start = next;
@@ -949,16 +1027,51 @@ extern "C" int menu_parse_option(int argc, char **argv, int *i) {
                 std::exit(1);
             }
             *at = 0;
+            char *end = std::strstr(item, ":end");
+            shots[shot_count].end = end != nullptr && end[4] == 0;
+            if (shots[shot_count].end) {
+                *end = 0;
+            }
             if (tab_index(item) < 0) {
-                std::fprintf(stderr, "--ui-shot: no tab %s (display, graphics, framerate, audio, controls, tools)\n",
+                std::fprintf(stderr, "--ui-shot: no tab %s (display, graphics, framerate, audio, controls, map, tools)\n",
                              item);
                 std::exit(1);
             }
             std::snprintf(shots[shot_count].tab, sizeof shots[shot_count].tab, "%s", item);
             shots[shot_count].vblank = (unsigned int)std::strtoul(at + 1, nullptr, 10);
+            shots[shot_count].kind = SHOT_MENU;
             shot_count++;
         }
-    } else if (std::strcmp(arg, "--ui-shot-dir") == 0) {
+    } else if (std::strcmp(arg, "--automap-shot") == 0) {
+        char text[1024];
+        std::snprintf(text, sizeof text, "%s", next);
+        for (char *item = std::strtok(text, ","); item != nullptr; item = std::strtok(nullptr, ",")) {
+            char *at = std::strchr(item, '@');
+            if (at != nullptr) {
+                *at = 0;
+            }
+            if (at == nullptr || shot_count == MAX_SHOTS ||
+                (std::strcmp(item, "full") != 0 && std::strcmp(item, "mini") != 0 && std::strcmp(item, "tower") != 0)) {
+                std::fprintf(stderr, "--automap-shot wants full@VBLANK, mini@VBLANK or tower@VBLANK[,...] (at most %d)\n",
+                             MAX_SHOTS);
+                std::exit(1);
+            }
+            std::snprintf(shots[shot_count].tab, sizeof shots[shot_count].tab, "%s", item);
+            shots[shot_count].vblank = (unsigned int)std::strtoul(at + 1, nullptr, 10);
+            shots[shot_count].kind = item[0] == 'f' ? SHOT_MAP_FULL : item[0] == 't' ? SHOT_MAP_TOWER : SHOT_MAP_MINI;
+            shot_count++;
+        }
+    } else if (std::strcmp(arg, "--automap-browse") == 0) {
+        automap_view_set_test_browse(next);
+    } else if (std::strcmp(arg, "--automap-level") == 0) {
+        automap_view_set_test_level(std::atoi(next));
+    } else if (std::strcmp(arg, "--automap-hover") == 0) {
+        if (!automap_view_set_test_hover(next)) {
+            std::fprintf(stderr, "--automap-hover wants X,Z or door|locked|exit|save|healing|message|item|person|"
+                                 "creature|secret|hazard|keyslot|mechanism[:N], not %s\n", next);
+            std::exit(1);
+        }
+    } else if (std::strcmp(arg, "--ui-shot-dir") == 0 || std::strcmp(arg, "--automap-shot-dir") == 0) {
         shot_dir = next;
     } else if (std::strcmp(arg, "--ui-set") == 0) {
         char text[1024];
@@ -987,15 +1100,26 @@ extern "C" int menu_parse_option(int argc, char **argv, int *i) {
 extern "C" const char *menu_usage(void) {
     return "the F1 menu (docs/F1_MENU.md):\n"
            "  --ui-open TAB     open the menu at the start on TAB (display, graphics, framerate, audio, controls,\n"
-           "                    tools)\n"
+           "                    map, tools)\n"
            "  --ui-shot TAB@VBLANK[,...]  open the menu on TAB at that vblank and write the window's picture, the menu\n"
-           "                    over the game, as DIR/ui_TAB_VBLANK.png a few pictures later (headless too)\n"
+           "                    over the game, as DIR/ui_TAB_VBLANK.png a few pictures later (headless too;\n"
+           "                    TAB:end@VBLANK: the tab scrolled to its end, DIR/ui_TAB_end_VBLANK.png)\n"
            "  --ui-shot-dir DIR where --ui-shot writes (default .)\n"
            "  --ui-set VBLANK:KEY=VALUE[,...]  change a setting at that vblank as the menu does (tests);\n"
-           "                    controls.KEY: a [controls] key as the Controls tab changes it\n";
+           "                    controls.KEY: a [controls] key as the Controls tab changes it\n"
+           "  --automap-shot full@VBLANK|mini@VBLANK|tower@VBLANK[,...]  with --automap: open the full map (or wait\n"
+           "                    for the minimap, or open the Tower view) once in play from that vblank and write\n"
+           "                    DIR/amap_KIND_VBLANK.png\n"
+           "  --automap-browse STEPS[,...]  for each full map or Tower picture in turn, its steps ('/' between them):\n"
+           "                    an area's number (click the way into it, or its Tower row), back, home, tower, self\n"
+           "  --automap-shot-dir DIR  the same as --ui-shot-dir\n"
+           "  --automap-level N the level --automap-shot's full map shows (0 the player's, n above, -n below)\n"
+           "  --automap-hover X,Z|KIND[:N]  the full map's mouse on a world point, or on the N-th marker of KIND\n"
+           "                    (door, locked, exit, save, healing, message, item, person, creature): its label is\n"
+           "                    shown and logged\n";
 }
 
-extern "C" int menu_init(void *sdl_window, void *sdl_gl_context, int es, int is_headless) {
+extern "C" int menu_init(void *sdl_window, int menu_gpu, int is_headless) {
     if (ready) {
         return 0;
     }
@@ -1003,13 +1127,20 @@ extern "C" int menu_init(void *sdl_window, void *sdl_gl_context, int es, int is_
     if (headless && open_tab_at_start == nullptr && shot_count == 0) {
         return -1; // (headless: only for --ui-open and --ui-shot; tests and comparisons never start it)
     }
-    window = static_cast<SDL_Window *>(sdl_window);
-    // the GL functions from SDL (the context may be GLES 3.0): before ImGui_ImplOpenGL3_Init, which then does not
-    // load its own
-    if (imgl3wInit2((GL3WGetProcAddressProc)SDL_GL_GetProcAddress) != 0) {
-        port_log("[menu] no GL functions: no F1 menu\n");
+    static const MenuGpu *const gpus[] = {
+        &menu_gpu_gl,
+        &menu_gpu_gles,
+#ifdef ST_HAVE_VULKAN
+        &menu_gpu_vulkan,
+#else
+        nullptr,
+#endif
+    };
+    if (menu_gpu < 0 || menu_gpu >= (int)(sizeof gpus / sizeof gpus[0]) || gpus[menu_gpu] == nullptr) {
+        port_log("[menu] no drawing for GPU %d: no F1 menu\n", menu_gpu);
         return -1;
     }
+    window = static_cast<SDL_Window *>(sdl_window);
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
@@ -1022,17 +1153,26 @@ extern "C" int menu_init(void *sdl_window, void *sdl_gl_context, int es, int is_
     ImGui::GetCurrentContext()->ConfigNavWindowingWithGamepad = false;
     load_font();
     apply_style(1.0f);
-    if (!ImGui_ImplSDL3_InitForOpenGL(window, sdl_gl_context) ||
-        !ImGui_ImplOpenGL3_Init(es ? "#version 300 es" : "#version 330 core")) {
-        port_log("[menu] Dear ImGui did not start: no F1 menu\n");
+    if (!gpus[menu_gpu]->init(window)) {
+        port_log("[menu] Dear ImGui did not start on %s: no F1 menu\n", gpus[menu_gpu]->name);
         ImGui::DestroyContext();
         return -1;
     }
+    gpu = gpus[menu_gpu];
     ready = true;
-    if (open_tab_at_start != nullptr) {
+    static bool started; // (menu_init comes again when the Graphics API switches: the menu stays as it was)
+    if (is_open) {
+        if (tab_request < 0) {
+            tab_request = tab_now; // (a new ImGui context: its tab bar starts on the first tab)
+        }
+        focus_request = true;
+        io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange; // (as set_open leaves it while open)
+        shot_draws = 0; // (a --ui-shot due waits for the new context's pictures to settle)
+    } else if (open_tab_at_start != nullptr && !started) {
         tab_request = tab_index(open_tab_at_start);
         set_open(true);
     }
+    started = true;
     return 0;
 }
 
@@ -1040,9 +1180,9 @@ extern "C" void menu_shutdown(void) {
     if (!ready) {
         return;
     }
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplSDL3_Shutdown();
+    gpu->shutdown();
     ImGui::DestroyContext();
+    gpu = nullptr;
     ready = false;
 }
 
@@ -1078,7 +1218,15 @@ extern "C" int menu_event(const void *sdl_event) {
         }
     }
     if (!is_open) {
-        return 0;
+        if (!port_automap_full_open()) {
+            return 0;
+        }
+        // the full map has the input (its own keys; the save states' close it and go on: automap_view_event)
+        bool taken = automap_view_event(e);
+        if (port_automap_full_open()) {
+            ImGui_ImplSDL3_ProcessEvent(e); // (its mouse: drag and wheel)
+        }
+        return taken ? 1 : 0;
     }
     // F11 / Alt+Enter still switch fullscreen (platform_sdl.c's)
     if ((e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_KEY_UP) &&
@@ -1091,20 +1239,29 @@ extern "C" int menu_event(const void *sdl_event) {
 }
 
 extern "C" unsigned int menu_pad_filter(unsigned int held) {
+    static bool map_was_open;
     if (is_open) {
         return 0;
+    }
+    if (port_automap_full_open()) {
+        map_was_open = true;
+        return 0;
+    }
+    if (map_was_open) { // (the buttons held as the map closed are the game's once let go, as the menu's)
+        map_was_open = false;
+        held_at_close = held;
     }
     held_at_close &= held; // (a button let go is the game's again)
     return held & ~held_at_close;
 }
 
 extern "C" int menu_holds_input(void) {
-    return is_open ? 1 : 0;
+    return is_open || port_automap_full_open() ? 1 : 0;
 }
 
 extern "C" int menu_paused(void) {
-    return is_open && !headless && shot_count == 0 && int_of("menu_pause") != 0 && !port_state_pending() &&
-           port_quick_wanted() == PORT_QUICK_NONE;
+    bool held = (is_open && int_of("menu_pause") != 0) || (port_automap_full_open() && port_automap.pause);
+    return held && !headless && shot_count == 0 && !port_state_pending() && port_quick_wanted() == PORT_QUICK_NONE;
 }
 
 extern "C" void menu_vblank(void) {
@@ -1121,9 +1278,24 @@ extern "C" void menu_vblank(void) {
     if (!ready || shot_next >= shot_count || shot_opened || port_vblank_count < shots[shot_next].vblank) {
         return;
     }
-    tab_request = tab_index(shots[shot_next].tab);
-    help_shown = help_text = nullptr;
-    set_open(true);
+    if (shots[shot_next].kind == SHOT_MAP_FULL || shots[shot_next].kind == SHOT_MAP_TOWER) {
+        port_automap_set_full_open(1); // (once in play: until then it does not open)
+        if (!port_automap_full_open()) {
+            return;
+        }
+        automap_view_shot_opened(shots[shot_next].kind == SHOT_MAP_TOWER);
+    } else if (shots[shot_next].kind == SHOT_MAP_MINI) {
+        if (!automap_view_visible()) {
+            return;
+        }
+    } else {
+        tab_request = tab_index(shots[shot_next].tab);
+        help_shown = help_text = nullptr;
+        set_open(true);
+    }
+    if (shots[shot_next].kind == SHOT_MAP_FULL || shots[shot_next].kind == SHOT_MAP_MINI) {
+        port_automap_trail_log(); // (what the picture's trail shows: docs/AUTOMAP.md "The trail")
+    }
     shot_opened = true;
     shot_draws = 0;
 }
@@ -1140,15 +1312,15 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     }
     last_draw_ns = now;
     bool fps = int_of("show_fps") != 0;
-    if (!is_open && !fps) {
+    bool map = automap_view_visible();
+    if (!is_open && !fps && !map && !shot_opened) {
         return;
     }
     float scale = wanted_scale(h);
     if (scale != style_scale) {
         apply_style(scale);
     }
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
+    gpu->new_frame();
     ImGuiIO &io = ImGui::GetIO();
     if (headless) { // (the hidden window's size is not the offscreen picture's)
         io.DisplaySize = ImVec2((float)w, (float)h);
@@ -1157,6 +1329,9 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     }
     ImGui::NewFrame();
     help_text = nullptr;
+    if (map) {
+        automap_view_draw((float)w, (float)h); // (under the menu's windows)
+    }
     if (is_open) {
         draw_menu(w, h);
     }
@@ -1167,17 +1342,13 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
         draw_fps_counter();
     }
     ImGui::Render();
-    static BindFramebufferProc bind_framebuffer;
-    if (bind_framebuffer == nullptr) {
-        bind_framebuffer = (BindFramebufferProc)SDL_GL_GetProcAddress("glBindFramebuffer");
-    }
-    if (bind_framebuffer != nullptr) {
-        bind_framebuffer(0x8D40 /* GL_FRAMEBUFFER */, fbo);
-    }
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    gpu->render(fbo);
     if (shot_opened && ++shot_draws >= SHOT_SETTLE) {
         shot_write(fbo, w, h);
         shot_opened = false;
+        if (shots[shot_next].kind == SHOT_MAP_FULL || shots[shot_next].kind == SHOT_MAP_TOWER) {
+            port_automap_set_full_open(0);
+        }
         shot_next++;
         if (shot_next >= shot_count || shots[shot_next].vblank > port_vblank_count + 1) {
             set_open(false);

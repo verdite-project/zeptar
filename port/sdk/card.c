@@ -72,6 +72,15 @@ typedef struct {
 
 static CardFile card_files[MAX_FILES];
 
+/* The automap's card sidecars (port/include/port/automap.h, docs/AUTOMAP.md "Where the fog is kept"): which
+ * file's save data (StSaveData, 7560 bytes after the 0x200-byte CardHeader: card_load_game, card_save_game) was
+ * last read or written. Only noted here, on the game's stack (two stores, no call); the automap's poll takes it
+ * on the host's stack once the file is closed. Host bookkeeping, not in a state. */
+#define SAVE_DATA_AT 0x200
+#define SAVE_DATA_SIZE 7560
+static int save_event_head;  /* the file's first block (0: none) */
+static int save_event_wrote; /* the data was written (a save; the game reads frames back to check them) */
+
 /* firstfile's search, which nextfile continues */
 static char search_pattern[NAME_MAX_LEN + 1];
 static int search_next; /* the next block to look at */
@@ -469,6 +478,10 @@ static long card_transfer(long fd, void *buf, long n, int writing) {
         if (offset < 0) {
             return -1;
         }
+        if (cf->pos + FRAME_SIZE > SAVE_DATA_AT && cf->pos < SAVE_DATA_AT + SAVE_DATA_SIZE) {
+            save_event_wrote = save_event_head == cf->head ? save_event_wrote | writing : writing;
+            save_event_head = cf->head;
+        }
         if (writing) {
             memcpy(&card_image[offset], p + done, FRAME_SIZE);
             card_new = 0;
@@ -749,4 +762,31 @@ const char *port_card_state_busy(void) {
         }
     }
     return NULL;
+}
+
+/* (the automap's poll, host stack) a save's data read or written since the last call, once no card file is
+ * open: 1 and its 7560 bytes in data (*wrote: written), else 0. Only Shadow Tower's own saves
+ * (BASLUS-00863FS_ST...) */
+int port_card_take_save_event(int *wrote, unsigned char *data) {
+    int head = save_event_head, i;
+
+    if (head == 0 || port_card_state_busy() != NULL) {
+        return 0;
+    }
+    save_event_head = 0;
+    *wrote = save_event_wrote;
+    save_event_wrote = 0;
+    if (dir_state(head) != DIR_FIRST || !name_match(dir_frame(head) + DIR_OFF_NAME, "BASLUS-00863FS_ST*") ||
+        get32(dir_frame(head) + DIR_OFF_SIZE) < SAVE_DATA_AT + SAVE_DATA_SIZE) {
+        return 0;
+    }
+    for (i = 0; i < SAVE_DATA_SIZE; i++) {
+        int offset = file_offset(head, (unsigned int)(SAVE_DATA_AT + i));
+
+        if (offset < 0) {
+            return 0;
+        }
+        data[i] = card_image[offset];
+    }
+    return 1;
 }

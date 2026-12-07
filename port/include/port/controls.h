@@ -48,10 +48,16 @@ enum {
     PORT_ACT_PAD_R1,       /* R1 as it is (a menu's next page) */
     PORT_ACT_CANCEL,       /* CIRCLE as it is */
     PORT_ACT_RELEASE_MOUSE, /* let the mouse go / take it back (a click in the window also takes it back) */
+    PORT_ACT_MAP,          /* the automap's full map: open / close (docs/AUTOMAP.md); no button of the game's */
     PORT_ACT_COUNT
 };
 
 #define PORT_CONTROLS_MAX_BINDS 4 /* keys or buttons per action */
+
+/* A binding is a key, a mouse button, the wheel or a controller's button ("Pad a", "Pad back", "Pad leftshoulder":
+ * SDL's gamepad button names). A controller button keeps its own PS1 button too (platform_sdl.c's gamepad map),
+ * except when it is bound to an action that has none of its own (the map, letting the mouse go): then it is
+ * only that action's (port_controls_pad_reserved). */
 
 int port_controls_action_count(void);
 /* the action's settings key in [controls] ("forward", "right_hand", ...) and its label for a menu */
@@ -93,6 +99,12 @@ void port_controls_write_section(void *f);
  * nothing of that press. port_controls_listening: 1 while waiting */
 void port_controls_listen(int action, int slot);
 int port_controls_listening(void);
+
+/* (an SDL_Event) a press (key, mouse button or controller button down, not a repeat) bound to `action` */
+int port_controls_event_is(const void *sdl_event, int action);
+/* (platform_sdl.c) a controller button (SDL_GamepadButton) only an action of the port's is bound to: the game does
+ * not get its own PS1 button */
+int port_controls_pad_reserved(int sdl_button);
 
 /* an overlay (the F1 menu) is open: the mouse is let go and the game gets nothing from the keyboard and
  * mouse until it closes; what is held then is ignored until let go */
@@ -214,6 +226,12 @@ typedef struct {
 int st_menu_mouse_width(int screen);
 /* (x, y): the pointer in the screen's coordinates */
 void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q);
+
+/* a click farther than this from every entry, button and slider backs out (CIRCLE); nearer, it presses nothing
+ * (screen pixels of a 320-wide screen: twice as many across on a 640-wide one; Verdite1's MenuPointer margin) */
+#define ST_MENU_MOUSE_NEAR_PX 8
+/* (x, y) within that margin of something on the screen to point at */
+int st_menu_mouse_near(int screen, int x, int y);
 
 /* (game side) --kbm-log: one line per player_update_look */
 extern int port_controls_log;

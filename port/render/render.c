@@ -14,6 +14,7 @@
 #include <string.h>
 #include <time.h>
 
+#include <port/automap.h>
 #include <port/controls.h>
 #include <port/gameplay.h>
 #include <port/host.h>
@@ -105,6 +106,8 @@ RenderSettings render_settings = {
     FOV_DEFAULT,   /* fov */
     1,             /* message_dim: modern */
     1,             /* auto_key: on */
+    0,             /* tick_rate: 15 with a window, 20 headless (render_options_done) */
+    RENDER_GPU_GL, /* gpu */
 };
 
 static const RenderBackend *backend;
@@ -370,8 +373,23 @@ static int set_option(const char *key, const char *value) {
         return on_off(value, &render_settings.message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         return on_off(value, &render_settings.auto_key);
+    } else if (strcmp(key, "tick_rate") == 0) {
+        if (strcmp(value, "12") == 0 || strcmp(value, "15") == 0 || strcmp(value, "20") == 0 ||
+                strcmp(value, "30") == 0) {
+            render_settings.tick_rate = atoi(value);
+        } else {
+            return -1;
+        }
+    } else if (strcmp(key, "gpu") == 0) {
+        if (strcmp(value, "gl") == 0) {
+            render_settings.gpu = RENDER_GPU_GL;
+        } else if (strcmp(value, "vulkan") == 0) {
+            render_settings.gpu = RENDER_GPU_VULKAN;
+        } else {
+            return -1;
+        }
     } else {
-        return -1;
+        return port_automap_set_option(key, value) == 0 ? 0 : -1; /* (automap_*: port/automap/automap.c) */
     }
     return 0;
 }
@@ -385,7 +403,12 @@ static const char *const option_names[] = {
     "filter_picture", "draw_distance", "debug", "interpolate", "vsync", "frame_cap", "extrapolate_camera",
     "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
-    "fov", "message_dim", "auto_key",
+    "fov", "message_dim", "auto_key", "tick_rate", "gpu",
+    /* the automap's (port/automap/automap.c keeps them) */
+    "automap", "automap_minimap", "automap_minimap_corner", "automap_minimap_size", "automap_minimap_zoom",
+    "automap_minimap_opacity", "automap_full_opacity", "automap_pause", "automap_fog_reach",
+    "automap_cheat_reveal", "automap_cheat_items", "automap_cheat_creatures", "automap_cheat_secrets",
+    "automap_cheat_hints", "automap_cheat_ids", "automap_trail", "automap_trail_steps",
 };
 static int print_settings; /* --print-settings 1 (render_settings_print) */
 #define OPTION_COUNT ((int)(sizeof option_names / sizeof option_names[0]))
@@ -403,6 +426,14 @@ static int option_index(const char *key) {
 }
 
 /* passes the field of view to the GTE; the oracle and the PS1 look always use the original */
+/* the game's tick rate as whole vblanks of the 60 Hz clock (port/sdk/etc.c); the PS1 look leaves it alone: it is
+ * gameplay, not the picture */
+static void apply_tick_rate(void) {
+    if (render_settings.tick_rate > 0) {
+        port_set_tick_vblanks(60 / render_settings.tick_rate);
+    }
+}
+
 static void apply_fov(void) {
     int original = render_settings.mode != RENDER_NATIVE || render_settings.ps1_look;
 
@@ -417,6 +448,7 @@ int render_set_option(const char *key, const char *value) {
     }
     option_changed[i] = 1;
     apply_fov();
+    apply_tick_rate();
     return 0;
 }
 
@@ -517,6 +549,12 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         snprintf(out, (size_t)size, "%d", s->auto_key);
+    } else if (strcmp(key, "tick_rate") == 0) {
+        snprintf(out, (size_t)size, "%d", s->tick_rate);
+    } else if (strcmp(key, "gpu") == 0) {
+        snprintf(out, (size_t)size, "%s", s->gpu == RENDER_GPU_VULKAN ? "vulkan" : "gl");
+    } else if (port_automap_get_option(key, out, size) == 0) {
+        /* (an automap_* key) */
     } else {
         if (size > 0) {
             out[0] = 0;
@@ -553,7 +591,9 @@ static const struct {
     { "--smooth-shading", "smooth_shading" }, { "--texture-deband", "texture_deband" }, { "--dither", "dither" },
     { "--fog-shape", "fog_shape" }, { "--darkness", "darkness" }, { "--ssao", "ssao" }, { "--vignette", "vignette" },
     { "--film-grain", "film_grain" }, { "--fov", "fov" }, { "--message-dim", "message_dim" },
-    { "--auto-key", "auto_key" },
+    { "--automap-fog-reach", "automap_fog_reach" }, { "--automap-trail", "automap_trail" },
+    { "--automap-trail-steps", "automap_trail_steps" },
+    { "--auto-key", "auto_key" }, { "--tick-rate", "tick_rate" }, { "--gpu", "gpu" },
 };
 
 static void cmdline_set(const char *key, const char *value) {
@@ -578,6 +618,17 @@ int render_parse_option(int argc, char **argv, int *i) {
         cmdline_set("fullscreen", "1");
         return 1;
     }
+    if (strcmp(arg, "--automap") == 0) {
+        cmdline_set("automap", "1"); /* (docs/AUTOMAP.md: a setting, so the command line wins over the file) */
+        return 1;
+    }
+    if (strcmp(arg, "--automap-cheats") == 0) {
+        /* every cheat (settings: the command line wins over the file) */
+        for (k = 0; port_automap_cheat_key((int)k) != NULL; k++) {
+            cmdline_set(port_automap_cheat_key((int)k), "1");
+        }
+        return 1;
+    }
     if (strcmp(arg, "--realtime") == 0) {
         render_settings.realtime = 1; /* (the headless timing harness; not a settings key) */
         return 1;
@@ -589,6 +640,25 @@ int render_parse_option(int argc, char **argv, int *i) {
         if (strcmp(arg, option_keys[k].option) == 0) {
             break;
         }
+    }
+    if (strcmp(arg, "--automap-cheat") == 0) {
+        char list[128], *name;
+
+        snprintf(list, sizeof list, "%s", next);
+        for (name = strtok(list, ","); name != NULL; name = strtok(NULL, ",")) {
+            int c;
+
+            for (c = 0; port_automap_cheat_name(c) != NULL && strcmp(port_automap_cheat_name(c), name) != 0; c++) {
+            }
+            if (port_automap_cheat_name(c) == NULL) {
+                fprintf(stderr, "--automap-cheat wants reveal, items, creatures, secrets, hints or ids[,...], not %s\n",
+                    name);
+                exit(1);
+            }
+            cmdline_set(port_automap_cheat_key(c), "1");
+        }
+        (*i)++;
+        return 1;
     }
     if (k < sizeof option_keys / sizeof option_keys[0]) {
         if (set_option(option_keys[k].key, next) != 0) {
@@ -631,6 +701,8 @@ int render_parse_option(int argc, char **argv, int *i) {
 const char *render_usage(void) {
     return "the renderer (docs/M2_CORE.md):\n"
            "  --renderer oracle|native  what is shown (default oracle: the M1 reference renderer)\n"
+           "  --gpu gl|vulkan   the graphics API of the window and the native renderer (default gl; vulkan:\n"
+           "                    Vulkan 1.1, docs/VULKAN.md; GL when it does not start)\n"
            "  --render-scale N  native internal resolution N x 240 (default 0: the window's size)\n"
            "  --ps1-look        native: the PS1's picture (1x, snapped, affine, OT order, 15-bit, dither)\n"
            "  --render-filter nearest|bilinear|3point|sharp|bicubic  native: 3D texture filtering (default\n"
@@ -643,6 +715,8 @@ const char *render_usage(void) {
            "                    0 or the PS1 look: the PS1's, bright behind the text; docs/M2_2D.md)\n"
            "  --auto-key 0|1    examining a door locked with a key you carry unlocks it, as the item menu's use\n"
            "                    of the key would (default 1; 0: the PS1's; either renderer; docs/GAMEPLAY.md)\n"
+           "  --tick-rate 12|15|20|30  the game's ticks a second, its speed: walking, enemies, timers (default 15, a\n"
+           "                    typical rate on the console; headless 20, the PS1's limit; docs/GAMEPLAY.md)\n"
            "  --render-filter-2d nearest|bilinear  native: 2D (HUD, text, menus) filtering (default nearest)\n"
            "  --render-filter-picture nearest|bilinear|sharp  native: movies and pictures shown from VRAM (the title,\n"
            "                    the logos, the loading picture) scaled to the window (default bilinear)\n"
@@ -694,6 +768,8 @@ static const char settings_template[] =
     "\n"
     "# oracle (the reference renderer) or native (the PC renderer)\n"
     "renderer = oracle\n"
+    "# the graphics API: gl (OpenGL 3.3 / GLES 3.0) or vulkan (Vulkan 1.1); the F1 menu switches it live\n"
+    "gpu = gl\n"
     "# the PS1's own picture: 320x240, wobble, dither, 20 fps, 4:3; turns every feature below off\n"
     "ps1_look = 0\n"
     "# the window's first size, and fullscreen at start (F11 or Alt+Enter toggles)\n"
@@ -756,13 +832,40 @@ static const char settings_template[] =
     "# gameplay (docs/GAMEPLAY.md): examining a door locked with a key you carry unlocks it, as using the key from\n"
     "# the item menu would (1); 0: use the key from the menu, as on the PS1\n"
     "auto_key = 1\n"
+    "# the game's ticks a second, and so its speed (walking, turning, enemies, timers; not the music): 12, 15, 20 or\n"
+    "# 30. The PS1 caps it at 20 and fell below wherever a frame took longer than 50 ms; 15 is a typical rate there\n"
+    "tick_rate = 15\n"
     "# the sound's volume, 0..100\n"
     "volume = 100\n"
     "# the F1 menu: the game holds still while it is open (1), a pictures-a-second counter (show_fps), its size\n"
     "# in percent (ui_scale)\n"
     "menu_pause = 1\n"
     "show_fps = 0\n"
-    "ui_scale = 100\n";
+    "ui_scale = 100\n"
+    "# the automap (docs/AUTOMAP.md): on (1) or off; the corner minimap, its corner (0 top right, 1 bottom right,\n"
+    "# 2 top left, 3 bottom left), size (percent of the picture's height), zoom (blocks from its centre to its edge)\n"
+    "# and opacity; the full map's opacity; the game holds still while the full map is open (1)\n"
+    "automap = 0\n"
+    "automap_minimap = 1\n"
+    "automap_minimap_corner = 0\n"
+    "automap_minimap_size = 24\n"
+    "automap_minimap_zoom = 3\n"
+    "automap_minimap_opacity = 85\n"
+    "automap_full_opacity = 92\n"
+    "automap_pause = 1\n"
+    "# the trail your walking leaves on the automap: full (all of it), recent (only the last automap_trail_steps\n"
+    "# steps, half a block each, about 2 a second of walking, fading behind you; 10..400), off\n"
+    "automap_trail = full\n"
+    "automap_trail_steps = 60\n"
+    "# the automap's cheats, in place of an online guide (all 0: off): the whole map through the fog; hidden items\n"
+    "# and what creatures may drop; the creatures, waiting ones too, named; what the areas' scripts change; the\n"
+    "# guide's hand-written hints; the table entries' ids on hover (to write a hint: docs/AUTOMAP.md)\n"
+    "automap_cheat_reveal = 0\n"
+    "automap_cheat_items = 0\n"
+    "automap_cheat_creatures = 0\n"
+    "automap_cheat_secrets = 0\n"
+    "automap_cheat_hints = 0\n"
+    "automap_cheat_ids = 0\n";
 
 /* ---- the settings file's one writer ----------------------------------------------------------------- *
  * The file's layout: the general keys first (the renderer's, the menu's: no section), then each [section]
@@ -1134,7 +1237,11 @@ int render_options_done(void) {
 #endif
         }
     }
+    if (render_settings.tick_rate == 0) {
+        render_settings.tick_rate = port_options.headless ? 20 : 15;
+    }
     apply_fov();
+    apply_tick_rate();
     render_records_init();
     render_frame_close_hook = close_hook;
     return 0;
@@ -1178,18 +1285,16 @@ static int ensure_pixels(int w, int h) {
     return 0;
 }
 
-int render_init(int es) {
-#ifdef ST_HAVE_GL
-    backend = &render_backend_gl;
-#else
-    (void)es;
-    return -1;
-#endif
-    if (backend->init(es) != 0) {
-        port_log("[render] the native renderer's GL backend did not start\n");
+static r_u32 gpu_vram_serial; /* 0: the live store (use_vram) */
+static int reported_at_exit;
+
+int render_init(const RenderBackend *b, int es) {
+    if (b == NULL || b->init(es) != 0) {
+        port_log("[render] the native renderer's %s backend did not start\n", b != NULL ? b->name : "(no)");
         backend = NULL;
         return -1;
     }
+    backend = b;
     if (ensure_pixels(640, 480) != 0) {
         return -1;
     }
@@ -1219,7 +1324,11 @@ int render_init(int es) {
         }
     }
     vram_store_touch_all();
-    atexit(pictures_report);
+    gpu_vram_serial = 0; /* (a new backend starts from the live store: a record's copy is uploaded again) */
+    if (!reported_at_exit) {
+        atexit(pictures_report); /* (once: the backend may start again, the F1 menu's Graphics API) */
+        reported_at_exit = 1;
+    }
 #ifdef PORT_DRAW_CENSUS
     if (render_settings.compare_dir != NULL && render_settings.draw_only != R_PATH_ALL) {
         gpu_prim_filter = oracle_filter;
@@ -1241,8 +1350,6 @@ int render_ready(void) {
 
 /* the VRAM on the GPU: the live store (its changes uploaded by dirty tiles), or a closed record's copy
  * (RFrame.vram: the textures as they were when it was drawn), uploaded whole once */
-static r_u32 gpu_vram_serial; /* 0: the live store */
-
 static void use_vram(const RFrame *f) {
     VramRect rects[64];
     int n;

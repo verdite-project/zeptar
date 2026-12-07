@@ -1,0 +1,104 @@
+/*
+ * The automap's markers (port/automap/automap_markers.c, docs/AUTOMAP.md "Markers").
+ *
+ * Pure code, like the plan builder and the fog: no game headers, no host library but the C library. The game's side
+ * copies its tables' entries out (st_automap_read_things); this turns them into markers with hover labels, and
+ * places them on the plan (their floor, and whether the player has seen it).
+ */
+#ifndef PORT_AUTOMAP_MARKERS_H
+#define PORT_AUTOMAP_MARKERS_H
+
+#include <port/automap.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* the game's names (port/include/port/names.h; the unit test its own): NULL or "" when it has none */
+typedef struct {
+    const char *(*area)(int area);
+    const char *(*item)(int item);
+    const char *(*creature)(int kind);
+    /* the guide's hint for a table entry (amap_guide_hint; NULL: no guide) */
+    const char *(*hint)(int area, int source, int index);
+    /* the owner's note for a table entry (amap_guide_note: AMAP_NOTE_*, 0 none; NULL: no notes) */
+    int (*note)(int area, int source, int index);
+} AmapNames;
+
+/* the cheats a build shows (port_automap's flags; amap_cheats makes them) */
+#define AMAP_CHEAT_ITEMS 1     /* hidden items, what an item gate hides, what creatures may drop */
+#define AMAP_CHEAT_CREATURES 2 /* creatures there now and waiting to spawn (faint), named */
+#define AMAP_CHEAT_SECRETS 4   /* what the areas' scripts change, objects they took out (faint), lock groups */
+#define AMAP_CHEAT_HINTS 8     /* the guide's hints (and what they are for, cheat or not) */
+#define AMAP_CHEAT_IDS 16      /* "(object #N in area A)": the guide's key */
+
+#define AMAP_DOOR_WIDTH 1536.0f /* a door's width on the map: a corridor's (with no doorway measured) */
+#define AMAP_DOOR_MIN 768.0f    /* the width of a doorway measured on the plan: at least, at most */
+#define AMAP_DOOR_MAX 3072.0f
+
+/* ---- Key slots (docs/AUTOMAP.md "Key slots") ---------------------------------------------------------------------
+ * A thing in the wall the player uses an item at (the pause menu's Use): the area's overlay checks the item and what
+ * stands in reach (map_use_item_on_creature / _on_object, src/maps/NNN_x/map.c), then its scene puts the item in the
+ * slot (a hidden ground item of its own slides out), opens or changes what the slot works, and sets a story flag.
+ * The link is in the overlays' code alone (no table, field or flag of the data names it), so it is transcribed here
+ * from the decomp, as the scripts' survey is (by_script) */
+enum {
+    AMAP_SLOT_OPENS,   /* opens `opens`, an object of table B (area 27's crystal coffin) */
+    AMAP_SLOT_CHANGES, /* its scene changes the area (lights, things put out or in) */
+    AMAP_SLOT_GIVES,   /* its scene brings out things to take */
+};
+typedef struct {
+    unsigned char area, source, index; /* the slot: an entry of table A or B (PORT_AUTOMAP_THING_CREATURE, _OBJECT) */
+    unsigned short item;               /* the item it takes */
+    unsigned char flag_word, flag_bit; /* the story flag its scene sets: game_progress.event_flags (0) or event_flags2 (1) */
+    signed char shows;                 /* the ground item (table C) that shows the item put in, -1 none */
+    signed char opens;                 /* AMAP_SLOT_OPENS: the object it opens, else -1 */
+    unsigned char does;                /* AMAP_SLOT_* */
+} AmapKeySlot;
+/* the table: its count, the list in *list */
+int amap_key_slots(const AmapKeySlot **list);
+/* the key slot an entry of area `area` is (its index in the table), -1 none */
+int amap_key_slot(int area, int source, int index);
+
+/* whether object `t` of area `area` (among the area's `n` things) is a door or gate (kinds 0, 1, 50, 51) nothing in
+ * the game works: its type record's use radius is 0 (object_find_usable never finds it, so neither examining it nor
+ * using an item on it reaches it), it does not open by itself (modes 249, 250) or by the area's script (mode 0xf8, the
+ * scripts' survey), no key slot opens it and no group gate has its lock for a group. A prop: no marker. Area 28's
+ * carts on their rails (objects 89, 90, 99, 111, type 200: its params all zero, so "lock 0", the FIERY KEY) */
+int amap_object_fixed(const PortAutomapThing *t, const PortAutomapThing *things, int n, int area);
+
+/* whether ground item `item` (table C, 0-31) of `area` is one an overlay holds out of the player's reach: handed over
+ * in a scene, hidden or moved by its script, or inside an object it opens (docs/AUTOMAP.md "Hidden items"; the table
+ * is transcribed from the overlays' survey): its index in the table, -1 none */
+int amap_item_held(int area, int item);
+
+/* the markers of `n` things of area `here` into out (at most max): their count. Creatures only with the creatures
+ * cheat (people, who talk, always while they are there); items hidden until their gate opens only with the items
+ * cheat; objects a script took out only with the secrets cheat (cheats: AMAP_CHEAT_*) */
+int amap_markers_build(const PortAutomapThing *things, int n, int here, const AmapNames *names, int cheats,
+    PortAutomapMarker *out, int max);
+
+/* the secrets cheat's markers that are not table entries: the map blocks an area's script swaps (records: the area's
+ * 512 map blocks); their count */
+int amap_markers_secrets(int area, const unsigned char *records, int cheats, PortAutomapMarker *out, int max);
+
+/* the deadly floors' markers (the plan's PORT_AUTOMAP_DEATH layers, area 6's spike pit): one for each map block that
+ * has them, at the middle of the ones seen (all with reveal), on one of them; a block none of whose deadly floors is
+ * seen has none. Added after amap_markers_place (they are placed already); their count */
+int amap_markers_hazards(const PortAutomapPlan *plan, int reveal, PortAutomapMarker *out, int max);
+
+/* the markers (made by amap_markers_build from `things`) fitted to the plan before they are placed: a door across the
+ * doorway it stands in (amap_door_span: its middle, its floor, its width), rather than across its facing (some door
+ * models face along their way; a shut door's doorway is a gap with no floor, its place in it); a passage at the floor
+ * of its cell nearest the cell's middle when the middle has none. The doors turned from their facing */
+int amap_markers_fit(PortAutomapMarker *list, int n, const PortAutomapThing *things, const PortAutomapPlan *plan);
+
+/* places the markers on the plan: each gets the floor under it (y), and is kept only when the player has seen
+ * a floor near it (or with reveal); the list is compacted, its new count returned */
+int amap_markers_place(PortAutomapMarker *list, int n, const PortAutomapPlan *plan, int reveal);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

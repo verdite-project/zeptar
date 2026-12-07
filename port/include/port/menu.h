@@ -17,10 +17,13 @@ extern "C" {
 int menu_parse_option(int argc, char **argv, int *i);
 const char *menu_usage(void);
 
-/* after the window's GL context is made (platform_sdl.c's create_gl): 0 when ready. Headless it starts only when
- * an --ui option asks for it */
-int menu_init(void *sdl_window, void *sdl_gl_context, int es, int headless);
-/* before the context goes */
+/* the GPU the menu draws with: the window's (port/ui/menu_gpu.h) */
+enum { MENU_GPU_GL, MENU_GPU_GLES, MENU_GPU_VULKAN };
+
+/* after the window's GPU is ready (its GL context current, or the Vulkan renderer open: port/platform/display_*.c),
+ * menu_gpu one of MENU_GPU_*: 0 when ready. Headless it starts only when an --ui option asks for it */
+int menu_init(void *sdl_window, int menu_gpu, int headless);
+/* before the GPU's context or device goes */
 void menu_shutdown(void);
 
 /* platform_sdl.c's event loop gives every event here first: 1 when the menu took it (F1, L3 + R3, and while the

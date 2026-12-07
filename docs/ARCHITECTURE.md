@@ -9,14 +9,15 @@ GPU did ([RENDERER_ORACLE.md](RENDERER_ORACLE.md)).
 
 ```
 port/platform/   host side: main, logging and crashes, disc image, host buffers, image reset;
-                 SDL3: the window and GL context (offscreen with --headless), events, pad input,
+                 SDL3: the window and its GPU, GL or Vulkan (display.h; offscreen with --headless), events, pad input,
                  showing frames, real-time pacing (port/include/port/platform.h); the game's
                  fiber, save states, quick saves, the on-screen line (docs/SAVE_STATES.md)
 port/gpu/        TEMPORARY (M1): the reference renderer (the oracle), a software PS1 GPU
 port/render/     the native renderer (M2, docs/M2_CORE.md): the VRAM store (the game's texture
                  memory, which the oracle draws into too), frame records filled by the decomp's
-                 KF_PORT_HOOK sites, the record -> draw pipeline, the GL 3.3 / GLES 3.0 backend,
-                 the oracle comparison; --renderer native|oracle (oracle by default)
+                 KF_PORT_HOOK sites, the record -> draw pipeline, the GL 3.3 / GLES 3.0 backend and
+                 the Vulkan 1.1 one (vk/, docs/VULKAN.md; --gpu gl|vulkan), the oracle comparison;
+                 --renderer native|oracle (oracle by default)
 port/ui/          the F1 menu (Dear ImGui over the picture: the settings live, save states, teleport;
                  docs/F1_MENU.md); third_party/imgui is Dear ImGui as released
 port/sdk/        the PsyQ SDK the game calls (LIBCD, LIBETC, LIBAPI, LIBGPU, LIBPAD, LIBSND, ...)

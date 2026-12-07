@@ -20,6 +20,8 @@ disc is built in.
   only its offscreen driver, enough for `--headless`). `-DST_SDL3_ARCHIVE=<file>` uses a local copy of the archive;
   `-DST_SDL3=OFF` builds without SDL3, headless only.
 - OpenGL 3.3 or OpenGL ES 3.0 for the window.
+- Optional: Vulkan's headers and `glslangValidator` for the Vulkan backend (`gpu = vulkan`,
+  docs/VULKAN.md); without them it is left out. Running it needs a Vulkan 1.1 driver.
 
 ## Steps
 
@@ -67,10 +69,10 @@ software at its own resolution, scaled 4:3 to the window
 | `--spu-trace FILE` | write the SPU event trace (docs/AUDIO.md) |
 | `--spu-oracle-clock` | render 735 SPU samples a vblank, PCSX-Redux's clock, instead of the PS1's 737.24 (tools/state-compare passes it; docs/AUDIO.md) |
 | `--rand-seed N` | the BIOS `rand()` seed at start (default 1, Sony's BIOS; OpenBIOS, the comparison's reference BIOS, starts at 0) |
-| `--headless` | no window and no real-time pacing; a hidden offscreen GL context when there is one (tests, dumps; the comparison options imply it) |
+| `--headless` | no window and no real-time pacing; a hidden offscreen GL context (or Vulkan device, `--gpu vulkan`) when there is one (tests, dumps; the comparison options imply it) |
 | `--dump-frames DIR` | write each frame the game shows (each `PutDispEnv`) as `DIR/frame_NNNNNN.png`, the display area at 1x |
 | `--dump-every N` | only every Nth frame shown (default 1) |
-| `--renderer oracle\|native` | what draws the picture: the reference renderer (default) or the native renderer (M2, in progress: black until its phases land). `--render-scale N`, `--ps1-look`, `--render-filter nearest\|bilinear\|3point\|sharp\|bicubic`, `--sharpness N`, `--texture-aa N` ([M2_TEXTURES.md](M2_TEXTURES.md)), `--render-debug vram`, `--render-settings FILE`, `--msaa N`, `--supersample N`, `--aspect A`, `--fov N`, `--window WxH`, `--fullscreen` ([M2_FEATURES.md](M2_FEATURES.md)), `--render-compare DIR`, `--draw-only PATHS`: [M2_CORE.md](M2_CORE.md), section 7. In native mode `--dump-frames` writes the native picture at its internal resolution |
+| `--renderer oracle\|native` | what draws the picture: the reference renderer (default) or the native renderer (M2, in progress: black until its phases land). `--render-scale N`, `--ps1-look`, `--render-filter nearest\|bilinear\|3point\|sharp\|bicubic`, `--sharpness N`, `--texture-aa N` ([M2_TEXTURES.md](M2_TEXTURES.md)), `--render-debug vram`, `--render-settings FILE`, `--msaa N`, `--supersample N`, `--aspect A`, `--fov N`, `--window WxH`, `--fullscreen` ([M2_FEATURES.md](M2_FEATURES.md)), `--render-compare DIR`, `--draw-only PATHS`: [M2_CORE.md](M2_CORE.md), section 7. `--gpu gl\|vulkan`: the graphics API ([VULKAN.md](VULKAN.md)). In native mode `--dump-frames` writes the native picture at its internal resolution |
 | `--load-state [VBLANK:]SLOT\|FILE` | load a save state at the start, or at that vblank ([SAVE_STATES.md](SAVE_STATES.md)) |
 | `--save-state-at VBLANK:SLOT\|FILE[,...]` | save a state at the end of that vblank (headless bug reports, tests) |
 | `--build-id` | print this build's id (a state loads only in the build that made it) and exit |
@@ -79,6 +81,8 @@ software at its own resolution, scaled 4:3 to the window
 | `--teleport [VBLANK:]AREA[:PLACE]` | warp to arrival point PLACE (from 1) of AREA once in play |
 | `--press VBLANK:KEY[,...]` | press a save state key (F2 F4 F5 F6 F7 F9 F10, `S-F6`) at that vblank (tests) |
 | `--ui-open TAB`, `--ui-shot TAB@VBLANK[,...]`, `--ui-shot-dir DIR`, `--ui-set VBLANK:KEY=VALUE[,...]` | the F1 menu open, its pictures headless, a setting changed as it does ([F1_MENU.md](F1_MENU.md)) |
+| `--automap`, `--automap-cheats`, `--automap-shot full@VBLANK\|mini@VBLANK[,...]`, `--automap-shot-dir DIR`, `--automap-level N` | the automap on, its cheats, its pictures headless ([AUTOMAP.md](AUTOMAP.md)) |
+| `--automap-dump DIR[@VBLANK]` | every area's automap floor plan from the disc as pictures, then exit ([AUTOMAP.md](AUTOMAP.md)) |
 
 Controls: the keyboard and mouse, and a gamepad in SDL's standard layout as the PS1 pad (left stick as the
 d-pad), all at once. The full table, rebinding (`settings.ini`'s `[controls]` section) and mouse look are in
@@ -177,6 +181,12 @@ them ([SANITIZERS.md](SANITIZERS.md)).
   the PS1 look; with `ST_TEST_DISC`, `boot_headless_{oracle,native}`, `render_native_dump`,
   `render_compare_none` (the in-game comparison; in the comparison build both pictures black with
   `--draw-only none`), `state_{area0,combat}_native` ([M2_CORE.md](M2_CORE.md), section 8).
+- `st_automap_test`, `automap_dump` (with `ST_TEST_DISC`): the automap's floor plans, from synthetic parts and from
+  every area of the disc; `automap_shot_{native,oracle}`, `automap_off`, `automap_keys`,
+  `state_automap{,_keys}`: its views, its keys, and the game unchanged by it ([AUTOMAP.md](AUTOMAP.md), "Tests").
+- `st_render_test_vulkan_{gpu,llvmpipe}`, `st_render_test_gl_vs_vulkan`: the same suite on the Vulkan backend with
+  the validation layer, and every picture of it against GL's; with `ST_TEST_DISC`, `vulkan_*`
+  ([VULKAN.md](VULKAN.md), section 4).
 - `st_gte_test_gte`, `st_gte_test_libgte`: the C GTE's and LIBGTE's unit tests
   (`port/gte/tests`).
 - `st_gte_test_libgte_retail`: LIBGTE's generated lookup tables against your

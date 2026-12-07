@@ -16,6 +16,7 @@
 #include <windows.h>
 #endif
 
+#include <port/automap.h>
 #include <port/host.h>
 #include <port/overlays.h>
 #include <port/quicksave.h>
@@ -286,6 +287,7 @@ static int write_now(const void *image, int size, const PortQuickInfo *info) {
     /* and the exact state beside it, at the end of this vblank */
     exact_path(exact, sizeof(exact), path);
     port_state_request_save_file(exact);
+    port_automap_quick_saved(path); /* the fog beside it: quickN.stamap (port/automap/automap.c) */
     port_state_notify("Quick saved: %s (area %d)", name, info->area);
     return 1;
 }
@@ -320,6 +322,7 @@ static int load_exact_now(void) {
         return 0;
     }
     port_log("[quick] %s: this build's exact state is beside it: loading %s\n", name, exact);
+    port_automap_quick_loaded(path); /* (the state's own fog, if it has one, comes after it) */
     port_state_request_load_file(exact);
     active.kind = PORT_QUICK_NONE;
     return 1;
@@ -342,6 +345,7 @@ static const void *read_now(int size, PortQuickInfo *info) {
         return NULL;
     }
     *info = h.info;
+    port_automap_quick_loaded(path); /* the fog beside it, if there is one */
     asked = h.info;
     asked_known = 1;
     port_log("[quick] %s: loading the save image (area %d at %d %d %d, written by build %016llx)\n", name, h.info.area,

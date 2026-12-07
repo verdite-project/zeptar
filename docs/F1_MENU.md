@@ -2,7 +2,7 @@
 
 An overlay over the game with every setting of the settings file, changed live and saved at once, and a Tools tab
 for playtesting (save states, quick saves, the teleport, the frame time). Dear ImGui with its SDL3 and OpenGL 3
-backends (`third_party/imgui`, release 1.92.9b, as KF4 holyland vendors it), drawn into the window after the game's
+(or, with `gpu = vulkan`, Vulkan: port/ui/menu_gpu.h) backends (`third_party/imgui`, release 1.92.9b, as KF4 holyland vendors it), drawn into the window after the game's
 picture in both renderers.
 
 ## 1. Use
@@ -41,6 +41,7 @@ live; none needs a restart.
 | Tab | Row | Key | Values | Live |
 | --- | --- | --- | --- | --- |
 | Display | Renderer | `renderer` | native, oracle | yes: the next picture; switching to the oracle shows one black picture (it had not drawn the frame on screen) |
+| | Graphics API | `gpu` | gl, vulkan | yes: the window opens again on the other API before the next picture ([VULKAN.md](VULKAN.md)) |
 | | PS1 Look | `ps1_look` | 0, 1 | yes (native) |
 | | Fullscreen | `fullscreen` | 0, 1 | yes (window) |
 | | Window Size | `window` | 960x720 .. 3840x2160 | yes: the window is resized (and shown as a window) |
@@ -62,6 +63,7 @@ live; none needs a restart.
 | Audio | Volume | `volume` (new) | 0..100 % | yes: heard while dragging (`SDL_SetAudioStreamGain`; `--dump-audio` keeps the full level) |
 | Gameplay | Unlock With Keys You Carry | `auto_key` | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | Controls | (held for the keyboard and mouse controls) | | | |
+| Map | Automap, Pause While Open, Full Map Opacity, Fog Reach, Trail, Recent Trail Length, Minimap, Corner, Size, Range, Opacity | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
 | Tools | Slot, Save / Load State (F5 / F7), Quick Save / Load (F2 / F4) | | the slot's file times | the save states' and quick saves' own functions |
 | | Teleport: Area, Place, Teleport (F9 / F10) | | every area's arrival points | `port_teleport_select` + `port_teleport_go` |
 | | Performance | | pictures a second, mean and worst frame time, a graph of the last 240 pictures | |
@@ -114,11 +116,12 @@ shows the cursor while open (hiding it again on close if it was hidden).
 | Option | Does |
 | --- | --- |
 | `--ui-open TAB` | the menu open at the start on TAB (display, graphics, framerate, audio, controls, tools) |
-| `--ui-shot TAB@VBLANK[,...]` | the menu opened on TAB at that vblank; the window's picture (the menu over the game, at the window's resolution) written 4 pictures later as `DIR/ui_TAB_VBLANK.png`; closed after the last |
+| `--ui-shot TAB@VBLANK[,...]` | the menu opened on TAB at that vblank; the window's picture (the menu over the game, at the window's resolution) written 4 pictures later as `DIR/ui_TAB_VBLANK.png`; closed after the last. `TAB:end@VBLANK`: the tab scrolled to its end (`DIR/ui_TAB_end_VBLANK.png`) |
 | `--ui-shot-dir DIR` | where (default `.`) |
+| `--automap-shot full@VBLANK\|mini@VBLANK[,...]` | the automap's full map or minimap, written as `DIR/amap_KIND_VBLANK.png` ([AUTOMAP.md](AUTOMAP.md)) |
 | `--ui-set VBLANK:KEY=VALUE[,...]` | a setting changed at that vblank exactly as the menu changes it (applied, the window, saved) |
 
-Headless, the menu starts only for `--ui-open` / `--ui-shot`: tests and comparisons never create it. The menu is drawn
+Headless, the menu starts only for `--ui-open` / `--ui-shot` / `--automap-shot`: tests and comparisons never create it. The menu is drawn
 into the presented framebuffer only, after `render_present` / `present_gl_draw`: `--dump-frames`, `--dump-pictures` and
 `--render-compare` read the renderer's own targets or VRAM and never contain it.
 

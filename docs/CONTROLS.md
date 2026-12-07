@@ -43,13 +43,14 @@ front end, dialogue and door scenes.
 | `pad_l1` / `pad_r1` | Z / C | L1 / R1 as they are (a menu's pages) | L1 / R1 |
 | `cancel` | Backspace | CIRCLE as it is | CIRCLE |
 | `release_mouse` | F8 | let the mouse go, or take it back | same |
+| `map` | M | the automap's full map, with the automap on ([AUTOMAP.md](AUTOMAP.md)); M, Escape or B close it | nothing |
 | (mouse) | moving | turn and look | nothing |
 
 - **The game's own button configuration.** In play, the game's actions press whatever button the in-game button
   configuration gives them (`pad_state.buttons`). W still walks after the player swaps buttons in the options.
 - **Out of play.** The mouse's left and right buttons are always CROSS (confirm) and CIRCLE (back), whatever they are
-  bound to. In the game's menus the left button confirms only the entry under the pointer, and the pointer is free
-  (section 4, "Mouse in menus").
+  bound to. In the game's menus the left button confirms only the entry under the pointer, or backs out when it is
+  clicked clear of everything, and the pointer is free (section 4, "Mouse in menus").
 - **Magic.** Retail casts a hand's spell with CIRCLE and then the hand's button within the combination window
   (`pad_read`, `PAD_COMBO_CAST_*`). `cast_right` and `cast_left` press CIRCLE first. They add the hand once the game
   has read CIRCLE (`pad_state.held`), and hold both while the key is down.
@@ -146,7 +147,10 @@ right_hand = Space, Mouse Left
 
 - **Names.** Keys use SDL's scancode names (`SDL_GetScancodeName`: `W`, `Up`, `Space`, `Left Ctrl`, `PageUp`,
   `Return`, `Escape`, `F8`, `1`, ...). The mouse uses `Mouse Left`, `Mouse Right`, `Mouse Middle`, `Mouse X1`,
-  `Mouse X2`, `Wheel Up` and `Wheel Down`. A wheel notch counts as a press of 6 vblanks.
+  `Mouse X2`, `Wheel Up` and `Wheel Down`. A wheel notch counts as a press of 6 vblanks. A controller's buttons are
+  `Pad ` and SDL's name (`Pad a`, `Pad b`, `Pad x`, `Pad y`, `Pad back`, `Pad start`, `Pad leftshoulder`,
+  `Pad rightstick`, ...). A controller button bound to an action is that action's only: the game no longer sees it
+  as its PS1 button (`port_controls_pad_reserved`, used by `platform_sdl.c`'s pad mapping).
 - **Empty or unknown.** An empty value unbinds the action. An unknown name is logged and skipped.
 - **Command line.** The command line wins over the file: `--mouse-sensitivity S`, `--mouse-invert-y 0|1`,
   `--mouse-look 0|1`, `--mouse-lead 0|1`, `--menu-mouse 0|1`.
@@ -238,9 +242,16 @@ On by default (`menu_mouse = 1` in `[controls]`, the F1 menu's Controls tab "Mou
 In the game's own menus the pointer is free and shown, and:
 
 - **Hover** moves the game's cursor to the entry under the pointer.
-- **A left click** on an entry confirms it (CROSS) once the cursor is there. A click on an entry the cursor has not
-  reached yet goes there first and then confirms. A click beside every entry does nothing: no accidental confirm.
-  A click on a screen's arrow or switch presses its button (the page arrows L1 / R1, ON / OFF).
+- **A left click** on an entry confirms it (CROSS) once the cursor is there. The press takes the cursor to the entry,
+  the release on that same entry confirms: drag off it before letting go and nothing is confirmed. A click on an
+  entry the cursor has not reached yet goes there first and then confirms. A click on a screen's arrow or switch
+  presses its button (the page arrows L1 / R1, ON / OFF), also on the release over it. The volume slider follows
+  from the press, and while dragging.
+- **A left click clear of everything** (pressed and let go more than 8 screen pixels from every entry, arrow and
+  slider; 16 across on the 640-wide screens) backs out: CIRCLE, as the right button. Nearer than that it does
+  nothing, so a click that just misses an entry neither confirms nor backs out. This is Verdite1's menu pointer
+  (libverdite `MenuPointer`, its `margin_px`); `st_menu_mouse_near` checks the margin with the screen's own
+  hit test at the eight points that far round the pointer (every entry is bigger than the margin).
 - **The wheel** scrolls: UP / DOWN where the screen has a list (3 entries a notch in the long lists, 1 in the
   short menus and the creature book's rows), LEFT / RIGHT where it shows one item at a time, L1 / R1 on the
   two-page screens without a list. Notches are never dropped: a fast spin's steps queue up, and where the screen
@@ -312,7 +323,8 @@ Motion in the first 3 vblanks after it goes free is SDL's own and ignored. The F
 
 Tested on the disc (`kbm_menu_mouse`): the main menu, the equip slot list, the options, the equip info slot grid
 (640 wide), the area list; `kbm_menu_mouse_fast`: the speed (a step every 3 vblanks, the main menu's wrap, the
-arrange list's hover and its wheel pages). The other rows follow the decomp's draw and input code and have not
+arrange list's hover and its wheel pages); `kbm_menu_mouse_back`: a press on one row let go on another confirms
+nothing, a click far from the rows backs out to play, clicks inside the margin press nothing. The other rows follow the decomp's draw and input code and have not
 been driven by a
 disc test (they need items, Cunes, a shop visit, a memory card or a game over).
 
@@ -356,9 +368,10 @@ The controls' host state (what is held, the movement waiting) is not in a save s
 ## 6. Tests and tools
 
 - `--kbm-events FILE` pushes synthetic SDL events into SDL's own queue at given vblanks, headless too, so they take
-  the real event path. The lines are `<vblank> key down|up NAME`, `button down|up Mouse Left`, `motion DX DY`,
-  `move X Y` (the pointer to a point of the window, as it moves free in a menu), `wheel up|down` and
-  `focus lost|gained`. Headless, `move` points are in a window of `--kbm-window WxH` (default 1280x720).
+  the real event path. The lines are `<vblank> key down|up NAME`, `button down|up Mouse Left`, `pad down|up Pad y`
+  (a controller's button), `motion DX DY`, `move X Y` (the pointer to a point of the window, as it moves free in a
+  menu), `wheel up|down` and `focus lost|gained`. Headless, `move` points are in a window of `--kbm-window WxH`
+  (default 1280x720).
 - `--kbm-log` prints one line per `player_update_look`: the vblank, the view's yaw and signed pitch, the position,
   `pad_state.held`, and the mouse's turn this tick. Each time the hands or their reserves change it also prints
   `[kbm] vblank V hands right R reserve RR left L reserve LR` (the item ids, 65535 for none).

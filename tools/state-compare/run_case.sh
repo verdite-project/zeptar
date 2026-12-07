@@ -80,7 +80,7 @@ args=(--disc "$ST_DISC" --headless --no-audio --frames "$frames" --max-vblanks 2
       --fe-state-out "$p/fe" --movie-dump "$p/movie")
 # the port's gameplay conveniences off: retail has none (an interact at a door whose key is carried would unlock it
 # in the port only; docs/GAMEPLAY.md)
-args+=(--auto-key 0)
+args+=(--auto-key 0 --tick-rate 20)
 # the front-end programs (README.md, "Front-end programs"): a schedule that starts from a save state
 # (r_optxt_end: OPTXT.EXE's last frames) starts the port at ST.EXE; each front-end run syncs its
 # input at its first frame (the `fe` lines of drive.log)

@@ -1,0 +1,11 @@
+# The automap's door test (CMakeLists.txt, automap_door_open; docs/AUTOMAP.md, "Tests"): from a quick save in area 5
+# (HIDDEN REGION) facing along the long corridor past its side door (object 14, shut), turn to the door, step up to it,
+# face it and examine it (F: the default interact key). Same format as kbm_events.txt.
+400 key down Left
+417 key up Left
+430 key down W
+470 key up W
+480 key down Right
+536 key up Right
+560 key down F
+566 key up F
