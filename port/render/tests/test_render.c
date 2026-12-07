@@ -336,7 +336,8 @@ static void test_message_dim(void) {
 
 /* no blackout between areas (docs/GAMEPLAY.md): a record whose tick drew area_draw_entry_fade's black quad of level
  * `drawn` (render_rec_entry_fade_dark) holds that packet at the head of OT entry 0, then the title-like rest of the
- * 2D (a flat quad); with skip_area_blackout on, the packet of exactly that level is left out, nothing else */
+ * 2D (a flat quad); with skip_area_blackout on, in modern, the packet of exactly that level is left out, nothing
+ * else */
 static int blackout_case(int drawn, int packet_level, int option, int ps1_look, RDrawList *l) {
     const r_u32 lv = (r_u32)packet_level;
     /* quad_add_at_depth(0, 0, 320, 240, 0, 224, 15, 15, 1, getTPage(0, 2, 896, 256), getClut(560, 496), lv, lv, lv,
@@ -403,9 +404,9 @@ static void test_area_blackout(void) {
     n = blackout_case(120, 120, 1, 0, &l);
     CHECK(n == 1, "skip_area_blackout on, the tick's black quad: left out (%d primitives)", n);
     n = blackout_case(120, 120, 1, 1, &l);
-    CHECK(n == 1, "and with the PS1 look (gameplay, not the picture: %d primitives)", n);
+    CHECK(n == 2, "the PS1 look: the PS1's black screen (%d primitives)", n);
     skipped = render_2d_blackout_skips(&unmatched);
-    CHECK(skipped == skipped0 + 2 && unmatched == unmatched0, "counted (%lu left out, %lu unmatched)",
+    CHECK(skipped == skipped0 + 1 && unmatched == unmatched0, "counted (%lu left out, %lu unmatched)",
         skipped - skipped0, unmatched - unmatched0);
     n = blackout_case(120, 120, 0, 0, &l);
     CHECK(n == 2, "skip_area_blackout 0: the PS1's black screen (%d primitives)", n);

@@ -286,7 +286,7 @@ const Row gameplay_rows[] = {
      "The world stays in view on entering an area, instead of 2 seconds of black screen before its name shows "
      "(the game runs and you can walk under the black either way). Only the picture changes. Off: the black "
      "screen, as on the PS1.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE},
+     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
     {"auto_key", "Unlock With Keys You Carry",
      "Examining a locked door or gate whose key is in your bag unlocks and opens it, as using the key from the "
      "item menu would (a key the menu uses up is used up). Off: use the key from the menu, as on the PS1.",

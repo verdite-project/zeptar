@@ -1,7 +1,7 @@
 # Gameplay conveniences
 
 Changes to how the game plays, each with a switch. They are not part of the PS1 look (`ps1_look` only changes
-the picture) and work with either renderer, except the blackout's, which is the native renderer's. The state
+the picture) and work with either renderer, except the blackout's, which only changes the picture (native, modern). The state
 comparison with PCSX-Redux turns off those that change the game (`tools/state-compare/run_case.sh` passes
 `--auto-key 0`), since retail has none of them.
 
@@ -78,10 +78,11 @@ item, 65535 for none, its model loaded with `player_load_equipment_model`: the s
 
 On entering an area the screen goes black for 2 seconds, then the area's name fades in over the world. The game
 keeps running under the black: creatures move, and the player can walk as soon as the area's data is in. With
-`skip_area_blackout` on, the native renderer leaves that black out: the world shows wherever the game draws it.
+`skip_area_blackout` on, the native renderer (in modern) leaves that black out: the world shows wherever the game draws it.
 The area's name is kept. Only the picture changes (the game draws the black quad as before, the renderer does not
 show it), so the game's state is the same either way and the state comparison needs no switch for it. The oracle
-renderer always shows the black; the PS1 look does not bring it back (it is a gameplay choice, like `auto_key`).
+renderer always shows the black, and so does the PS1 look (the picture as the PS1 drew it; the native-against-oracle
+comparison, `--render-compare`, draws native in the PS1 look and so matches across an area change).
 
 ### What the game does (decomp names)
 
@@ -122,8 +123,8 @@ such packet; nothing is left out then).
 
 ### Tests
 
-- `st_render_test` (`test_area_blackout`): a record with the packet: left out with the setting on (also with the
-  PS1 look), drawn with it off, drawn when the tick drew no black quad or one of another level.
+- `st_render_test` (`test_area_blackout`): a record with the packet: left out with the setting on, drawn with it
+  off or in the PS1 look, drawn when the tick drew no black quad or one of another level.
 - `ctest -R area_blackout` (comparison build, with the disc; `cmake/area_blackout_check.cmake`): `s_area` with the
   setting on and off, every picture of vblanks 840..1000 dumped: off, 33 of 47 pictures are black (the load's start
   to the title); on, 10 (the load itself), and the log reports the quads left out, none unmatched.

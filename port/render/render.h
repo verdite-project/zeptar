@@ -93,8 +93,8 @@ typedef struct {
     /* gameplay (docs/GAMEPLAY.md); not part of the PS1 look */
     int auto_key;         /* examining a door locked with a key in the bag unlocks it as the item menu would (1,
                              default; game/st_auto_key.c); 0: retail's (use the key from the menu) */
-    int skip_area_blackout; /* native: the world shows through the 2 seconds of black the area entry fade draws
-                             before an area's title (1, default; display only); 0: retail's black screen */
+    int skip_area_blackout; /* native, modern: the world shows through the 2 seconds of black the area entry fade
+                             draws before an area's title (1, default; display only); 0 or the PS1 look: retail's */
     int gpu;              /* RENDER_GPU_*: read once, when the window opens */
 } RenderSettings;
 

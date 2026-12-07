@@ -488,7 +488,8 @@ static void emit_message_dim(RDrawList *out) {
  * area_draw_entry_fade (src/game/gfx/fade.c, 0x80021654) covers the screen with a subtractive quad of level
  * elapsed * 2 before the area's title fades in: quad_add_at_depth(0, 0, 320, 240, 0, 224, 15, 15, 1,
  * getTPage(0, 2, 896, 256), getClut(560, 496), level, level, level, 0), a POLY_FT4 at the head of OT entry 0.
- * The world hook records the level it drew this tick (RFrame.entry_fade_dark); with skip_area_blackout on, the
+ * The world hook records the level it drew this tick (RFrame.entry_fade_dark); with skip_area_blackout on (in
+ * modern: the PS1 look, and so the oracle comparison, keeps retail's black), the
  * first entry-0 item that is exactly that packet is left out, so the world shows (the title card after it and
  * every other fade are drawn). Only the picture changes: the game draws and runs as before. */
 #define ENTRY_FADE_TPAGE 0x5eu /* getTPage(0, 2, 896, 256) */
@@ -546,7 +547,7 @@ void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev
     dim = ctx->cur != NULL && ctx->cur->message_dim && ctx->settings->message_dim && !ctx->settings->ps1_look &&
           chunk->id == R_ID(R_KIND_UI, 0, 0, 0);
     if (ctx->cur != NULL && ctx->cur->entry_fade_dark >= 0 && ctx->settings->skip_area_blackout &&
-            chunk->id == R_ID(R_KIND_UI, 0, 0, 0)) {
+            !ctx->settings->ps1_look && chunk->id == R_ID(R_KIND_UI, 0, 0, 0)) {
         for (i = 0; i < n && skip == (r_u32)-1; i++) {
             const R2DItem *it = (const R2DItem *)(const void *)items[i];
 
