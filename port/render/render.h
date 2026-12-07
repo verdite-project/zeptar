@@ -99,6 +99,8 @@ typedef struct {
                              read: then 15 (a typical rate on the console) with a window, 20 headless (the tests,
                              timed as retail) */
     int gpu;              /* RENDER_GPU_*: read once, when the window opens */
+    int smooth_texture_anim; /* native, modern, interpolating: the game's scrolling textures (the lava) move between the
+                             ticks (1, default; display only); 0: in the ticks' steps */
 } RenderSettings;
 
 extern RenderSettings render_settings;
@@ -163,6 +165,15 @@ enum {
                          picture of the record saved by gfx_store_screen (saved_id) */
 };
 
+/* smooth texture animation (render_texanim.c): one of the game's texture animation slots (texanim_update) active
+ * in the record's tick, as it was after that tick's update */
+typedef struct {
+    r_u8 type, period, countdown, step; /* the decomp's StTexAnim */
+    short phase;
+    short dst[4], src[4];   /* x (halfwords), y, w (halfwords), h */
+} RTexAnim;
+#define R_TEXANIM_MAX 4
+
 typedef struct {
     r_u32 index;          /* records closed before this one (0, 1, ...) */
     r_u32 vblank_open, vblank_close; /* the simulated vblanks it was opened and closed in */
@@ -206,6 +217,9 @@ typedef struct {
     /* the PC controls (port/include/port/controls.h): the mouse's turn the game had taken when this record's
      * camera was captured (yaw and pitch units, 4096 a turn, counted from the start); the mouse lead reads them */
     int mouse_yaw, mouse_pitch;
+    /* smooth texture animation: the texture animation slots active in the tick (render_rec_texanim) */
+    RTexAnim texanim[R_TEXANIM_MAX];
+    int texanim_count;
 } RFrame;
 
 /* (render.c sets it) called as a record closes: fills its mouse fields */
@@ -419,6 +433,30 @@ void render_draw_out(const RenderBackend *b, const RDrawOut *out, const RUniform
  * resolved before the 2D; the multisampled colour starts as clear_rgb, or (NULL) as the target's picture */
 void render_draw_out_ms(const RenderBackend *b, const RDrawOut *out, const RUniforms *u, int samples,
     const float clear_rgb[3]);
+
+/* ---- smooth texture animation (render_texanim.c; docs/M2_HIGHFPS.md section 9) ------------------------------- */
+
+/* what a picture between two ticks moves: the scrolling pages (texanim types 1..5: the rows of a VRAM rectangle
+ * rolled down by `step` rows per update), sampled `rows` further down, wrapping inside the rectangle */
+typedef struct {
+    int scroll_count;
+    int moving;               /* of them, how many move (rows != 0) */
+    struct {
+        int x, y, w, h;       /* the VRAM rectangle (x and w in halfwords) */
+        float rows;
+    } scroll[R_TEXANIM_MAX];
+} RTexAnimPicture;
+/* the picture at factor t (render_tick_factor) between `prev` and `cur` (NULL: none): every scrolling page of cur,
+ * listed; one that continues prev's slot (one tick on: its countdown or phase stepped as texanim_update steps them)
+ * is placed where its steady motion is at the picture's time, spread over the slot's period (rows; `moving` counts
+ * them). The others (no prev, a slot started, stopped or jumped) keep rows 0: the latest tick as it is. Returns
+ * scroll_count */
+int render_texanim_setup(const RFrame *cur, const RFrame *prev, float t, RTexAnimPicture *out);
+/* the picture's vertices: a textured primitive whose texel rectangle lies inside a scrolling page gets its u and v
+ * stretched by size / (size - 1) from the page's corner (the tiles' 0 .. size - 1 coordinates meet seamlessly), its
+ * v moved by the page's rows and RGpuVertex.pad set to the page's rows (page-relative first row | rows << 8), so
+ * the shader wraps its taps inside the page */
+void render_texanim_verts(const RTexAnimPicture *p, RGpuVertex *v, int n);
 
 /* M2g: a record whose picture is 4:3 in a widescreen picture (1: drawn pillarboxed, into the 4:3 box): the front
  * end's (movies, the title, the logos, the opening text, the ending), a picture shown from VRAM (the loading

@@ -121,6 +121,7 @@ RenderSettings render_settings = {
     1,             /* skip_area_blackout: on */
     0,             /* tick_rate: 15 with a window, 20 headless (render_options_done) */
     RENDER_GPU_GL, /* gpu */
+    1,             /* smooth_texture_anim: on */
 };
 
 static const RenderBackend *backend;
@@ -130,7 +131,7 @@ static const char *picture_log_path;
 static FILE *picture_log;
 static const char *dump_pictures_dir;
 static unsigned int dump_pictures_from, dump_pictures_to = ~0u;
-static unsigned long pictures_presented, pictures_interpolated, pictures_snapped;
+static unsigned long pictures_presented, pictures_interpolated, pictures_snapped, pictures_texanim;
 static RDrawList list;
 static RDrawOut out;
 static unsigned char *pixels, *pixels2, *heat; /* read-backs (grown to the targets: pixels_cap bytes each) */
@@ -384,6 +385,8 @@ static int set_option(const char *key, const char *value) {
         render_settings.fov = (int)n;
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         return on_off(value, &render_settings.skip_area_blackout);
+    } else if (strcmp(key, "smooth_texture_anim") == 0) {
+        return on_off(value, &render_settings.smooth_texture_anim);
     } else if (strcmp(key, "message_dim") == 0) {
         return on_off(value, &render_settings.message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
@@ -436,7 +439,7 @@ static const char *const option_names[] = {
     "filter_picture", "draw_distance", "debug", "interpolate", "vsync", "frame_cap", "extrapolate_camera",
     "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
-    "fov", "message_dim", "auto_key", "skip_area_blackout", "tick_rate", "gpu",
+    "fov", "message_dim", "auto_key", "skip_area_blackout", "tick_rate", "gpu", "smooth_texture_anim",
     /* the save states' and quick saves' slot (port/platform/savestate.c keeps it; not in the template: written
      * only while a player's slot differs from the default, settings_write) */
     "save_slot",
@@ -588,6 +591,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->skip_area_blackout);
     } else if (strcmp(key, "save_slot") == 0) {
         snprintf(out, (size_t)size, "%d", port_state_slot());
+    } else if (strcmp(key, "smooth_texture_anim") == 0) {
+        snprintf(out, (size_t)size, "%d", s->smooth_texture_anim);
     } else if (strcmp(key, "message_dim") == 0) {
         snprintf(out, (size_t)size, "%d", s->message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
@@ -632,6 +637,7 @@ static const struct {
     { "--supersample", "supersample" }, { "--aspect", "aspect" }, { "--window", "window" },
     { "--interpolate", "interpolate" }, { "--vsync", "vsync" }, { "--frame-cap", "frame_cap" },
     { "--extrapolate-camera", "extrapolate_camera" }, { "--display-hz", "display_hz" },
+    { "--smooth-texture-anim", "smooth_texture_anim" },
     { "--texture-aa", "texture_aa" }, { "--sharpness", "sharpness" },
     { "--smooth-shading", "smooth_shading" }, { "--texture-deband", "texture_deband" }, { "--dither", "dither" },
     { "--fog-shape", "fog_shape" }, { "--darkness", "darkness" }, { "--ssao", "ssao" }, { "--vignette", "vignette" },
@@ -794,6 +800,8 @@ const char *render_usage(void) {
            "  --vsync 0|1       native, with a window: one picture per display refresh (default 1)\n"
            "  --frame-cap N     native: at most N pictures a second (default 0: none; with --vsync 0, uncapped)\n"
            "  --extrapolate-camera 0|1  native: the camera a tick ahead (no latency on turns; default 0)\n"
+           "  --smooth-texture-anim 0|1  native, interpolating: the scrolling lava moves between the ticks\n"
+           "                    (default 1; display only; 0: in the game's steps; docs/M2_HIGHFPS.md)\n"
            "  --display-hz N    headless: pictures at a simulated N Hz display (tests; default 0: one per frame)\n"
            "  --realtime        headless: paced at real time, pictures capped by --frame-cap (timing harness)\n"
            "  --picture-log FILE  native: one line per picture (times, the factor, the camera, a creature)\n"
@@ -877,6 +885,9 @@ static const char settings_template[] =
     "frame_cap = 0\n"
     "# the camera a tick ahead of the interpolated picture: no latency on turns, may overshoot (0: off)\n"
     "extrapolate_camera = 0\n"
+    "# with interpolate: the scrolling lava moves between the ticks too (1); 0: it steps\n"
+    "# with the game's ticks, as on the PS1 (display only)\n"
+    "smooth_texture_anim = 1\n"
     "# the screen stays dimmed while an inscription's text shows, as behind a spoken line (1); 0: the PS1's\n"
     "# (bright behind the text, a dark flash as it closes). The PS1 look restores the PS1's\n"
     "message_dim = 1\n"
@@ -1573,6 +1584,23 @@ int render_ready(void) {
     return backend != NULL;
 }
 
+/* smooth texture animation (render_texanim.c): what the picture being drawn moves */
+static RTexAnimPicture pic_texanim;
+static int pic_texanim_on;
+
+/* smooth texture animation: the scrolling pages of a picture (where the camera interpolates): seamless in every
+ * picture, moved between the ticks */
+static void texanim_picture(const RenderSettings *s, const RFrame *cur, const RFrame *prev, uint64_t now_ns) {
+    pic_texanim_on = 0;
+    if (!s->smooth_texture_anim || s->ps1_look || !s->interpolate || cur == NULL ||
+            (platform_headless() && s->display_hz <= 0 && !s->realtime)) {
+        return;
+    }
+    pic_texanim_on = render_texanim_setup(cur, prev, prev != NULL ?
+                         render_tick_factor(prev->tick_ns, cur->tick_ns, now_ns, R_TICK_GAP_NS) : 1.0f,
+                         &pic_texanim) > 0;
+}
+
 /* the VRAM on the GPU: the live store (its changes uploaded by dirty tiles), or a closed record's copy
  * (RFrame.vram: the textures as they were when it was drawn), uploaded whole once */
 static void use_vram(const RFrame *f) {
@@ -1742,6 +1770,9 @@ static void draw_prims(const RenderSettings *s, const RFrame *cur, const RFrame 
     }
     list.path_mask = s->draw_only;
     build_timed(&ctx, cur);
+    if (pic_texanim_on) {
+        render_texanim_verts(&pic_texanim, out.verts, out.nverts); /* (smooth texture animation: the scrolling pages) */
+    }
     memset(&u, 0, sizeof u);
     u.screen_w = cur != NULL ? (float)cur->screen_w : 320.0f;
     u.screen_h = cur != NULL ? (float)cur->screen_h : 240.0f;
@@ -1808,6 +1839,7 @@ static int draw_record(int target, int w, int h, const RenderSettings *s, const 
     int base = cur != NULL ? cur->base : R_BASE_CLEAR, keep = base == R_BASE_KEEP && keep_from == target;
 
     use_vram(cur);
+    texanim_picture(s, cur, prev, now_ns);
     if (base == R_BASE_CLEAR && cur != NULL) {
         rgb[0] = (float)cur->base_rgb[0] / 255.0f;
         rgb[1] = (float)cur->base_rgb[1] / 255.0f;
@@ -2026,7 +2058,7 @@ static void log_picture(uint64_t now_ns, double start_ms, double ms) {
             return;
         }
         fprintf(picture_log, "# vblank picture_ns wall_ms cost_ms record t tcam on snap eye_x eye_y eye_z yaw_deg "
-                             "tag_slot tag_x tag_y tag_z tag_sx tag_sy qw qx qy qz (docs/M2_HIGHFPS.md)\n");
+                             "tag_slot tag_x tag_y tag_z tag_sx tag_sy qw qx qy qz tex_rows (docs/M2_HIGHFPS.md)\n");
     }
     if (!pic_ctx_valid && cur != NULL) {
         /* not interpolated (interpolation off, the PS1 look): the latest tick as it is */
@@ -2043,7 +2075,7 @@ static void log_picture(uint64_t now_ns, double start_ms, double ms) {
         pic_ctx_valid = pic_interp.cur.valid;
     }
     if (!pic_ctx_valid) {
-        fprintf(picture_log, "%u %llu %.4f %.4f %u 1 1 0 0 - - - - - - - - - - - - - -\n", port_vblank_count,
+        fprintf(picture_log, "%u %llu %.4f %.4f %u 1 1 0 0 - - - - - - - - - - - - - - -\n", port_vblank_count,
             (unsigned long long)now_ns, start_ms, ms, cur != NULL ? cur->index : 0);
         return;
     }
@@ -2060,7 +2092,13 @@ static void log_picture(uint64_t now_ns, double start_ms, double ms) {
     } else {
         fprintf(picture_log, " - - - - - -");
     }
-    fprintf(picture_log, " %.7f %.7f %.7f %.7f\n", q[0], q[1], q[2], q[3]);
+    fprintf(picture_log, " %.7f %.7f %.7f %.7f", q[0], q[1], q[2], q[3]);
+    /* smooth texture animation: the first scrolling page's rows ('-': none moves) */
+    if (pic_texanim_on && pic_texanim.scroll_count > 0) {
+        fprintf(picture_log, " %.4f\n", (double)pic_texanim.scroll[0].rows);
+    } else {
+        fprintf(picture_log, " -\n");
+    }
 }
 
 /* M2h: pictures presented so far (the platform's pacing reads it) */
@@ -2118,6 +2156,7 @@ void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_n
     backend->present(fbo, target_w, target_h, (target_w - vw) / 2, (target_h - vh) / 2, vw, vh,
         render_settings.ps1_look, osd, ow, oh, ov_w < vw ? (vw - ov_w) / 2 : 0, ov_w < vw ? ov_w : vw);
     pictures_presented++;
+    pictures_texanim += pic_texanim_on && pic_texanim.moving > 0;
     if (pic_ctx_valid) {
         pictures_interpolated += pic_interp.on;
         pictures_snapped += pic_interp.snap;
@@ -2253,6 +2292,10 @@ static void pictures_report(void) {
             render_settings.interpolate && !render_settings.ps1_look, render_settings.ps1_look ? ", the PS1 look" : "");
         if (render_2d_message_dims() > 0) {
             port_log("[render] message dim: %lu pictures\n", render_2d_message_dims());
+        }
+        if (pictures_texanim > 0 || !render_settings.smooth_texture_anim) {
+            port_log("[render] smooth texture animation: %lu pictures (smooth_texture_anim %d)\n", pictures_texanim,
+                render_settings.smooth_texture_anim);
         }
         {
             unsigned long unmatched, skipped = render_2d_blackout_skips(&unmatched);
