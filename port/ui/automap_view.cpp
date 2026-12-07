@@ -1409,8 +1409,11 @@ void draw_minimap(const PortAutomapPlayer &player, ImVec2 g0, ImVec2 g1) {
     float side = hi.x - lo.x;
     ImDrawList *dl = ImGui::GetBackgroundDrawList();
     float alpha = (float)port_automap.opacity / 100.0f * fade;
-    dl->AddRectFilled(lo, hi, col(10, 9, 8, 0.75f * alpha / 0.85f)); // (square, inside the game's window frame)
-    dl->PushClipRect(lo, hi, true);
+    // the contents inside the border and clipped to it; the border over them, opaque, all at the opacity together
+    ImVec2 in_lo, in_hi;
+    status_view_frame_inner(g1.x - g0.x, g1.y - g0.y, lo, hi, in_lo, in_hi);
+    dl->AddRectFilled(in_lo, in_hi, col(10, 9, 8, 0.75f * alpha / 0.85f));
+    dl->PushClipRect(in_lo, in_hi, true);
     View v;
     v.o = ImVec2((lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f);
     v.cx = player.x;
@@ -1421,7 +1424,7 @@ void draw_minimap(const PortAutomapPlayer &player, ImVec2 g0, ImVec2 g1) {
     draw_markers(dl, p, v, lo, hi, false, std::fmax(4.0f, side * 0.022f), 0.0f);
     draw_player(dl, v, player, std::fmax(5.0f, side * 0.045f));
     dl->PopClipRect();
-    status_view_frame(g1.x - g0.x, g1.y - g0.y, lo, hi, fade); // the status timers' frame, so the two match
+    status_view_frame(g1.x - g0.x, g1.y - g0.y, lo, hi, alpha, col(10, 9, 8, 1.0f)); // the status timers' frame
 }
 
 // ---- The map browser's buttons (holyland's browse_buttons) -------------------------------------------------------

@@ -1570,6 +1570,12 @@ void stats_look_border(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float 
     draw_frame_tiles(dl, a, size, tile, alpha, 0, false, true);
 }
 
+ImVec2 stats_look_border_width(ImVec2 size, float tile) {
+    // draw_frame_tiles' cells (each stretched to fill) and the 4 of 16 texels edge_only draws of them
+    int cols = std::max(2, (int)(size.x / tile + 0.5f)), rows = std::max(4, (int)(size.y / tile + 0.5f));
+    return ImVec2(size.x / (float)cols * 0.25f, size.y / (float)rows * 0.25f);
+}
+
 bool stats_view_wanted() {
     look_setup();
     bool wanted = want_now(nullptr) || (!shot_vblanks.empty() && shot_next < shot_vblanks.size());

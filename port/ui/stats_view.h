@@ -14,6 +14,8 @@ bool stats_view_wanted();
 void stats_look_frame(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha, int wash, bool middle);
 // only the frame's lines (the outer quarter of the outer tiles), nothing over what is inside: the minimap's border
 void stats_look_border(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha);
+// how wide stats_look_border's lines are (x: the left and right ones, y: the top and bottom ones), in pixels
+ImVec2 stats_look_border_width(ImVec2 size, float tile);
 // the panels for a w x h picture; `ui_scale` the F1 menu's scale (the display's and its setting)
 void stats_view_draw(int w, int h, float ui_scale);
 // a panel was drawn in the last frame (the pointer's moves then reach ImGui for the hover, nothing else)

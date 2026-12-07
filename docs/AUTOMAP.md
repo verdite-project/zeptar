@@ -326,7 +326,8 @@ the records' own textures with the HUD's tints and the digits the damage numbers
 `ui_draw_window`'s frame as the extended stats draw it (`port/ui/stats_view.cpp` `stats_look_frame`, the tiles out of
 VRAM, at half the game's tile size). The minimap's border is the same frame's lines (`stats_look_border`: of the
 outer tiles only their outer quarter, as every texel of the tiles is the window's half-transparent body, which would
-wash the map over), in every corner, so the two match; the full map keeps its own look (it fills the window, with its own panels). Off, the
+wash the map over), in every corner, so the two match. It is drawn over the map on an opaque backing, and the map
+is clipped to its inner edge, so nothing of the map shows under it; the minimap's opacity fades both together; the full map keeps its own look (it fills the window, with its own panels). Off, the
 PS1 look or the oracle: the game's icons.
 
 `--status-test [VBLANK:]NAME[,...]` puts statuses on once in play, as the game's own code does (tests and pictures

@@ -230,10 +230,27 @@ void status_view_minimap_square(float w, float h, ImVec2 &lo, ImVec2 &hi, float 
     alpha = quick_fade;
 }
 
-void status_view_frame(float w, float h, ImVec2 lo, ImVec2 hi, float alpha) {
+void status_view_frame_inner(float w, float h, ImVec2 lo, ImVec2 hi, ImVec2 &in_lo, ImVec2 &in_hi) {
     Pic p = picture(w, h);
+    ImVec2 b = stats_look_border_width(ImVec2(hi.x - lo.x, hi.y - lo.y), FRAME_TILE * p.k);
+    // (rounded outward: the backing covers the lines' last part-pixel, the contents stop where it starts)
+    in_lo = ImVec2(std::ceil(lo.x + b.x), std::ceil(lo.y + b.y));
+    in_hi = ImVec2(std::floor(hi.x - b.x), std::floor(hi.y - b.y));
+}
+
+void status_view_frame(float w, float h, ImVec2 lo, ImVec2 hi, float alpha, ImU32 backing) {
+    Pic p = picture(w, h);
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    ImVec2 il, ih;
+    status_view_frame_inner(w, h, lo, hi, il, ih);
+    // the band under the lines, opaque (the tiles' texels are half-transparent): four strips, none over another
+    ImU32 c = (backing & ~IM_COL32_A_MASK) | ((ImU32)(255.0f * alpha + 0.5f) << IM_COL32_A_SHIFT);
+    dl->AddRectFilled(lo, ImVec2(hi.x, il.y), c);
+    dl->AddRectFilled(ImVec2(lo.x, ih.y), hi, c);
+    dl->AddRectFilled(ImVec2(lo.x, il.y), ImVec2(il.x, ih.y), c);
+    dl->AddRectFilled(ImVec2(ih.x, il.y), ImVec2(hi.x, ih.y), c);
     // only the frame's lines: the window body in its tiles would wash the map over (the owner's report, 12-06)
-    stats_look_border(ImGui::GetBackgroundDrawList(), lo, ImVec2(hi.x - lo.x, hi.y - lo.y), FRAME_TILE * p.k, alpha);
+    stats_look_border(dl, lo, ImVec2(hi.x - lo.x, hi.y - lo.y), FRAME_TILE * p.k, alpha);
 }
 
 void status_view_draw(float w, float h) {
