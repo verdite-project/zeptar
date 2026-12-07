@@ -179,6 +179,26 @@ static void test_wall(void) {
     amap_plan_free(&p);
 }
 
+/* through a secret door whose shut part keeps the floor (a kind 1 door): walked on both sides of its line */
+static void test_walked_across(void) {
+    PortAutomapPlan p;
+    AmapFog fog;
+
+    memset(&fog, 0, sizeof fog);
+    make_plan(&p, 0, 40);
+    amap_fog_apply(&fog, &p, records);
+    CHECK(amap_fog_walk(&fog, &p, records, wx(10), FLOOR_Y, wz(5)) == 1, "a walk up to it");
+    CHECK(amap_fog_walked_across(&fog, 5, records, wx(10), FLOOR_Y, wz(5) + 512.0f, 0.0f, 1536.0f, 256.0f) == 0,
+          "one side only: not through");
+    CHECK(amap_fog_walk(&fog, &p, records, wx(10), FLOOR_Y, wz(9)) == 1, "a walk past it");
+    CHECK(amap_fog_walked_across(&fog, 5, records, wx(10), FLOOR_Y, wz(7), 0.0f, 1536.0f, 256.0f) == 1,
+          "both sides of a line along x: through");
+    CHECK(amap_fog_walked_across(&fog, 5, records, wx(10), FLOOR_Y, wz(7), 1.5707963f, 1536.0f, 256.0f) == 0,
+          "a line along z (a door in the corridor's side wall): walking past is not through");
+    CHECK(amap_fog_walked_across(&fog, 6, records, wx(10), FLOOR_Y, wz(7), 0.0f, 1536.0f, 256.0f) == 0,
+          "not in another area");
+}
+
 static void test_walk_and_file(void) {
     PortAutomapPlan p, q;
     AmapFog fog, back;
@@ -508,6 +528,7 @@ int test_fog_run(void) {
     test_reach();
     test_wall();
     test_walk_and_file();
+    test_walked_across();
     test_vertical();
     test_trail();
     if (failures == 0) {

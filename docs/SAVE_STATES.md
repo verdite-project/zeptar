@@ -47,7 +47,7 @@ picked starts the game. Refused cases say why on the screen:
 - "waits": the request is taken when the game can (within two seconds for a key), else dropped
   with a message.
 
-A line at the top left of the picture says what happened ("State saved: slot 1", or why not);
+A line at the top left of the picture says what happened ("State saved: slot 1", or why not; a path's backslashes drawn as '/', the game's font has none);
 the log gets the same line. The files are in the data folder: `ST_DATA_DIR` if set, else
 `%APPDATA%\shadowtower` on Windows, `$XDG_DATA_HOME/shadowtower` or `~/.local/share/shadowtower`
 on Linux:

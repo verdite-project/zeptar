@@ -638,6 +638,16 @@ int amap_object_lid(const PortAutomapThing *t) {
            !(t->lock >= LOCK_GROUP_FIRST && t->lock <= LOCK_GROUP_LAST);
 }
 
+int amap_object_secret_door(const PortAutomapThing *t) {
+    if (t->source != PORT_AUTOMAP_THING_OBJECT || (t->kind != KIND_DOOR && t->kind != KIND_MODEL_DOOR) ||
+        t->wall_share < AMAP_SECRET_WALL_SHARE || amap_object_lid(t)) {
+        return 0;
+    }
+    /* opened by examining it, as a lid (amap_object_lid) */
+    return t->mode != 249 && t->mode != 250 && t->mode != 0xf8 && t->use_radius > 0 &&
+           !(t->lock >= LOCK_GROUP_FIRST && t->lock <= LOCK_GROUP_LAST);
+}
+
 /* a shut secret lid the item lies under: within the lid's reach across (its model's farthest corner from its origin)
  * and from 512 over its origin to 2048 under it (area 4's CUNES, item 4, lies 768 under grave 19); NULL none */
 static const PortAutomapThing *lid_over(const PortAutomapThing *t, const PortAutomapThing *things, int n) {
@@ -837,9 +847,10 @@ int amap_markers_build(const PortAutomapThing *things, int n, int here, const Am
             case KIND_ITEM_GATE:
             case KIND_GROUP_GATE:
                 door(t, things, n, names, cheats, m);
-                if (note == AMAP_NOTE_SECRET_DOOR && (t->kind == KIND_DOOR || t->kind == KIND_MODEL_DOOR)) {
-                    /* a secret door (the owner's notes): a wall to the eye until it is found (opened, or its doorway
-                     * walked through); before that only with the secrets cheat, faint */
+                if ((note == AMAP_NOTE_SECRET_DOOR && (t->kind == KIND_DOOR || t->kind == KIND_MODEL_DOOR)) ||
+                    amap_object_secret_door(t)) {
+                    /* a secret door (amap_object_secret_door, or the owner's notes): a wall to the eye until it is
+                     * found (opened, or its doorway walked through); before that only with the secrets cheat, faint */
                     if (!(m->flags & PORT_AUTOMAP_MARK_DONE) && !t->found) {
                         if (!(cheats & AMAP_CHEAT_SECRETS) && !guided) {
                             continue;
