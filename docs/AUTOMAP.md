@@ -514,7 +514,9 @@ markers and their labels, then places them on the plan.
   each at a passage of the event button out of its area.
 - **Triggers within an area (M7).** A passage that loads the area it is in, with no event button, has nothing to see:
   area 5's objects 10 and 11 stand in the cells beside its two doors of the event button to SOLITARY
-  REGION. The secrets cheat only, faint. One of the event button within its area stays "A passage within this area".
+  REGION. No marker, cheats or not: they were faint "A trigger within this area" markers under the secrets cheat until
+  12-07, when the owner found them only clutter beside the doors. One of the event button within its area stays "A
+  passage within this area".
 - **The spike pit (M7).** Area 6's spikes (objects 24 and 25, type 123) are gates of mode 0xfb that only animate:
   nothing in them hurts. What kills is the area's script: `map_update_events` calls `player_kill` while the player's
   block (`viewer.block`, the record of the floor under him) is 68 (`src/maps/062_forgotten_region/map.c`), the only

@@ -128,13 +128,13 @@ static void test_objects(void) {
         PortAutomapThing t = object(224, 3, 0);
         PortAutomapMarker two[2];
 
-        /* the area loaded again with no event button: a trigger beside a door, the secrets cheat only */
+        /* the area loaded again with no event button: a trigger beside a door, never a marker */
         one(t, 0, 0, &n);
         CHECK(n == 0, "a trigger loading the area it is in has no marker: %d", n);
-        CHECK(amap_markers_build(&t, 1, 3, &names, AMAP_CHEAT_SECRETS, two, 2) == 1 &&
-                  (two[0].flags & PORT_AUTOMAP_MARK_FAINT) &&
-                  strncmp(two[0].text, "A trigger within this area", 26) == 0,
-            "... with the secrets cheat, faint: %s", two[0].text);
+        CHECK(amap_markers_build(&t, 1, 3, &names,
+                  AMAP_CHEAT_ITEMS | AMAP_CHEAT_CREATURES | AMAP_CHEAT_SECRETS | AMAP_CHEAT_HINTS | AMAP_CHEAT_IDS,
+                  two, 2) == 0,
+            "... not even with every cheat");
         t.arg = 1;
         m = one(t, 0, 0, &n);
         CHECK(m.kind == PORT_AUTOMAP_MARK_EXIT && strcmp(m.text, "A passage within this area\n(the event button)") == 0,
