@@ -520,6 +520,8 @@ static int entry_fade_packet(const R2DItem *it, const r_u32 *w, int level) {
            w[2] == (ENTRY_FADE_CLUT << 16 | 224u << 8) && w[3] == 320 &&
            w[4] == (ENTRY_FADE_TPAGE << 16 | 224u << 8 | 15u) && w[5] == 240u << 16 && (w[6] & 0xffffu) == 239u << 8 &&
            w[7] == (240u << 16 | 320u) && (w[8] & 0xffffu) == (239u << 8 | 15u); /* (uv2, uv3: the pads above them are garbage) */
+}
+
 /* M2h: the HUD records whose size the game changes every tick: the weapon (0) and magic (1) gauges (hud_update,
  * src/game/ui/hud.c: their width from the gauge, the magic gauge's left edge with it). The game moves them in
  * 20 Hz steps; a picture between the ticks draws their edges between the two ticks' (the rest of the 2D is the
