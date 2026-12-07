@@ -12,6 +12,7 @@ const char *st_names_area(int area);      /* 0..47; shops 44..47 get "SHOP (...)
 const char *st_names_world(int world);    /* 0..6, 7 = the unknown world (stats page id 90 + world) */
 const char *st_names_creature(int kind);  /* CreatureType.kind 0..150, as the creature book names it */
 const char *st_names_item(int item);      /* item id 0..313 */
+const char *st_names_item_description(int item); /* USE ITEM's line for ids 268..313, else NULL */
 const char *st_names_message(int member, int id); /* any STAT.T message, members 0..4 */
 ```
 
@@ -62,7 +63,10 @@ the game. The file also records the glyph check below.
   - areas: member 0, message 700 + area (MSG_AREA_NAMES);
   - worlds: member 0, message 610 + world (MSG_WORLD_NAMES);
   - creatures: member 2, by kind;
-  - items: member 3, by id.
+  - items: member 3, by id;
+  - item descriptions: member 3, message 374 + id, the line USE ITEM shows under its list
+    (`menu_use_item_draw`), which lists ids 268.. only; lines joined by a space. Unused ids hold
+    filler ("BLANK"); the extended stats pick the real items by category (docs/STATS.md).
 - The shops (44..47) have no name message: their slots hold "NEW GAME" filler. Their titles are
   built from the game's own words for what each shop does: BUY, the HEALING POTION and MAGIC POTION
   item names, and REPAIR.
@@ -88,7 +92,7 @@ checked against the disc's pictures in three ways:
    - A table off by one cell fails this check, and the unit test shows that it does.
 3. **Known names** (`st_names_disc`). Checks SOLITARY REGION, SHADOW TOWER, HUMAN WORLD, UNKNOWN
    WORLD, "???", KING'S KEY and SOUL POD (5 SP). It also checks that every real area, every creature
-   and every item has a name, and that no glyph is unknown.
+   and every item has a name, that ids 268..313 have a description, and that no glyph is unknown.
 
 ## Tests
 

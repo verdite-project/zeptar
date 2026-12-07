@@ -168,6 +168,14 @@ int stats_put(const StatsItem *items, stats_u16 equipment[STATS_SLOTS], int slot
 /* the slot an item of `category` goes to first (the right hand for weapons, the right ring/bracelet), -1 none */
 int stats_slot_for_category(int category);
 
+/*
+ * 1 if the game describes item `id` itself: USE ITEM (use_item.c, menu_use_item_draw) lists the items from 268 of
+ * category 20 or 30 and shows each one's description (STAT.T member 3, message 374 + id; st_names_item_description).
+ * Not 300 and 301 (the later two of the three records 299..301 of one pitcher): their message is a developers'
+ * placeholder that says nothing about the item. 0 for the rest.
+ */
+int stats_item_described(const StatsItem *items, int id);
+
 /* the weight as the menus show it: weight * 100 / 454 whole, and tenths (menu_equip_draw_item_panel) */
 void stats_weight_shown(unsigned int weight, unsigned int *whole, unsigned int *tenths);
 
