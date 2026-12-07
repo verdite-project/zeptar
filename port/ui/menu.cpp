@@ -177,9 +177,9 @@ const Row display_rows[] = {
      "comparison's reference. Switches at once; the screen shown may be off until the next one.",
      RowKind::choice, renderers, COUNT(renderers)},
     {"gpu", "Graphics API",
-     "OpenGL 3.3 or Vulkan 1.1. The picture is the same; Vulkan may run better on some drivers. OpenGL is used when "
-     "Vulkan does not start.",
-     RowKind::choice, gpus, COUNT(gpus), 0, 0, 1, "%d", NEEDS_RESTART},
+     "OpenGL 3.3 or Vulkan 1.1. The picture is the same; Vulkan may run better on some drivers. Switches at once "
+     "(the window opens again); OpenGL is used when Vulkan does not start.",
+     RowKind::choice, gpus, COUNT(gpus)},
     {"ps1_look", "PS1 Look",
      "The PS1's own picture: 320x240, wobble, dither, 20 fps, 4:3. Turns every picture feature off.", RowKind::toggle,
      nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE},
@@ -1152,10 +1152,19 @@ extern "C" int menu_init(void *sdl_window, int menu_gpu, int is_headless) {
     }
     gpu = gpus[menu_gpu];
     ready = true;
-    if (open_tab_at_start != nullptr) {
+    static bool started; // (menu_init comes again when the Graphics API switches: the menu stays as it was)
+    if (is_open) {
+        if (tab_request < 0) {
+            tab_request = tab_now; // (a new ImGui context: its tab bar starts on the first tab)
+        }
+        focus_request = true;
+        io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange; // (as set_open leaves it while open)
+        shot_draws = 0; // (a --ui-shot due waits for the new context's pictures to settle)
+    } else if (open_tab_at_start != nullptr && !started) {
         tab_request = tab_index(open_tab_at_start);
         set_open(true);
     }
+    started = true;
     return 0;
 }
 

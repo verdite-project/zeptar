@@ -46,6 +46,7 @@ static unsigned int pace_vblanks;
 static int fast_forward;
 static unsigned int fast_forward_vblanks; /* the vblanks since Tab went down (pace() restarts pace_vblanks) */
 static int applied_w, applied_h; /* the window size setting last applied (a resize by hand is kept until it changes) */
+static int applied_gpu;            /* the gpu setting the open display was chosen for (a change opens the other) */
 static Uint64 picture_ns;          /* the time of the picture being shown: real, or simulated headless */
 static unsigned int render_shown = ~0u; /* the frames-shown count the native renderer last saw */
 /* M2h, the display loop (docs/M2_HIGHFPS.md): how long a picture takes from its start until the next could start
@@ -129,6 +130,7 @@ static int open_display(int hidden) {
     /* (the offscreen picture: --window's size, else 640x480) */
     want.picture_w = render_settings.window_w > 0 ? render_settings.window_w : 640;
     want.picture_h = render_settings.window_h > 0 ? render_settings.window_h : 480;
+    applied_gpu = render_settings.gpu; /* (a fallback to GL is not tried again at each picture) */
     /* the wanted GPU, then GL */
     for (i = 0; i < 2; i++) {
         const Display *d = i == 0 ? displays[wanted] : &display_gl;
@@ -328,9 +330,59 @@ int platform_pad_connected(int port) {
     return port == 1 && gamepads[1] != NULL;
 }
 
+/* The gpu setting changed (the F1 menu's Graphics API): the window opens again on the other GPU, before a picture
+ * (never inside one: the menu changes the setting while it draws). The menu, the renderer and the GPU close; the new
+ * window takes the old one's place and size, then the old one goes (one window is always open). The game's state,
+ * the records and VRAM are the host's and stay; the renderer uploads VRAM again. */
+static void switch_display(void) {
+    SDL_Window *old = window;
+    const Display *was = display;
+    int x = 0, y = 0, w = 0, h = 0;
+    SDL_WindowFlags flags = SDL_GetWindowFlags(old);
+    const char *wanted = render_settings.gpu == RENDER_GPU_VULKAN ? "vulkan" : "gl";
+
+    applied_gpu = render_settings.gpu;
+#ifndef ST_HAVE_VULKAN
+    wanted = "gl"; /* (open_display's fallback: this build has no Vulkan) */
+#endif
+    if (strcmp(display->name, wanted) == 0) {
+        port_log("[platform] gpu: the window is already on %s\n", display->name);
+        return; /* (the API drawing already: a build without Vulkan, or OpenGL after Vulkan did not start) */
+    }
+    if (!SDL_GetWindowPosition(old, &x, &y) || !SDL_GetWindowSize(old, &w, &h)) {
+        x = y = SDL_WINDOWPOS_UNDEFINED;
+        w = h = 0;
+    }
+    port_log("[platform] gpu = %s: the window opens again\n", wanted);
+    display->close();
+    picture_ready = 0;
+    if (open_display(headless) != 0) {
+        port_exit(1, "the window did not open again on any GPU");
+    }
+    SDL_DestroyWindow(old);
+    picture_ready = 1;
+    port_log("[platform] the window is on %s (was %s)\n", display->name, was->name);
+    if (headless) {
+        return;
+    }
+    if (!(flags & SDL_WINDOW_FULLSCREEN) && w > 0 && h > 0) {
+        (void)SDL_SetWindowSize(window, w, h); /* (a size set by hand is kept) */
+        (void)SDL_SetWindowPosition(window, x, y);
+    }
+    if (flags & SDL_WINDOW_MAXIMIZED) {
+        (void)SDL_MaximizeWindow(window);
+    }
+    (void)SDL_RaiseWindow(window);
+    port_controls_set_window(window);
+    display->vsync(render_settings.vsync);
+}
+
 void platform_present(void) {
     if (!picture_ready) {
         return;
+    }
+    if (render_settings.gpu != applied_gpu) {
+        switch_display();
     }
     display->show(window, picture_ns); /* (the picture, the F1 menu over it, shown) */
 }
