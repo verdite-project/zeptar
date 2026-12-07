@@ -77,6 +77,9 @@ picture is N x 240 lines at that shape.
   when drawing (`stgte_scaled_h`), so a paused frame (the F1 menu) follows the slider; effects
   the game already projected catch up on its next tick. Wider screens see more at the sides
   (Hor+): 90 is about 106 degrees at 16:9. The oracle and the PS1 look always use 56.
+  The hands (`R_LAYER_HANDS`) keep the game's own H at any `fov` (`RUniforms.hands_h`, used by
+  `draw_range` in port/render/render_pipeline.c): their model is open past the original view, and a
+  wider view showed the arm's cut end and missing faces.
 - **2D** (screen-space primitives), by the primitive's anchor (`RPrim.anchor`, bits 10-11 of the
   vertex flags):
   - centred (the default): the 4:3 screen sits in the middle of the picture, with the 3D (so the

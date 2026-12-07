@@ -1728,8 +1728,10 @@ static void draw_prims(const RenderSettings *s, const RFrame *cur, const RFrame 
     if (cur != NULL) {
         u.proj = cur->proj;
         u.proj.h = (float)stgte_scaled_h((uint16_t)cur->proj.h); /* the field of view */
+        u.hands_h = (float)cur->proj.h;                          /* the hands keep the original view */
     } else {
         u.proj.h = 300.0f;
+        u.hands_h = 300.0f;
         u.proj.ofs_x = 160.0f;
         u.proj.ofs_y = 120.0f;
     }

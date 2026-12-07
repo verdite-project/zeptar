@@ -14,6 +14,7 @@
 #include <port/platform.h>
 #include <port/replay.h>
 #include "sdk.h"
+#include "intro_skip.h"
 
 void st_quick_vblank(void); /* game/st_quicksave.c */
 
@@ -74,6 +75,9 @@ int VSync(int mode) {
     }
     if (mode == 1) {
         return 0;
+    }
+    if (intro_skip_fast_forward()) {
+        return 0; /* the boot logo being skipped: no time passes (intro_skip.c) */
     }
     /* With a timing trace, the vblank the PS1's wait returned at; otherwise the PS1's rule: the
      * mode-th vblank after the last wait's, and at least the next one. */

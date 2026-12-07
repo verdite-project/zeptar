@@ -529,6 +529,73 @@ static void test_fov(void) {
     stgte_h_scale = 1.0;
 }
 
+/* a backend that logs its draws (the H each was given, its first batch's first vertex) and depth clears */
+static char hands_log[16][24];
+static int hands_log_n;
+
+static void hands_log_draw(const RGpuVertex *v, int nverts, const RBatch *batches, int nbatches, const RUniforms *u) {
+    (void)v;
+    (void)nverts;
+    (void)nbatches;
+    if (hands_log_n < 16) {
+        snprintf(hands_log[hands_log_n++], sizeof hands_log[0], "draw %d h%g", batches->first, (double)u->proj.h);
+    }
+}
+
+static void hands_log_clear_depth(void) {
+    if (hands_log_n < 16) {
+        snprintf(hands_log[hands_log_n++], sizeof hands_log[0], "clear");
+    }
+}
+
+/* the hands keep the game's own H while `fov` scales the scene's (their model is open past the original view) */
+static void test_hands_fov(void) {
+    static const char *const want[] = { "draw 0 h200", "clear", "draw 6 h300", "draw 9 h200" };
+    RenderBackend b;
+    RGpuVertex verts[12];
+    RBatch batches[4];
+    RDrawOut out;
+    RUniforms u;
+    int i, ok;
+
+    memset(&b, 0, sizeof b);
+    b.draw = hands_log_draw;
+    b.clear_depth = hands_log_clear_depth;
+    memset(verts, 0, sizeof verts);
+    memset(&out, 0, sizeof out);
+    for (i = 0; i < 4; i++) {
+        memset(&batches[i], 0, sizeof batches[i]);
+        batches[i].first = i * 3; /* scene, under the hands, hands, 2D: one batch each */
+        batches[i].count = 3;
+    }
+    out.verts = verts;
+    out.nverts = 12;
+    out.batches = batches;
+    out.nbatches = 4;
+    out.layer_first[R_LAYER_SCENE] = 0;
+    out.layer_first[R_LAYER_UNDER_HANDS] = 1;
+    out.layer_first[R_LAYER_HANDS] = 2;
+    out.layer_first[R_LAYER_2D] = 3;
+    out.layer_first[R_LAYER_COUNT] = 4;
+    memset(&u, 0, sizeof u);
+    u.proj.h = 200.0f; /* a wide fov */
+    u.hands_h = 300.0f;
+    hands_log_n = 0;
+    render_draw_out(&b, &out, &u);
+    ok = hands_log_n == 4;
+    for (i = 0; ok && i < 4; i++) {
+        ok = strcmp(hands_log[i], want[i]) == 0;
+    }
+    CHECK(ok, "hands fov: the scene at the fov's H, depth cleared, the hands at the game's, the 2D after (%d calls: "
+          "%s / %s / %s / %s)", hands_log_n, hands_log[0], hands_log[1], hands_log[2], hands_log[3]);
+
+    u.hands_h = 0.0f; /* not set: the hands follow proj.h */
+    hands_log_n = 0;
+    render_draw_out(&b, &out, &u);
+    CHECK(hands_log_n == 4 && strcmp(hands_log[2], "draw 6 h200") == 0, "hands fov: no hands_h draws them at proj.h (%s)",
+        hands_log[2]);
+}
+
 static void test_order(void) {
     RDrawList l;
     int order[16], first[R_LAYER_COUNT + 1], opaque_end[R_LAYER_COUNT], n, i;
@@ -2061,6 +2128,7 @@ int main(int argc, char **argv) {
     test_record_shape();
     test_menu_mouse_map();
     test_fov();
+    test_hands_fov();
     test_order();
     test_message_dim();
     test_area_blackout();
