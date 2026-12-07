@@ -372,6 +372,13 @@ int stats_put(const StatsItem *items, stats_u16 eq[STATS_SLOTS], int slot, stats
     return 0;
 }
 
+int stats_item_described(const StatsItem *items, int id) {
+    if (id < 268 || id >= STATS_ITEMS || id == 300 || id == 301) {
+        return 0;
+    }
+    return items[id].category == STATS_CAT_USABLE || items[id].category == STATS_CAT_KEY;
+}
+
 int stats_slot_for_category(int category) {
     switch (category) {
     case STATS_CAT_HELMET:

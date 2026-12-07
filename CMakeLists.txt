@@ -1418,7 +1418,8 @@ if(ST_SDL3)
     # More figures, then a weapon from the right hand's list), the arrange lists, a pick-up in play (area 1's floor)
     set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
         --stats-log)
-    foreach(screen shop trade repair equip_info arrange pickup spell ring_magic soul_pod book book_here book_hover guide)
+    foreach(screen shop shop_item trade repair equip_info arrange pickup spell ring_magic soul_pod book book_here
+            book_hover guide)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
     endforeach()
     st_disc_test(stats_shop COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
@@ -1426,6 +1427,14 @@ if(ST_SDL3)
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_shop_events.txt --stats-shot 1440)
     set_tests_properties(stats_shop PROPERTIES PASS_REGULAR_EXPRESSION
         "panel shop_buy 18: [^|]+ \\| against [^|]+ \\| Max HP .*Special .*stats_001440.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # the same shop's consumables: the game's own description (USE ITEM's line, off the disc) under the name, the
+    # first one's measured duration after it; the second one in the list and then in the confirm box (F)
+    st_disc_test(stats_shop_item COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop_item
+        --max-vblanks 1220 --stats-test 300:give:266,301:give:7 --teleport 400:44:1
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_shop_item_events.txt --stats-shot 1130,1190)
+    set_tests_properties(stats_shop_item PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel shop_buy 268: [^|\n]+ \\| [A-Z][^|\n]+ \\| Lasts 300 s[^|\n]*\n.*panel shop_buy 270: [^|\n]+ \\| [A-Z][^|\n]+\n.*panel shop_confirm 270: [^|\n]+ \\| [A-Z][^|\n]+\n.*stats_001190.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     st_disc_test(stats_trade COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/trade --max-vblanks 1180
         --stats-test 300:give:266,301:give:23,302:give:7 --teleport 400:45:1 --stats-shot 1140)

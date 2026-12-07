@@ -11,7 +11,7 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 | --- | --- | --- |
 | S0 | decomp hooks, the game side, the model and its equivalence test, this document | done |
 | S1 | compare panel and Special box on the equip item list, the shops (buy, trade, repair, confirm), the arrange lists and icons, the equip info (item list, and More figures beside the figure page), and the pick-up card in play | done, each screen tested headless |
-| S1b | spell card on the equip screen's magic list and the equip info's ring grid; consumables: no panel (the game's description says it) except an effect's duration | done |
+| S1b | spell card on the equip screen's magic list and the equip info's ring grid; consumables: in the shops the game's own description (USE ITEM's line), elsewhere no panel; an effect's duration on both | done |
 | S2 | Soul Pod helper with a live preview; extended status page (its first part, More figures, came with S1) | Soul Pod done; More figures as in S1 |
 | S3 | consumable, spell and key lines; ailment lines; the F1 "Guide" tab | Guide done (ailments are in it); spells and consumables as in S1b |
 | S4 | creature book: weaknesses (Weak / Strong, numbers on hover), live vs book HP, hits to kill, drops | done |
@@ -104,8 +104,14 @@ rest of the gear kept), its attribute bonuses, its element amount, weight and du
 its hidden effects (regeneration, double damage, light, ailment shortening, drain, seal). A consumable with a
 measured duration gets that line; anything else shows no card.
 
-Consumables: no panel; the game's description says what they do. Only an effect's duration, which no screen
-gives, gets a line (spoiler level 1): the measured items below.
+Consumables: the game describes each one itself, but only on USE ITEM, a line under the list
+(`menu_use_item_draw`: STAT.T member 3, message 374 + id, for the items from 268 of category 20 or 30 that the
+screen lists; `st_names_item_description`, docs/NAMES.md). The shops' BUY and TRADE lists and their confirm box show
+no description, so there the panel shows that same line, word for word off the disc, under the item's name (no
+spoiler: the game shows it; only `stats_overlay` gates it). Items 300 and 301 (the later two records of the pitcher
+299) get none: their message is a developers' placeholder. An effect's duration, which no screen gives, gets a line
+after it (spoiler level 1, with `stats_special`): the measured items below. On the other screens (arrange lists,
+equip info) a consumable gets only the duration line, as before.
 
 Guide (an F1 tab between Map and Tools): how the game works, in short points with the true numbers, one heading
 each (attributes, damage, elements, durability and repair, weight, regeneration, ailments, gauges and recast, double
@@ -240,6 +246,7 @@ first, so a schedule with combat or casting stops matching at its first refill.
 | `stats_duration` (disc) | an item's timer measured: item 290's runs 600 ticks (twice its peak of 300), 1800 vblanks |
 | `stats_panel` (disc, SDL3) | `tools/kbm/stats_equip_events.txt` through the menu to the right hand's list, paging it with three items given; the panel lines logged (`--stats-log`) and pictures (`--stats-shot`) |
 | `stats_shop` (disc, SDL3) | Cunes given, `--teleport 400:44:1`: the shop opens after its keeper's line; S x9 down the BUY list to the first weapon; its compare and Special |
+| `stats_shop_item` (disc, SDL3) | the same shop: the BUY list's first item (its description and measured duration), S to the second (its description), F: the confirm box (the same) |
 | `stats_trade` (disc, SDL3) | `--teleport 400:45:1`: the TRADE list's first item, a weapon given |
 | `stats_repair` (disc, SDL3) | `--teleport 400:47:1`: the REPAIR list, S to a worn weapon; its durability and the repair price the list shows (507 HP) |
 | `stats_equip_info` (disc, SDL3) | the figure page's More figures, then the attribute page, the right hand's list and Right through it (items given out of the bag: `V:own:ID`) |

@@ -259,6 +259,25 @@ static void test_put(void) {
     EXPECT("slot for a key", stats_slot_for_category(STATS_CAT_KEY), -1);
 }
 
+/* which items the game describes itself (USE ITEM: ids 268.., category 20 or 30) */
+static void test_described(void) {
+    items[268].category = STATS_CAT_USABLE;
+    items[275].category = STATS_CAT_KEY;
+    items[271].category = 255; /* an unused slot */
+    items[267].category = STATS_CAT_USABLE; /* below USE ITEM's list */
+    items[300].category = items[301].category = items[299].category = STATS_CAT_USABLE;
+    EXPECT("usable", stats_item_described(items, 268), 1);
+    EXPECT("key", stats_item_described(items, 275), 1);
+    EXPECT("unused slot", stats_item_described(items, 271), 0);
+    EXPECT("below the list", stats_item_described(items, 267), 0);
+    EXPECT("weapon", stats_item_described(items, SWORD), 0);
+    EXPECT("first pitcher", stats_item_described(items, 299), 1);
+    EXPECT("placeholder 300", stats_item_described(items, 300), 0);
+    EXPECT("placeholder 301", stats_item_described(items, 301), 0);
+    EXPECT("past the table", stats_item_described(items, STATS_ITEMS), 0);
+    EXPECT("none", stats_item_described(items, -1), 0);
+}
+
 static void test_small(void) {
     unsigned int whole, tenths;
     uint16_t levels[9] = {33, 13, 12, 0, 0, 0, 0, 0, 0}, resist[9] = {100, 100, 100, 0, 0, 0, 0, 0, 0};
@@ -286,6 +305,7 @@ int main(void) {
     test_cap();
     test_put();
     test_small();
+    test_described();
     if (failures) {
         printf("%d failures\n", failures);
         return 1;

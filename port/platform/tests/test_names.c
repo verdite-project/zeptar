@@ -256,6 +256,9 @@ static void test_made_up(void) {
     message(2, 150, "LAST'S (2)");
     message(3, 0, "SWORD (9)");
     message(3, 313, "LAST ITEM");
+    message(3, 374 + 268, " DOES A THING \n\nTWICE ");
+    message(3, 374 + 313, "LAST WORDS");
+    message(3, 374 + 267, "NOT LISTED");
 
     CHECK(st_names_load_from(archive, sizeof archive) == 0);
     CHECK_STR(st_names_area(4), "MADE UP AREA");
@@ -281,6 +284,12 @@ static void test_made_up(void) {
     CHECK_STR(st_names_item(0), "SWORD (9)");
     CHECK_STR(st_names_item(313), "LAST ITEM");
     CHECK(st_names_item(314) == NULL);
+    /* descriptions: message 374 + id, the lines that hold anything joined by a space; only from id 268 */
+    CHECK_STR(st_names_item_description(268), "DOES A THING TWICE");
+    CHECK_STR(st_names_item_description(313), "LAST WORDS");
+    CHECK_STR(st_names_item_description(269), "");
+    CHECK(st_names_item_description(267) == NULL);
+    CHECK(st_names_item_description(314) == NULL);
     CHECK(st_names_message(5, 0) == NULL);
     CHECK(st_names_unknown_glyphs() == 2); /* {120} and {59} in area 1's name */
     CHECK(st_names_check_tables(report, sizeof report) == 0);
@@ -352,6 +361,16 @@ static int test_disc(const char *disc, const char *dump) {
 
         if (n == NULL || n[0] == '\0') {
             printf("FAIL: item %u has no name\n", i);
+            failures++;
+        }
+    }
+    /* the descriptions USE ITEM shows (member 3, 374 + id): text from 268 on, none before */
+    CHECK(st_names_item_description(267) == NULL);
+    for (i = ST_NAMES_DESCRIBED_FIRST; i < ST_NAMES_ITEMS; i++) {
+        const char *d = st_names_item_description((int)i);
+
+        if (d == NULL || d[0] == '\0') {
+            printf("FAIL: item %u has no description\n", i);
             failures++;
         }
     }

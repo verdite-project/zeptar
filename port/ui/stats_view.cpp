@@ -538,6 +538,7 @@ struct Focus {
     bool take_off = false; // the equip list's "none": the slot emptied
     bool status = false;   // the equip info's figure page: the figures it does not show
     bool pick_up = false;  // in play, an item held up to take or put back
+    bool shop = false;     // a shop's list or its confirm box (they show no description)
     int soul_attr = -1;    // the Soul Pod's attribute screen: the attribute selected (0..13)
     int spell = -1;        // the equip screen's magic list, the ring's spell grid: the spell (0..17)
     int spell_slot = -1;   // its magic slot (6 right, 12 left), -1 unknown
@@ -588,6 +589,8 @@ Focus focus_now() {
     case PORT_FOCUS_SHOP_TRADE:
     case PORT_FOCUS_SHOP_REPAIR:
     case PORT_FOCUS_SHOP_CONFIRM:
+        f.shop = true;
+        [[fallthrough]];
     case PORT_FOCUS_ARRANGE:
     case PORT_FOCUS_EQUIP_INFO_ITEM:
         f.where = port_stats_focus_name(g.screen);
@@ -1717,16 +1720,27 @@ void stats_view_draw(int w, int h, float ui_scale) {
     if (compare) {
         compare_panel(Panel{right_x, top, pw, "##stats_compare"}, fs, f, now, with);
     }
-    // what is not worn: the game's own description says it; only an effect's duration, which no screen gives
-    // (measured: an item's timer runs twice its peak, docs/STATS.md), gets a line
+    // what is not worn: USE ITEM shows the game's own description; the shop lists do not, so there the panel shows
+    // that same text (no spoiler: the game shows it). An effect's duration, which no screen gives (measured: an
+    // item's timer runs twice its peak, docs/STATS.md), gets a line at spoiler level 1
     if (f.pick_up) {
     } else if (f.item >= 0 && !is_equipment(items[f.item].category)) {
         int ticks = item_duration_ticks(f.item);
-        if (ticks > 0 && port_stats_option("stats_special") && port_stats_option("stats_spoilers") >= 1) {
+        const char *what = f.shop && stats_item_described(items, f.item) ? st_names_item_description(f.item) : nullptr;
+        bool lasts = ticks > 0 && port_stats_option("stats_special") && port_stats_option("stats_spoilers") >= 1;
+        if (what != nullptr && what[0] == 0) {
+            what = nullptr;
+        }
+        if (what != nullptr || lasts) {
             begin_panel(Panel{left_x, top, pw, "##stats_special"}, fs);
             title(item_name(f.item));
             log_line("%s", item_name(f.item));
-            line("Lasts %s", seconds(ticks).c_str());
+            if (what != nullptr) {
+                line("%s", what);
+            }
+            if (lasts) {
+                line("Lasts %s", seconds(ticks).c_str());
+            }
             end_panel();
         }
     } else if (f.item >= 0 && port_stats_option("stats_special")) {
