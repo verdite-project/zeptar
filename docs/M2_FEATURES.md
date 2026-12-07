@@ -200,7 +200,9 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
   `smooth_shading`, `texture_deband`, `dither`, `texture_aa`, `fov`, `message_dim` or `auto_key`: they were added
   to the template later, and read at their defaults). This is by design: a default written into the file would
   pin it when a later build changes the default, which is exactly what happened to `renderer`. A missing file is
-  written whole from the template.
+  written whole from the template. `save_slot` (the save states' and quick saves' slot, F6) is not in the template at
+  all: it is in the file only while it differs from its default (slot 1), with its own comment; back at slot 1, the
+  line and that comment leave the file again (docs/SAVE_STATES.md).
 - **The format's version** (`settings_version`, the first key; `render.c`, `SETTINGS_VERSION`): 2 since the native
   renderer became the default (2026-12-06). Files written before have no such key: their template wrote
   `renderer = oracle` into every new file while the oracle was the default, so a player who always ran

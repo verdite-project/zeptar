@@ -109,7 +109,7 @@ enum { REQUEST_NONE, REQUEST_SAVE, REQUEST_LOAD };
 static int request;
 static int request_slot; /* -1: request_path */
 static char request_path[1024];
-static int current_slot = 1;
+static int current_slot = PORT_STATE_SLOT_DEFAULT;
 
 typedef struct {
     unsigned int vblank;

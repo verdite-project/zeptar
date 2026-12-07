@@ -394,6 +394,21 @@ static int set_option(const char *key, const char *value) {
         } else {
             return -1;
         }
+    } else if (strcmp(key, "save_slot") == 0) {
+        /* the save states' and quick saves' slot (port/platform/savestate.c): a number, clamped to 0..9 */
+        char *end;
+        long n = strtol(value, &end, 10);
+
+        if (end == value || *end != 0) {
+            return -1;
+        }
+        if (n < 0 || n > PORT_STATE_SLOTS - 1) {
+            long clamped = n < 0 ? 0 : PORT_STATE_SLOTS - 1;
+
+            port_log("[render] save_slot = %ld is not a slot (0..%d): %ld\n", n, PORT_STATE_SLOTS - 1, clamped);
+            n = clamped;
+        }
+        port_state_set_slot((int)n);
     } else if (strcmp(key, "gpu") == 0) {
         if (strcmp(value, "gl") == 0) {
             render_settings.gpu = RENDER_GPU_GL;
@@ -418,6 +433,9 @@ static const char *const option_names[] = {
     "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "fov", "message_dim", "auto_key", "skip_area_blackout", "tick_rate", "gpu",
+    /* the save states' and quick saves' slot (port/platform/savestate.c keeps it; not in the template: written
+     * only while a player's slot differs from the default, settings_write) */
+    "save_slot",
     /* the automap's (port/automap/automap.c keeps them) */
     "automap", "automap_minimap", "automap_minimap_corner", "automap_minimap_size", "automap_minimap_zoom",
     "automap_minimap_opacity", "automap_full_opacity", "automap_pause", "automap_fog_reach",
@@ -561,6 +579,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->fov);
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         snprintf(out, (size_t)size, "%d", s->skip_area_blackout);
+    } else if (strcmp(key, "save_slot") == 0) {
+        snprintf(out, (size_t)size, "%d", port_state_slot());
     } else if (strcmp(key, "message_dim") == 0) {
         snprintf(out, (size_t)size, "%d", s->message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
@@ -990,10 +1010,34 @@ static void lines_insert(Lines *l, int at, const char *s) {
     }
 }
 
+/* the comments of the keys the template leaves out (a new file lists them only once a player changes them) */
+static const struct {
+    const char *key, *comment;
+} untemplated_comments[] = {
+    { "save_slot", "# the slot of the save states (F5 / F7) and quick saves (F2 / F4), 0..9; F6 / Shift+F6 and the F1\n"
+                   "# menu choose it, and the next session starts in it\n" },
+};
+
 /* the comment lines right above key's line in the settings template, added to l */
 static void add_template_comment(Lines *l, const char *key) {
     const char *t = settings_template, *block = NULL;
     char line[512], k[64];
+    size_t u;
+
+    for (u = 0; u < sizeof untemplated_comments / sizeof untemplated_comments[0]; u++) {
+        if (strcmp(untemplated_comments[u].key, key) == 0) {
+            const char *c = untemplated_comments[u].comment;
+
+            while (*c != 0) {
+                const char *e = strchr(c, '\n');
+
+                snprintf(line, sizeof line, "%.*s", (int)(e - c + 1), c);
+                lines_add(l, line);
+                c = e + 1;
+            }
+            return;
+        }
+    }
 
     while (*t != 0) {
         const char *nl = strchr(t, '\n');
@@ -1015,6 +1059,38 @@ static void add_template_comment(Lines *l, const char *key) {
             block = NULL;
         }
         t += n;
+    }
+}
+
+/* line i of l (a key the template leaves out) and its untemplated comment right above it marked "\002": not
+ * written (settings_write) */
+static void drop_untemplated(Lines *l, int i) {
+    char key[64];
+    size_t u;
+
+    line_key(l->v[i], key);
+    lines_set(l, i, "\002");
+    for (u = 0; u < sizeof untemplated_comments / sizeof untemplated_comments[0]; u++) {
+        const char *c = untemplated_comments[u].comment, *e;
+        int lines = 0, j;
+
+        if (strcmp(untemplated_comments[u].key, key) != 0) {
+            continue;
+        }
+        for (e = c; *e != 0; e++) {
+            lines += *e == '\n';
+        }
+        if (i < lines) {
+            return;
+        }
+        for (j = 0; j < lines; j++, c = strchr(c, '\n') + 1) {
+            if (strncmp(l->v[i - lines + j], c, (size_t)(strchr(c, '\n') - c + 1)) != 0) {
+                return; /* (another comment: kept) */
+            }
+        }
+        for (j = i - lines; j < i; j++) {
+            lines_set(l, j, "\002");
+        }
     }
 }
 
@@ -1122,7 +1198,10 @@ static int settings_write(int with_controls) {
                 }
                 if ((p == 0 || r == 'r') && line_key(parts[p]->v[j], key) && (k = option_index(key)) >= 0) {
                     present[k] = 1;
-                    if (option_changed[k]) {
+                    if (option_changed[k] && strcmp(key, "save_slot") == 0 &&
+                            port_state_slot() == PORT_STATE_SLOT_DEFAULT) {
+                        drop_untemplated(parts[p], j); /* (back at its default: out of the file, as before) */
+                    } else if (option_changed[k]) {
                         changed_line(parts[p]->v[j], key, out, sizeof out);
                         lines_set(parts[p], j, out);
                     } else if (version < SETTINGS_VERSION && strcmp(key, "renderer") == 0) {
@@ -1134,7 +1213,9 @@ static int settings_write(int with_controls) {
             }
         }
         for (i = 0; i < OPTION_COUNT; i++) {
-            if (option_changed[i] && !present[i]) {
+            /* (the slot is not in the template: at its default it stays out, as a new file has it) */
+            if (option_changed[i] && !present[i] &&
+                    !(strcmp(option_names[i], "save_slot") == 0 && port_state_slot() == PORT_STATE_SLOT_DEFAULT)) {
                 add_template_comment(&general, option_names[i]);
                 snprintf(line, sizeof line, "%s = \n", option_names[i]);
                 changed_line(line, option_names[i], out, sizeof out);
@@ -1172,6 +1253,9 @@ static int settings_write(int with_controls) {
     for (i = 0; i < general.n + tail.n; i++) {
         const char *l = i < general.n ? general.v[i] : tail.v[i - general.n];
 
+        if (l[0] == '\002') {
+            continue; /* (dropped: drop_untemplated) */
+        }
         if (blank_line(l)) {
             blanks++;
             continue;
