@@ -128,6 +128,7 @@ static void frame_open(int i) {
     f->base_24 = 0;
     f->front_end = (r_u8)(port_program_current >= 0 && port_program_current != 3);
     f->message_dim = 0;
+    f->entry_fade_dark = -1;
     hud_count = 0;
     range_count = 0;
     ranges_sorted = 1;
@@ -458,6 +459,12 @@ void render_rec_hud(const void *records, int count) {
 void render_rec_message_dim(int on) {
     if (building >= 0) {
         ring[building]->message_dim = (r_u8)(on != 0);
+    }
+}
+
+void render_rec_entry_fade_dark(int level) {
+    if (building >= 0) {
+        ring[building]->entry_fade_dark = (short)(level >= 0 && level < 256 ? level : -1);
     }
 }
 

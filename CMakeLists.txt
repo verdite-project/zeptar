@@ -1406,6 +1406,12 @@ if(ST_STATE_COMPARE)
     set_tests_properties(message_dim_retail message_dim_ps1_look PROPERTIES
         PASS_REGULAR_EXPRESSION "FDAT_042\\.BIN \\(area 4\\).*pictures: [0-9]+ presented"
         FAIL_REGULAR_EXPRESSION "message dim:")
+    # no blackout between areas (docs/GAMEPLAY.md): the walk of s_area over the seamless boundary into area 4; with
+    # skip_area_blackout on the world shows through the entry fade's 2 seconds of black once the load is done, with it
+    # off the pictures stay black until the area's title (cmake/area_blackout_check.cmake)
+    st_disc_test(area_blackout COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDISC=${ST_TEST_DISC}
+        -DDIR=${CMAKE_BINARY_DIR}/test_area_blackout -DINPUT=${CMAKE_SOURCE_DIR}/tools/state-compare/scripts/s_area.txt
+        -P ${CMAKE_SOURCE_DIR}/cmake/area_blackout_check.cmake)
     # with the input replay (its state is in the comparison build's states): the menu open
     # (SELECT), then moved in after the state was saved
     st_state_test(menu 1000 1500

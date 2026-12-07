@@ -484,12 +484,39 @@ static void emit_message_dim(RDrawList *out) {
     message_dim_count++;
 }
 
+/* No blackout between areas (docs/GAMEPLAY.md). For 120 vblanks after an area load reaches step 2,
+ * area_draw_entry_fade (src/game/gfx/fade.c, 0x80021654) covers the screen with a subtractive quad of level
+ * elapsed * 2 before the area's title fades in: quad_add_at_depth(0, 0, 320, 240, 0, 224, 15, 15, 1,
+ * getTPage(0, 2, 896, 256), getClut(560, 496), level, level, level, 0), a POLY_FT4 at the head of OT entry 0.
+ * The world hook records the level it drew this tick (RFrame.entry_fade_dark); with skip_area_blackout on, the
+ * first entry-0 item that is exactly that packet is left out, so the world shows (the title card after it and
+ * every other fade are drawn). Only the picture changes: the game draws and runs as before. */
+#define ENTRY_FADE_TPAGE 0x5eu /* getTPage(0, 2, 896, 256) */
+#define ENTRY_FADE_CLUT 0x7c23u /* getClut(560, 496) */
+static unsigned long blackout_skipped, blackout_unmatched;
+
+unsigned long render_2d_blackout_skips(unsigned long *unmatched) {
+    if (unmatched != NULL) {
+        *unmatched = blackout_unmatched;
+    }
+    return blackout_skipped;
+}
+
+static int entry_fade_packet(const R2DItem *it, const r_u32 *w, int level) {
+    r_u32 lv = (r_u32)level;
+
+    return it->ot_key == 0 && it->nwords == 9 && w[0] == (0x2e000000u | lv << 16 | lv << 8 | lv) && w[1] == 0 &&
+           w[2] == (ENTRY_FADE_CLUT << 16 | 224u << 8) && w[3] == 320 &&
+           w[4] == (ENTRY_FADE_TPAGE << 16 | 224u << 8 | 15u) && w[5] == 240u << 16 && (w[6] & 0xffffu) == 239u << 8 &&
+           w[7] == (240u << 16 | 320u) && (w[8] & 0xffffu) == (239u << 8 | 15u); /* (uv2, uv3: the pads above them are garbage) */
+}
+
 void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RDrawList *out) {
     const unsigned char *base = render_chunk_payload(chunk), *at, *end = base + chunk->size;
     const R2DHeader *h = (const R2DHeader *)(const void *)base;
     static const unsigned char **items;
     static r_u32 cap;
-    r_u32 i, n = 0;
+    r_u32 i, n = 0, skip = (r_u32)-1;
     int dim;
 
     (void)prev; /* 2D does not move between ticks (M2h: nothing to interpolate) */
@@ -518,12 +545,30 @@ void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev
      * OT (the last added first within an entry), in reverse */
     dim = ctx->cur != NULL && ctx->cur->message_dim && ctx->settings->message_dim && !ctx->settings->ps1_look &&
           chunk->id == R_ID(R_KIND_UI, 0, 0, 0);
+    if (ctx->cur != NULL && ctx->cur->entry_fade_dark >= 0 && ctx->settings->skip_area_blackout &&
+            chunk->id == R_ID(R_KIND_UI, 0, 0, 0)) {
+        for (i = 0; i < n && skip == (r_u32)-1; i++) {
+            const R2DItem *it = (const R2DItem *)(const void *)items[i];
+
+            if (entry_fade_packet(it, (const r_u32 *)(const void *)(it + 1), ctx->cur->entry_fade_dark)) {
+                skip = i;
+            }
+        }
+        if (skip != (r_u32)-1) {
+            blackout_skipped++;
+        } else {
+            blackout_unmatched++; /* (the tick drew the quad, but the walk holds no such packet: nothing left out) */
+        }
+    }
     for (i = 0; i < n; i++) {
         const R2DItem *it = (const R2DItem *)(const void *)items[i];
 
         if (dim && it->layer == R_LAYER_2D) {
             emit_message_dim(out);
             dim = 0;
+        }
+        if (i == skip) {
+            continue;
         }
         if (it->layer != R_LAYER_SCENE) {
             emit_item(it, (const r_u32 *)(const void *)(it + 1), out, ctx->settings->ps1_look);
@@ -532,7 +577,7 @@ void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev
     for (i = n; i-- > 0;) {
         const R2DItem *it = (const R2DItem *)(const void *)items[i];
 
-        if (it->layer == R_LAYER_SCENE) {
+        if (it->layer == R_LAYER_SCENE && i != skip) {
             emit_item(it, (const r_u32 *)(const void *)(it + 1), out, ctx->settings->ps1_look);
         }
     }
