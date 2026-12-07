@@ -214,6 +214,11 @@ void render_rec_message_dim(int on);
  * area_draw_entry_fade drew this tick, -1 for none. The native renderer leaves that quad out when
  * render_settings.skip_area_blackout is on. Called by the world hook every tick (-1 at frame_begin). */
 void render_rec_entry_fade_dark(int level);
+/* Smooth texture animation (docs/M2_HIGHFPS.md section 9): the game's texture animation slots after this tick's
+ * texanim_update (world_state.texanim: `count` slots of 24 bytes, the decomp's StTexAnim) and the area; the slots
+ * active in it are kept in the record, and the native renderer moves the scrolling pages and turns the colour cycles
+ * between the ticks. Called by the world hook every tick. */
+void render_rec_texanim(const void *slots, int count, int area);
 
 /* LIBGPU's observations (port/sdk/gpu.c). The drawing environment (PutDrawEnv: its area, offset,
  * the E1h word it sets and the background clear) and the display area: */

@@ -476,6 +476,7 @@ add_library(st_render OBJECT
     port/render/render_mesh.c
     port/render/render_frame.c
     port/render/render_interp.c
+    port/render/render_texanim.c
     port/render/render_pipeline.c)
 if(ST_SDL3)
     target_sources(st_render PRIVATE port/render/render_gl.c)
@@ -925,6 +926,16 @@ st_disc_test(render_highfps_ps1 COMMAND shadowtower --disc ${ST_TEST_DISC} --hea
     --frames 300 --max-vblanks 20000 --renderer native --display-hz 240 --ps1-look)
 set_tests_properties(render_highfps_ps1 PROPERTIES PASS_REGULAR_EXPRESSION
     "pictures: [0-9]+ presented, 0 interpolated, 0 snapped .interpolate 0, the PS1 look.")
+# smooth texture animation (docs/M2_HIGHFPS.md section 9): area 3's lava page placed between the ticks at a
+# simulated 240 Hz display; none with the switch off
+st_disc_test(render_texanim COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --start st --teleport 3
+    --frames 120 --max-vblanks 20000 --renderer native --display-hz 240)
+set_tests_properties(render_texanim PROPERTIES PASS_REGULAR_EXPRESSION
+    "smooth texture animation: [1-9][0-9][0-9]+ pictures .smooth_texture_anim 1.")
+st_disc_test(render_texanim_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --start st --teleport 3
+    --frames 120 --max-vblanks 20000 --renderer native --display-hz 240 --smooth-texture-anim 0)
+set_tests_properties(render_texanim_off PROPERTIES PASS_REGULAR_EXPRESSION
+    "smooth texture animation: 0 pictures .smooth_texture_anim 0.")
 st_disc_test(render_settings_file COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --frames 60 --max-vblanks 20000 --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/render_settings.ini
     --msaa 2)

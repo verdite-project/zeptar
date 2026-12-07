@@ -2149,6 +2149,89 @@ static void test_menu_mouse_map(void) {
     }
 }
 
+/* smooth texture animation (render_texanim.c, docs/M2_HIGHFPS.md section 9): the slots of area 3's lava (a page
+ * scrolled 4 rows every tick, and a slower one) placed between two ticks; area 24's colour cycle is not; a slot that
+ * does not continue the previous tick's is drawn as it is; the vertices of faces inside the page move and wrap;
+ * the colour cycle stays in its steps */
+static void texanim_slot(RTexAnim *a, int type, int period, int countdown, int step, int phase, int x, int y, int w,
+    int h, int sx) {
+    memset(a, 0, sizeof *a);
+    a->type = (r_u8)type;
+    a->period = (r_u8)period;
+    a->countdown = (r_u8)countdown;
+    a->step = (r_u8)step;
+    a->phase = (short)phase;
+    a->dst[0] = (short)x;
+    a->dst[1] = (short)y;
+    a->dst[2] = (short)w;
+    a->dst[3] = (short)h;
+    a->src[0] = (short)sx;
+    a->src[1] = (short)y;
+    a->src[2] = (short)w;
+    a->src[3] = (short)h;
+}
+
+static void test_texanim(void) {
+    RFrame *a = calloc(1, sizeof *a), *b = calloc(1, sizeof *b);
+    RTexAnimPicture p;
+    RGpuVertex v[3];
+    int i, n;
+
+    if (a == NULL || b == NULL) {
+        CHECK(0, "texanim: out of memory");
+        return;
+    }
+    a->index = 10;
+    b->index = 11;
+    /* area 3: { 768, 0, 64, 64 } type 2, period 0, step 4 (src 16 halfwords to the right) */
+    a->texanim_count = b->texanim_count = 1;
+    texanim_slot(&a->texanim[0], 2, 0, 0, 4, 60, 768, 0, 16, 64, 784);
+    texanim_slot(&b->texanim[0], 2, 0, 0, 4, 0, 768, 0, 16, 64, 784); /* (60 + 4 wraps to 0) */
+    n = render_texanim_setup(b, a, 0.25f, &p);
+    CHECK(n == 1 && p.scroll_count == 1 && fabsf(p.scroll[0].rows - 3.0f) < 1e-5f, "page: 4 * (1 - t) rows (%d %g)", n,
+        n ? (double)p.scroll[0].rows : 0.0);
+    CHECK(render_texanim_setup(b, a, 1.0f, &p) == 0, "page: at the tick as it is");
+    CHECK(render_texanim_setup(b, NULL, 0.5f, &p) == 0, "page: no previous tick");
+    b->texanim[0].phase = 8;
+    CHECK(render_texanim_setup(b, a, 0.5f, &p) == 0, "page: a phase that jumped is drawn as it is");
+    b->texanim[0].phase = 0;
+    b->index = 12;
+    CHECK(render_texanim_setup(b, a, 0.5f, &p) == 0, "page: records not one tick apart");
+    b->index = 11;
+    /* the vertices: a 4-bit face inside the page (tpage 12: x 768), one beside it, one 15-bit face */
+    render_texanim_setup(b, a, 0.5f, &p);
+    memset(v, 0, sizeof v);
+    for (i = 0; i < 3; i++) {
+        v[i].flags = RGV_TEXTURED;
+        v[i].v = 10.0f;
+        v[i].uv_max[0] = 63;
+        v[i].uv_max[1] = 63;
+    }
+    v[0].tpage = 12;
+    v[1].tpage = 12;
+    v[1].uv_min[0] = 64;
+    v[1].uv_max[0] = 127; /* (x 784..799: the source, not the page) */
+    v[2].tpage = 12 | (2 << 7);
+    render_texanim_verts(&p, v, 3);
+    CHECK(fabsf(v[0].v - 12.0f) < 1e-5f && v[0].pad == (0 | (64 << 8)), "page: the face moves 2 rows and wraps in "
+        "rows 0..63 (%g %04x)", (double)v[0].v, v[0].pad);
+    CHECK(v[1].v == 10.0f && v[1].pad == 0, "page: a face beside it stays");
+    CHECK(v[2].v == 10.0f && v[2].pad == 0, "page: a 15-bit face over the page's halfwords x 768..831 stays");
+    /* area 24's colour cycle (type 49) is left in its steps */
+    texanim_slot(&a->texanim[0], 49, 2, 0, 1, 0, 512, 483, 16, 1, 512);
+    texanim_slot(&b->texanim[0], 49, 2, 2, 1, 0, 512, 483, 16, 1, 512);
+    CHECK(render_texanim_setup(b, a, 0.5f, &p) == 0, "cycle: not moved");
+    /* a slower page (area 24's wind-down raises the period): spread over its period. One tick after an update with
+     * period 2: a third of a step on at t = 1, so the rows are -4 / 3 */
+    texanim_slot(&a->texanim[0], 2, 2, 2, 4, 8, 480, 64, 16, 96, 496);
+    texanim_slot(&b->texanim[0], 2, 2, 1, 4, 8, 480, 64, 16, 96, 496);
+    n = render_texanim_setup(b, a, 1.0f, &p);
+    CHECK(n == 1 && fabsf(p.scroll[0].rows + 4.0f / 3.0f) < 1e-5f, "slow page: a third of a step on (%g)",
+        n ? (double)p.scroll[0].rows : 0.0);
+    free(a);
+    free(b);
+}
+
 int main(int argc, char **argv) {
     const char *mode = argc > 2 ? argv[2] : "gl";
     int gpu = 77;
@@ -2169,6 +2252,7 @@ int main(int argc, char **argv) {
     test_area_blackout();
     test_hud_gauges();
     test_interp();
+    test_texanim();
 #ifdef ST_HAVE_GL
     if (strcmp(mode, "gl") == 0) {
         gpu = gl_open();

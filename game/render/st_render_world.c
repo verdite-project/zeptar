@@ -36,6 +36,7 @@ typedef char world_gt4_size[sizeof(RWorldGT4) == sizeof(MeshFaceGT4) ? 1 : -1];
 typedef char world_vec_size[sizeof(RWorldVec) == sizeof(SVECTOR) ? 1 : -1];
 typedef char world_vecs_size[sizeof(VECTOR) == 16 ? 1 : -1];
 typedef char hud_record_size[sizeof(StHudSprite) == 20 ? 1 : -1]; /* (render_rec_hud's records) */
+typedef char texanim_slot_size[sizeof(StTexAnim) == 24 ? 1 : -1]; /* (render_rec_texanim's slots) */
 
 /* The visible list's real capacity. vis.h declares visible[128], but vis_build_visible writes one id
  * per set PVS bit with no bound, and the 256 bytes after it (unk46CE) take the overflow: looking down
@@ -146,6 +147,9 @@ void port_hook_world_draw(const void *trans_arg) {
                            world_state.talk_overlay_state <= 4);
     /* the area entry fade's black quad, drawn this tick before world_draw (skip_area_blackout leaves it out) */
     render_rec_entry_fade_dark(entry_fade_dark_level());
+    /* smooth texture animation: the texture animation slots as this tick's texanim_update left them (world_render_frame
+     * ran it before gfx_begin_frame opened the record) */
+    render_rec_texanim(world_state.texanim, ST_TEXANIM_SLOTS, area_state.area);
     if (model == NULL || light == NULL) {
         return;
     }

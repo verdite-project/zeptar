@@ -95,13 +95,14 @@ are drawn once per tick, not per picture, so an interpolated KEEP record never s
 | `vsync` / `--vsync 0\|1` | 1 | one picture per display refresh (with a window) |
 | `frame_cap` / `--frame-cap N` | 0 | at most N pictures a second (20..1000; 0: none; with vsync 0 and no cap, uncapped) |
 | `extrapolate_camera` / `--extrapolate-camera 0\|1` | 0 | the camera a tick ahead (`tcam = 1 + t`): no latency on turns, may overshoot when a turn stops. Models stay interpolated |
+| `smooth_texture_anim` / `--smooth-texture-anim 0\|1` | 1 | the game's scrolling texture pages (the lava) placed between the ticks too (section 9); 0: in the game's steps |
 | `--display-hz N` | 0 | headless: a simulated N Hz display, pictures at `k / N` seconds between the vblanks (deterministic: one-picture glitches reproduce) |
 | `--realtime` | off | headless: paced at real time through the display loop (the timing harness); with `--display-hz N` a simulated vsync: each picture's swap waits for the next of N refreshes a second, as a real display's does |
 | `--frame-log FILE` | off | one line per picture of the display loop (a window or `--realtime`): `vblank pic start_ms slice_ms events_ms present_ms finish_ms vsync_ms ahead_ms focus` (pic: the picture's number in its vblank; slice: the game's run before the vblank's first picture; events: the event pump; present: building and submitting the picture; finish: the wait for the GPU and the swap; vsync: the simulated refresh's wait; ahead: the time left until the next vblank at its start; focus: the window has the keyboard, 1/0, -1 headless). `tools/highfps/frame_log.py` sums it up |
-| `--picture-log FILE` | off | one line per picture: `vblank picture_ns wall_ms cost_ms record t tcam on snap eye_x eye_y eye_z yaw_deg tag_slot tag_x tag_y tag_z tag_sx tag_sy qw qx qy qz` (the tag: the first creature's root in world space and on screen; q: the view rotation) |
+| `--picture-log FILE` | off | one line per picture: `vblank picture_ns wall_ms cost_ms record t tcam on snap eye_x eye_y eye_z yaw_deg tag_slot tag_x tag_y tag_z tag_sx tag_sy qw qx qy qz tex_rows` (the tag: the first creature's root in world space and on screen; q: the view rotation; tex_rows: the first scrolling page's rows, section 9, `-` when none moves) |
 | `--dump-pictures DIR`, `--dump-pictures-at A:B` | off | every picture presented in vblanks A..B as `pic_<vblank>_<us>.png` |
 
-The first four are in `settings.ini` (written with the defaults). Headless without `--display-hz` or
+The first four and `smooth_texture_anim` are in `settings.ini` (written with the defaults). Headless without `--display-hz` or
 `--realtime` there is one picture per frame shown, at the tick: no interpolation, exactly as M2g
 (`--dump-frames`, the comparison, the tests unchanged). The comparison (`--render-compare`) and the PS1
 look are never interpolated (the plan: 1x, 20 fps). The exit log says
@@ -189,3 +190,58 @@ Results (RTX 5080, Windows, 2026-12-05):
   as they are (they need no oracle).
 - With native the default, the display loop runs by default with a window; the per-vblank path stays for
   the PS1 look, interpolation off and fast forward (Tab).
+
+## 9. Smooth texture animation
+
+The lava flows in steps at a high refresh rate: the game scrolls its texture by editing VRAM once a tick, and
+the in-between pictures showed the latest tick's VRAM. `smooth_texture_anim` (default 1, native, modern,
+interpolating; display only) moves it between the ticks with the camera's factor.
+
+**The mechanism** (`src/game/gfx/texanim.c`): `texanim_update`, called by `world_render_frame` every tick before
+`gfx_begin_frame`, runs up to 16 slots (`world_state.texanim`, `StTexAnim`). A slot updates when its countdown is
+0, then waits `period` ticks. Types 1..5 scroll a page: the source rows (to the right of the page) are copied
+into the page rolled down by a phase that grows by `step` rows per update, wrapping at the page's height
+(`MoveImage`, two copies when it wraps). Type 49 rotates CLUT entries 1..14 by one (`LoadImage` of the row).
+Types 6..9 (rows scrolled sideways, skewed), 33..37 (columns waved by `rsin`) and 17..20 (a flipbook of frames
+stacked below the page) exist in the code but no area starts them. The game starts three slots:
+
+| Area | Where | Slot | Rate |
+| --- | --- | --- | --- |
+| 3 (Phoenix Cave) | `maps/032_phoenix_cave/map.c:map_start_texanim` | type 2, the page at (768, 0), 64 x 64 texels (4-bit): the lava floor | 4 rows every tick (period 0): 80 texel rows a second at 20 Hz, a lap every 16 ticks |
+| 24 (Molten Cavern) | `maps/242_molten_cavern/map.c:map_update_events` | type 2, the page at (480, 64), 64 x 96: the lava cone | 4 rows every tick |
+| 24 | the same | type 49, CLUT (512, 483): the lava floor's and cone's palette | one entry every third tick (period 2), 6.7 a second |
+
+After area 24's scene, `map_wind_down_texanims` raises both periods every 4th tick for 32 ticks, then parks the
+slots (area 254) and `map_move_texture_pages` puts the still pages in place.
+
+**The records.** The world hook records the active slots after each tick's update (`render_rec_texanim`, the
+slots of the area or of every area into `RFrame.texanim`). Nothing in the game or VRAM changes.
+
+**A picture** (`render_texanim.c`, from `draw_record` when the camera would interpolate: native, modern, interpolate
+on, a window or `--display-hz` / `--realtime`): each scrolling slot of the latest record that continues the
+previous record's (the same slot one tick on: its phase grew by `step` where the countdown was 0, else the
+countdown fell by one and the phase held) is placed where its steady motion is at the picture's time:
+`x = (since - 1 + t) / (period + 1)` updates from the latest one (`since`: ticks since that update). With period 0
+(both lava pages) that is `t - 1`, plain interpolation between the two ticks; a slower slot (the wind-down)
+glides over its whole period instead of moving in one tick and holding. The page holds the source rolled by the
+latest phase, so the picture samples the page `rows = -step * x` rows further down (0..4 rows, wrapping inside
+the page): `render_texanim_verts` moves the v of every textured primitive whose texel rectangle lies inside the
+page and sets `RGpuVertex.pad` to the page's rows (page-relative first row | count << 8); the scene shader
+(GL `scene_fs`, Vulkan `scene.frag`) then wraps each tap's row inside the page instead of clamping it to the
+face's texel rectangle. The filters stay exact (bicubic, sharp, texture AA): the shift is sub-texel and the taps
+read the page's real neighbouring rows. A slot that started, stopped or jumped (a state load, an area change) is
+drawn as it is; at `t` = 1 the picture is the tick's.
+
+**The colour cycle is left in its steps.** A crossfade (each entry blended toward the colour the next rotation
+gives it, uploaded over the VRAM mirror for the picture) was tried on area 24: at the mid-points between two
+rotations every texel is halfway between two palette colours, so the lava's bright and dark blobs lose their
+contrast and come back, a pulse 6.7 times a second that reads worse than the step (pictures in the bug folder,
+`clut_crossfade_REJECTED_*`). It is not shipped.
+
+**Checks** (`--picture-log`'s last column `tex_rows`): the owner's area 3 save at a simulated 240 Hz display:
+with the switch off the lava moves 9 to 10 screen pixels at each tick and not at all in the 11 pictures between;
+on, it moves about 0.8 pixels every picture, 9.9 over each 12 (`tex_rows` falls 3.72 .. 0.06 through each tick, by
+0.332 = 4 / 12.04 a picture, and the page's next phase takes over without a jump). Outside the lava every pixel is
+the same with it on and off (area 3's walls and HUD; area 24's walls and floor). Area 24's cone glides the same
+way. Tests: `st_render_test`'s `test_texanim` (the factor, the snaps, the vertices, the wrap bits, the cycle left
+alone, a slower slot), ctest `render_texanim` (area 3 at 240 Hz: pictures moved) and `render_texanim_off`.

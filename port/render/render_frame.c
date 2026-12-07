@@ -129,6 +129,7 @@ static void frame_open(int i) {
     f->front_end = (r_u8)(port_program_current >= 0 && port_program_current != 3);
     f->message_dim = 0;
     f->entry_fade_dark = -1;
+    f->texanim_count = 0;
     hud_count = 0;
     range_count = 0;
     ranges_sorted = 1;
@@ -465,6 +466,43 @@ void render_rec_message_dim(int on) {
 void render_rec_entry_fade_dark(int level) {
     if (building >= 0) {
         ring[building]->entry_fade_dark = (short)(level >= 0 && level < 256 ? level : -1);
+    }
+}
+
+/* the decomp's StTexAnim (include/game/gfx/gfx.h), 24 bytes */
+typedef struct {
+    r_u8 type, period, countdown, step;
+    short area, phase;
+    short dst[4], src[4];
+} TexAnimSlot;
+typedef char tex_anim_slot_size[sizeof(TexAnimSlot) == 24 ? 1 : -1];
+
+void render_rec_texanim(const void *slots, int count, int area) {
+    RFrame *f;
+    int i;
+
+    if (building < 0 || slots == NULL) {
+        return;
+    }
+    f = ring[building];
+    f->texanim_count = 0;
+    for (i = 0; i < count && f->texanim_count < R_TEXANIM_MAX; i++) {
+        TexAnimSlot s;
+        RTexAnim *a;
+
+        memcpy(&s, (const unsigned char *)slots + (size_t)i * sizeof s, sizeof s);
+        /* texanim_update runs a slot of the area, or of every area (255); a free slot is type 255 */
+        if (s.type == 255 || (s.area != area && s.area != 255)) {
+            continue;
+        }
+        a = &f->texanim[f->texanim_count++];
+        a->type = s.type;
+        a->period = s.period;
+        a->countdown = s.countdown;
+        a->step = s.step;
+        a->phase = s.phase;
+        memcpy(a->dst, s.dst, sizeof a->dst);
+        memcpy(a->src, s.src, sizeof a->src);
     }
 }
 
