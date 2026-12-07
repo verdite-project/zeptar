@@ -457,6 +457,10 @@ markers and their labels, then places them on the plan.
   unlocked or open door at once. An item picked up and a creature killed leave the map.
 - **The fog.** A marker is placed on the floor under it (the nearest within 2 cells, under it or a little over; a
   door within 4), and shown only once the player has seen a floor that near it. The `reveal` cheat shows them all.
+  - A passage opened by a door of table A (the stairwell's ways out) stands on its door and shows with it. Its own
+    look reaches 2 cells, and the door stands in its doorway's gap of 3-4 cells, with the floor on the far side not
+    seen before the player has been through: so the door showed and its way out did not (area 0's door to area 4,
+    the owner's report of 12-07; the census, with every floor seen, could not catch it).
 - **The census (M7).** The dump (`--automap-dump`, the `automap_dump` test) audits each area off the disc on its plan
   with every floor seen: each door fitted to its doorway (the ones turned from their facing and the ones with no
   doorway listed), every marker shown (a door never shown fails the run; a gate, way out or stone listed), the gates

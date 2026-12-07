@@ -894,7 +894,60 @@ static void test_switch(void) {
         "a switch with nothing of its group here, worked: %s", m[0].text);
 }
 
+/* a door of table A and its passage (the stairwell's ways out): the way out shows with the door once the near side is
+ * seen, though the door stands in its doorway's gap and only its far side's floor is within 2 cells of it (area 0's door
+ * to area 4, the owner's report 12-07) */
+static void test_door_way(void) {
+    PortAutomapPlan p;
+    PortAutomapMarker list[3];
+    int c, n, i, j;
+
+    memset(&p, 0, sizeof p);
+    p.width = 16;
+    p.height = 4;
+    p.layers = malloc(64 * PORT_AUTOMAP_LAYERS * sizeof *p.layers);
+    p.seen = calloc(64, 1);
+    for (c = 0; c < 64 * PORT_AUTOMAP_LAYERS; c++) {
+        p.layers[c].y = PORT_AUTOMAP_NO_Y;
+    }
+    for (j = 0; j < 4; j++) {
+        for (i = 0; i < 16; i++) {
+            if (i <= 5 || i >= 9) { /* a gap of cells 6-8: the shut door's doorway */
+                p.layers[(j * 16 + i) * PORT_AUTOMAP_LAYERS].y = 1000;
+                p.seen[j * 16 + i] = i <= 5; /* the near side seen, the far side not */
+            }
+        }
+    }
+    for (n = 0; n < 2; n++) {
+        memset(list, 0, sizeof list);
+        list[0].kind = PORT_AUTOMAP_MARK_DOOR; /* the door (a creature of table A), its way out: thing 7 */
+        list[0].source = PORT_AUTOMAP_THING_CREATURE;
+        list[0].thing = 3;
+        list[0].way = n == 0 ? 7 : -1;
+        list[0].length = 768.0f;
+        list[0].x = 7.5f * 256.0f; /* (the gap's middle) */
+        list[0].z = 2.0f * 256.0f;
+        list[0].y = 1000.0f;
+        list[1] = list[0];
+        list[1].kind = PORT_AUTOMAP_MARK_EXIT; /* the passage, on the door (amap_markers_fit) */
+        list[1].source = PORT_AUTOMAP_THING_OBJECT;
+        list[1].thing = 7;
+        list[1].way = -1;
+        list[1].length = 0.0f;
+        list[1].x = 7.5f * 256.0f + 300.0f; /* (its own look: 2 cells, of the far side) */
+        c = amap_markers_place(list, 2, &p, 0);
+        if (n == 0) {
+            CHECK(c == 2 && list[0].kind == PORT_AUTOMAP_MARK_DOOR && list[1].kind == PORT_AUTOMAP_MARK_EXIT,
+                "the door seen: its way out too (%d)", c);
+        } else {
+            CHECK(c == 1 && list[0].kind == PORT_AUTOMAP_MARK_DOOR, "a passage no door opens: on its own look (%d)", c);
+        }
+    }
+    amap_plan_free(&p);
+}
+
 int test_markers_run(void) {
+    test_door_way();
     test_hidden_items();
     test_switch();
     test_notes();

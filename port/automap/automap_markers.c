@@ -1064,8 +1064,12 @@ static int floor_near(const PortAutomapPlan *p, long cell, int y, int *dist) {
 }
 
 int amap_markers_place(PortAutomapMarker *list, int n, const PortAutomapPlan *plan, int reveal) {
-    int i, kept = 0;
+    unsigned char room[PORT_AUTOMAP_THINGS], *seen_of = n > PORT_AUTOMAP_THINGS ? malloc((size_t)n) : room;
+    int i, k, kept = 0;
 
+    if (seen_of == NULL) {
+        return 0;
+    }
     for (i = 0; i < n; i++) {
         PortAutomapMarker *m = &list[i];
         float cx = m->x, cz = m->z;
@@ -1073,10 +1077,9 @@ int amap_markers_place(PortAutomapMarker *list, int n, const PortAutomapPlan *pl
         /* a door: its floor is one of its sides', beyond the gap of its doorway (amap_door_span): within 4 cells */
         int reach = m->length > 0.0f ? 4 : 2;
 
+        seen_of[i] = 0;
         if (plan == NULL || plan->layers == NULL) {
-            if (reveal) {
-                list[kept++] = *m;
-            }
+            seen_of[i] = (unsigned char)(reveal != 0);
             continue;
         }
         ci = (int)floorf((cx - plan->x0) / PORT_AUTOMAP_CELL);
@@ -1108,9 +1111,30 @@ int amap_markers_place(PortAutomapMarker *list, int n, const PortAutomapPlan *pl
         if (floor_y != PORT_AUTOMAP_NO_Y) {
             m->y = (float)floor_y;
         }
-        if (seen) {
-            list[kept++] = *m;
+        seen_of[i] = (unsigned char)(seen != 0);
+    }
+    /* a passage opened by a door of table A stands on the door (amap_markers_fit): it is found with the door. Its own
+     * look reaches only 2 cells, and the door's floors are its two sides, beyond the 3-4 cell gap of its doorway, the
+     * far side not seen before the player goes through: the door showed and its way out did not (area 0's door to
+     * area 4, the owner's report 12-07) */
+    for (i = 0; i < n; i++) {
+        if (list[i].way < 0 || list[i].source != PORT_AUTOMAP_THING_CREATURE || !seen_of[i]) {
+            continue;
         }
+        for (k = 0; k < n; k++) {
+            if (list[k].thing == list[i].way && list[k].source == PORT_AUTOMAP_THING_OBJECT && !seen_of[k]) {
+                seen_of[k] = 1;
+                list[k].y = list[i].y;
+            }
+        }
+    }
+    for (i = 0; i < n; i++) {
+        if (seen_of[i]) {
+            list[kept++] = list[i];
+        }
+    }
+    if (seen_of != room) {
+        free(seen_of);
     }
     return kept;
 }
