@@ -1360,7 +1360,7 @@ if(ST_SDL3)
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_equip_events.txt --stats-log --stats-shot 820,980
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats)
     set_tests_properties(stats_panel PROPERTIES PASS_REGULAR_EXPRESSION
-        "panel equip 7: [^|]+ \\| against [^|]+ \\| Max HP 754 \\+2 .*[A-Z]+ 72: adds nothing to a swing.*panel equip 23: [^|]+ .*[A-Z]+ atk 56 \\+56 .*Drains MP: 5%.*Repair: 1248 HP.*stats_000980.png"
+        "panel equip 7: [^|]+ \\| against [^|]+ \\| Max HP 754 \\+2 .*[A-Z]+ 72: [A-Z]+ damage on each hit, level 43.*panel equip 23: [^|]+ .*[A-Z]+ atk 56 \\+56 .*Drains MP: 5%.*Repair: 1248 HP.*stats_000980.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # the other screens with the panels (tools/kbm/stats_*_events.txt): the shops (area 44's BUY list walked down to a
     # piece of equipment; area 45's TRADE list; area 47's REPAIR list, its price), the equip info (the figure page's

@@ -469,13 +469,10 @@ void input_from(StatsInput &in, const uint16_t *equipment) {
     in.prev_shield_element_defence = game.shield_element_defence;
 }
 
-// a swing's element level for element e: the game as it is sets only the first (from a dark weapon, docs/STATS.md);
-// with fix_weapon_element each element its own
+// a swing's element level for element e, as the game means it (each element its own, what fix_weapon_element
+// makes it; the owner's call: the panels show the intended effect, the fix switch or not, docs/STATS.md)
 int element_attack(const StatsDerived &s, int e) {
-    if (port_stats_option("fix_weapon_element")) {
-        return s.truth.weapon_element_attack[e];
-    }
-    return e == 0 ? s.retail.weapon_element_attack[0] : 0;
+    return s.truth.weapon_element_attack[e];
 }
 
 bool is_equipment(int category) {
@@ -928,17 +925,12 @@ void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
                         line("%s %d: %s defence +%d while the shield is raised.", element_name(e), n,
                              element_name(e), n / 2);
                     } else if (cat == STATS_CAT_WEAPON || cat == STATS_CAT_TWO_HANDED) {
-                        if (port_stats_option("fix_weapon_element")) {
-                            line("%s %d: adds %d to each swing's %s level.", element_name(e), n,
-                                 with.truth.weapon_element_attack[e], element_name(e));
-                        } else if (e == 5) {
-                            line("%s %d: adds %d to each swing's %s level.", element_name(e), n,
-                                 with.retail.weapon_element_attack[0], element_name(0));
-                        } else {
-                            line("%s %d: adds nothing to a swing.", element_name(e), n);
-                        }
+                        line("%s %d: %s damage on each hit, level %d.", element_name(e), n, element_name(e),
+                             with.truth.weapon_element_attack[e]);
                     } else {
-                        line("%s %d: no effect worn here.", element_name(e), n);
+                        // rings and the amulet: the game's accessory element bonus (amount / 5)
+                        line("%s %d: %s attacks +%d.", element_name(e), n, element_name(e),
+                             with.retail.accessory_element_bonus[e] - without.retail.accessory_element_bonus[e]);
                     }
                 } else {
                     shown--;
@@ -1093,7 +1085,7 @@ const char *const attribute_blurb[14] = {
     "+1 max HP. A weapon's smash attack counts only your gear's SMH.",    // SMH
     "+1 max HP. A weapon's pierce attack counts only your gear's PIR.",   // PIR
     "+5 max MP.",                                                         // SPR
-    "+1 max MP. Magic speed figure +1 per 8.",                            // FOC
+    "+1 max MP. Spells recharge faster.",                                 // FOC
     "+1 max MP. Magic defence +1 per 4.",                                 // HAM
     "+1 max MP. Ailments end sooner (+1 recovery per 16).",               // PUR
     "+1 max MP. Fire and cold: spell level +1 per 6, defence +1 per 28.", // PAR
@@ -1234,9 +1226,10 @@ int spell_shots(int kind) {
 }
 
 // ticks from a cast to the gauge full again (player_start_cast, player_update_cast: both hands' runs each tick,
-// a 30-run delay, then (FOC / (FOC + 1000) x 36 + 36) x 2 a run up to 5120; fix_focus_speed multiplies first)
+// a 30-run delay, then (FOC / (FOC + 1000) x 36 + 36) x 2 a run up to 5120: FOCUS's part as meant (what
+// fix_focus_speed makes it; the panels show the intended effect, the fix switch or not)
 int spell_recast_ticks(int focus) {
-    int add = port_stats_option("fix_focus_speed") ? (focus * 36 / (focus + 1000) + 36) * 2 : 72;
+    int add = (focus * 36 / (focus + 1000) + 36) * 2;
     int runs = 30 + (5120 + add - 1) / add;
     return (runs + 1) / 2;
 }

@@ -64,7 +64,7 @@ cursor (an empty slot's "none", an empty list) shows nothing.
 
 ### What the panels show
 
-Compare: max HP and MP, the three weapon attacks (slash, smash, pierce), the element attack a swing really adds,
+Compare: max HP and MP, the three weapon attacks (slash, smash, pierce), the element attack a swing is meant to add,
 defence and magic defence, the shield's figures while raised, the six element defences, the true spell levels
 of the equipped magic, weight against the limit (red over it, with what overweight costs), every attribute that
 changes, and the HP you would lose if the new maximum is lower than your HP.
@@ -72,7 +72,8 @@ changes, and the HP you would lose if the new maximum is lower than your HP.
 Special (spoiler level 1): each hidden bonus of the item in our words with its figure and the total of what you
 wear (regeneration per second below half, double damage chance, light, ailment shortening, HP or MP drain, seal),
 its element and what that element does from this slot (armour pieces and bracelets: element defence; a shield:
-defence while raised; a weapon: what a swing really gains; rings and amulets: nothing), the max HP and MP its
+defence while raised; a weapon: its element's damage on each hit and the level; rings and amulets: the attack bonus
+the game works out for that element, amount / 5), the max HP and MP its
 attributes give, durability and the repair price in HP.
 
 More figures (the equip info's figure page, which shows HP, MP, the attack range, the magic attacks, the defences,
@@ -88,8 +89,8 @@ Spell card (the equip screen's magic list, the equip info's ring grid; the game 
 MP, shots a cast (`player_cast_magic`: 4, 3, 2 or 1; the dual one fires 2 at once), the level a hit carries (magic
 base + the spell's element power + PARTICLE / MELTING / SOUL / 6, x3 against a creature) and its parts, the next
 attribute or max MP value that adds a level, the ring's wear (1 durability a cast; a broken ring casts nothing),
-the recast time (the gauge: 15 ticks' wait, then 72 a run, two runs a tick, up to 5120: 51 ticks; with
-`fix_focus_speed` FOCUS shortens it), and on the ring grid whether this ring can cast it.
+the recast time with FOCUS's part as meant (the gauge: 15 ticks' wait, then (FOC / (FOC + 1000) x 36 + 36) x 2 a run,
+two runs a tick, up to 5120), and on the ring grid whether this ring can cast it.
 
 Soul Pod (`menu_attribute_points_run`; each CROSS spends a point at once, there is no taking it back): left, the
 selected attribute in our words (what a point does, from the formulas above and `player_hands.c` /
@@ -146,8 +147,12 @@ counterpart: it uses the game's small box (`ui_draw_panel`'s border, the inside 
 lies over a panel's text). If the tiles were never in VRAM the panels get that box too; if the disc's font cannot be
 read they fall back to the ImGui look. The F1 Guide tab stays ImGui, like the rest of the F1 menu.
 
-The panels show true numbers and do not talk about retail bugs; where retail's own screens show a different
-figure (the status page's magic attack) the panels use the figure the damage code uses.
+The panels do not talk about retail bugs. Where a retail bug leaves an effect doing nothing, they describe what it
+is meant to do, with the numbers the matching optional fix produces, whether that switch is on or not (the owner's
+call): a weapon's element (`fix_weapon_element`), FOCUS's part of the recast (`fix_focus_speed`), the magic attack
+(the level the damage code uses, as `fix_magic_attack_display` shows it). A ring's or the amulet's element shows the
+attack bonus the game works out for it (`accessory_element_bonus`, amount / 5), which no code reads; no fix makes
+it count. The Guide alone describes the game as it runs.
 
 ## The game's formulas (decomp names)
 
