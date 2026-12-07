@@ -301,6 +301,13 @@ const Row gameplay_rows[] = {
     {"stats_side", "Panel Side", "Where the panels sit in a wide picture: the compare right and the rest left, or "
      "both on one side.", RowKind::choice, stats_sides, COUNT(stats_sides)},
     {"stats_scale", "Panel Text Size", "The panels' text size.", RowKind::slider, nullptr, 0, 50, 200, 10, "%d%%"},
+    {nullptr, "Gameplay Fixes", "", RowKind::heading},
+    {"fix_weapon_element", "Weapon Elements", "Changes play. A weapon's element hits as that element; the game as it "
+     "is counts every weapon element as the first one.", RowKind::toggle},
+    {"fix_focus_speed", "Focus and Speed Gauges", "Changes play. FOCUS refills the magic gauge faster and SPEED the "
+     "weapon gauge; the game as it is drops both parts.", RowKind::toggle},
+    {"fix_magic_attack_display", "Magic Attack Figure", "The equip info's magic attack shows the level a spell hits "
+     "with (its own attribute, x3 against creatures). Changes nothing in play.", RowKind::toggle},
 };
 
 const Row menu_rows[] = {

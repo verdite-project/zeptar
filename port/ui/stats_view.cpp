@@ -143,6 +143,15 @@ void input_from(StatsInput &in, const uint16_t *equipment) {
     in.prev_shield_element_defence = game.shield_element_defence;
 }
 
+// a swing's element level for element e: the game as it is sets only the first (from a dark weapon, docs/STATS.md);
+// with fix_weapon_element each element its own
+int element_attack(const StatsDerived &s, int e) {
+    if (port_stats_option("fix_weapon_element")) {
+        return s.truth.weapon_element_attack[e];
+    }
+    return e == 0 ? s.retail.weapon_element_attack[0] : 0;
+}
+
 bool is_equipment(int category) {
     return stats_slot_for_category(category) >= 0;
 }
@@ -361,9 +370,9 @@ void compare_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
             std::snprintf(label, sizeof label, "%s atk", attribute_short(4 + i));
             row(label, x.weapon_attack[i], y.weapon_attack[i]);
         }
-        // the element attacks the damage code adds to a swing (only the first is ever set; see docs/STATS.md)
+        // the element attacks the damage code adds to a swing
         for (int e = 0; e < 6; e++) {
-            int u = e == 0 ? x.weapon_element_attack[0] : 0, v = e == 0 ? y.weapon_element_attack[0] : 0;
+            int u = element_attack(a, e), v = element_attack(b, e);
             if (u != 0 || v != 0) {
                 char label[48];
                 std::snprintf(label, sizeof label, "%s atk", element_name(e));
@@ -500,7 +509,10 @@ void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
                         line("%s %d: %s defence +%d while the shield is raised.", element_name(e), n,
                              element_name(e), n / 2);
                     } else if (cat == STATS_CAT_WEAPON || cat == STATS_CAT_TWO_HANDED) {
-                        if (e == 5) {
+                        if (port_stats_option("fix_weapon_element")) {
+                            line("%s %d: adds %d to each swing's %s level.", element_name(e), n,
+                                 with.truth.weapon_element_attack[e], element_name(e));
+                        } else if (e == 5) {
                             line("%s %d: adds %d to each swing's %s level.", element_name(e), n,
                                  with.retail.weapon_element_attack[0], element_name(0));
                         } else {
@@ -926,9 +938,11 @@ void status_panel(const Panel &p, float fs, const StatsDerived &now) {
             std::snprintf(label, sizeof label, "%s atk", attribute_short(4 + i));
             figure(label, x.weapon_attack[i]);
         }
-        if (x.weapon_element_attack[0] != 0) {
-            std::snprintf(label, sizeof label, "%s atk", element_name(0));
-            figure(label, x.weapon_element_attack[0]);
+        for (int e = 0; e < 6; e++) {
+            if (element_attack(now, e) != 0) {
+                std::snprintf(label, sizeof label, "%s atk", element_name(e));
+                figure(label, element_attack(now, e));
+            }
         }
         for (int e = 0; e < 6; e++) {
             std::snprintf(label, sizeof label, "%s def", element_name(e));
@@ -1173,8 +1187,8 @@ const char *const guide_elements[] = {
     "A creature's weight per damage kind decides what hurts it: damage goes as 1 / weight, 50 is usual. The "
     "creature book's panel lists Weak (40 or less) and Strong (63 or more).",
     "Your element defences: see Attributes. A raised shield of an element adds half its amount to that defence.",
-    "A weapon's element level (magic base + its element / 2, + 1/4 of matching gear) lands in the "
-    "{E0} slot whatever the element, so it hits as {E0}. The fix_weapon_element switch puts it in its own.",
+    "A weapon's element: only a {E5} weapon's counts, and it hits as {E0} (magic base + its amount / 2, + 1/4 "
+    "of matching gear); other weapon elements add nothing. The Weapon Elements fix makes each count as itself.",
 };
 const char *const guide_durability[] = {
     "Weapon: each hit adds wear: 3 if it took under 1/4 of the creature's max HP, 2 under 1/2, 1 under all of it. "
@@ -1203,7 +1217,7 @@ const char *const guide_ailments[] = {
 const char *const guide_gauges[] = {
     "A swing's power is its gauge: a full gauge (5120) deals full damage; swinging early deals less.",
     "Magic: casting needs a full gauge. After a cast it waits 0.75 s, then refills in 1.8 s: about 2.5 s at "
-    "any {A8} (the fix_focus_speed switch lets {A8} shorten it).",
+    "any {A8} (the Focus and Speed Gauges fix lets {A8} shorten it).",
 };
 const char *const guide_double[] = {
     "Gear with double damage gives 5% a point of its bonus sum; a hit that rolls under it does x2.",

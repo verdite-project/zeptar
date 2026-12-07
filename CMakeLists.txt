@@ -1308,6 +1308,20 @@ if(ST_SDL3)
     set_tests_properties(stats_ring_magic PROPERTIES PASS_REGULAR_EXPRESSION
         "panel ring_magic -1: [^|]+ \\| Not on this ring \\| [A-Z]+, 39 MP, 4 shots .*stats_000980.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # the optional fixes: a fire sword and a cold spell worn, the element attacks and the stats page's magic attack
+    # as the game has them, then with fix_weapon_element and fix_magic_attack_display on
+    set(stats_fix_steps 300:give:7,301:equip:3:7,302:give:196,303:equip:0:196,304:equip:6:3,400:report)
+    st_disc_test(stats_fix_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 420 --stats-test ${stats_fix_steps})
+    set_tests_properties(stats_fix_off PROPERTIES PASS_REGULAR_EXPRESSION
+        "element attack 0 0 0 0 0 0 magic attack shown 25 0"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_fix_on COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 420 --stats-test ${stats_fix_steps}
+        --ui-set 10:fix_weapon_element=1,10:fix_magic_attack_display=1)
+    set_tests_properties(stats_fix_on PROPERTIES PASS_REGULAR_EXPRESSION
+        "element attack 44 0 0 0 0 0 magic attack shown 120 0"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data_fix")
     # the F1 Guide tab drawn (its text takes the attribute and element names off the disc)
     st_disc_test(stats_guide COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --renderer native --window 1280x720 --max-vblanks 600 --ui-shot guide@500

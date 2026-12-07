@@ -398,6 +398,7 @@ static const char *const option_names[] = {
     "automap_cheat_hints", "automap_cheat_ids", "automap_trail", "automap_trail_steps",
     /* the extended stats' (port/stats/stats_options.c keeps them) */
     "stats_overlay", "stats_compare", "stats_special", "stats_spoilers", "stats_side", "stats_scale",
+    "fix_weapon_element", "fix_focus_speed", "fix_magic_attack_display",
 };
 static int print_settings; /* --print-settings 1 (render_settings_print) */
 #define OPTION_COUNT ((int)(sizeof option_names / sizeof option_names[0]))

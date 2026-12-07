@@ -454,6 +454,17 @@ static void report(void) {
         viewer.armour_defence, viewer.magic_defence, m.retail.max_hp, m.retail.max_mp, m.retail.weapon_attack[0],
         m.retail.weapon_attack[1], m.retail.weapon_attack[2], m.retail.armour_defence, m.retail.magic_defence,
         m.truth.magic_attack_right, m.truth.magic_attack_left);
+    port_log("[stats] report: element attack %d %d %d %d %d %d magic attack shown %d %d\n",
+        viewer.weapon_element_attack[0], viewer.weapon_element_attack[1], viewer.weapon_element_attack[2],
+        viewer.weapon_element_attack[3], viewer.weapon_element_attack[4], viewer.weapon_element_attack[5],
+        viewer.magic_attack_right, viewer.magic_attack_left);
+    for (i = 0; i < ITEM_TYPES; i++) {
+        const StatsItem *t = &test_items[i];
+
+        if ((t->category == 6 || t->category == 9) && t->kind[2] >= 9 && t->kind[2] < 15) {
+            port_log("[stats] report: element weapon %d element %d amount %d\n", i, t->kind[2] - 9, t->amount[2]);
+        }
+    }
     for (i = 0; i < 21; i++) {
         if (viewer.equipment[i] != 0xffff) {
             const char *name = i == 6 || i == 12 ? NULL : st_names_item(viewer.equipment[i]);
@@ -505,6 +516,71 @@ static void watch_timers(void) {
                 ticks - use.tick, port_vblank_count - use.vblank, use.peak[i]);
         }
         use.before[i] = w;
+    }
+}
+
+
+/* ---- the optional gameplay fixes (off by default; off, nothing changes) ----------------------------------------- */
+
+/* player_compute_derived_stats: each element of the weapon into its own slot (the loop writes them all to slot 0) */
+void port_hook_fix_weapon_element(void) {
+    MenuAttrScratch *at = MENU_ATTR;
+    int i;
+
+    if (!port_stats_option("fix_weapon_element")) {
+        return;
+    }
+    for (i = 0; i < 6; i++) {
+        if (at->recs[3].element == i) {
+            viewer.weapon_element_attack[i] = viewer.magic_base + (at->recs[3].element_amount >> 1);
+            if (at->recs[1].element == i) {
+                viewer.weapon_element_attack[i] += at->recs[1].element_amount >> 2;
+            }
+            if (at->recs[9].element == i) {
+                viewer.weapon_element_attack[i] += at->recs[9].element_amount >> 2;
+            }
+        } else {
+            viewer.weapon_element_attack[i] = 0;
+        }
+    }
+}
+
+/* the stats page's magic attacks: the level a hit carries (effect_emit: the spell's own attribute, SPELL / 6), x3 */
+static u16 true_magic_attack(int spell) {
+    MenuAttrScratch *at = MENU_ATTR;
+    int v;
+
+    if (spell == EQUIP_NONE || spell >= 18) {
+        return 0;
+    }
+    v = (viewer.magic_base + effects.defs[spell].element_damage[spell / 3] + at->attributes_clamped[spell / 6 + 11] / 6) *
+        3;
+    return (u16)(v > 999 ? 999 : v);
+}
+
+void port_hook_fix_magic_attack_display(void) {
+    if (!port_stats_option("fix_magic_attack_display")) {
+        return;
+    }
+    viewer.magic_attack_right = true_magic_attack(viewer.equipment[6]);
+    viewer.magic_attack_left = true_magic_attack(viewer.equipment[12]);
+}
+
+/* the magic gauge's refill: FOCUS's part, FOC x 36 / (FOC + 1000), doubled as the rest */
+void port_hook_fix_focus_speed_magic(void) {
+    int foc = viewer.attributes[8] < 0 ? 0 : viewer.attributes[8];
+
+    if (port_stats_option("fix_focus_speed")) {
+        viewer.magic_gauge += foc * 36 / (foc + 1000) << 1;
+    }
+}
+
+/* the weapon gauge's refill step: SPEED's part, SPD x 96 / (SPD + 1000) */
+void port_hook_fix_focus_speed_weapon(int *inc) {
+    int spd = viewer.attributes[1] < 0 ? 0 : viewer.attributes[1];
+
+    if (port_stats_option("fix_focus_speed")) {
+        *inc += spd * *inc / (spd + 1000);
     }
 }
 

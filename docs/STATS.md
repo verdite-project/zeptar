@@ -16,7 +16,7 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 | S3 | consumable, spell and key lines; ailment lines; the F1 "Guide" tab | Guide done (ailments are in it); spells and consumables as in S1b |
 | S4 | creature book: weaknesses (Weak / Strong, numbers on hover), live vs book HP, hits to kill, drops | done |
 | S5 | polish: 4:3 placement, controller toggle, scaling, playtest fixes | |
-| fixes | optional gameplay fixes, default off: `fix_weapon_element`, `fix_focus_speed`, `fix_magic_attack_display` | planned (below) |
+| fixes | optional gameplay fixes, default off: `fix_weapon_element`, `fix_focus_speed`, `fix_magic_attack_display` | done (below) |
 
 ## Settings
 
@@ -171,17 +171,29 @@ always 0 in integer maths) after a 30-run delay that also counts down twice a ti
 36 ticks, about 2.5 s at any FOCUS. The weapon gauge's SPEED part (`player_hands.c` near line 834) is the same
 0: 96 per update, halved while the left hand's action runs.
 
-## Optional gameplay fixes (planned, default off)
+## Optional gameplay fixes (default off)
 
-Owner's decision: separate switches, default off, documented with their own state-comparison exclusions; with
-defaults the comparison must still match. Not implemented yet; each needs a decomp change point (a value hook
-in the style of the input hooks) or a port override of one function:
+Owner's decision: separate switches, default off, each with its own row in F1 > Gameplay > Gameplay Fixes and its
+key in settings.ini (render.c writes it with the others). Each is a decomp hook (`KF_PORT_HOOK(fix_...)`, empty in
+retail, so ST.EXE stays byte-identical) whose port function (game/st_stats.c) does nothing while its switch is off:
 
-| Switch | Fixes | Where |
+| Switch | What changes | Hook (decomp) |
 | --- | --- | --- |
-| `fix_weapon_element` | each element of the weapon into its own slot of `weapon_element_attack` (fire weapons deal fire, dark weapons dark) | `player_compute_derived_stats` |
-| `fix_focus_speed` | FOCUS speeds the magic gauge and SPEED the weapon gauge (multiply before dividing). One switch for both: the same bug in the two gauge refills, and the owner named it for both | `player_update_cast`, `player_update_hand_action` |
-| `fix_magic_attack_display` | the status page's magic attack with the damage code's attribute and the x3 | `player_compute_derived_stats` (display only) |
+| `fix_weapon_element` | each weapon element into its own slot of `weapon_element_attack`: a fire sword hits as fire (the game's loop never advances, so only a dark weapon's element counts, as fire). Changes damage | `fix_weapon_element`, end of the weapon element loop in `player_compute_derived_stats` |
+| `fix_focus_speed` | FOCUS's part of the magic gauge refill (FOC x 36 / (FOC + 1000), doubled) and SPEED's part of the weapon gauge's idle refill (SPD x 96 / (SPD + 1000)), which the integer division leaves at 0. Small at low values (FOC 50: 74 a run against 72), up to about +50% near 999. Changes timing | `fix_focus_speed_magic` (`player_update_cast`), `fix_focus_speed_weapon(&inc)` (`player_update_hand_action`) |
+| `fix_magic_attack_display` | the stats page's magic attacks show the level a spell hits with (its own attribute, SPELL / 6, x3). Only the stats page reads these figures | `fix_magic_attack_display`, after the two figures in `player_compute_derived_stats` |
+
+The panels follow the switches (element attacks, the recast time). Tests: `stats_fix_off` and `stats_fix_on` (a fire
+sword and a cold spell worn: element attacks 0 0 0 0 0 0 and magic attack 25 as the game has them; 44 in the fire
+slot and 120 with the two switches on).
+
+State comparison: with the switches off (the default) every schedule matches. The comparison's port reads the
+settings file like any run (`%APPDATA%\shadowtower` or `ST_DATA_DIR`), so keep the switches off there or point
+`ST_DATA_DIR` at a clean folder. With one on, expect these differences against retail: `fix_magic_attack_display`
+the viewer's two magic attack figures (`compare.py --ignore viewer`); `fix_weapon_element` those plus the element
+attacks, and creature HP after any hit with an elemental weapon (`--ignore viewer creature`), and from there on
+whatever that changes; `fix_focus_speed` the gauges, and with them the timing of every swing and cast after the
+first, so a schedule with combat or casting stops matching at its first refill.
 
 ## Tests
 
@@ -201,6 +213,7 @@ in the style of the input hooks) or a port override of one function:
 | `stats_soul_pod` (disc, SDL3) | USE ITEM, the 5-point Soul Pod: two points in STR, one in SPD, the panels after each |
 | `stats_book` (disc, SDL3) | `V:killed:2`, the book's first entry: Weak / Strong with the weights, a full swing and the hits it takes |
 | `stats_book_here` (disc, SDL3) | `V:seen:4`, `--teleport 250:26:1`: a kind seen, not killed, whose record here differs from the book: the HP line only |
+| `stats_fix_off`, `stats_fix_on` (disc) | the optional fixes off and on: the element attacks and the stats page's magic attack (`V:report`) |
 | `stats_guide` (disc, SDL3) | `--ui-shot guide@500`: the Guide tab drawn |
 | `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, F: the pick-up card |
 
