@@ -6,12 +6,12 @@ struct ImDrawList;
 struct ImVec2;
 
 // whether a panel would show now (the menu's frame then runs even with the F1 menu closed); also readies the game's
-// look (its font and window tiles out of VRAM) before the frame, for stats_look_frame
+// look (its font and window tiles out of VRAM) before the frame, for stats_look_box
 bool stats_view_wanted();
-// the game's window frame (ui_draw_window's tiles, as the panels draw it) at a, size, in tiles of about `tile`
-// pixels, at `alpha`, over a black wash of `wash` (0..255, 0 none), the middle tiles too when `middle`; the status
-// timers' box (port/ui/status_view.cpp)
-void stats_look_frame(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha, int wash, bool middle);
+// a game window at a, size, at `alpha`, for any size: a black wash of `wash` (0..255, 0 none), the window's body as
+// one even rectangle (the middle tile's colour), and ui_draw_window's frame lines (stats_look_border) in tiles of
+// about `tile` pixels; the status timers' box (port/ui/status_view.cpp)
+void stats_look_box(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha, int wash);
 // only the frame's lines (the outer quarter of the outer tiles), nothing over what is inside: the minimap's border
 void stats_look_border(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha);
 // how wide stats_look_border's lines are (x: the left and right ones, y: the top and bottom ones), in pixels

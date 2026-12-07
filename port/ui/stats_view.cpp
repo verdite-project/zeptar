@@ -82,6 +82,7 @@ struct Look {
     int tiles_texture_id = 0;
     unsigned int tiles_hash = 0;
     bool tiles_ok = false;
+    ImU32 body = 0; // the window's body: the middle tile's (u 96) texel, its colour and its alpha (half-transparent)
     bool on = false;        // this frame's panels in the game's look
     bool over_page = false; // they lie over the 4:3 page (no side margins): a darker wash, the page's text under it
     float s = 1.0f;  // screen pixels per game pixel
@@ -209,6 +210,10 @@ void look_tiles(ImFontAtlas *atlas) {
             o[x * 4 + 3] = c == 0 ? 0 : (c & 0x8000) ? 128 : 255; // (semi-transparent texels: half)
         }
     }
+    {
+        const unsigned char *m = (const unsigned char *)tex->GetPixelsAt(r.x + 16 + 8, r.y + 8);
+        look.body = IM_COL32(m[0], m[1], m[2], m[3]);
+    }
     ImFontAtlasTextureBlockQueueUpload(atlas, tex, r.x, r.y, r.w, r.h);
     look.tiles_hash = hash;
     look.tiles_texture = tex;
@@ -272,7 +277,7 @@ void draw_box(ImDrawList *dl, ImVec2 a, ImVec2 size, int inside_alpha) {
 // wash of `wash` (0: none), then the tiles as ui_draw_window lays them, the middle ones too when `middle`; all at
 // `alpha`. `edge_only`: of the outer ring's tiles only their outer quarter (the frame's lines: every texel of the tiles
 // is the window's half-transparent body, the lines are the outer 4 of 16), nothing inside it. Also the status timers'
-// box and the minimap's border (port/ui/status_view.cpp, stats_look_frame and stats_look_border)
+// box's and the minimap's lines (port/ui/status_view.cpp, stats_look_box and stats_look_border)
 void draw_frame_tiles(ImDrawList *dl, ImVec2 a, ImVec2 size, float t, float alpha, int wash, bool middle,
                       bool edge_only) {
     int cols = std::max(2, (int)(size.x / t + 0.5f)), rows = std::max(4, (int)(size.y / t + 0.5f));
@@ -1562,8 +1567,18 @@ void status_panel(const Panel &p, float fs, const StatsDerived &now) {
 
 } // namespace
 
-void stats_look_frame(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha, int wash, bool middle) {
-    draw_frame_tiles(dl, a, size, tile, alpha, wash, middle, false);
+void stats_look_box(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha, int wash) {
+    ImVec2 b(a.x + size.x, a.y + size.y);
+    if (wash > 0) {
+        dl->AddRectFilled(a, b, IM_COL32(0, 0, 0, (int)((float)wash * alpha)));
+    }
+    // the body in one even rectangle (the middle tile is one colour), not tiled: the tiles stretched to the box's
+    // size left their bevel rows as bands and their seams as lines inside it (the owner's report, 12-07)
+    if (look.tiles_ok) {
+        int body_alpha = (int)((float)((look.body >> IM_COL32_A_SHIFT) & 0xFF) * alpha);
+        dl->AddRectFilled(a, b, (look.body & ~IM_COL32_A_MASK) | ((ImU32)body_alpha << IM_COL32_A_SHIFT));
+    }
+    draw_frame_tiles(dl, a, size, tile, alpha, 0, false, true);
 }
 
 void stats_look_border(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha) {

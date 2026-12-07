@@ -10,9 +10,10 @@
 // The look is the game's own, read out of VRAM at run time (nothing of the game's in the repo): the icons are the
 // HUD records' textures, the digits the damage numbers' (hud_sprites 32-35: u 96 + 8 * digit, v 176, 8 x 16), drawn
 // with the HUD's tints (hud_draw_records: 96 grey; poison's yellow and red), texel by texel (runs of one colour as one
-// rectangle) so they stay as crisp as the HUD drawn with the nearest filter. The box is ui_draw_window's frame, the
-// extended stats' (port/ui/stats_view.cpp stats_look_frame: its tiles out of VRAM), and the minimap's border is that
-// frame's lines alone (status_view_frame, stats_look_border), so the two match.
+// rectangle) so they stay as crisp as the HUD drawn with the nearest filter. The box is a game window as the
+// extended stats draw it (port/ui/stats_view.cpp stats_look_box: the tiles out of VRAM; an even body and the frame's
+// lines, at any number of rows), and the minimap's border is the same lines (status_view_frame, stats_look_border),
+// so the two match.
 //
 // Also the minimap's square for automap_view.cpp: port/automap/status_hud.c keeps its place in edge coordinates;
 // here it becomes the window's.
@@ -267,7 +268,7 @@ void status_view_draw(float w, float h) {
     ImDrawList *dl = ImGui::GetBackgroundDrawList();
     ImVec2 lo, hi;
     block_rect(p, L.right, L.list_x, L.list_y, L.list_w, L.list_h, lo, hi);
-    stats_look_frame(dl, lo, ImVec2(hi.x - lo.x, hi.y - lo.y), FRAME_TILE * p.k, a, 130, false);
+    stats_look_box(dl, lo, ImVec2(hi.x - lo.x, hi.y - lo.y), FRAME_TILE * p.k, a, 130);
     bool digits_ok = page_ok(HUD_CLUT, 96, 176, 80, 16);
     int cols = (L.timers + L.list_rows - 1) / L.list_rows;
     float cell = (L.list_w - 2.0f * PORT_STATUS_PAD - (float)(cols - 1) * 4.0f) / (float)cols;

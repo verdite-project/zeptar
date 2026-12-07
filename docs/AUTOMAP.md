@@ -328,8 +328,10 @@ level 20 and the same peak) and lasts `2 * peak` ticks. While the peak is set it
 constant (the torch: 3000 or 18000 by its flag), or for poison, paralysis, darkness and slow the game's own clamp by
 the status recovery and the status time scale (`player_damage.c` `limits:`), as the player's stats are now. The look is read out of VRAM at run time: the icons are
 the records' own textures with the HUD's tints and the digits the damage numbers' glyphs, texel by texel; the box is
-`ui_draw_window`'s frame as the extended stats draw it (`port/ui/stats_view.cpp` `stats_look_frame`, the tiles out of
-VRAM, at half the game's tile size). The minimap's border is the same frame's lines (`stats_look_border`: of the
+a game window (`port/ui/stats_view.cpp` `stats_look_box`, the tiles out of VRAM, at half the game's tile size): a
+black wash, the window's body as one even rectangle in the middle tile's colour, and `ui_draw_window`'s frame lines
+over it, so it stays clean at any number of rows and columns (the whole tiles stretched to the box left their bevel
+rows as bands and their seams as lines inside it). The minimap's border is the same frame's lines (`stats_look_border`: of the
 outer tiles only their outer quarter, as every texel of the tiles is the window's half-transparent body, which would
 wash the map over), in every corner, so the two match. It is drawn over the map on an opaque backing, and the map
 is clipped to its inner edge, so nothing of the map shows under it; the minimap's opacity fades both together; the full map keeps its own look (it fills the window, with its own panels). Off, the
