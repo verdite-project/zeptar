@@ -95,6 +95,9 @@ typedef struct {
                              default; game/st_auto_key.c); 0: retail's (use the key from the menu) */
     int skip_area_blackout; /* native, modern: the world shows through the 2 seconds of black the area entry fade
                              draws before an area's title (1, default; display only); 0 or the PS1 look: retail's */
+    int status_display;   /* native, modern: the game's status icons (ailments right, timed effects left) replaced by
+                             the status timers by the minimap: icon, bar and seconds left (1, default; display only;
+                             port/include/port/status_hud.h); 0 or the PS1 look: retail's icons */
     int tick_rate;        /* the game's ticks a second: 12, 15, 20 (retail's limit) or 30; 0 until the options are
                              read: then 15 (a typical rate on the console) with a window, 20 headless (the tests,
                              timed as retail) */
@@ -451,6 +454,8 @@ void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_n
  * the PS1 look's 4:3) */
 void render_window_to_screen(int win_w, int win_h, double x, double y, int screen_w, int screen_h, double *sx,
     double *sy);
+/* the picture's rectangle in a window of win_w x win_h at that shape (the HUD's edges are its edges) */
+void render_window_picture(int win_w, int win_h, double *left, double *top, double *width, double *height);
 /* M2h: pictures presented so far; waits until the GPU has drawn them (the headless timing harness) */
 unsigned long render_pictures_presented(void);
 void render_finish(void);
