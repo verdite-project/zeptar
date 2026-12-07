@@ -5,9 +5,11 @@
 #
 # Jobs:
 #   linux:   the linux-gcc and linux-clang presets, built and tested; the normal build must hold none of
-#            the comparison build's code
+#            the comparison build's code. With the Vulkan backend (docs/VULKAN.md): its tests run on Mesa's
+#            CPU driver (lavapipe) with the validation layers
 #   windows: the windows-clang preset with llvm-mingw (the release the port is developed with, clang 22)
-#            and SDL3 as cmake/sdl3.cmake fetches it (hash-checked), built and tested
+#            and SDL3 as cmake/sdl3.cmake fetches it (hash-checked), built and tested (GL only: no Vulkan
+#            headers or glslangValidator there, so the Vulkan backend is left out)
 #   compare: the linux-clang-compare preset (ST_STATE_COMPARE), built and tested: the comparison
 #            machinery still compiles
 #
@@ -49,7 +51,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build gcc clang llvm ccache libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
             libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev libegl-dev libgl-dev libdecor-0-dev \
-            libasound2-dev libpulse-dev libudev-dev
+            libasound2-dev libpulse-dev libudev-dev libvulkan-dev glslang-tools mesa-vulkan-drivers vulkan-validationlayers
       - name: Restore ccache
         uses: actions/cache/restore@v4
         with:
@@ -159,7 +161,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build clang llvm ccache libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
             libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev libegl-dev libgl-dev libdecor-0-dev \
-            libasound2-dev libpulse-dev libudev-dev
+            libasound2-dev libpulse-dev libudev-dev libvulkan-dev glslang-tools mesa-vulkan-drivers vulkan-validationlayers
       - name: Restore ccache
         uses: actions/cache/restore@v4
         with:

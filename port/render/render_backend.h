@@ -3,8 +3,8 @@
  *
  * The renderer core (records, ordering, batching) is API-neutral: it hands the backend one vertex
  * array per picture, cut into batches that differ only in fixed-function state (blend, depth,
- * pass). One backend exists, OpenGL 3.3 core / OpenGL ES 3.0 (render_gl.c); the interface is kept
- * small so that a Vulkan one can be added if a measured need appears (docs/M2_RENDERER_PLAN.md 2.4).
+ * pass). Two backends implement it: OpenGL 3.3 core / OpenGL ES 3.0 (render_gl.c, the default) and Vulkan 1.1
+ * (port/render/vk/, render_vk.h, docs/VULKAN.md); the settings' gpu picks one (port/platform/display.h).
  */
 #ifndef PORT_RENDER_BACKEND_H
 #define PORT_RENDER_BACKEND_H
