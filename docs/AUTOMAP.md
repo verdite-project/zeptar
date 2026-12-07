@@ -228,6 +228,23 @@ either renderer and at the window's resolution.
     ("the bottom"), or "yours is the top level" when the player stands on it (M7; before, it showed the same scrap
     again and again).
   - In the stairwell (areas 0, 40 and 41) the levels are its landings (below).
+- **The level shown on stairs.** The player's own level is drawn lit, the rest dimmed. It is the fill above, and
+  it may go no further than 2400 over or under his height (`SLICE_BAND`). A stair's steps are 512 high (three
+  cells deep), more than the fill's 400. So on a stair, the fill stopped at the tread under his feet and only that
+  was lit (the owner's picture: the area 0 start, mid-stair). Now, on a stair or a ramp, the lit level is the whole
+  stair plus the floors at its top and bottom:
+  - `amap_stair_span` (`port/automap/automap_plan.c`) finds the stair. It takes the floors connected to his that
+    slope: each has a floor 2 cells or nearer that differs from it by more than 64 and at most 640 (a step). They
+    are followed while each is within 640 of the one before, and at most 4096 over or under him (the stairwell's
+    stair winds on through every height). Only seen floors count, unless the reveal cheat is on. A slope that rises
+    less than 1024 is no stair (a lone step in a floor).
+  - Down a step his height lags behind the floor, so his own floor is the one within a step of his height.
+  - `lit_of` (`port/ui/automap_view.cpp`) then grows the lit level from all of the stair, by the same fill, within
+    2400 of the stair's top and bottom. That lights the floors at either end as they show lit while standing there.
+  - On a flat floor (no slope within 2 cells) the lit level is the same as before. So is a ramp the fill already
+    climbed (it rises less than 400 a cell): area 18's long ramp shows the same before and after.
+  - It applies to the minimap and to the full map at the player's own level. PgUp and PgDn levels are found as
+    before.
 - **The title** is the area's own name, from the game's text (`st_names_area`, [NAMES.md](NAMES.md)), or "Area N"
   when it has none. The shops (44 to 47) show the title only: "No map here". The stairwell (areas 0, 40 and 41) has a
   map since M7 (below).
@@ -914,6 +931,10 @@ higher, coloured as follows:
   with it, "Lid / Open" once open; the item under it is shown only with the `items` cheat, "Under a lid", and as an
   ordinary item once the lid is open. `automap_dump` checks the census: area 4's #12 and #19 are the disc's only
   lids, and its item 4 is hidden under one.
+- `st_automap_test` (the stair under the player, `test_stair`): mid-stair, the stair is found with the 2 cells of
+  flat floor at each end and no further, wall cells included. It is still found while his height lags a step
+  behind. There is no stair on either flat floor, on a lone step, or unseen (except with `all`). A long stair is
+  followed 4096 up and down.
 - `automap_secret_door` (oracle, reveal and ids, M7): area 11's secret doors (#0-#2) have no marker;
   `automap_secret_door_cheat` (with secrets): #1 is a faint "Secret door / Looks like the wall: not found yet".
 - `st_automap_test` (M7): the notes (scenery skipped even with cheats; a secret door hidden, faint with secrets, a

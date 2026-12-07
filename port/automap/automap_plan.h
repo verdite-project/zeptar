@@ -54,6 +54,18 @@ typedef struct {
 /* 0, or -1 when no doorway is found there */
 int amap_door_span(const PortAutomapPlan *plan, float x, int y, float z, int yaw, AmapDoorSpan *out);
 
+/* the stair or ramp under the player (docs/AUTOMAP.md "The level shown on stairs"): the floors connected to his
+ * (cell, a layer within AMAP_STAIR_STEP of y in it or a cell beside it) that slope, each with a floor 2 cells or
+ * nearer that differs from it by more than AMAP_STAIR_FLAT and at most AMAP_STAIR_STEP (a stair's treads lie flat, 3
+ * cells deep, a step of 512 between them), each within AMAP_STAIR_STEP of the one before and AMAP_STAIR_REACH of y;
+ * seen ones only, unless all. Their heights in *lo .. *hi, a byte per layer in mask (width * height *
+ * PORT_AUTOMAP_LAYERS, or NULL): their count, 0 when he is on no stair (none, or less than AMAP_STAIR_SPAN high) */
+#define AMAP_STAIR_FLAT 64    /* a floor's own unevenness: no slope */
+#define AMAP_STAIR_STEP 640   /* a stair's step (512 on the retail disc) and a little */
+#define AMAP_STAIR_REACH 4096 /* how far up or down the stair is followed (a block: the stairwell's stair winds on) */
+#define AMAP_STAIR_SPAN 1024  /* a stair rises at least this much (two steps; not a lone step in a floor) */
+int amap_stair_span(const PortAutomapPlan *plan, long cell, int y, int all, unsigned char *mask, int *lo, int *hi);
+
 #ifdef __cplusplus
 }
 #endif
