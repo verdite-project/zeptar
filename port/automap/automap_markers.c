@@ -721,6 +721,10 @@ static const char *item_hidden(const PortAutomapThing *t, const PortAutomapThing
 #define MODE_AUTO_STAY_OPEN 250
 #define MODE_BY_SCRIPT 0xf8
 
+int amap_object_area_trigger(const PortAutomapThing *t, int area) {
+    return t->source == PORT_AUTOMAP_THING_OBJECT && t->kind == KIND_PASSAGE && t->lock == area && !t->arg;
+}
+
 int amap_object_fixed(const PortAutomapThing *t, const PortAutomapThing *things, int n, int area) {
     int k;
 
@@ -904,7 +908,7 @@ int amap_markers_build(const PortAutomapThing *things, int n, int here, const Am
                     snprintf(m->text, sizeof m->text, "A passage within this area\n(the event button)");
                     break;
                 }
-                if (t->lock == here) {
+                if (amap_object_area_trigger(t, here)) {
                     /* the area loaded again from a cell with no event button: beside a door of the event button (the
                      * cell its sequence may leave the player in), nothing there to see or use: no marker, cheats or
                      * not (the owner, 12-07: under the secrets cheat it only cluttered the doors) */
