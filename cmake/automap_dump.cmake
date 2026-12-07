@@ -13,7 +13,7 @@ foreach(v EXE DIR DISC EXPECTED)
 endforeach()
 file(REMOVE_RECURSE ${DIR})
 file(MAKE_DIRECTORY ${DIR})
-execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --skip-frontend --teleport 12:1
+execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --renderer oracle --skip-frontend --teleport 12:1
         --max-vblanks 3000 --automap-dump ${DIR}@900
     RESULT_VARIABLE r OUTPUT_VARIABLE out ERROR_VARIABLE out)
 if(NOT r EQUAL 0)

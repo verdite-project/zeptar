@@ -14,7 +14,7 @@ endforeach()
 file(MAKE_DIRECTORY ${DIR})
 set(ENV{ST_DATA_DIR} ${DIR}/data) # no settings file of the user's
 set(log ${DIR}/kbm_swap.log)
-execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --skip-frontend --max-vblanks 1000
+execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --renderer oracle --skip-frontend --max-vblanks 1000
     --kbm-events ${EVENTS} --kbm-log --auto-key-test 250:equip:4:3,250:equip:16:163,250:equip:17:161
     OUTPUT_FILE ${log} ERROR_FILE ${log} RESULT_VARIABLE r)
 # exit 2: --max-vblanks reached, the end of the run

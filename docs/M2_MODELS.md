@@ -9,7 +9,7 @@ core is [M2_CORE.md](M2_CORE.md), the world [M2_WORLD.md](M2_WORLD.md), the desi
 
 **Status:** `--renderer native` shows the world, the models and the OSD; effects, 2D, menus and
 the HUD stayed black until M2e ([M2_2D.md](M2_2D.md)). The PS1 look matches the oracle's model primitives on every schedule
-and in every area of the tour (section 6). The oracle is still the default. The plan's M2d row
+and in every area of the tour (section 6). The oracle was still the default then (native since 2026-12-06). The plan's M2d row
 also lists effects and placements: they are recorded by these hooks but their drawing and
 verification moved to a later phase (section 4, section 9).
 
