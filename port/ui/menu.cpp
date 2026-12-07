@@ -69,6 +69,7 @@ SDL_Window *window;
 const MenuGpu *gpu; // (set while ready)
 bool ready;
 bool headless;
+ImVec2 stats_pointer(-FLT_MAX, -FLT_MAX); // headless: where --kbm-events last moved the pointer over the stats panels
 bool is_open;
 int tab_now;            // the tab shown
 int tab_request = -1;   // a tab to select at the next frame (--ui-open, L1 / R1, Ctrl+Tab)
@@ -1253,12 +1254,10 @@ extern "C" int menu_event(const void *sdl_event) {
     if (!is_open) {
         if (!port_automap_full_open()) {
             if (e->type == SDL_EVENT_MOUSE_MOTION && stats_view_drawn()) {
-                // only where the pointer is (the stats panels' hover); not taken. (--kbm-events' moves name no window)
-                SDL_Event m = *e;
-                if (m.motion.windowID == 0) {
-                    m.motion.windowID = (SDL_WindowID)(intptr_t)ImGui::GetMainViewport()->PlatformHandle;
-                }
-                ImGui_ImplSDL3_ProcessEvent(&m);
+                // only where the pointer is (the stats panels' hover); not taken. (Straight to ImGui: --kbm-events'
+                // moves name no window, and headless there is none for the backend to match)
+                ImGui::GetIO().AddMousePosEvent(e->motion.x, e->motion.y);
+                stats_pointer = ImVec2(e->motion.x, e->motion.y);
             }
             return 0;
         }
@@ -1367,7 +1366,7 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     if (headless) { // (the hidden window's size is not the offscreen picture's)
         io.DisplaySize = ImVec2((float)w, (float)h);
         io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
-        io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+        io.AddMousePosEvent(stats_pointer.x, stats_pointer.y); // (none, unless --kbm-events moved it over the panels)
     }
     ImGui::NewFrame();
     help_text = nullptr;

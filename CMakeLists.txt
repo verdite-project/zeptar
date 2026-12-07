@@ -1367,7 +1367,7 @@ if(ST_SDL3)
     # More figures, then a weapon from the right hand's list), the arrange lists, a pick-up in play (area 1's floor)
     set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
         --stats-log)
-    foreach(screen shop trade repair equip_info arrange pickup spell ring_magic soul_pod book book_here guide)
+    foreach(screen shop trade repair equip_info arrange pickup spell ring_magic soul_pod book book_here book_hover guide)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
     endforeach()
     st_disc_test(stats_shop COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
@@ -1403,7 +1403,7 @@ if(ST_SDL3)
         --auto-key-test 400:warp:1:287744:261044:260300:2048
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
     set_tests_properties(stats_pickup PROPERTIES PASS_REGULAR_EXPRESSION
-        "holding item 77 .*panel pick-up 77: [^|]+ \\| against nothing worn .*stats_000780.png"
+        "holding item 77 .*panel pick-up 77: [^|]+ \\| [^|]+ [+][0-9]+ \\|.*Weight [0-9.]+ \\| Durability [0-9]+/[0-9]+.*stats_000780.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # the spell card: the equip screen's magic list (a fire ring worn) and the equip info's ring grid (a spell the
     # ring cannot cast)
@@ -1458,6 +1458,13 @@ if(ST_SDL3)
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_here_events.txt --stats-shot 1200)
     set_tests_properties(stats_book_here PROPERTIES PASS_REGULAR_EXPRESSION
         "panel book -1: [^|]+ \| HP 2100 here \(book 384\) \| Kill one to see more.*stats_001200.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # a kind killed: its weak and strong kinds, a weight shown on hover (the pointer over the first weak one)
+    st_disc_test(stats_book_hover COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_hover
+        --max-vblanks 1240 --stats-test 300:killed:4 --teleport 250:26:1
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_hover_events.txt --stats-shot 1200)
+    set_tests_properties(stats_book_hover PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel book -1: [^|]+ \| HP 2100 here \(book 384\) \| Weak: SMASH 40.*hover SMASH 40: x1.2 damage.*stats_001200.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
 endif()
 # a save state round trip across the same events (saved before them; the loaded run replays them from its vblank)

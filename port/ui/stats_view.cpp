@@ -9,6 +9,11 @@
 //   and repair price. Our own words; the game's names (items, attributes, elements) come off the disc at run time
 //   (port/include/port/names.h).
 //
+// - Pick-up card (in play): only what the held item itself gives, its non-zero figures.
+//
+// Look: the game's own menu font and window frame, read off the disc and out of VRAM at run time ("the game's look"
+// below, docs/STATS.md "The look"); the ImGui look if the font cannot be read.
+//
 // Placement: in a picture wider than 4:3 the panels sit in the side margins beside the 4:3 page (Compare right,
 // Special left; stats_side puts both on one side). In 4:3 the Stats key (I, Controls tab) shows them over the page's
 // right part. Read only: the game side (game/st_stats.c) copies what is needed at the vblank.
@@ -34,6 +39,7 @@ extern "C" {
 #include "../stats/stats_model.h"
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 extern unsigned int port_vblank_count;
+extern unsigned short vram_store[1024 * 512]; // (port/render/vram_store.h: the game's VRAM as it stands)
 }
 
 namespace {
@@ -48,6 +54,326 @@ const ImVec4 c_dim(170 / 255.0f, 160 / 255.0f, 140 / 255.0f, 1.0f);
 const ImVec4 c_title(0.95f, 0.8f, 0.45f, 1.0f);
 const ImVec4 c_good(0.55f, 0.85f, 0.55f, 1.0f);
 const ImVec4 c_bad(0.95f, 0.45f, 0.4f, 1.0f);
+
+// the panels' inks: the text, labels, titles, better and worse
+enum Ink { I_TEXT, I_DIM, I_TITLE, I_GOOD, I_BAD, I_COUNT };
+const ImVec4 *const ink_colour[I_COUNT] = {&c_text, &c_dim, &c_title, &c_good, &c_bad};
+
+// ---- the game's look: its menu font and window tiles, read at run time (nothing of the game's in the repo) ---------
+// The font is STAT.T member 0's picture (port/platform/names.c), drawn the way the game draws text: each texel times
+// the tint / 128. The tints are the game's menu text colours (decomp src/game/ui: the font's own colour at 128, the
+// neutral grey style 96, the cursor's orange) and a muted green and red for better and worse. The frame is
+// ui_draw_window's (decomp src/game/ui/ui_draw.c): 16x16 tiles of the menu page at VRAM 576,256 (v 144), CLUT
+// 544,504, half see-through, over a darkening wash.
+const int ink_tint[I_COUNT][3] = {
+    {128, 128, 128}, // values: the font's own pale colour
+    {96, 96, 96},    // labels: the game's neutral grey text style
+    {124, 64, 0},    // titles: the menu cursor's orange
+    {72, 112, 72},   // better: a muted green
+    {120, 58, 52},   // worse: the game's reddish text style, a little brighter
+};
+
+struct Look {
+    ImGuiContext *context = nullptr; // (the fonts belong to the context's atlas)
+    bool tried = false;
+    ImFont *font[I_COUNT] = {};
+    ImFontAtlasRectId tiles = ImFontAtlasRectId_Invalid; // 8 tiles (u 80..207) side by side, 128 x 16
+    ImTextureData *tiles_texture = nullptr;              // the atlas texture they were written into
+    int tiles_texture_id = 0;
+    unsigned int tiles_hash = 0;
+    bool tiles_ok = false;
+    bool on = false;        // this frame's panels in the game's look
+    bool over_page = false; // they lie over the 4:3 page (no side margins): a darker wash, the page's text under it
+    float s = 1.0f;  // screen pixels per game pixel
+} look;
+
+int game_char(ImWchar c) {
+    return c >= 'a' && c <= 'z' ? c - 'a' + 'A' : (int)c; // (the font has capitals only, like the game's menus)
+}
+
+bool font_glyph(ImWchar c, unsigned short *px, int *w, int *h) {
+    return c > ' ' && c < 127 && st_names_font_glyph(0, game_char(c), px, w, h) == 0;
+}
+
+bool font_src_init(ImFontAtlas *, ImFontConfig *) {
+    return true;
+}
+
+void font_src_destroy(ImFontAtlas *, ImFontConfig *) {
+}
+
+bool font_contains(ImFontAtlas *, ImFontConfig *, ImWchar c) {
+    unsigned short px[12 * 12];
+    int w, h;
+    return c == ' ' || font_glyph(c, px, &w, &h);
+}
+
+// a line is 14 game pixels: the 12-pixel cell and a pixel above and below (wrapped lines get the same gap)
+const float line_px = 14.0f;
+
+bool font_baked_init(ImFontAtlas *, ImFontConfig *, ImFontBaked *baked, void *) {
+    baked->Ascent = baked->Size;
+    baked->Descent = 0.0f;
+    return true;
+}
+
+// the glyph at its own size in the atlas, its quad scaled: drawn with nearest sampling it stays sharp
+bool font_load_glyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, void *, ImWchar c, ImFontGlyph *out,
+                     float *advance) {
+    float k = baked->Size / line_px;
+    unsigned short px[12 * 12];
+    int w = 6, h = 12;
+    if (c != ' ' && !font_glyph(c, px, &w, &h)) {
+        return false;
+    }
+    if (advance != nullptr) {
+        *advance = (float)w * k;
+        return true;
+    }
+    out->Codepoint = c;
+    out->AdvanceX = (float)w * k;
+    if (c == ' ') {
+        return true;
+    }
+    ImFontAtlasRectId id = ImFontAtlasPackAddRect(atlas, w, h);
+    if (id == ImFontAtlasRectId_Invalid) {
+        return false;
+    }
+    ImTextureRect *r = ImFontAtlasPackGetRect(atlas, id);
+    const int *tint = (const int *)src->FontLoaderData;
+    unsigned char rgba[12 * 12 * 4];
+    for (int i = 0; i < w * h; i++) {
+        unsigned int t = px[i];
+        int rgb[3] = {(int)(t & 31) << 3, (int)(t >> 5 & 31) << 3, (int)(t >> 10 & 31) << 3};
+        for (int j = 0; j < 3; j++) {
+            rgba[i * 4 + j] = (unsigned char)std::min(255, rgb[j] * tint[j] / 128);
+        }
+        rgba[i * 4 + 3] = t != 0 ? 255 : 0;
+    }
+    out->X0 = 0.0f;
+    out->Y0 = k;
+    out->X1 = (float)w * k;
+    out->Y1 = (float)(h + 1) * k;
+    out->Visible = true;
+    out->Colored = true;
+    out->PackId = id;
+    ImFontAtlasBakedSetFontGlyphBitmap(atlas, baked, src, out, r, rgba, ImTextureFormat_RGBA32, w * 4);
+    return true;
+}
+
+// the window tiles, copied into the atlas when they are in VRAM and changed (they stay when they are not)
+void look_tiles(ImFontAtlas *atlas) {
+    ImFontAtlasRect r;
+    ImTextureData *tex = atlas->TexData;
+    if (look.tiles == ImFontAtlasRectId_Invalid || !atlas->GetCustomRect(look.tiles, &r) || tex == nullptr ||
+        tex->Pixels == nullptr || tex->Format != ImTextureFormat_RGBA32) {
+        look.tiles_ok = false;
+        return;
+    }
+    const unsigned short *clut = &vram_store[504 * 1024 + 544];
+    unsigned int hash = 2166136261u;
+    int colours = 0;
+    for (int i = 0; i < 16; i++) {
+        hash = (hash ^ clut[i]) * 16777619u;
+        colours += clut[i] != 0;
+    }
+    for (int y = 0; y < 16; y++) {
+        for (int x = 0; x < 32; x++) {
+            hash = (hash ^ vram_store[(400 + y) * 1024 + 596 + x]) * 16777619u;
+        }
+    }
+    if (hash == look.tiles_hash && tex == look.tiles_texture && tex->UniqueID == look.tiles_texture_id) {
+        return;
+    }
+    // the middle tile (u 96) must be there: no colours or no texels is a page not loaded (keep what was copied)
+    int middle = 0;
+    for (int y = 0; y < 16; y++) {
+        for (int x = 4; x < 8; x++) {
+            middle += vram_store[(400 + y) * 1024 + 596 + x] != 0;
+        }
+    }
+    if (colours < 2 || middle == 0) {
+        if (tex != look.tiles_texture || tex->UniqueID != look.tiles_texture_id) {
+            look.tiles_ok = false; // (a new atlas texture without them)
+        }
+        return;
+    }
+    for (int y = 0; y < 16; y++) {
+        unsigned char *o = (unsigned char *)tex->GetPixelsAt(r.x, r.y + y);
+        for (int x = 0; x < 128; x++) {
+            unsigned int word = vram_store[(400 + y) * 1024 + 596 + x / 4];
+            unsigned int c = clut[(word >> ((x & 3) * 4)) & 15];
+            o[x * 4 + 0] = (unsigned char)((c & 31) << 3);
+            o[x * 4 + 1] = (unsigned char)((c >> 5 & 31) << 3);
+            o[x * 4 + 2] = (unsigned char)((c >> 10 & 31) << 3);
+            o[x * 4 + 3] = c == 0 ? 0 : (c & 0x8000) ? 128 : 255; // (semi-transparent texels: half)
+        }
+    }
+    ImFontAtlasTextureBlockQueueUpload(atlas, tex, r.x, r.y, r.w, r.h);
+    look.tiles_hash = hash;
+    look.tiles_texture = tex;
+    look.tiles_texture_id = tex->UniqueID;
+    look.tiles_ok = true;
+}
+
+// before NewFrame (the atlas is locked in a frame): the fonts once the disc's font is readable, the tiles
+void look_setup() {
+    ImGuiContext *context = ImGui::GetCurrentContext();
+    if (context != look.context) {
+        look = Look();
+        look.context = context;
+    }
+    if (context == nullptr) {
+        return;
+    }
+    ImFontAtlas *atlas = ImGui::GetIO().Fonts;
+    if (!look.tried) {
+        unsigned short px[12 * 12];
+        int w, h;
+        if (!font_glyph('A', px, &w, &h)) {
+            return; // (the disc's names not read yet)
+        }
+        look.tried = true;
+        static ImFontLoader loader;
+        loader.Name = "shadow tower font";
+        loader.FontSrcInit = font_src_init;
+        loader.FontSrcDestroy = font_src_destroy;
+        loader.FontSrcContainsGlyph = font_contains;
+        loader.FontBakedInit = font_baked_init;
+        loader.FontBakedLoadGlyph = font_load_glyph;
+        for (int i = 0; i < I_COUNT; i++) {
+            ImFontConfig cfg;
+            cfg.FontLoader = &loader;
+            cfg.FontLoaderData = (void *)ink_tint[i];
+            cfg.SizePixels = line_px;
+            std::snprintf(cfg.Name, sizeof cfg.Name, "game font %d", i);
+            look.font[i] = atlas->AddFont(&cfg);
+        }
+        look.tiles = atlas->AddCustomRect(128, 16);
+    }
+    look_tiles(atlas);
+}
+
+// the panels' type size in screen pixels
+float look_size() {
+    const ImGuiStyle &st = ImGui::GetStyle();
+    return line_px * look.s / (st.FontScaleMain * st.FontScaleDpi);
+}
+
+// ui_draw_panel's box (a blue-grey border at half strength, the inside darkened; the game subtracts, we darken)
+void draw_box(ImDrawList *dl, ImVec2 a, ImVec2 size, int inside_alpha) {
+    dl->AddRectFilled(a, ImVec2(a.x + size.x, a.y + size.y), IM_COL32(80, 80, 96, 128));
+    float b = 2.0f * look.s;
+    dl->AddRectFilled(ImVec2(a.x + b, a.y + b * 0.5f), ImVec2(a.x + size.x - b, a.y + size.y - b * 0.5f),
+                      IM_COL32(0, 0, 0, inside_alpha));
+}
+
+// a window frame at a, size in whole tiles (16 game pixels): the wash, then the tiles as ui_draw_window lays them
+void draw_frame(ImDrawList *dl, ImVec2 a, ImVec2 size) {
+    float t = 16.0f * look.s;
+    int cols = (int)(size.x / t + 0.5f), rows = (int)(size.y / t + 0.5f);
+    // the game subtracts 48 from what is behind; the menus draw only blended, so a black film of about that strength
+    dl->AddRectFilled(a, ImVec2(a.x + size.x, a.y + size.y), IM_COL32(0, 0, 0, look.over_page ? 176 : 72));
+    ImFontAtlas *atlas = ImGui::GetIO().Fonts;
+    ImFontAtlasRect r;
+    if (!look.tiles_ok || cols < 2 || rows < 4 || !atlas->GetCustomRect(look.tiles, &r)) {
+        draw_box(dl, a, size, 150); // (no tiles)
+        return;
+    }
+    auto tile = [&](int u, int cx, int cy, int flip) {
+        float du = (r.uv1.x - r.uv0.x) / 8.0f;
+        ImVec2 uv0(r.uv0.x + du * (float)((u - 80) / 16), r.uv0.y), uv1(uv0.x + du, r.uv1.y);
+        if (flip & 1) {
+            std::swap(uv0.x, uv1.x);
+        }
+        if (flip & 2) {
+            std::swap(uv0.y, uv1.y);
+        }
+        ImVec2 p(a.x + (float)cx * t, a.y + (float)cy * t);
+        dl->AddImage(atlas->TexRef, p, ImVec2(p.x + t, p.y + t), uv0, uv1);
+    };
+    const int H = 1, V = 2;
+    tile(144, 0, 0, 0);
+    tile(144, 0, rows - 1, V);
+    tile(176, cols - 1, 0, 0);
+    tile(176, cols - 1, rows - 1, V);
+    tile(112, 0, 1, 0);
+    tile(112, 0, rows - 2, V);
+    tile(80, cols - 1, 1, 0);
+    tile(80, cols - 1, rows - 2, V);
+    for (int y = 2; y < rows - 2; y++) {
+        tile(192, 0, y, H);
+        tile(192, cols - 1, y, 0);
+    }
+    for (int x = 1; x < cols - 1; x++) {
+        tile(160, x, 0, 0);
+        tile(160, x, rows - 1, V);
+        tile(128, x, 1, 0);
+        tile(128, x, rows - 2, V);
+        for (int y = 2; y < rows - 2; y++) {
+            tile(96, x, y, 0);
+        }
+    }
+}
+
+// a window's height in whole tiles (at least 4: the frame's corners and bevels)
+void tiles_constraint(ImGuiSizeCallbackData *d) {
+    float t = *(const float *)d->UserData;
+    d->DesiredSize.y = std::max(4.0f, std::ceil(d->DesiredSize.y / t - 0.01f)) * t;
+}
+
+void sampler(bool nearest) {
+    ImGuiPlatformIO &pio = ImGui::GetPlatformIO();
+    ImDrawCallback cb = nearest ? pio.DrawCallback_SetSamplerNearest : pio.DrawCallback_SetSamplerLinear;
+    if (cb != nullptr) {
+        ImGui::GetWindowDrawList()->AddCallback(cb, nullptr);
+    }
+}
+
+// after Begin: the frame under the window's content (the window's size is known by now), the font; a hover note
+// gets the game's small box, nearly opaque (it lies over a panel's text)
+void look_window_begin(bool note = false) {
+    sampler(true);
+    if (note) {
+        draw_box(ImGui::GetWindowDrawList(), ImGui::GetWindowPos(), ImGui::GetWindowSize(), 230);
+    } else {
+        draw_frame(ImGui::GetWindowDrawList(), ImGui::GetWindowPos(), ImGui::GetWindowSize());
+    }
+    ImGui::PushFont(look.font[I_TEXT], look_size());
+}
+
+void look_window_end() {
+    ImGui::PopFont();
+    sampler(false);
+}
+
+void push_ink(Ink i) {
+    if (look.on) {
+        ImGui::PushFont(look.font[i], 0.0f);
+    } else {
+        ImGui::PushStyleColor(ImGuiCol_Text, *ink_colour[i]);
+    }
+}
+
+void pop_ink() {
+    if (look.on) {
+        ImGui::PopFont();
+    } else {
+        ImGui::PopStyleColor();
+    }
+}
+
+void ink_text(Ink i, const char *format, ...) __attribute__((format(printf, 2, 3)));
+void ink_text(Ink i, const char *format, ...) {
+    char buf[256];
+    va_list a;
+    va_start(a, format);
+    std::vsnprintf(buf, sizeof buf, format, a);
+    va_end(a);
+    push_ink(i);
+    ImGui::TextUnformatted(buf);
+    pop_ink();
+}
 
 PortStatsGame game; // (big: kept here, not on the stack)
 bool drawn_last;    // stats_view_drawn
@@ -259,32 +585,123 @@ struct Panel {
     const char *id;
 };
 
+// the window style both looks share; the game's: no ImGui background or border (the frame is drawn), sizes in
+// whole tiles
+float look_tile;
+void push_window_style(float font_scale) {
+    if (look.on) {
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
+        ImGui::PushStyleColor(ImGuiCol_Separator, ImGui::ColorConvertU32ToFloat4(col(80, 80, 96, 0.9f)));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * font_scale, 8.0f * font_scale));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f * font_scale, 0.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(2.0f * font_scale, 0.0f));
+    } else {
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::ColorConvertU32ToFloat4(col(20, 17, 12, 0.92f)));
+        ImGui::PushStyleColor(ImGuiCol_PopupBg, ImGui::ColorConvertU32ToFloat4(col(20, 17, 12, 0.92f)));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImGui::ColorConvertU32ToFloat4(col(200, 180, 130, 0.9f)));
+        ImGui::PushStyleColor(ImGuiCol_Text, c_text);
+        ImGui::PushStyleColor(ImGuiCol_Separator, ImGui::ColorConvertU32ToFloat4(col(120, 105, 80, 0.8f)));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * font_scale, 6.0f * font_scale));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f * font_scale, 1.0f * font_scale));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, ImGui::GetStyle().WindowBorderSize);
+        ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, ImGui::GetStyle().PopupBorderSize);
+        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImGui::GetStyle().CellPadding);
+    }
+}
+
+void pop_window_style() {
+    ImGui::PopStyleVar(5);
+    ImGui::PopStyleColor(5);
+}
+
 void begin_panel(const Panel &p, float font_scale) {
-    ImGui::SetNextWindowPos(ImVec2(p.x, p.y));
-    ImGui::SetNextWindowSizeConstraints(ImVec2(p.w, 0.0f), ImVec2(p.w, FLT_MAX));
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::ColorConvertU32ToFloat4(col(20, 17, 12, 0.92f)));
-    ImGui::PushStyleColor(ImGuiCol_Border, ImGui::ColorConvertU32ToFloat4(col(200, 180, 130, 0.9f)));
-    ImGui::PushStyleColor(ImGuiCol_Text, c_text);
-    ImGui::PushStyleColor(ImGuiCol_Separator, ImGui::ColorConvertU32ToFloat4(col(120, 105, 80, 0.8f)));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * font_scale, 6.0f * font_scale));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f * font_scale, 1.0f * font_scale));
+    if (look.on) {
+        look_tile = 16.0f * look.s;
+        float w = std::max(4.0f, std::floor(p.w / look_tile)) * look_tile;
+        ImGui::SetNextWindowPos(ImVec2(std::round(p.x), std::round(p.y)));
+        ImGui::SetNextWindowSizeConstraints(ImVec2(w, 0.0f), ImVec2(w, FLT_MAX), tiles_constraint, &look_tile);
+    } else {
+        ImGui::SetNextWindowPos(ImVec2(p.x, p.y));
+        ImGui::SetNextWindowSizeConstraints(ImVec2(p.w, 0.0f), ImVec2(p.w, FLT_MAX));
+    }
+    push_window_style(font_scale);
     ImGui::Begin(p.id, nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
                      ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings |
                      ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoBringToFrontOnFocus);
-    ImGui::SetWindowFontScale(font_scale);
+    if (look.on) {
+        look_window_begin();
+    } else {
+        ImGui::SetWindowFontScale(font_scale);
+    }
 }
 
 void end_panel() {
+    if (look.on) {
+        look_window_end();
+    }
     ImGui::End();
-    ImGui::PopStyleVar(2);
-    ImGui::PopStyleColor(4);
+    pop_window_style();
+}
+
+// a dividing line; the game's look: a game pixel thick, with a pixel of air each side
+void rule() {
+    if (!look.on) {
+        ImGui::Separator();
+        return;
+    }
+    ImGui::Dummy(ImVec2(0.0f, look.s));
+    ImGui::PushStyleVar(ImGuiStyleVar_SeparatorSize, std::max(1.0f, std::floor(look.s)));
+    ImGui::Separator();
+    ImGui::PopStyleVar();
+    ImGui::Dummy(ImVec2(0.0f, look.s));
+}
+
+// a hover note in the panels' look
+void hover_note(const char *format, ...) __attribute__((format(printf, 1, 2)));
+void hover_note(const char *format, ...) {
+    char buf[256];
+    va_list a;
+    va_start(a, format);
+    std::vsnprintf(buf, sizeof buf, format, a);
+    va_end(a);
+    static std::string last;
+    if (port_stats_logging() && last != buf) {
+        last = buf;
+        port_log("[stats] hover %s\n", buf);
+    }
+    float fs = look.on ? look.s : ImGui::GetCurrentWindow()->FontWindowScale;
+    push_window_style(fs);
+    if (look.on) {
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(5.0f * fs, 3.0f * fs));
+    }
+    if (ImGui::BeginTooltip()) {
+        if (look.on) {
+            look_window_begin(true);
+        } else {
+            ImGui::SetWindowFontScale(fs);
+        }
+        ImGui::TextUnformatted(buf);
+        if (look.on) {
+            look_window_end();
+        }
+        ImGui::EndTooltip();
+    }
+    if (look.on) {
+        ImGui::PopStyleVar();
+    }
+    pop_window_style();
 }
 
 void title(const char *text) {
-    ImGui::PushStyleColor(ImGuiCol_Text, c_title);
+    push_ink(I_TITLE);
     ImGui::TextWrapped("%s", text);
-    ImGui::PopStyleColor();
+    pop_ink();
 }
 
 void note(const char *format, ...) __attribute__((format(printf, 1, 2)));
@@ -294,9 +711,9 @@ void note(const char *format, ...) {
     va_start(a, format);
     std::vsnprintf(buf, sizeof buf, format, a);
     va_end(a);
-    ImGui::PushStyleColor(ImGuiCol_Text, c_dim);
+    push_ink(I_DIM);
     ImGui::TextWrapped("%s", buf);
-    ImGui::PopStyleColor();
+    pop_ink();
     log_line("%s", buf);
 }
 
@@ -316,7 +733,7 @@ void row(const char *label, int now, int then, bool higher_better = true, const 
     int d = then - now;
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-    ImGui::TextColored(c_dim, "%s", label);
+    ink_text(I_DIM, "%s", label);
     ImGui::TableSetColumnIndex(1);
     if (shown != nullptr) {
         ImGui::TextUnformatted(shown);
@@ -326,7 +743,7 @@ void row(const char *label, int now, int then, bool higher_better = true, const 
     ImGui::TableSetColumnIndex(2);
     if (d != 0) {
         bool better = (d > 0) == higher_better;
-        ImGui::TextColored(better ? c_good : c_bad, "%+d", d);
+        ink_text(better ? I_GOOD : I_BAD, "%+d", d);
     }
     std::string v = shown != nullptr ? shown : std::to_string(then);
     if (d != 0) {
@@ -358,7 +775,7 @@ void compare_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
     if (f.slot == STATS_SLOT_RIGHT_RESERVE || f.slot == STATS_SLOT_LEFT_RESERVE) {
         note("A reserve slot weighs nothing and adds nothing until it is swapped into the hand.");
     }
-    ImGui::Separator();
+    rule();
     if (ImGui::BeginTable("cmp", 3, ImGuiTableFlags_SizingFixedFit)) {
         ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthFixed);
@@ -390,10 +807,10 @@ void compare_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
             row(label, x.element_defence[e], y.element_defence[e]);
         }
         if (b.truth.magic_attack_right != 0 || a.truth.magic_attack_right != 0) {
-            row("Magic (right)", a.truth.magic_attack_right, b.truth.magic_attack_right);
+            row("Magic R", a.truth.magic_attack_right, b.truth.magic_attack_right);
         }
         if (b.truth.magic_attack_left != 0 || a.truth.magic_attack_left != 0) {
-            row("Magic (left)", a.truth.magic_attack_left, b.truth.magic_attack_left);
+            row("Magic L", a.truth.magic_attack_left, b.truth.magic_attack_left);
         }
         ImGui::EndTable();
     }
@@ -401,19 +818,21 @@ void compare_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
     {
         int tenths = (int)(y.equip_weight * 1000 / 454) - (int)(x.equip_weight * 1000 / 454);
         std::string wt = weight_text(y.equip_weight) + " / " + weight_text(y.equip_weight_limit);
-        ImGui::TextColored(c_dim, "Weight");
+        // (the game's look: the equip screen's own short label, no spaces: the font's cells are wide)
+        ink_text(I_DIM, "%s", look.on ? "WGT" : "Weight");
         ImGui::SameLine();
-        ImGui::TextUnformatted(wt.c_str());
+        ImGui::TextUnformatted(
+            look.on ? (weight_text(y.equip_weight) + "/" + weight_text(y.equip_weight_limit)).c_str() : wt.c_str());
         if (tenths != 0) {
             ImGui::SameLine();
-            ImGui::TextColored(tenths < 0 ? c_good : c_bad, "%+.1f", tenths / 10.0);
+            ink_text(tenths < 0 ? I_GOOD : I_BAD, "%+.1f", tenths / 10.0);
         }
         log_line("Weight %s %+.1f", wt.c_str(), tenths / 10.0);
     }
     if (y.equip_weight > y.equip_weight_limit) {
-        ImGui::PushStyleColor(ImGuiCol_Text, c_bad);
+        push_ink(I_BAD);
         line("Over the limit: slower walk, HP lost every second.");
-        ImGui::PopStyleColor();
+        pop_ink();
     }
     // the attributes that change
     bool any = false;
@@ -423,7 +842,7 @@ void compare_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
         }
     }
     if (any) {
-        ImGui::Separator();
+        rule();
         if (ImGui::BeginTable("attr", 3, ImGuiTableFlags_SizingFixedFit)) {
             ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthFixed);
@@ -437,9 +856,9 @@ void compare_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
         }
     }
     if (game.max_hp > y.max_hp && game.hp > y.max_hp) {
-        ImGui::PushStyleColor(ImGuiCol_Text, c_bad);
+        push_ink(I_BAD);
         line("HP would drop to %d.", y.max_hp);
-        ImGui::PopStyleColor();
+        pop_ink();
     }
     end_panel();
 }
@@ -549,14 +968,116 @@ void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
         line("Weight %s (carried, it weighs nothing: only what you wear counts).", weight_text(it.weight).c_str());
     }
     if (it.max_durability != 0) {
-        ImGui::Separator();
+        rule();
         line("Durability %d / %d", it.durability, it.max_durability);
         if (it.durability < it.max_durability) {
             line("Repair: %d HP%s", stats_repair_cost(&it), it.durability == 0 ? " (broken: double)" : "");
         }
     } else if (equipment) {
-        ImGui::Separator();
+        rule();
         note("Never wears out.");
+    }
+    end_panel();
+}
+
+int item_duration_ticks(int item);
+const char *damage_kind_name(int i);
+
+// the pick-up card: only what the item itself gives (its part of the figures: worn against its slot empty, the rest
+// of the gear kept), its non-zero figures, one short line each
+void item_card(const Panel &p, float fs, int id, const StatsDerived &with, const StatsDerived &without) {
+    const StatsItem &it = items[id];
+    begin_panel(p, fs);
+    title(item_name(id));
+    log_line("%s", item_name(id));
+    bool equipment = is_equipment(it.category);
+    if (equipment && ImGui::BeginTable("own", 2, ImGuiTableFlags_SizingFixedFit)) {
+        ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthFixed);
+        auto figure = [](const char *label, const char *value) {
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ink_text(I_DIM, "%s", label);
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted(value);
+            log_line("%s %s", label, value);
+        };
+        char v[32];
+        const StatsRetail &a = with.retail, &b = without.retail;
+        auto part = [&](const char *label, int d) {
+            if (d != 0) {
+                std::snprintf(v, sizeof v, "%+d", d);
+                figure(label, v);
+            }
+        };
+        for (int i = 0; i < 3; i++) {
+            part(damage_kind_name(i), a.weapon_attack[i] - b.weapon_attack[i]);
+        }
+        for (int e = 0; e < 6; e++) {
+            part((std::string(element_name(e)) + " atk").c_str(), element_attack(with, e) - element_attack(without, e));
+        }
+        part("Defence", a.armour_defence - b.armour_defence);
+        part("Magic def", a.magic_defence - b.magic_defence);
+        part("Shield up", a.shield_defence - b.shield_defence);
+        for (int e = 0; e < 6; e++) {
+            part((std::string(element_name(e)) + " def").c_str(), a.element_defence[e] - b.element_defence[e]);
+        }
+        for (int i = 0; i < 14; i++) {
+            if (it.attributes[i] != 0) {
+                std::snprintf(v, sizeof v, "+%d", it.attributes[i]);
+                figure(attribute_short(i), v);
+            }
+        }
+        if (it.kind[2] >= STATS_BONUS_ELEMENT && it.kind[2] < STATS_BONUS_ELEMENT + 6 && it.amount[2] != 0) {
+            std::snprintf(v, sizeof v, "%d", it.amount[2]);
+            figure(element_name(it.kind[2] - STATS_BONUS_ELEMENT), v);
+        }
+        figure("Weight", weight_text(it.weight).c_str());
+        if (it.max_durability != 0) {
+            std::snprintf(v, sizeof v, "%d/%d", it.durability, it.max_durability);
+            figure("Durability", v);
+        }
+        ImGui::EndTable();
+    }
+    if (!equipment && port_stats_option("stats_spoilers") >= 1) {
+        line("Lasts %s", seconds(item_duration_ticks(id)).c_str());
+    }
+    // its hidden effects (spoiler level 1), on their own
+    if (equipment && port_stats_option("stats_spoilers") >= 1) {
+        for (int j = 0; j < 3; j++) {
+            int k = it.kind[j], n = it.amount[j];
+            if (k == 0 || (n == 0 && k != STATS_BONUS_SEAL)) {
+                continue;
+            }
+            switch (k) {
+            case STATS_BONUS_HP_REGEN:
+                line("HP regen %d", n);
+                break;
+            case STATS_BONUS_MP_REGEN:
+                line("MP regen %d", n);
+                break;
+            case STATS_BONUS_DOUBLE_DAMAGE:
+                line("Double damage %d%%", n * 5);
+                break;
+            case STATS_BONUS_LIGHT:
+                line(n == 2 ? "Darkens your sight" : "Lights your sight");
+                break;
+            case STATS_BONUS_AILMENT_SHORTEN:
+                line("Ailments shorter %d", n);
+                break;
+            case STATS_BONUS_HP_DRAIN:
+                line("Drains HP %d%%", n);
+                break;
+            case STATS_BONUS_MP_DRAIN:
+                line("Drains MP %d%%", n);
+                break;
+            case STATS_BONUS_SEAL:
+                line("Seals magic");
+                break;
+            default:
+                break;
+            }
+        }
     }
     end_panel();
 }
@@ -606,8 +1127,8 @@ std::string figure_changes(const StatsDerived &a, const StatsDerived &b) {
         std::snprintf(label, sizeof label, "%s def", element_name(e));
         add(label, x.element_defence[e], y.element_defence[e]);
     }
-    add("Magic (right)", a.truth.magic_attack_right, b.truth.magic_attack_right);
-    add("Magic (left)", a.truth.magic_attack_left, b.truth.magic_attack_left);
+    add("Magic R", a.truth.magic_attack_right, b.truth.magic_attack_right);
+    add("Magic L", a.truth.magic_attack_left, b.truth.magic_attack_left);
     add("Impact", x.impact_resistance, y.impact_resistance);
     add("Recovery", x.status_recovery, y.status_recovery);
     add("Attack speed", x.attack_speed, y.attack_speed);
@@ -640,7 +1161,7 @@ void soul_pod_panels(const Panel &left, const Panel &right, float fs, int attr) 
     log_line("%s", attribute_short(attr));
     line("%s", attribute_blurb[attr]);
     if (game.sp_left > 0) {
-        ImGui::Separator();
+        rule();
         line("Next point: %s.", figure_changes(after, next).c_str());
     }
     end_panel();
@@ -650,7 +1171,7 @@ void soul_pod_panels(const Panel &left, const Panel &right, float fs, int attr) 
     std::snprintf(head, sizeof head, "%d placed, %d left", placed, game.sp_left);
     title(head);
     log_line("%s", head);
-    ImGui::Separator();
+    rule();
     if (ImGui::BeginTable("pod", 3, ImGuiTableFlags_SizingFixedFit)) {
         ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthFixed);
@@ -666,10 +1187,10 @@ void soul_pod_panels(const Panel &left, const Panel &right, float fs, int attr) 
             row(label, x.element_defence[e], y.element_defence[e]);
         }
         if (now.truth.magic_attack_right != 0) {
-            row("Magic (right)", now.truth.magic_attack_right, after.truth.magic_attack_right);
+            row("Magic R", now.truth.magic_attack_right, after.truth.magic_attack_right);
         }
         if (now.truth.magic_attack_left != 0) {
-            row("Magic (left)", now.truth.magic_attack_left, after.truth.magic_attack_left);
+            row("Magic L", now.truth.magic_attack_left, after.truth.magic_attack_left);
         }
         row("Impact", x.impact_resistance, y.impact_resistance);
         row("Recovery", x.status_recovery, y.status_recovery);
@@ -679,12 +1200,12 @@ void soul_pod_panels(const Panel &left, const Panel &right, float fs, int attr) 
         int tenths = (int)(after.retail.equip_weight_limit * 1000 / 454) -
                      (int)(now.retail.equip_weight_limit * 1000 / 454);
         std::string wt = weight_text(after.retail.equip_weight_limit);
-        ImGui::TextColored(c_dim, "Weight limit");
+        ink_text(I_DIM, "Weight limit");
         ImGui::SameLine();
         ImGui::TextUnformatted(wt.c_str());
         if (tenths != 0) {
             ImGui::SameLine();
-            ImGui::TextColored(c_good, "%+.1f", tenths / 10.0);
+            ink_text(I_GOOD, "%+.1f", tenths / 10.0);
         }
         log_line("Weight limit %s %+.1f", wt.c_str(), tenths / 10.0);
     }
@@ -730,7 +1251,7 @@ void spell_panel(const Panel &p, float fs, const Focus &f, const StatsDerived &n
     if (game.spell_known == 0) {
         note("Not on this ring");
     }
-    ImGui::Separator();
+    rule();
     int power = game.spell_element_damage[k][e];
     int a = game.attributes[attr] < 0 ? 0 : game.attributes[attr] > 999 ? 999 : game.attributes[attr];
     int level = x.magic_base + power + a / 6;
@@ -747,9 +1268,9 @@ void spell_panel(const Panel &p, float fs, const Focus &f, const StatsDerived &n
     }
     line("Recast %s", seconds(spell_recast_ticks(game.attributes[8])).c_str());
     if (x.blocks_magic) {
-        ImGui::PushStyleColor(ImGuiCol_Text, c_bad);
+        push_ink(I_BAD);
         line("Sealed by your gear");
-        ImGui::PopStyleColor();
+        pop_ink();
     }
     end_panel();
 }
@@ -791,7 +1312,7 @@ void resist_line(const char *word, const unsigned short resist[9]) {
     if (kinds.empty()) {
         return;
     }
-    ImGui::TextColored(std::strcmp(word, "Weak") == 0 ? c_good : c_bad, "%s:", word);
+    ink_text(std::strcmp(word, "Weak") == 0 ? I_GOOD : I_BAD, "%s:", word);
     std::string logged_text;
     for (size_t n = 0; n < kinds.size(); n++) {
         int i = kinds[n];
@@ -802,8 +1323,8 @@ void resist_line(const char *word, const unsigned short resist[9]) {
         }
         ImGui::TextUnformatted(text.c_str());
         if (ImGui::IsMouseHoveringRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), false)) {
-            ImGui::SetTooltip("%s %d: x%.1f damage (50 is usual)", damage_kind_name(i), resist[i],
-                              resist[i] ? 50.0 / resist[i] : 50.0);
+            hover_note("%s %d: x%.1f damage (50 is usual)", damage_kind_name(i), resist[i],
+                       resist[i] ? 50.0 / resist[i] : 50.0);
         }
         char buf[48];
         std::snprintf(buf, sizeof buf, "%s%s %d", n ? ", " : "", damage_kind_name(i), resist[i]);
@@ -839,7 +1360,7 @@ void book_panel(const Panel &p, float fs, int kind, const StatsDerived &now) {
     begin_panel(p, fs);
     title(name != nullptr ? name : "?");
     log_line("%s", name != nullptr ? name : "?");
-    ImGui::Separator();
+    rule();
     if (hp_differs) {
         line(here ? "HP %d here (book %d)" : "HP %d (book %d)", c.max_hp, game.book_hp);
     }
@@ -902,7 +1423,7 @@ void book_panel(const Panel &p, float fs, int kind, const StatsDerived &now) {
         }
     }
     if (!drops.empty()) {
-        ImGui::Separator();
+        rule();
         for (const auto &d : drops) {
             if (d.lo == d.hi) {
                 line("Drops %s %d%%", item_name(d.item), d.lo);
@@ -921,14 +1442,14 @@ void status_panel(const Panel &p, float fs, const StatsDerived &now) {
     begin_panel(p, fs);
     title("More figures");
     log_line("More figures");
-    ImGui::Separator();
+    rule();
     if (ImGui::BeginTable("status", 2, ImGuiTableFlags_SizingFixedFit)) {
         ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthFixed);
         auto figure = [](const char *label, int v) {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
-            ImGui::TextColored(c_dim, "%s", label);
+            ink_text(I_DIM, "%s", label);
             ImGui::TableSetColumnIndex(1);
             ImGui::Text("%d", v);
             log_line("%s %d", label, v);
@@ -949,10 +1470,10 @@ void status_panel(const Panel &p, float fs, const StatsDerived &now) {
             figure(label, x.element_defence[e]);
         }
         if (now.truth.magic_attack_right != 0) {
-            figure("Magic (right)", now.truth.magic_attack_right);
+            figure("Magic R", now.truth.magic_attack_right);
         }
         if (now.truth.magic_attack_left != 0) {
-            figure("Magic (left)", now.truth.magic_attack_left);
+            figure("Magic L", now.truth.magic_attack_left);
         }
         ImGui::EndTable();
     }
@@ -963,7 +1484,7 @@ void status_panel(const Panel &p, float fs, const StatsDerived &now) {
         bool any = false;
         auto head = [&any]() {
             if (!any) {
-                ImGui::Separator();
+                rule();
                 any = true;
             }
         };
@@ -1006,6 +1527,7 @@ void status_panel(const Panel &p, float fs, const StatsDerived &now) {
 } // namespace
 
 bool stats_view_wanted() {
+    look_setup();
     bool wanted = want_now(nullptr) || (!shot_vblanks.empty() && shot_next < shot_vblanks.size());
     if (!wanted) {
         drawn_last = false;
@@ -1024,7 +1546,9 @@ void stats_view_draw(int w, int h, float ui_scale) {
         return;
     }
     log_lines.clear();
-    float fs = (float)h / 720.0f * 0.75f * (float)port_stats_option("stats_scale") / 100.0f;
+    // the game's look when its font is readable: sizes in game pixels (s screen pixels each, 1 at 720 lines)
+    look.on = look.font[I_TEXT] != nullptr;
+    float fs = (float)h / 720.0f * (look.on ? 1.0f : 0.75f) * (float)port_stats_option("stats_scale") / 100.0f;
     (void)ui_scale;
     float page_w = (float)h * 4.0f / 3.0f;
     float margin = ((float)w - page_w) * 0.5f;
@@ -1040,14 +1564,35 @@ void stats_view_draw(int w, int h, float ui_scale) {
     // the text shrinks until the compare's widest line fits (the margin is 0.22 of the height in 16:9, and the disc's
     // element and attribute names set the label column)
     {
-        float label = ImGui::CalcTextSize("Magic (right)").x;
+        if (look.on) {
+            look.s = 1.0f;
+            ImGui::PushFont(look.font[I_TEXT], look_size());
+        }
+        float label = ImGui::CalcTextSize("Magic R").x;
         for (int e = 0; e < 6; e++) {
             label = std::max(label, ImGui::CalcTextSize((std::string(element_name(e)) + " def").c_str()).x);
         }
         float table = label + ImGui::CalcTextSize("9999").x + ImGui::CalcTextSize("+9999").x + 8.0f;
-        float weight = ImGui::CalcTextSize("Weight 99.9 / 99.9 +99.9").x + 8.0f;
+        float weight = ImGui::CalcTextSize(look.on ? "WGT 99.9/99.9 +99.9" : "Weight 99.9 / 99.9 +99.9").x + 8.0f;
         float need = std::max(table, weight) + 16.0f; // (scale 1: the item spacing and the window padding)
-        if (need * fs > pw) {
+        if (look.on) {
+            ImGui::PopFont();
+            // whole game pixels where they fit (the font's 1-pixel strokes stay even; the width rounds down to whole
+            // 16-pixel tiles), else smaller
+            float s = std::max(1.0f, std::floor(fs + 0.5f));
+            while (s > 1.0f && std::floor(pw / (16.0f * s)) * 16.0f < need) {
+                s -= 1.0f;
+            }
+            if (std::floor(pw / 16.0f) * 16.0f < need) {
+                s = pw / (need + 16.0f);
+            }
+            fs = s;
+            look.s = fs;
+            // as wide as the widest figures need (whole tiles), not the whole margin
+            float t = 16.0f * s;
+            pw = std::min(pw, std::max(4.0f, std::ceil(need * s / t)) * t);
+            look.over_page = !wide;
+        } else if (need * fs > pw) {
             fs = pw / need;
         }
     }
@@ -1097,13 +1642,20 @@ void stats_view_draw(int w, int h, float ui_scale) {
     if (f.status) {
         status_panel(Panel{right_x, top, pw, "##stats_status"}, fs, now);
     }
+    if (f.pick_up) { // (in play: the item's own figures alone)
+        if (is_equipment(items[f.item].category) || item_duration_ticks(f.item) > 0) {
+            item_card(Panel{right_x, top, pw, "##stats_card"}, fs, f.item, with, without);
+        }
+        f.compare = false; // (no compare, no Special)
+    }
     bool compare = f.compare && port_stats_option("stats_compare");
     if (compare) {
         compare_panel(Panel{right_x, top, pw, "##stats_compare"}, fs, f, now, with);
     }
     // what is not worn: the game's own description says it; only an effect's duration, which no screen gives
     // (measured: an item's timer runs twice its peak, docs/STATS.md), gets a line
-    if (f.item >= 0 && !is_equipment(items[f.item].category)) {
+    if (f.pick_up) {
+    } else if (f.item >= 0 && !is_equipment(items[f.item].category)) {
         int ticks = item_duration_ticks(f.item);
         if (ticks > 0 && port_stats_option("stats_special") && port_stats_option("stats_spoilers") >= 1) {
             begin_panel(Panel{left_x, top, pw, "##stats_special"}, fs);

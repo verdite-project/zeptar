@@ -47,7 +47,7 @@ Units: weight as the game shows it (the record's weight * 100 / 454, with tenths
 | game side | `game/st_stats.c` | the hooks record the focus and the vblank; `st_stats_read` copies the viewer, the equipment, the 314 item records and the spells' element power, read only, at the vblank; the `--stats-test` steps |
 | model | `port/stats/stats_model.c` | pure C, no game header: `stats_derive` mirrors `player_sum_equipment_bonuses` + `player_compute_derived_stats(0)` integer for integer; `stats_put` the equip screen's slot rules; damage, repair and weight helpers |
 | settings, tests | `port/stats/stats_options.c` | the `stats_*` keys (render.c's one settings writer keeps them, general keys before `[controls]`), `--stats-test`, `--stats-log`, the Stats key's toggle |
-| panels | `port/ui/stats_view.cpp` | ImGui in the F1 menu's frame, under its windows, in the automap labels' look |
+| panels | `port/ui/stats_view.cpp` | ImGui in the F1 menu's frame, under its windows, drawn in the game's own menu look (The look, below) |
 
 The focus is "fresh" while its screen drew it in the last 8 vblanks; a pick-up's item is held between the two
 pick-up hooks. The compare puts the focused item into its slot (`stats_put`: a two-hander empties the left hand, a
@@ -97,6 +97,12 @@ selected attribute in our words (what a point does, from the formulas above and 
 before the pod (max HP and MP, defence, magic defence, the element defences, the spell levels, impact, recovery,
 the weight limit). The points reach `viewer.base_attributes` when the last one is spent.
 
+Pick-up card (in play, an item held up to take or put back): only what the item itself gives, one short line per
+figure that is not zero: its part of the attacks, element attacks and defences (worn against its slot empty, the
+rest of the gear kept), its attribute bonuses, its element amount, weight and durability, and at spoiler level 1
+its hidden effects (regeneration, double damage, light, ailment shortening, drain, seal). A consumable with a
+measured duration gets that line; anything else shows no card.
+
 Consumables: no panel; the game's description says what they do. Only an effect's duration, which no screen
 gives, gets a line (spoiler level 1): the measured items below.
 
@@ -114,6 +120,31 @@ off FDAT.T); a full swing of what you hold against it and the hits that takes (a
 what the ones placed in this area drop, each item's real chance (`creature_roll_drops` takes the first item in order
 the roll falls under, and skips one already found). Spoilers: the weights, swings and drops show at level 1 for
 kinds you have killed, at level 2 for the rest; the HP line always.
+
+### The look
+
+The panels are drawn with the game's own menu font and window frame, read off the disc and out of VRAM at run time
+(nothing of the game's is in the repo):
+
+- Text: STAT.T member 0's font picture (the 320-wide pages' font, `st_names_font_glyph` in
+  `port/platform/names.c`), one atlas glyph per character at its own size, its quad scaled and drawn with nearest
+  sampling (ImGui's `DrawCallback_SetSamplerNearest`, GL and Vulkan alike). The font has capitals only, so the
+  panels are in capitals like the menus. Each texel is tinted the way the game tints text (texel x tint / 128): the
+  values at 128 (the font's own pale colour), the labels at the game's neutral grey style (96), the titles in the
+  menu cursor's orange, better and worse in a muted green and the game's reddish text style.
+- Frame: `ui_draw_window`'s 16x16 tiles (the menu page at VRAM 576,256, v 144, CLUT 544,504), laid out as it lays
+  them (corners, edges, bevels, the middle), semi-transparent texels at half strength; copied into the ImGui atlas
+  whenever they change. The page holds HUD art too, so it is there in play (the pick-up card).
+- Size: whole game pixels (1 at 720 lines, the `stats_scale` setting multiplies), the largest that fits the margin
+  (the panel widths round to whole tiles, heights too); in 16:9 that is 1 at 720 and 1080 lines, 2 at 1440, 3 at
+  2160. Labels the font makes too wide use the game's short forms (WGT; Magic R / L).
+
+What is not quite the game's, and why: the game darkens behind a window by subtracting 48 (blend mode 2); the
+ImGui path blends only, so a black film of about that strength stands in (darker over the 4:3 page with the Stats
+key, where the page's own text lies under the panel). A hover note (the book's damage kinds) has no retail
+counterpart: it uses the game's small box (`ui_draw_panel`'s border, the inside darkened, nearly opaque since it
+lies over a panel's text). If the tiles were never in VRAM the panels get that box too; if the disc's font cannot be
+read they fall back to the ImGui look. The F1 Guide tab stays ImGui, like the rest of the F1 menu.
 
 The panels show true numbers and do not talk about retail bugs; where retail's own screens show a different
 figure (the status page's magic attack) the panels use the figure the damage code uses.
@@ -213,9 +244,10 @@ first, so a schedule with combat or casting stops matching at its first refill.
 | `stats_soul_pod` (disc, SDL3) | USE ITEM, the 5-point Soul Pod: two points in STR, one in SPD, the panels after each |
 | `stats_book` (disc, SDL3) | `V:killed:2`, the book's first entry: Weak / Strong with the weights, a full swing and the hits it takes |
 | `stats_book_here` (disc, SDL3) | `V:seen:4`, `--teleport 250:26:1`: a kind seen, not killed, whose record here differs from the book: the HP line only |
+| `stats_book_hover` (disc, SDL3) | the same place, `V:killed:4`: Weak / Strong, and the pointer (`--kbm-events` moves) over the first weak kind: its hover note |
 | `stats_fix_off`, `stats_fix_on` (disc) | the optional fixes off and on: the element attacks and the stats page's magic attack (`V:report`) |
 | `stats_guide` (disc, SDL3) | `--ui-shot guide@500`: the Guide tab drawn |
-| `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, F: the pick-up card |
+| `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, F: the pick-up card (the helmet's own figures) |
 
 `--stats-test` steps (each at its vblank, in play): `V:equiv:N[:SEED]`, `V:give:ID`, `V:own:ID` (given and out of
 the bag: the equip info lists only items out of it), `V:equip:SLOT:ID` (as the equip screen puts it, then
