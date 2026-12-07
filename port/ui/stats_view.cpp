@@ -79,6 +79,7 @@ struct Look {
     ImGuiContext *context = nullptr; // (the fonts belong to the context's atlas)
     bool tried = false;
     ImFont *font[I_COUNT] = {};
+    ImFont *shadow = nullptr; // the font's texels in black (stats_look_font: the minimap's area name's outline)
     ImFontAtlasRectId tiles = ImFontAtlasRectId_Invalid; // 8 tiles (u 80..207) side by side, 128 x 16
     ImTextureData *tiles_texture = nullptr;              // the atlas texture they were written into
     int tiles_texture_id = 0;
@@ -256,6 +257,13 @@ void look_setup() {
             std::snprintf(cfg.Name, sizeof cfg.Name, "game font %d", i);
             look.font[i] = atlas->AddFont(&cfg);
         }
+        static const int black[3] = {0, 0, 0};
+        ImFontConfig cfg;
+        cfg.FontLoader = &loader;
+        cfg.FontLoaderData = (void *)black;
+        cfg.SizePixels = line_px;
+        std::snprintf(cfg.Name, sizeof cfg.Name, "game font shadow");
+        look.shadow = atlas->AddFont(&cfg);
         look.tiles = atlas->AddCustomRect(128, 16);
     }
     look_tiles(atlas);
@@ -1712,6 +1720,10 @@ ImVec2 stats_look_border_width(ImVec2 size, float tile) {
     // draw_frame_tiles' cells (each stretched to fill) and the 4 of 16 texels edge_only draws of them
     int cols = std::max(2, (int)(size.x / tile + 0.5f)), rows = std::max(4, (int)(size.y / tile + 0.5f));
     return ImVec2(size.x / (float)cols * 0.25f, size.y / (float)rows * 0.25f);
+}
+
+ImFont *stats_look_font(bool shadow) {
+    return shadow ? look.shadow : look.font[I_TEXT];
 }
 
 bool stats_view_wanted() {

@@ -84,7 +84,7 @@ void quick_step(const Pic &p) {
         ImVec2 qhi(box + (284.0f + PORT_STATUS_GAP) * p.k, p.top + (217.0f + PORT_STATUS_GAP) * p.k);
         ImVec2 lo, hi;
         if (L.minimap) {
-            block_rect(p, L.right, L.map_x, L.map_y, L.side, L.side, lo, hi);
+            block_rect(p, L.right, L.map_x, L.name_y, L.side, L.side + L.name_h, lo, hi); // (with the name's band)
             under |= overlaps(lo, hi, qlo, qhi);
         }
         if (L.timers > 0) {
@@ -229,6 +229,17 @@ void status_view_minimap_square(float w, float h, ImVec2 &lo, ImVec2 &hi, float 
     const PortStatusLayout &L = port_status_layout;
     block_rect(p, L.right, L.map_x, L.map_y, L.side, L.side, lo, hi);
     alpha = quick_fade;
+}
+
+bool status_view_minimap_name(float w, float h, ImVec2 &lo, ImVec2 &hi, float &k) {
+    const PortStatusLayout &L = port_status_layout;
+    if (!L.minimap || !L.name) {
+        return false;
+    }
+    Pic p = picture(w, h);
+    block_rect(p, L.right, L.map_x, L.name_y, L.side, L.name_h, lo, hi);
+    k = p.k;
+    return true;
 }
 
 void status_view_frame_inner(float w, float h, ImVec2 lo, ImVec2 hi, ImVec2 &in_lo, ImVec2 &in_hi) {

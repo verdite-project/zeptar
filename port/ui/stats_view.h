@@ -3,6 +3,7 @@
 #define PORT_UI_STATS_VIEW_H
 
 struct ImDrawList;
+struct ImFont;
 struct ImVec2;
 
 // whether a panel would show now (the menu's frame then runs even with the F1 menu closed); also readies the game's
@@ -16,6 +17,10 @@ void stats_look_box(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alp
 void stats_look_border(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha);
 // how wide stats_look_border's lines are (x: the left and right ones, y: the top and bottom ones), in pixels
 ImVec2 stats_look_border_width(ImVec2 size, float tile);
+// the game's menu font (STAT.T member 0, read off the disc: docs/NAMES.md) in its own colour, or (shadow) as a black
+// silhouette of its texels, for an outline; nullptr until the disc's names are read. Drawn at a size of 14 * t, its
+// 12-high cells are t pixels a texel, a texel of air above (the stats' panels' look; the minimap's area name)
+ImFont *stats_look_font(bool shadow);
 // the panels for a w x h picture; `ui_scale` the F1 menu's scale (the display's and its setting)
 void stats_view_draw(int w, int h, float ui_scale);
 // a panel was drawn in the last frame (the pointer's moves then reach ImGui for the hover, nothing else)

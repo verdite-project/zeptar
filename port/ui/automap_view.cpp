@@ -34,6 +34,7 @@
 #include "imgui.h"
 
 extern "C" {
+extern unsigned int port_vblank_count;
 #include <port/automap.h>
 #include <port/controls.h>
 #include <port/names.h>
@@ -41,7 +42,9 @@ void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 }
 
 #include "automap_view.h"
+#include "stats_view.h"
 #include "status_view.h"
+#include "../automap/automap_label.h"
 #include "../automap/automap_markers.h"
 #include "../automap/automap_plan.h"
 #include "../automap/automap_tower.h"
@@ -1391,6 +1394,83 @@ void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) 
     }
 }
 
+// ---- The area's name over the minimap -------------------------------------------------------------------------
+// (docs/AUTOMAP.md "The area's name over the minimap") in the band status_hud.c keeps above it, centred, in the game's
+// own menu font (stats_look_font: STAT.T member 0's glyphs, the ones its pages draw the area names with) with a black
+// outline of the same glyphs; at most AMAP_LABEL_SCALE of the game's text size, shortened to the minimap's width
+// (automap_label.c). Hidden while the area's entry runs (its blackout and title card), faded in after it.
+float name_alpha;
+unsigned int name_vblank;
+
+float label_measure(const char *text, void *ctx) {
+    ImFont *font = (ImFont *)ctx;
+    return font->CalcTextSizeA(14.0f, FLT_MAX, 0.0f, text).x; // (14: a texel a pixel, stats_look_font)
+}
+
+void draw_minimap_name(const PortAutomapPlayer &player, float w, float h, float fade) {
+    static AmapLabel label;
+    static std::string label_of;
+    static float label_avail = -1.0f, label_k = -1.0f;
+    static std::string logged;
+    ImVec2 lo, hi;
+    float k;
+    if (port_vblank_count != name_vblank) { // (stepped a vblank at a time: headless pictures are the same every run)
+        unsigned int steps = std::min(port_vblank_count - name_vblank, 30u);
+        name_vblank = port_vblank_count;
+        name_alpha = player.entering ? 0.0f : std::min(1.0f, name_alpha + (float)steps / 12.0f);
+    }
+    ImFont *font = stats_look_font(false), *shadow = stats_look_font(true);
+    if (!status_view_minimap_name(w, h, lo, hi, k) || font == nullptr || shadow == nullptr) {
+        return;
+    }
+    // a texel of the font's air each side: the text within the minimap's frame
+    float avail = (hi.x - lo.x) - 2.0f * k * AMAP_LABEL_SCALE;
+    if (label_of != player.title || label_avail != avail || label_k != k) {
+        label_of = player.title;
+        label_avail = avail;
+        label_k = k;
+        amap_label_fit(player.title, avail, AMAP_LABEL_SCALE * k, AMAP_LABEL_READABLE * k, AMAP_LABEL_MIN * k,
+                       label_measure, font, &label);
+    }
+    float a = fade * name_alpha;
+    if (label.text[0] == 0 || a <= 0.01f) {
+        return;
+    }
+    float t = label.t, tw = label_measure(label.text, font) * t;
+    // its glyphs' bottom (a cell's texel row 12, after a texel of air) the gap over the minimap's frame
+    float x = std::floor((lo.x + hi.x - tw) * 0.5f + 0.5f);
+    float y = std::floor(hi.y - AMAP_LABEL_GAP * k - 13.0f * t + 0.5f);
+    float o = std::max(1.0f, std::floor(t * 0.5f + 0.5f)); // the outline: half a texel, a pixel at least
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    ImGuiPlatformIO &pio = ImGui::GetPlatformIO();
+    bool whole = t == std::floor(t);
+    if (whole && pio.DrawCallback_SetSamplerNearest != nullptr) {
+        dl->AddCallback(pio.DrawCallback_SetSamplerNearest, nullptr); // (whole texels: crisp, as the game draws)
+    }
+    ImU32 sc = IM_COL32(255, 255, 255, (int)(150.0f * a)), fc = IM_COL32(255, 255, 255, (int)(255.0f * a));
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            if (dx != 0 || dy != 0) {
+                dl->AddText(shadow, 14.0f * t, ImVec2(x + (float)dx * o, y + (float)dy * o), sc, label.text);
+            }
+        }
+    }
+    dl->AddText(shadow, 14.0f * t, ImVec2(x + o, y + 2.0f * o), sc, label.text); // (a drop shadow under the outline)
+    dl->AddText(font, 14.0f * t, ImVec2(x, y), fc, label.text);
+    if (whole && pio.DrawCallback_SetSamplerLinear != nullptr) {
+        dl->AddCallback(pio.DrawCallback_SetSamplerLinear, nullptr);
+    }
+    char line[256];
+    std::snprintf(line, sizeof line,
+                  "\"%s\" for \"%s\" (%s), %.2f px a texel, %.0f of %.0f px wide, at %.0f,%.0f in %.0fx%.0f",
+                  label.text, player.title, label.shortened == 0 ? "whole" : label.shortened == 1 ? "short" : "cut",
+                  (double)t, (double)tw, (double)(hi.x - lo.x), (double)x, (double)y, (double)w, (double)h);
+    if (logged != line) {
+        logged = line;
+        port_log("[automap] minimap name: %s\n", line);
+    }
+}
+
 // ---- The minimap ------------------------------------------------------------------------------------------------
 // its square in the window g0-g1, from the settings: a corner of the picture, the top ones under the game's HP and MP
 // gauges, moved inward clear of the status icons the game draws at its height (port/automap/status_hud.c,
@@ -1425,6 +1505,7 @@ void draw_minimap(const PortAutomapPlayer &player, ImVec2 g0, ImVec2 g1) {
     draw_player(dl, v, player, std::fmax(5.0f, side * 0.045f));
     dl->PopClipRect();
     status_view_frame(g1.x - g0.x, g1.y - g0.y, lo, hi, alpha, col(10, 9, 8, 1.0f)); // the status timers' frame
+    draw_minimap_name(player, g1.x - g0.x, g1.y - g0.y, fade);
 }
 
 // ---- The map browser's buttons (holyland's browse_buttons) -------------------------------------------------------
