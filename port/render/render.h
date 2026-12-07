@@ -363,6 +363,8 @@ typedef struct {
     r_u8 layer;            /* R_LAYER_* */
     r_u8 front_end;        /* M2f: a front-end program's DrawPrim (R_PATH_FRONTEND) */
     r_u8 anchor;           /* M2g: R_ANCHOR_* in a widescreen picture (the HUD's records: an edge) */
+    r_u8 hud;              /* the HUD record it draws, plus 1 (0: none); the gauges are interpolated by it */
+    r_u8 pad[3];
     r_u32 mode;            /* the E1h draw mode in force before it */
     int ot_key;            /* its OT entry (0 for ot2 and tables of one entry) */
 } R2DItem;                 /* followed by nwords words */

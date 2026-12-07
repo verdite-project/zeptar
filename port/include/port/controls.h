@@ -228,6 +228,12 @@ int st_menu_mouse_width(int screen);
 /* (x, y): the pointer in the screen's coordinates */
 void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q);
 
+/* a click farther than this from every entry, button and slider backs out (CIRCLE); nearer, it presses nothing
+ * (screen pixels of a 320-wide screen: twice as many across on a 640-wide one; Verdite1's MenuPointer margin) */
+#define ST_MENU_MOUSE_NEAR_PX 8
+/* (x, y) within that margin of something on the screen to point at */
+int st_menu_mouse_near(int screen, int x, int y);
+
 /* (game side) --kbm-log: one line per player_update_look */
 extern int port_controls_log;
 
