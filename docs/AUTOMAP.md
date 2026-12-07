@@ -228,6 +228,23 @@ either renderer and at the window's resolution.
     ("the bottom"), or "yours is the top level" when the player stands on it (M7; before, it showed the same scrap
     again and again).
   - In the stairwell (areas 0, 40 and 41) the levels are its landings (below).
+- **The level shown on stairs.** The player's own level is drawn lit, the rest dimmed. It is the fill above, and
+  it may go no further than 2400 over or under his height (`SLICE_BAND`). A stair's steps are 512 high (three
+  cells deep), more than the fill's 400. So on a stair, the fill stopped at the tread under his feet and only that
+  was lit (the owner's picture: the area 0 start, mid-stair). Now, on a stair or a ramp, the lit level is the whole
+  stair plus the floors at its top and bottom:
+  - `amap_stair_span` (`port/automap/automap_plan.c`) finds the stair. It takes the floors connected to his that
+    slope: each has a floor 2 cells or nearer that differs from it by more than 64 and at most 640 (a step). They
+    are followed while each is within 640 of the one before, and at most 4096 over or under him (the stairwell's
+    stair winds on through every height). Only seen floors count, unless the reveal cheat is on. A slope that rises
+    less than 1024 is no stair (a lone step in a floor).
+  - Down a step his height lags behind the floor, so his own floor is the one within a step of his height.
+  - `lit_of` (`port/ui/automap_view.cpp`) then grows the lit level from all of the stair, by the same fill, within
+    2400 of the stair's top and bottom. That lights the floors at either end as they show lit while standing there.
+  - On a flat floor (no slope within 2 cells) the lit level is the same as before. So is a ramp the fill already
+    climbed (it rises less than 400 a cell): area 18's long ramp shows the same before and after.
+  - It applies to the minimap and to the full map at the player's own level. PgUp and PgDn levels are found as
+    before.
 - **The title** is the area's own name, from the game's text (`st_names_area`, [NAMES.md](NAMES.md)), or "Area N"
   when it has none. The shops (44 to 47) show the title only: "No map here". The stairwell (areas 0, 40 and 41) has a
   map since M7 (below).
@@ -275,7 +292,7 @@ command line wins over the file.
 | `automap_minimap_size` | 10..45 | 24 | its side, in percent of the picture's height |
 | `automap_minimap_zoom` | 1..8 | 3 | blocks from its centre to its edge |
 | `automap_minimap_opacity` | 20..100 | 85 | the minimap's opacity |
-| `automap_fog_reach` | 1..6 | 3 | how far around the player the fog clears, in blocks (4096 units, 16 m); `--automap-fog-reach N` |
+| `automap_fog_reach` | 1..6 | 3 | how far around the player the fog clears, in blocks (4096 units, 16 m), across and as far up or down ("The fog of war"); `--automap-fog-reach N` |
 | `automap_trail` | `off`, `recent`, `full` (or 0, 1, 2) | `full` | the trail the player's walking leaves ("The trail"); `--automap-trail MODE` |
 | `automap_trail_steps` | 10..400 | 60 | the Recent trail's length in steps of 2048 units (about 2 a second of walking); `--automap-trail-steps N` |
 | `automap_cheat_reveal` | 0, 1 | 0 | the cheats ("The cheats"): the whole map |
@@ -293,6 +310,12 @@ The map action is `map` in `[controls]` ([CONTROLS.md](CONTROLS.md)). A controll
 Icons on the full map and the minimap for what is in the area now, as the game holds it, with a label for the marker
 under the mouse on the full map (holyland's `draw_icon`, `draw_markers`, `pick_marker` and `draw_hover`, ported in
 `port/ui/automap_view.cpp`). A legend lists the kinds the area has.
+
+**Which marker the mouse picks** (hover and click, `amap_markers_pick`): of the markers within reach of the mouse (a
+door anywhere along its line), a way out first, then in reverse draw order (people, creatures and hazards, then the
+other point markers, doors last), the nearest of a rank. A way out often stands on its door (the stairwell's ways, a
+passage opened by a door of table A) and is drawn over it: before the owner's report of 12-07 the nearest won, and a
+door's line is nearer than the way out's icon anywhere off its middle, so the way out was hard to click.
 
 **Where they come from.** At each poll in play the game's side copies the live entries of its three tables
 (`st_automap_read_things`, `game/st_automap.c`, read only). `port/automap/automap_markers.c` (pure code) makes the
@@ -317,6 +340,7 @@ markers and their labels, then places them on the plan.
 | the map changes here (a purple bar) | a map block an area's script swaps (area 27's block 38): with the `secrets` cheat only | "The map changes here", "The area's script swaps this block for another" |
 | deadly drop (a yellow warning triangle) | a block whose floors the plan gives the deadly kind (area 6's block 68, below), once any of them is seen: one marker a block, at its seen deadly cell nearest their middle; on another level dimmed less than other markers | "Deadly drop", "Instant death: the spikes below", "(the area's script kills whoever lands in it)"; the hatched cells themselves label too |
 | secret door (a door, faint) | a door the owner's notes name a secret door (below), not found: with the `secrets` cheat only | "Secret door", "Looks like the wall: not found yet"; once found or open, an ordinary door |
+| secret lid (a door, faint) | a door that lies flat over something (below, "Secret lids"), shut: with the `secrets` cheat only | "Secret lid", "It lies flat over something: not opened yet"; once open, "Lid / Open" |
 | key slot (a red keyhole plate, hollow once used) | a key slot (below): table A or B entries of `amap_key_slots` | "Key slot", "Needs <item>" (the game's item name, as a locked door's key); "<item> put in" once its story flag is set; the `secrets` cheat: what it works, linked to what it opens |
 | mechanism, a key slot's | what a key slot opens (area 27's crystal coffin, object 15) | "Mechanism", "The key slot beside it opens it"; "Open" once the slot has its item (or the game holds it open) |
 
@@ -435,6 +459,35 @@ markers and their labels, then places them on the plan.
     a secret door. The census lists each door at 90% or more not in the notes as "a secret door candidate" to check in
     play: areas 4 (#11, #42), 6 (#15, #16), 10 (#4, #5), 25 (#13-#17), 26 (#2, #9, #10), 27 (#2, #14) and 28 (#0, #3).
     A door found secret in play goes into the notes.
+- **Secret lids.** Area 4's graveyard cave has two graves, objects #12 and #19 (type 28, a gravestone slab lying
+  flat: its model 1236 high and 2560 across, mode 0xfc, lock 255, use radius 3072). They are doors to the game (kind
+  0), so the map drew them as doors, and the item under #19 (item #4, CUNES) as lying there: both give away what the
+  player has to find by examining the grave (opening #19 raises a skeleton, creature 32 of table A, once its frame
+  passes 2560: `src/maps/042_solitary_region/map.c`). The rule is general, read off the model, not a list:
+  `amap_object_lid` takes a door (kind 0 or 1) whose model lies flat (`st_automap_model_extent`, the vertices of
+  its `MO.T` member: at most `AMAP_LID_HIGH` 1300 high, at least twice as wide as high) that opens when examined (a
+  mode other than 0xf8-0xfa (opens by the script or by itself), a use radius, not in lock groups 0xf0-0xf3 (a
+  group's switch opens it)). Such a door:
+  - shut: no marker without the `secrets` cheat (or the guide); with it a faint door, "Secret lid / It lies flat over
+    something: not opened yet";
+  - open (state 1, 2 or 255): "Lid / Open";
+  - hides the items under it (within its model's reach across, from 512 above to 2048 below its origin), while
+    shut: shown only with the `items` cheat, "Under a lid, until it is opened" (Hidden items, below);
+  - keeps its footprint off the plan while shut (`amap_lids_cover`). The two graves' slab and headstone are in the
+    cave's own map block under the lid (blocks 67 and 70): a floor 140 over the cave's, walled in its middle, and
+    one 1120 over, two cells deep at the far end of the model. The cave's other graves are objects with no
+    collision there. So the plan drew two small walled shapes, and only those two, which gave them away. Within
+    the model's footprint (its x and z extent turned by its yaw, libgte's RotMatrixY), the floors more than 64 over
+    the lid's height are put down at its height, and they and the floor at its height lose their walls: a plain
+    cave floor, seen where the slab was seen. The secrets cheat (or the lid's hint with the hints cheat) shows the
+    footprint, and so does opening the lid. The changes are undone and redone at each marker update (the height
+    and wall bit only: the walked bit is the fog's), and the view redraws only when they differ. Browsed areas get
+    the same.
+
+  On the retail disc it is area 4's #12 and #19 only. The other flat doors are left out by the rule: area 3's #8-#13
+  (types 86 and 198, lock groups 240-243: a switch opens them), area 8's #9 (type 78, mode 0xf9: opens by itself),
+  area 27's #19 (type 205) and area 28's #3 (type 36, both mode 0xf8). The census lists each lid ("area NN: door
+  object #N (type T, mode 0xMM) lies flat (its model H high, W across): a secret lid").
 - **A gate's span is not known.** Gates stand in alcoves and side openings, often 512 past their block, and do not
   swap the map blocks, so they are an icon at their place.
 - **A door is drawn across its doorway (M7).** A door's yaw is its model's, and some models face along their way
@@ -457,6 +510,10 @@ markers and their labels, then places them on the plan.
   unlocked or open door at once. An item picked up and a creature killed leave the map.
 - **The fog.** A marker is placed on the floor under it (the nearest within 2 cells, under it or a little over; a
   door within 4), and shown only once the player has seen a floor that near it. The `reveal` cheat shows them all.
+  - A passage opened by a door of table A (the stairwell's ways out) stands on its door and shows with it. Its own
+    look reaches 2 cells, and the door stands in its doorway's gap of 3-4 cells, with the floor on the far side not
+    seen before the player has been through: so the door showed and its way out did not (area 0's door to area 4,
+    the owner's report of 12-07; the census, with every floor seen, could not catch it).
 - **The census (M7).** The dump (`--automap-dump`, the `automap_dump` test) audits each area off the disc on its plan
   with every floor seen: each door fitted to its doorway (the ones turned from their facing and the ones with no
   doorway listed), every marker shown (a door never shown fails the run; a gate, way out or stone listed), the gates
@@ -501,12 +558,13 @@ faint, with a line saying why it was left out. `item_hidden` (`port/automap/auto
   of every overlay's table C references (`held_items`, as `by_script` and `key_slots` are; `amap_item_held`): area 2's
   items 5 and 6, 9's 5, 11's 7 and 26's 5 (a person hands them over), 27's 10 and 11 (in the crystal coffin: the key
   slot's scene hands one over; once its flag is set the other lies there), 21's 28 and 29, 26's 7-10, 27's 28 (the
-  scripts' own), and 28's 2 (inside object 26: it drops out as that opens).
+  scripts' own), and 28's 2 (inside object 26: it drops out as that opens);
+- an item under a shut secret lid (above): area 4's item 4, under grave #19 ("Under a lid, until it is opened").
 
 A chest itself shows once seen (the fog), and "Locked chest / A key opens it" names no key without the `items` or
 `hints` cheat. A creature's drops not dropped yet show only with the `items` cheat, as before; a drop on the ground is an
 ordinary item. The census lists, for every area as a browse finds it, each item only the cheat shows and why, and its
-count ("area NN items: N on the ground, M more with the items cheat"): 42 over 17 areas on the retail disc, a new game.
+count ("area NN items: N on the ground, M more with the items cheat"): 43 over 18 areas on the retail disc, a new game.
 
 ## The cheats
 
@@ -643,26 +701,41 @@ The map shows only what the player has seen (`port/automap/automap_fog.c`, after
 - **Revealing.** At each poll in play, when the player is in another cell than at the last reveal, or 20 vblanks
   after it:
   - 720 rays go out from his cell along the floor, out to `automap_fog_reach` blocks (3 by default: 12,288 units).
+  - **The vertical reach** is the same: a floor more than `automap_fog_reach` blocks over or under the floor he
+    stands on is not seen (3 by default: 12,288 up or down). A map block is 4096 across and 4096 high (its record's
+    origin is `cell_x << 12`, `cell_y << 12`, `cell_z << 12`), so "N blocks" is one length every way, and one
+    setting holds for both.
   - A ray steps from cell to cell while the next floor is within 400 of the one it is on (the view's levels), and
-    stops at a floor flagged wall (after seeing it) or at a wall span with no floor that rises 600 over its floor and
-    starts less than 1200 over it.
-  - Over a drop it sees the floor below and goes on at most 3 cells.
+    stops at a floor flagged wall (after seeing it), at a wall span with no floor that rises 600 over its floor and
+    starts less than 1200 over it, or where the floor (a ramp, a stair) has climbed or fallen past the vertical
+    reach. Walking up or down reveals as he goes.
+  - Over a drop it sees the floor below, when that is within the vertical reach, and goes on at most 3 cells.
+  - Before the vertical reach (the owner's report of 12-07) the floor below a drop was seen however far down: on a
+    new game, on the bridge where the player starts in area 0 (the stairwell), the rays off its edges saw 56 cells of
+    the stairwell's floors 23,500 to 26,100 under him at once, a ramp and landings he cannot see from there. Now
+    the start shows his bridge and the ramp only (0 over, 1024 under his feet; the `automap_fog` test, step 6).
   - It does not climb to a floor far above, so a closed door (its wall faces) stops it.
   - The 3 x 3 cells around the player are seen too.
 - **Walked.** The floor under the player's feet (within 300 of them) is marked walked.
-- **What is kept.** For each area and each of its 512 map blocks, a bit per 256-unit cell of the block's 16 x 16
-  for seen and another for walked: 64 bytes a block, in the block's own frame (its origin `cell_x << 12`,
-  `cell_z << 12`).
-  - So the fog does not depend on the plan's bounds or cell rules, and a door's part swap keeps it (the blocks stay).
-  - A cell holding two floors of one block shares the bit.
+- **What is kept.** For each area and each of its 512 map blocks, a byte per 256-unit cell of the block's 16 x 16:
+  4 bits seen and 4 walked, a bit for each floor of that block over that cell, from the highest (a cell keeps up to 4
+  floors). 256 bytes a block, in the block's own frame (its origin `cell_x << 12`, `cell_z << 12`).
+  - So the fog is per floor, does not depend on the plan's bounds or cell rules, and a door's part swap keeps it
+    (the blocks stay).
+  - Floors of other blocks are kept apart by their blocks. Two floors of one block over one cell (versions 1 and 2
+    shared a bit there) are in most world areas, up to 5,476 apart (area 18); 100 to 176 such
+    pairs in areas 5, 18 and 27 are more than 4096 apart, past the vertical reach of 1 block.
   - The plan's per-layer `seen` bits and `PORT_AUTOMAP_WALKED` flags are made from it whenever a plan is built or
     the fog is replaced (`amap_fog_apply`).
-- **Its file form** (`.stamap`, and the save state's `amap` section): `STAMAP\0\0`, the version (2), the area
-  count, then per area its number, its packed size and its 32 KB run-length packed. Then the trail ("The trail"):
+- **Its file form** (`.stamap`, and the save state's `amap` section): `STAMAP\0\0`, the version (3), the area
+  count, then per area its number, its packed size and its 128 KB run-length packed. Then the trail ("The trail"):
   the odometer, the point count and the points, oldest first, 8 bytes each (block, cell, area, odometer), only those
-  within 400 steps. A new game is 24 bytes. A walk through a room is about 1-2 KB.
-  - Version 1 files (before the trail) still load: their seen and walked cells as they were, the trail empty (so
-    Recent shows nothing until the player walks on; Full shows all their walked cells).
+  within 400 steps. A new game is 24 bytes. A walk through a room is about 2-4 KB.
+  - Version 2 files (a bit per cell, 32 KB an area) still load: a cell seen (walked) there has every floor of its
+    block seen (walked), as they showed before, so an existing player loses nothing. What the old reveal showed
+    past the vertical reach stays seen (a file cannot tell it from the rest); new floors follow the new rule.
+  - Version 1 files (before the trail) load as version 2, the trail empty (so Recent shows nothing until the player
+    walks on; Full shows all their walked cells).
 - **The reveal cheat** (`--automap-cheats`) draws everything as seen. It does not change what is kept.
 
 The map only reads the game. The fog is host memory (`malloc`, in `port/automap/automap.c`), outside every image a
@@ -763,6 +836,11 @@ higher, coloured as follows:
   - the reveal's reach: seen 2.5 blocks away, fog at 3.25 (reach 3);
   - a wall across the floor: the wall seen, nothing behind it (reach 6);
   - a floor 4096 over the player's: the rays go on under it and do not climb to it;
+  - the vertical reach (`test_vertical`): floors 8192, 12288 and 20480 under a ledge, seen, seen and fogged at reach
+    3, all fogged at a vertical reach of 1; a ramp falling 300 a cell seen down to 3900 under him at a vertical reach
+    of 1, fogged from 4200, revealed as he walks down it, the top kept; two floors of one block over one cell, 6000
+    apart: only the one seen is kept, after a load too; the same fog as a version 2 file: the same cells, both
+    floors seen and walked;
   - the walked mark: once, under the feet only;
   - the file form: read back to the same bytes, and a plan of other bounds made from it shows the same fog;
   - the trail (`test_trail`): the odometer over a walk of 98 cells, a point a cell, the last 2 steps (16 cells)
@@ -776,7 +854,12 @@ higher, coloured as follows:
   2. a new game that loads the quick save's image: the fog starts empty, then comes back with the same count;
   3. the walk with a save state at vblank 600, loaded at 1100: the fog as it was at 600;
   4. a card save at area 1's save point on a new card (`tools/kbm/automap_card_save.txt`): one sidecar;
-  5. a new game that loads that save from the pause menu (`tools/kbm/automap_card_load.txt`): the same count.
+  5. a new game that loads that save from the pause menu (`tools/kbm/automap_card_load.txt`): the same count;
+  6. the vertical reach and the way out on its door: a new game in area 0, the full map at the start and after a walk
+     forward down the ramp to the corridor's corner (`tools/kbm/automap_start_walk.txt`), the log's `[automap] fog:`
+     line (floors seen, how far over and under his feet): at the start none past 12,288 (before, 26,112 under), after
+     the walk more seen and the ramp 4096 over him; the door to area 4 seen with its way out (1 door, 1 exit), and the
+     mouse 300 units off the door's middle along it picks the way out (`hover: To SOLITARY REGION`).
 - `automap_area4`: teleported to area 4, the plan is built and the full map opens.
 - `automap_trail` (`cmake/automap_trail.cmake`): the fog test's walk in area 3 with `automap_trail` off, recent
   (10 steps) and full, the full map and the minimap of each at 1280x720 over the native renderer. Every mode records
@@ -787,7 +870,9 @@ higher, coloured as follows:
   only, a group, none); a warp and a passage named by their area, an area without a name, a passage to its own area;
   items (one without a name, a hidden one only with the items cheat, one picked up); creatures only with the
   creatures cheat, named only once in the creature book, not while waiting or gone; a person without cheats; the
-  placing: only markers near a seen floor, each on its own floor, all with the reveal cheat.
+  placing: only markers near a seen floor, each on its own floor, all with the reveal cheat; a door of table A seen
+  shows its passage's way out (a passage no door opens keeps its own look); the pick: a way out over its door, a
+  person over an item, an item over a door, none out of reach.
 - `automap_hover` (native, 1280x720): area 12 with the reveal cheat; its markers are counted as the disc has them
   and the mouse on its first way out shows "To <the area's own name>" (never "To Area N"). The picture is in
   `test_automap/hover`.
@@ -851,6 +936,18 @@ higher, coloured as follows:
   "(the top)". `automap_stairwell_tower` (every cheat): the Tower view's row of area 41 opens its map.
 - `automap_hazard` (native, every cheat, M7): area 6 has one hazard marker, the mouse on it labels "Deadly drop", and
   object #14 (the owner's notes: scenery) has no marker.
+- `st_automap_test` (secret lids, `test_lid`): a flat door that opens when examined is a lid, not one that stands
+  up, opens by itself, by the script or by a group's switch; shut it has no marker without the `secrets` cheat, faint
+  with it, "Lid / Open" once open; the item under it is shown only with the `items` cheat, "Under a lid", and as an
+  ordinary item once the lid is open. `test_lid_cover`: shut, the slab and headstone are put down at the lid's
+  height, wall-less, the walked bit kept, a cell outside the model untouched; undone exactly; shown with the
+  secrets cheat, once opened, or when it is no lid; turned a quarter, its footprint turns too. `automap_dump` checks
+  the census: area 4's #12 and #19 are the disc's only
+  lids, and its item 4 is hidden under one.
+- `st_automap_test` (the stair under the player, `test_stair`): mid-stair, the stair is found with the 2 cells of
+  flat floor at each end and no further, wall cells included. It is still found while his height lags a step
+  behind. There is no stair on either flat floor, on a lone step, or unseen (except with `all`). A long stair is
+  followed 4096 up and down.
 - `automap_secret_door` (oracle, reveal and ids, M7): area 11's secret doors (#0-#2) have no marker;
   `automap_secret_door_cheat` (with secrets): #1 is a faint "Secret door / Looks like the wall: not found yet".
 - `st_automap_test` (M7): the notes (scenery skipped even with cheats; a secret door hidden, faint with secrets, a

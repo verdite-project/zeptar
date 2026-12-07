@@ -5,8 +5,10 @@
  * synthetic plans).
  *
  * What the player has seen and walked is kept per area and per map block, in the block's own frame: for each of an
- * area's 512 blocks, a bit per 256-unit cell of the block's 16 x 16 for "seen" and another for "walked". So it does
- * not depend on the plan's bounds or cell rules, and a door's part swap (which keeps the block indices) keeps it.
+ * area's 512 blocks, a byte per 256-unit cell of the block's 16 x 16, its low 4 bits "seen" and its high 4 "walked",
+ * a bit per floor of that block in that cell (from the highest: a block can hold up to 4 floors over one cell). So it
+ * is per floor, does not depend on the plan's bounds or cell rules, and a door's part swap (which keeps the block
+ * indices) keeps it.
  * The plan's per-layer `seen` bits and PORT_AUTOMAP_WALKED flags are made from it (amap_fog_apply) and written into
  * it as the player reveals more (amap_fog_reveal, amap_fog_walk).
  */
@@ -24,11 +26,21 @@ extern "C" {
 #define AMAP_FOG_AREAS 48
 #define AMAP_FOG_BLOCKS 512
 #define AMAP_FOG_BLOCK_CELLS 16                                          /* a block is 16 x 16 plan cells */
-#define AMAP_FOG_BLOCK_BYTES (2 * AMAP_FOG_BLOCK_CELLS * AMAP_FOG_BLOCK_CELLS / 8) /* seen bits, then walked */
+#define AMAP_FOG_BLOCK_BYTES (AMAP_FOG_BLOCK_CELLS * AMAP_FOG_BLOCK_CELLS) /* a byte a cell: seen | walked << 4 */
 #define AMAP_FOG_AREA_BYTES (AMAP_FOG_BLOCKS * AMAP_FOG_BLOCK_BYTES)
+#define AMAP_FOG_SEEN 0x0F   /* a cell byte's seen bits (bit n: the block's n-th floor there, from the highest) */
+#define AMAP_FOG_WALKED 0xF0 /* its walked bits */
+/* versions 1 and 2: a bit per cell for seen, then one per cell for walked, whatever floor of the block (64 bytes a
+ * block) */
+#define AMAP_FOG_OLD_BLOCK_BYTES (2 * AMAP_FOG_BLOCK_CELLS * AMAP_FOG_BLOCK_CELLS / 8)
+#define AMAP_FOG_OLD_AREA_BYTES (AMAP_FOG_BLOCKS * AMAP_FOG_OLD_BLOCK_BYTES)
 
 #define AMAP_FOG_MAGIC "STAMAP\0\0"
-#define AMAP_FOG_VERSION 2u /* 2: the trail after the areas (1, without it, is still read) */
+#define AMAP_FOG_VERSION 3u /* 3: per floor; 2: the trail after the areas; 1: without it (1 and 2 are still read) */
+
+/* the world units of a step of the fog's reach (automap_fog_reach): a map block, 4096 across and 4096 high (a block
+ * record's origin is cell_x << 12, cell_y << 12, cell_z << 12), so the same reach holds across and up or down */
+#define AMAP_FOG_REACH_UNIT 4096.0f
 
 /* The trail (docs/AUTOMAP.md "The trail"): the cells the player has stepped into, in order, each with the distance he
  * had walked when he stepped into it (the fog's odometer, units along the floor). The Recent trail draws the cells
@@ -61,18 +73,19 @@ typedef PortAutomapTrailCell AmapTrailCell;
 
 void amap_fog_clear(AmapFog *fog); /* forgets everything (frees) */
 int amap_fog_empty(const AmapFog *fog);
-/* seen cells in an area (all blocks), for tests and logs */
+/* cells in an area (all blocks) with a floor seen (walked: one walked), for tests and logs */
 int amap_fog_count(const AmapFog *fog, int area, int walked);
 
 /* the plan's seen bits and walked flags from the fog (records: the 512 map block records the plan was built
  * from); bumps plan->version */
 void amap_fog_apply(const AmapFog *fog, PortAutomapPlan *plan, const unsigned char *records);
 
-/* reveals what the player sees from (x, z) with his feet at height y, out to `reach` units: rays along the floor
- * (a step of at most 400 a cell) stop at a wall; off a ledge the floor below is seen. Into the plan and the fog;
- * 1 when anything new was seen (plan->version bumped) */
+/* reveals what the player sees from (x, z) with his feet at height y, out to `reach` units across and `vreach` up
+ * or down from the floor he stands on: rays along the floor (a step of at most 400 a cell) stop at a wall or where
+ * the floor has climbed or fallen past vreach; off a ledge the floor below is seen when it is within vreach. Into the
+ * plan and the fog; 1 when anything new was seen (plan->version bumped) */
 int amap_fog_reveal(AmapFog *fog, PortAutomapPlan *plan, const unsigned char *records, float x, int y, float z,
-    float reach);
+    float reach, float vreach);
 /* the floor under the player's feet is walked; 1 when new. Also runs the odometer (the move since the last walk in the
  * same area, unless a jump) and adds the cell to the trail when it is not the last one there */
 int amap_fog_walk(AmapFog *fog, PortAutomapPlan *plan, const unsigned char *records, float x, int y, float z);
@@ -91,13 +104,14 @@ int amap_fog_walked_near(const AmapFog *fog, int area, const unsigned char *reco
     float x, int y, float z, float reach);
 
 /* the file (and save state section) form: AMAP_FOG_MAGIC, the version, the area count, then per area its number,
- * its packed size and its AMAP_FOG_AREA_BYTES run-length packed; then (version 2) the odometer, the trail's point
- * count and its points, oldest first, 8 bytes each (block, cell, area, distance), those within AMAP_TRAIL_STEPS_MAX
- * steps only. A malloc'd buffer (free it), its size; 0 when out
+ * its packed size and its AMAP_FOG_AREA_BYTES (versions 1 and 2: AMAP_FOG_OLD_AREA_BYTES) run-length packed; then
+ * (version 2 on) the odometer, the trail's point count and its points, oldest first, 8 bytes each (block, cell,
+ * area, distance), those within AMAP_TRAIL_STEPS_MAX steps only. A malloc'd buffer (free it), its size; 0 when out
  * of memory */
 size_t amap_fog_serialize(const AmapFog *fog, unsigned char **out);
-/* replaces *fog with the data: 0, or -1 when it is not a fog file of version 1 or 2 (fog unchanged). A version 1 file
- * has no trail: the trail starts empty */
+/* replaces *fog with the data: 0, or -1 when it is not a fog file of version 1 to 3 (fog unchanged). A version 1 file
+ * has no trail: the trail starts empty. Versions 1 and 2 kept a bit per cell, not per floor: every floor of the block
+ * in a cell seen (walked) there is seen (walked), as they showed before */
 int amap_fog_deserialize(AmapFog *fog, const unsigned char *data, size_t size);
 
 /* FNV-1a 64 of bytes (the card saves' sidecar name) */

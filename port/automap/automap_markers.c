@@ -192,6 +192,37 @@ int amap_model_texture_share(const unsigned char *model, unsigned int model_size
     return faces <= 0 ? -1 : share.shared * 1000 / faces;
 }
 
+int amap_model_extent(const unsigned char *m, unsigned int size, int out[6]) {
+    unsigned int parts, p, n = 0;
+
+    if (m == NULL || size < 12) {
+        return -1;
+    }
+    parts = le16(m + 8) | le16(m + 10) << 16;
+    if (parts == 0 || parts > 4096 || 12u + parts * 40u > size) {
+        return -1;
+    }
+    out[0] = out[1] = out[2] = 0x7fffffff;
+    out[3] = out[4] = out[5] = -0x7fffffff;
+    for (p = 0; p < parts; p++) {
+        const unsigned char *h = m + 12 + p * 40;
+        unsigned int at = 12u + (le16(h + 0) | le16(h + 2) << 16), count = le16(h + 4) | le16(h + 6) << 16, v, k;
+
+        if (at > size || count > (size - at) / 8) {
+            return -1;
+        }
+        for (v = 0; v < count; v++, n++) {
+            for (k = 0; k < 3; k++) {
+                int c = (short)le16(m + at + v * 8 + k * 2);
+
+                out[k] = c < out[k] ? c : out[k];
+                out[3 + k] = c > out[3 + k] ? c : out[3 + k];
+            }
+        }
+    }
+    return n > 0 ? 0 : -1;
+}
+
 static const char *name_or(const char *(*get)(int), int id, const char *fallback, char *buf, size_t size) {
     const char *s = get != NULL ? get(id) : NULL;
 
@@ -588,9 +619,59 @@ int amap_item_held(int area, int item) {
 }
 
 /* why ground item `t` (of area `here`, among the things) is not one lying plainly there to pick up, or NULL */
+int amap_object_lid(const PortAutomapThing *t) {
+    int high, wide;
+
+    if (t->source != PORT_AUTOMAP_THING_OBJECT || (t->kind != KIND_DOOR && t->kind != KIND_MODEL_DOOR) ||
+        !t->has_extent) {
+        return 0;
+    }
+    high = t->extent[4] - t->extent[1];
+    wide = t->extent[3] - t->extent[0] > t->extent[5] - t->extent[2] ? t->extent[3] - t->extent[0]
+                                                                       : t->extent[5] - t->extent[2];
+    if (high > AMAP_LID_HIGH || wide < 2 * high) {
+        return 0; /* (it stands: a door in a doorway) */
+    }
+    /* opened by examining it: not by itself near the player (249, 250), the area's script (0xf8), a lock group (area
+     * 3's six floor plates, groups 0xf0-0xf3) or nothing (use radius 0) */
+    return t->mode != 249 && t->mode != 250 && t->mode != 0xf8 && t->use_radius > 0 &&
+           !(t->lock >= LOCK_GROUP_FIRST && t->lock <= LOCK_GROUP_LAST);
+}
+
+/* a shut secret lid the item lies under: within the lid's reach across (its model's farthest corner from its origin)
+ * and from 512 over its origin to 2048 under it (area 4's CUNES, item 4, lies 768 under grave 19); NULL none */
+static const PortAutomapThing *lid_over(const PortAutomapThing *t, const PortAutomapThing *things, int n) {
+    int k;
+
+    for (k = 0; k < n; k++) {
+        const PortAutomapThing *o = &things[k];
+        float dx, dz, r = 0.0f;
+        int c, dy;
+
+        if (!amap_object_lid(o) || thing_open(o->state)) {
+            continue;
+        }
+        for (c = 0; c < 6; c++) {
+            if (c != 1 && c != 4) {
+                r = (float)abs(o->extent[c]) > r ? (float)abs(o->extent[c]) : r;
+            }
+        }
+        dx = (float)(t->x - o->x);
+        dz = (float)(t->z - o->z);
+        dy = t->y - o->y;
+        if (dx * dx + dz * dz <= r * r && dy >= -512 && dy <= 2048) {
+            return o;
+        }
+    }
+    return NULL;
+}
+
 static const char *item_hidden(const PortAutomapThing *t, const PortAutomapThing *things, int n, int here) {
     int k, h;
 
+    if (lid_over(t, things, n) != NULL) {
+        return "Under a lid, until it is opened";
+    }
     if (t->index < 32) {
         for (k = 0; k < n; k++) { /* (in a chest: an item gate's, while it is shut) */
             if (things[k].source == PORT_AUTOMAP_THING_OBJECT && things[k].kind == KIND_ITEM_GATE &&
@@ -767,6 +848,18 @@ int amap_markers_build(const PortAutomapThing *things, int n, int here, const Am
                         snprintf(m->text, sizeof m->text, "Secret door\nLooks like the wall: not found yet");
                     } else if (cheats & AMAP_CHEAT_SECRETS) {
                         add_line(m, "A secret door (it looks like the wall)");
+                    }
+                } else if (amap_object_lid(t)) {
+                    /* a secret lid (a grave's slab): it lies flat, no door to the eye. Before it is opened only with
+                     * the secrets cheat, faint; open, a lid */
+                    if (!thing_open(t->state)) {
+                        if (!(cheats & AMAP_CHEAT_SECRETS) && !guided) {
+                            continue;
+                        }
+                        m->flags |= PORT_AUTOMAP_MARK_FAINT | PORT_AUTOMAP_MARK_CHEAT | PORT_AUTOMAP_MARK_HIDDEN;
+                        snprintf(m->text, sizeof m->text, "Secret lid\nIt lies flat over something: not opened yet");
+                    } else {
+                        snprintf(m->text, sizeof m->text, "Lid\nOpen");
                     }
                 }
                 break;
@@ -1064,8 +1157,12 @@ static int floor_near(const PortAutomapPlan *p, long cell, int y, int *dist) {
 }
 
 int amap_markers_place(PortAutomapMarker *list, int n, const PortAutomapPlan *plan, int reveal) {
-    int i, kept = 0;
+    unsigned char room[PORT_AUTOMAP_THINGS], *seen_of = n > PORT_AUTOMAP_THINGS ? malloc((size_t)n) : room;
+    int i, k, kept = 0;
 
+    if (seen_of == NULL) {
+        return 0;
+    }
     for (i = 0; i < n; i++) {
         PortAutomapMarker *m = &list[i];
         float cx = m->x, cz = m->z;
@@ -1073,10 +1170,9 @@ int amap_markers_place(PortAutomapMarker *list, int n, const PortAutomapPlan *pl
         /* a door: its floor is one of its sides', beyond the gap of its doorway (amap_door_span): within 4 cells */
         int reach = m->length > 0.0f ? 4 : 2;
 
+        seen_of[i] = 0;
         if (plan == NULL || plan->layers == NULL) {
-            if (reveal) {
-                list[kept++] = *m;
-            }
+            seen_of[i] = (unsigned char)(reveal != 0);
             continue;
         }
         ci = (int)floorf((cx - plan->x0) / PORT_AUTOMAP_CELL);
@@ -1108,11 +1204,68 @@ int amap_markers_place(PortAutomapMarker *list, int n, const PortAutomapPlan *pl
         if (floor_y != PORT_AUTOMAP_NO_Y) {
             m->y = (float)floor_y;
         }
-        if (seen) {
-            list[kept++] = *m;
+        seen_of[i] = (unsigned char)(seen != 0);
+    }
+    /* a passage opened by a door of table A stands on the door (amap_markers_fit): it is found with the door. Its own
+     * look reaches only 2 cells, and the door's floors are its two sides, beyond the 3-4 cell gap of its doorway, the
+     * far side not seen before the player goes through: the door showed and its way out did not (area 0's door to
+     * area 4, the owner's report 12-07) */
+    for (i = 0; i < n; i++) {
+        if (list[i].way < 0 || list[i].source != PORT_AUTOMAP_THING_CREATURE || !seen_of[i]) {
+            continue;
+        }
+        for (k = 0; k < n; k++) {
+            if (list[k].thing == list[i].way && list[k].source == PORT_AUTOMAP_THING_OBJECT && !seen_of[k]) {
+                seen_of[k] = 1;
+                list[k].y = list[i].y;
+            }
         }
     }
+    for (i = 0; i < n; i++) {
+        if (seen_of[i]) {
+            list[kept++] = list[i];
+        }
+    }
+    if (seen_of != room) {
+        free(seen_of);
+    }
     return kept;
+}
+
+/* the rank amap_markers_pick gives a marker: lower wins */
+static int pick_rank(int kind) {
+    switch (kind) {
+    case PORT_AUTOMAP_MARK_EXIT:
+        return 0;
+    case PORT_AUTOMAP_MARK_PERSON:
+    case PORT_AUTOMAP_MARK_ENEMY:
+    case PORT_AUTOMAP_MARK_HAZARD:
+        return 1; /* (drawn over the rest) */
+    case PORT_AUTOMAP_MARK_DOOR:
+    case PORT_AUTOMAP_MARK_LOCKED_DOOR:
+        return 3; /* (drawn under the rest) */
+    default:
+        return 2;
+    }
+}
+
+int amap_markers_pick(const PortAutomapMarker *list, const float *d2, int n, float reach2) {
+    int i, best = -1, best_rank = 4;
+    float best_d = 0.0f;
+
+    for (i = 0; i < n; i++) {
+        int rank = pick_rank(list[i].kind);
+
+        if (d2[i] >= reach2) {
+            continue;
+        }
+        if (best < 0 || rank < best_rank || (rank == best_rank && d2[i] < best_d)) {
+            best = i;
+            best_rank = rank;
+            best_d = d2[i];
+        }
+    }
+    return best;
 }
 
 /* a passage's floor: the one nearest its cell's middle (cx, cz) within the cell (4096 square; entering any of it
@@ -1282,4 +1435,86 @@ int amap_markers_fit(PortAutomapMarker *list, int n, const PortAutomapThing *thi
         }
     }
     return turned;
+}
+
+/* ---- A shut secret lid's footprint (amap_lids_cover) --------------------------------------------------------- */
+void amap_lids_uncover(PortAutomapPlan *p, const AmapLidCover *undo, int count) {
+    int k;
+
+    if (p == NULL || p->layers == NULL) {
+        return;
+    }
+    for (k = 0; k < count; k++) {
+        PortAutomapLayer *l = &p->layers[undo[k].layer];
+
+        l->y = undo[k].y;
+        l->flags = (unsigned char)((l->flags & ~PORT_AUTOMAP_WALL) | undo[k].wall);
+    }
+}
+
+int amap_lids_cover(PortAutomapPlan *p, const PortAutomapThing *things, int n, int here, const AmapNames *names,
+    int cheats, AmapLidCover *undo, int max) {
+    int count = 0, i;
+
+    if (p == NULL || p->layers == NULL || p->width <= 0) {
+        return 0;
+    }
+    for (i = 0; i < n; i++) {
+        const PortAutomapThing *t = &things[i];
+        float a, c, s, x0 = 1e30f, x1 = -1e30f, z0 = 1e30f, z1 = -1e30f;
+        int corner, ci0, ci1, cj0, cj1, ci, cj;
+
+        if (!amap_object_lid(t) || thing_open(t->state) || (cheats & AMAP_CHEAT_SECRETS) ||
+            ((cheats & AMAP_CHEAT_HINTS) && names != NULL && names->hint != NULL &&
+                names->hint(here, t->source, t->index) != NULL)) {
+            continue;
+        }
+        a = (float)t->yaw * (TWO_PI / 4096.0f);
+        c = cosf(a);
+        s = sinf(a);
+        for (corner = 0; corner < 4; corner++) { /* (the turned box's bounds, for the cells to try) */
+            float mx = (float)t->extent[corner & 1 ? 3 : 0], mz = (float)t->extent[corner & 2 ? 5 : 2];
+            float wx = (float)t->x + c * mx + s * mz, wz = (float)t->z - s * mx + c * mz;
+
+            x0 = wx < x0 ? wx : x0;
+            x1 = wx > x1 ? wx : x1;
+            z0 = wz < z0 ? wz : z0;
+            z1 = wz > z1 ? wz : z1;
+        }
+        ci0 = (int)floorf((x0 - p->x0) / PORT_AUTOMAP_CELL);
+        ci1 = (int)floorf((x1 - p->x0) / PORT_AUTOMAP_CELL);
+        cj0 = (int)floorf((z0 - p->z0) / PORT_AUTOMAP_CELL);
+        cj1 = (int)floorf((z1 - p->z0) / PORT_AUTOMAP_CELL);
+        for (cj = cj0 < 0 ? 0 : cj0; cj <= cj1 && cj < p->height; cj++) {
+            for (ci = ci0 < 0 ? 0 : ci0; ci <= ci1 && ci < p->width; ci++) {
+                /* the cell's middle, back in the model's frame: inside its x and z extent */
+                float dx = p->x0 + ((float)ci + 0.5f) * PORT_AUTOMAP_CELL - (float)t->x;
+                float dz = p->z0 + ((float)cj + 0.5f) * PORT_AUTOMAP_CELL - (float)t->z;
+                float mx = c * dx - s * dz, mz = s * dx + c * dz;
+                long cell = (long)cj * p->width + ci;
+                int m;
+
+                if (mx < (float)t->extent[0] || mx > (float)t->extent[3] || mz < (float)t->extent[2] ||
+                    mz > (float)t->extent[5]) {
+                    continue;
+                }
+                for (m = 0; m < PORT_AUTOMAP_LAYERS && p->layers[cell * PORT_AUTOMAP_LAYERS + m].y != PORT_AUTOMAP_NO_Y;
+                     m++) {
+                    PortAutomapLayer *l = &p->layers[cell * PORT_AUTOMAP_LAYERS + m];
+                    int over = t->y - l->y > AMAP_LID_OVER; /* (over the lid: its slab, its headstone) */
+
+                    if ((over || abs(l->y - t->y) <= AMAP_LID_OVER) && (over || (l->flags & PORT_AUTOMAP_WALL)) &&
+                        count < max) {
+                        undo[count].layer = cell * PORT_AUTOMAP_LAYERS + m;
+                        undo[count].y = l->y;
+                        undo[count].wall = l->flags & PORT_AUTOMAP_WALL;
+                        count++;
+                        l->y = over ? t->y : l->y;
+                        l->flags &= (unsigned char)~PORT_AUTOMAP_WALL;
+                    }
+                }
+            }
+        }
+    }
+    return count;
 }

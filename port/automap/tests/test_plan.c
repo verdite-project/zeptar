@@ -1,7 +1,7 @@
 /*
  * The automap's floor plan builder on synthetic collision parts (port/automap/automap_plan.c, docs/AUTOMAP.md
  * "Tests"): a room (a square floor with four walls), a ramp turned each of the four quarter turns, two floors one
- * above the other, a water surface, a stair riser that is no wall, and the layout hash following a part swap.
+ * above the other, a water surface, a stair riser that is no wall, the layout hash following a part swap, and the stair under the player.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -264,6 +264,68 @@ static void test_levels(void) {
     amap_plan_free(&plan);
 }
 
+/* the stair under the player (amap_stair_span): a corridor along x, a flat floor at 0 (cells 0-11), a stair down of
+ * four steps of 512, three cells each (12-23: the last at the floor below), a flat floor at 2048 (24-39); a lone step of 512 in it at cell 32 */
+static void test_stair(void) {
+    enum { W = 40, H = 5 };
+    PortAutomapPlan plan;
+    PortAutomapLayer layers[W * H * PORT_AUTOMAP_LAYERS];
+    unsigned char seen[W * H], mask[W * H * PORT_AUTOMAP_LAYERS];
+    int i, j, n, lo = 0, hi = 0;
+
+    memset(&plan, 0, sizeof plan);
+    plan.area = 1;
+    plan.width = W;
+    plan.height = H;
+    plan.layers = layers;
+    plan.seen = seen;
+    for (j = 0; j < H; j++) {
+        for (i = 0; i < W; i++) {
+            PortAutomapLayer *l = &layers[(j * W + i) * PORT_AUTOMAP_LAYERS];
+
+            for (n = 0; n < PORT_AUTOMAP_LAYERS; n++) {
+                l[n].y = PORT_AUTOMAP_NO_Y;
+                l[n].kind = PORT_AUTOMAP_FLOOR;
+                l[n].flags = 0;
+            }
+            l[0].y = i < 12 ? 0 : i < 24 ? ((i - 12) / 3 + 1) * 512 : 2048;
+            if (i >= 32) {
+                l[0].y = 2048 + 512; /* (the lone step down) */
+            }
+            l[0].flags = j == 0 || j == H - 1 ? PORT_AUTOMAP_WALL : 0;
+            seen[j * W + i] = 1;
+        }
+    }
+    /* mid-stair: the whole stair and the treads at its ends, 0 .. 2048 */
+    n = amap_stair_span(&plan, 2 * W + 17, 1024 + 100, 0, mask, &lo, &hi);
+    CHECK(n > 0 && lo == 0 && hi == 2048, "mid-stair: %d layers, %d .. %d", n, lo, hi);
+    CHECK(mask[(2 * W + 12) * PORT_AUTOMAP_LAYERS] && mask[(2 * W + 21) * PORT_AUTOMAP_LAYERS] &&
+              mask[(2 * W + 10) * PORT_AUTOMAP_LAYERS] && !mask[(2 * W + 5) * PORT_AUTOMAP_LAYERS] &&
+              !mask[(2 * W + 30) * PORT_AUTOMAP_LAYERS],
+        "the stair's cells and 2 cells of flat floor at each end, no further");
+    CHECK(mask[(0 * W + 17) * PORT_AUTOMAP_LAYERS], "its wall cells are of it");
+    /* his height lags a step behind the floor (going down) */
+    CHECK(amap_stair_span(&plan, 2 * W + 15, 512 + 500, 0, NULL, &lo, &hi) > 0, "a step behind: still on the stair");
+    /* on the flat floors: no stair; nor on a lone step */
+    CHECK(amap_stair_span(&plan, 2 * W + 4, 0, 0, NULL, &lo, &hi) == 0, "the top floor: no stair");
+    CHECK(amap_stair_span(&plan, 2 * W + 27, 2048, 0, NULL, &lo, &hi) == 0, "the bottom floor: no stair");
+    CHECK(amap_stair_span(&plan, 2 * W + 32, 2048 + 512, 0, NULL, &lo, &hi) == 0, "a lone step: no stair");
+    /* unseen, it is no stair (unless all: the reveal cheat) */
+    memset(seen, 0, sizeof seen);
+    CHECK(amap_stair_span(&plan, 2 * W + 17, 1024, 0, NULL, &lo, &hi) == 0, "unseen: no stair");
+    CHECK(amap_stair_span(&plan, 2 * W + 17, 1024, 1, NULL, &lo, &hi) > 0 && hi - lo == 2048, "with all: the stair");
+    /* a long stair is followed AMAP_STAIR_REACH up and down */
+    for (j = 0; j < H; j++) {
+        for (i = 0; i < W; i++) {
+            layers[(j * W + i) * PORT_AUTOMAP_LAYERS].y = (i / 3) * 512;
+            seen[j * W + i] = 1;
+        }
+    }
+    CHECK(amap_stair_span(&plan, 2 * W + 20, 6 * 512, 0, NULL, &lo, &hi) > 0 && lo >= 6 * 512 - AMAP_STAIR_REACH &&
+              hi <= 6 * 512 + AMAP_STAIR_REACH && hi - lo >= AMAP_STAIR_REACH,
+        "a long stair: %d .. %d", lo, hi);
+}
+
 /* water over the low floor; the riser between the floor and the step is no wall */
 static void test_kinds(void) {
     PortAutomapPlan plan = { .area = -1 };
@@ -308,6 +370,7 @@ int main(void) {
     test_turns();
     test_levels();
     test_kinds();
+    test_stair();
     test_bad_input();
     failures += test_fog_run();
     failures += test_markers_run();

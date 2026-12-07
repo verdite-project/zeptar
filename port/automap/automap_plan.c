@@ -748,3 +748,122 @@ int amap_door_span(const PortAutomapPlan *p, float x, int y, float z, int yaw, A
     }
     return 0;
 }
+
+/* ---- The stair under the player (amap_stair_span) ----------------------------------------------------------- */
+static int stair_floor(const PortAutomapPlan *p, long cell, int n, int all) {
+    const PortAutomapLayer *l = &p->layers[cell * PORT_AUTOMAP_LAYERS + n];
+
+    return !(l->flags & PORT_AUTOMAP_FAR) && l->kind != PORT_AUTOMAP_DEATH &&
+           (all || (p->seen != NULL && (p->seen[cell] & (1u << n))));
+}
+
+/* a floor that slopes: one 2 cells or nearer along x or z differs from it by more than the flat and at most a step */
+static int stair_slopes(const PortAutomapPlan *p, long cell, int n, int all) {
+    static const int di[4] = { 1, -1, 0, 0 }, dj[4] = { 0, 0, 1, -1 };
+    int i = (int)(cell % p->width), j = (int)(cell / p->width), y = p->layers[cell * PORT_AUTOMAP_LAYERS + n].y;
+    int k, d, m;
+
+    for (k = 0; k < 4; k++) {
+        for (d = 1; d <= 2; d++) {
+            int ii = i + di[k] * d, jj = j + dj[k] * d;
+            long o;
+
+            if (ii < 0 || jj < 0 || ii >= p->width || jj >= p->height) {
+                break;
+            }
+            o = (long)jj * p->width + ii;
+            for (m = 0; m < PORT_AUTOMAP_LAYERS && p->layers[o * PORT_AUTOMAP_LAYERS + m].y != PORT_AUTOMAP_NO_Y; m++) {
+                int dy = abs(p->layers[o * PORT_AUTOMAP_LAYERS + m].y - y);
+
+                if (dy > AMAP_STAIR_FLAT && dy <= AMAP_STAIR_STEP && stair_floor(p, o, m, all)) {
+                    return 1;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+int amap_stair_span(const PortAutomapPlan *p, long cell, int y, int all, unsigned char *mask, int *lo, int *hi) {
+    static const int di[4] = { 1, -1, 0, 0 }, dj[4] = { 0, 0, 1, -1 };
+    size_t total;
+    unsigned char *in;
+    unsigned int *todo;
+    int count = 0, top = 0, low = PORT_AUTOMAP_NO_Y, high = PORT_AUTOMAP_NO_Y, si, sj, a, b, k, n;
+
+    if (p == NULL || p->layers == NULL || cell < 0 || cell >= (long)p->width * p->height) {
+        return 0;
+    }
+    total = (size_t)p->width * p->height * PORT_AUTOMAP_LAYERS;
+    in = calloc(total, 1);
+    todo = malloc(total * sizeof *todo);
+    if (in == NULL || todo == NULL) {
+        free(in);
+        free(todo);
+        return 0;
+    }
+    si = (int)(cell % p->width);
+    sj = (int)(cell / p->width);
+    for (b = -1; b <= 1; b++) { /* (his floor: in his cell or one beside it, a step or less from his height: down a
+                                 * step his height lags behind the floor's) */
+        for (a = -1; a <= 1; a++) {
+            long c;
+
+            if (si + a < 0 || sj + b < 0 || si + a >= p->width || sj + b >= p->height) {
+                continue;
+            }
+            c = (long)(sj + b) * p->width + si + a;
+            for (n = 0; n < PORT_AUTOMAP_LAYERS && p->layers[c * PORT_AUTOMAP_LAYERS + n].y != PORT_AUTOMAP_NO_Y; n++) {
+                if (abs(p->layers[c * PORT_AUTOMAP_LAYERS + n].y - y) <= AMAP_STAIR_STEP && stair_floor(p, c, n, all) &&
+                    stair_slopes(p, c, n, all)) {
+                    in[c * PORT_AUTOMAP_LAYERS + n] = 1;
+                    todo[top++] = (unsigned int)(c * PORT_AUTOMAP_LAYERS + n);
+                }
+            }
+        }
+    }
+    while (top > 0) {
+        unsigned int node = todo[--top];
+        long c = (long)(node / PORT_AUTOMAP_LAYERS);
+        int ly = p->layers[node].y, i = (int)(c % p->width), j = (int)(c / p->width);
+
+        count++;
+        low = low == PORT_AUTOMAP_NO_Y || ly < low ? ly : low;
+        high = high == PORT_AUTOMAP_NO_Y || ly > high ? ly : high;
+        if (p->layers[node].flags & PORT_AUTOMAP_WALL) {
+            continue; /* (a wall is reached, not crossed: the view's slice) */
+        }
+        for (k = 0; k < 4; k++) {
+            int ii = i + di[k], jj = j + dj[k];
+            long o;
+
+            if (ii < 0 || jj < 0 || ii >= p->width || jj >= p->height) {
+                continue;
+            }
+            o = (long)jj * p->width + ii;
+            for (n = 0; n < PORT_AUTOMAP_LAYERS && p->layers[o * PORT_AUTOMAP_LAYERS + n].y != PORT_AUTOMAP_NO_Y; n++) {
+                size_t to = (size_t)o * PORT_AUTOMAP_LAYERS + n;
+                int my = p->layers[to].y;
+
+                if (in[to] || abs(my - ly) > AMAP_STAIR_STEP || abs(my - y) > AMAP_STAIR_REACH ||
+                    !stair_floor(p, o, n, all) || !stair_slopes(p, o, n, all)) {
+                    continue;
+                }
+                in[to] = 1;
+                todo[top++] = (unsigned int)to;
+            }
+        }
+    }
+    free(todo);
+    if (count == 0 || high - low < AMAP_STAIR_SPAN) {
+        free(in);
+        return 0;
+    }
+    if (mask != NULL) {
+        memcpy(mask, in, total);
+    }
+    free(in);
+    *lo = low;
+    *hi = high;
+    return count;
+}

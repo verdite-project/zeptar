@@ -365,6 +365,28 @@ void port_automap_trail_log(void) {
     port_log("[automap] trail: %s, %d steps: %d recent cells, %d points kept, %d cells walked here, odometer %u\n",
         trail_names[port_automap.trail], port_automap.trail_steps, recent, amap_fog_trail_count(&fog, player.area),
         amap_fog_count(&fog, player.area, 1), fog.distance);
+    if (live_plan.layers != NULL && live_plan.area == player.area) {
+        /* the fog's vertical reach (docs/AUTOMAP.md "The fog of war"): how far over and under his feet it shows */
+        int seen = 0, above = 0, below = 0;
+        size_t cell, cells = (size_t)live_plan.width * live_plan.height;
+
+        for (cell = 0; cell < cells; cell++) {
+            const PortAutomapLayer *l = &live_plan.layers[cell * PORT_AUTOMAP_LAYERS];
+
+            for (int n = 0; n < PORT_AUTOMAP_LAYERS && l[n].y != PORT_AUTOMAP_NO_Y; n++) {
+                int d = l[n].y - (int)player.y; /* (positive: under his feet) */
+
+                if (live_plan.seen[cell] & (1u << n)) {
+                    seen++;
+                    above = -d > above ? -d : above;
+                    below = d > below ? d : below;
+                }
+            }
+        }
+        port_log("[automap] fog: area %d: %d floors seen, from %d over to %d under his feet (reach %d across and up "
+                 "or down)\n",
+            player.area, seen, above, below, (int)((float)port_automap.fog_reach * AMAP_FOG_REACH_UNIT));
+    }
 }
 
 int port_automap_markers(const PortAutomapMarker **list) {
@@ -404,12 +426,51 @@ static void label_line(char *out, size_t size, const char *text) {
     out[n] = 0;
 }
 
+/* the secret lids' footprints kept off a plan (amap_lids_cover): what the last call changed, and on which plan (a plan
+ * built again for another area or layout has none of it to put back) */
+#define LID_COVERS 512
+typedef struct {
+    AmapLidCover undo[LID_COVERS];
+    int count, area;
+    unsigned int layout;
+    const PortAutomapLayer *layers;
+} LidCovers;
+static LidCovers live_lids, browse_lids;
+
+static void cover_lids(PortAutomapPlan *plan, LidCovers *c, const PortAutomapThing *list, int n, int area) {
+    static AmapLidCover before[LID_COVERS];
+    int had = c->count, same, k;
+
+    if (plan == NULL || plan->layers == NULL) {
+        return;
+    }
+    if (c->area != plan->area || c->layout != plan->layout || c->layers != plan->layers) {
+        had = c->count = 0; /* (a plan built again: nothing of ours in it) */
+    }
+    memcpy(before, c->undo, sizeof before[0] * (size_t)had);
+    amap_lids_uncover(plan, c->undo, c->count);
+    c->count = amap_lids_cover(plan, list, n, area, &game_names, cheats_now(), c->undo, LID_COVERS);
+    c->area = plan->area;
+    c->layout = plan->layout;
+    c->layers = plan->layers;
+    same = c->count == had;
+    for (k = 0; same && k < had; k++) {
+        same = before[k].layer == c->undo[k].layer && before[k].y == c->undo[k].y && before[k].wall == c->undo[k].wall;
+    }
+    if (!same) {
+        amap_plan_changed(plan); /* (the view draws it again) */
+    }
+}
+
 /* the markers from the game's tables, placed on the plan (its floors, the fog) */
 static void update_markers(const PortAutomapGame *g) {
     int n = st_automap_read_things(things, PORT_AUTOMAP_THINGS);
     char line[256];
 
     secrets_found(things, n, g->area, g->records, port_automap_plan());
+    if (port_automap_plan() != NULL) {
+        cover_lids(&live_plan, &live_lids, things, n, g->area);
+    }
     marker_count = amap_markers_build(things, n, g->area, &game_names, cheats_now(), markers, PORT_AUTOMAP_THINGS);
     amap_markers_fit(markers, marker_count, things, port_automap_plan());
     marker_count += amap_markers_secrets(g->area, g->records, cheats_now(), markers + marker_count,
@@ -580,6 +641,13 @@ static int door_audit(int area, const PortAutomapThing *list, PortAutomapMarker 
             }
             secrets += secret;
             candidates += !secret && share >= SECRET_CANDIDATE;
+            if (amap_object_lid(t)) {
+                /* a secret lid (amap_object_lid): no door to the eye until it is opened */
+                port_log("[automap] area %02d: door object #%d (type %d, mode 0x%02x) lies flat (its model %d high, %d "
+                         "across): a secret lid\n", area, t->index, t->type, t->mode, t->extent[4] - t->extent[1],
+                    t->extent[3] - t->extent[0] > t->extent[5] - t->extent[2] ? t->extent[3] - t->extent[0]
+                                                                              : t->extent[5] - t->extent[2]);
+            }
         }
         if (t->source == PORT_AUTOMAP_THING_OBJECT && t->kind >= 50 && t->kind <= 52) {
             /* every gate marked: its type record, how it opens, the floor across it, and what the map makes of it */
@@ -1289,6 +1357,8 @@ static int browse_build(const BrowseStop *s) {
     }
     n = st_automap_browse_things(s->area, browse_list, PORT_AUTOMAP_THINGS);
     secrets_found(browse_list, n < 0 ? 0 : n, s->area, browse_records, &browse_plan_);
+    browse_lids.count = 0; /* (a plan just built) */
+    cover_lids(&browse_plan_, &browse_lids, browse_list, n < 0 ? 0 : n, s->area);
     count = amap_markers_build(browse_list, n < 0 ? 0 : n, s->area, &game_names, cheats_now(), browse_marks,
         PORT_AUTOMAP_THINGS);
     amap_markers_fit(browse_marks, count, browse_list, &browse_plan_);
@@ -1668,7 +1738,8 @@ void port_automap_vblank(void) {
                 reveal_cell = cell;
                 reveal_vblank = port_vblank_count;
                 changed |= amap_fog_reveal(&fog, &live_plan, g.records, player.x, (int)player.y, player.z,
-                    (float)port_automap.fog_reach * 4096.0f);
+                    (float)port_automap.fog_reach * AMAP_FOG_REACH_UNIT,
+                    (float)port_automap.fog_reach * AMAP_FOG_REACH_UNIT); /* (as far up and down as across) */
             }
             if (changed) {
                 live_dirty = 1;
