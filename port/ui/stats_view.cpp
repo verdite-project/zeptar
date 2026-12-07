@@ -270,8 +270,11 @@ void draw_box(ImDrawList *dl, ImVec2 a, ImVec2 size, int inside_alpha) {
 
 // a window frame at a, size about whole tiles of t pixels (each tile stretched a little to fill it exactly): a black
 // wash of `wash` (0: none), then the tiles as ui_draw_window lays them, the middle ones too when `middle`; all at
-// `alpha`. Also the status timers' box and the minimap's border (port/ui/status_view.cpp, stats_look_frame)
-void draw_frame_tiles(ImDrawList *dl, ImVec2 a, ImVec2 size, float t, float alpha, int wash, bool middle) {
+// `alpha`. `edge_only`: of the outer ring's tiles only their outer quarter (the frame's lines: every texel of the tiles
+// is the window's half-transparent body, the lines are the outer 4 of 16), nothing inside it. Also the status timers'
+// box and the minimap's border (port/ui/status_view.cpp, stats_look_frame and stats_look_border)
+void draw_frame_tiles(ImDrawList *dl, ImVec2 a, ImVec2 size, float t, float alpha, int wash, bool middle,
+                      bool edge_only) {
     int cols = std::max(2, (int)(size.x / t + 0.5f)), rows = std::max(4, (int)(size.y / t + 0.5f));
     if (wash > 0) {
         dl->AddRectFilled(a, ImVec2(a.x + size.x, a.y + size.y), IM_COL32(0, 0, 0, (int)((float)wash * alpha)));
@@ -286,17 +289,39 @@ void draw_frame_tiles(ImDrawList *dl, ImVec2 a, ImVec2 size, float t, float alph
     }
     float tw = size.x / (float)cols, th = size.y / (float)rows;
     ImU32 tint = IM_COL32(255, 255, 255, (int)(255.0f * alpha));
-    auto tile = [&](int u, int cx, int cy, int flip) {
-        float du = (r.uv1.x - r.uv0.x) / 8.0f;
-        ImVec2 uv0(r.uv0.x + du * (float)((u - 80) / 16), r.uv0.y), uv1(uv0.x + du, r.uv1.y);
-        if (flip & 1) {
-            std::swap(uv0.x, uv1.x);
-        }
-        if (flip & 2) {
-            std::swap(uv0.y, uv1.y);
-        }
+    // the part sx0..sx1, sy0..sy1 (texels 0..16 of the cell as drawn, after the flips) of tile u in cell cx, cy
+    auto part = [&](int u, int cx, int cy, int flip, float sx0, float sy0, float sx1, float sy1) {
+        float du = (r.uv1.x - r.uv0.x) / 8.0f, dv = r.uv1.y - r.uv0.y;
+        float u0 = r.uv0.x + du * (float)((u - 80) / 16);
+        float tx0 = (flip & 1) ? 16.0f - sx0 : sx0, tx1 = (flip & 1) ? 16.0f - sx1 : sx1;
+        float ty0 = (flip & 2) ? 16.0f - sy0 : sy0, ty1 = (flip & 2) ? 16.0f - sy1 : sy1;
         ImVec2 p(a.x + (float)cx * tw, a.y + (float)cy * th);
-        dl->AddImage(atlas->TexRef, p, ImVec2(p.x + tw, p.y + th), uv0, uv1, tint);
+        dl->AddImage(atlas->TexRef, ImVec2(p.x + tw * sx0 / 16.0f, p.y + th * sy0 / 16.0f),
+                     ImVec2(p.x + tw * sx1 / 16.0f, p.y + th * sy1 / 16.0f),
+                     ImVec2(u0 + du * tx0 / 16.0f, r.uv0.y + dv * ty0 / 16.0f),
+                     ImVec2(u0 + du * tx1 / 16.0f, r.uv0.y + dv * ty1 / 16.0f), tint);
+    };
+    auto tile = [&](int u, int cx, int cy, int flip) {
+        if (!edge_only) {
+            part(u, cx, cy, flip, 0.0f, 0.0f, 16.0f, 16.0f);
+            return;
+        }
+        // the outer 4 texels on the sides the cell touches; a corner's two strips without overlapping (half-transparent)
+        const float E = 4.0f;
+        bool top = cy == 0, bottom = cy == rows - 1;
+        float y0 = top ? E : 0.0f, y1 = bottom ? 16.0f - E : 16.0f;
+        if (top) {
+            part(u, cx, cy, flip, 0.0f, 0.0f, 16.0f, E);
+        }
+        if (bottom) {
+            part(u, cx, cy, flip, 0.0f, 16.0f - E, 16.0f, 16.0f);
+        }
+        if (cx == 0) {
+            part(u, cx, cy, flip, 0.0f, y0, E, y1);
+        }
+        if (cx == cols - 1) {
+            part(u, cx, cy, flip, 16.0f - E, y0, 16.0f, y1);
+        }
     };
     const int H = 1, V = 2;
     tile(144, 0, 0, 0);
@@ -331,7 +356,7 @@ void draw_frame(ImDrawList *dl, ImVec2 a, ImVec2 size) {
         draw_box(dl, a, size, 150); // (no tiles)
         return;
     }
-    draw_frame_tiles(dl, a, size, t, 1.0f, look.over_page ? 176 : 72, true);
+    draw_frame_tiles(dl, a, size, t, 1.0f, look.over_page ? 176 : 72, true, false);
 }
 
 // a window's height in whole tiles (at least 4: the frame's corners and bevels)
@@ -1538,7 +1563,11 @@ void status_panel(const Panel &p, float fs, const StatsDerived &now) {
 } // namespace
 
 void stats_look_frame(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha, int wash, bool middle) {
-    draw_frame_tiles(dl, a, size, tile, alpha, wash, middle);
+    draw_frame_tiles(dl, a, size, tile, alpha, wash, middle, false);
+}
+
+void stats_look_border(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha) {
+    draw_frame_tiles(dl, a, size, tile, alpha, 0, false, true);
 }
 
 bool stats_view_wanted() {

@@ -11,8 +11,8 @@
 // HUD records' textures, the digits the damage numbers' (hud_sprites 32-35: u 96 + 8 * digit, v 176, 8 x 16), drawn
 // with the HUD's tints (hud_draw_records: 96 grey; poison's yellow and red), texel by texel (runs of one colour as one
 // rectangle) so they stay as crisp as the HUD drawn with the nearest filter. The box is ui_draw_window's frame, the
-// extended stats' (port/ui/stats_view.cpp stats_look_frame: its tiles out of VRAM), and so is the minimap's border
-// (status_view_frame), so the two match.
+// extended stats' (port/ui/stats_view.cpp stats_look_frame: its tiles out of VRAM), and the minimap's border is that
+// frame's lines alone (status_view_frame, stats_look_border), so the two match.
 //
 // Also the minimap's square for automap_view.cpp: port/automap/status_hud.c keeps its place in edge coordinates;
 // here it becomes the window's.
@@ -232,9 +232,8 @@ void status_view_minimap_square(float w, float h, ImVec2 &lo, ImVec2 &hi, float 
 
 void status_view_frame(float w, float h, ImVec2 lo, ImVec2 hi, float alpha) {
     Pic p = picture(w, h);
-    // no wash and no middle tiles: the map shows through, as it did under its old outline
-    stats_look_frame(ImGui::GetBackgroundDrawList(), lo, ImVec2(hi.x - lo.x, hi.y - lo.y), FRAME_TILE * p.k, alpha, 0,
-                     false);
+    // only the frame's lines: the window body in its tiles would wash the map over (the owner's report, 12-06)
+    stats_look_border(ImGui::GetBackgroundDrawList(), lo, ImVec2(hi.x - lo.x, hi.y - lo.y), FRAME_TILE * p.k, alpha);
 }
 
 void status_view_draw(float w, float h) {

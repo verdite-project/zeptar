@@ -324,8 +324,9 @@ place of names. The seconds are the timer's ticks at the tick rate (`tick_rate`)
 most the timer had since it started or was last made longer. The look is read out of VRAM at run time: the icons are
 the records' own textures with the HUD's tints and the digits the damage numbers' glyphs, texel by texel; the box is
 `ui_draw_window`'s frame as the extended stats draw it (`port/ui/stats_view.cpp` `stats_look_frame`, the tiles out of
-VRAM, at half the game's tile size). The minimap's border is the same frame (no wash, the map shows through), in
-every corner, so the two match; the full map keeps its own look (it fills the window, with its own panels). Off, the
+VRAM, at half the game's tile size). The minimap's border is the same frame's lines (`stats_look_border`: of the
+outer tiles only their outer quarter, as every texel of the tiles is the window's half-transparent body, which would
+wash the map over), in every corner, so the two match; the full map keeps its own look (it fills the window, with its own panels). Off, the
 PS1 look or the oracle: the game's icons.
 
 `--status-test [VBLANK:]NAME[,...]` puts statuses on once in play, as the game's own code does (tests and pictures
