@@ -439,20 +439,28 @@ void render_build(const RDrawCtx *ctx, RDrawList *list, RDrawOut *out) {
     }
 }
 
-/* batches [from, to) of the out, with depth cleared before the hands' when they are in the range */
+/* batches [from, to) of the out, with depth cleared before the hands' when they are in the range. The hands are
+ * drawn with u->hands_h: their model is open past the original view, so a wider `fov` must not reach them */
 static void draw_range(const RenderBackend *b, const RDrawOut *out, const RUniforms *u, int from, int to) {
-    int hands = out->layer_first[R_LAYER_HANDS];
+    int hands = out->layer_first[R_LAYER_HANDS], hands_end = out->layer_first[R_LAYER_HANDS + 1];
+    RUniforms hu = *u;
 
+    if (u->hands_h > 0.0f) {
+        hu.proj.h = u->hands_h;
+    }
     hands = hands < from ? from : hands > to ? to : hands;
+    hands_end = hands_end < hands ? hands : hands_end > to ? to : hands_end;
     if (hands > from) {
         b->draw(out->verts, out->nverts, out->batches + from, hands - from, u);
     }
-    if (out->layer_first[R_LAYER_HANDS] >= from && out->layer_first[R_LAYER_HANDS] < to &&
-            out->layer_first[R_LAYER_HANDS + 1] > out->layer_first[R_LAYER_HANDS]) {
-        b->clear_depth();
+    if (hands_end > hands) {
+        if (out->layer_first[R_LAYER_HANDS] >= from) {
+            b->clear_depth();
+        }
+        b->draw(out->verts, out->nverts, out->batches + hands, hands_end - hands, &hu);
     }
-    if (to > hands) {
-        b->draw(out->verts, out->nverts, out->batches + hands, to - hands, u);
+    if (to > hands_end) {
+        b->draw(out->verts, out->nverts, out->batches + hands_end, to - hands_end, u);
     }
 }
 
