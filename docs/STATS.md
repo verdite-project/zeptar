@@ -11,7 +11,7 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 | --- | --- | --- |
 | S0 | decomp hooks, the game side, the model and its equivalence test, this document | done |
 | S1 | compare panel and Special box on the equip item list, the shops (buy, trade, repair, confirm), the arrange lists and icons, the equip info (item list, and More figures beside the figure page), and the pick-up card in play | done, each screen tested headless |
-| S1b | spell card on the equip screen's magic list and the equip info's ring grid; consumables: in the shops the game's own description (USE ITEM's line), elsewhere no panel; an effect's duration on both | done |
+| S1b | spell card on the equip screen's magic list and the equip info's ring grid; consumables: in the shops and on the pick-up card the game's own description (USE ITEM's line), elsewhere no panel; an effect's duration on both | done |
 | S2 | Soul Pod helper with a live preview; extended status page (its first part, More figures, came with S1) | Soul Pod done; More figures as in S1 |
 | S3 | consumable, spell and key lines; ailment lines; the F1 "Guide" tab | Guide done (ailments are in it); spells and consumables as in S1b |
 | S4 | creature book: weaknesses (Weak / Strong, numbers on hover), live vs book HP, hits to kill, drops | done |
@@ -101,17 +101,19 @@ the weight limit). The points reach `viewer.base_attributes` when the last one i
 Pick-up card (in play, an item held up to take or put back): only what the item itself gives, one short line per
 figure that is not zero: its part of the attacks, element attacks and defences (worn against its slot empty, the
 rest of the gear kept), its attribute bonuses, its element amount, weight and durability, and at spoiler level 1
-its hidden effects (regeneration, double damage, light, ailment shortening, drain, seal). A consumable with a
-measured duration gets that line; anything else shows no card.
+its hidden effects (regeneration, double damage, light, ailment shortening, drain, seal). A consumable gets the
+same card in the same place, with what the shops show for it: the game's own description (below; no spoiler, only
+`stats_overlay` gates it) and, at spoiler level 1, its measured duration. An item with neither shows no card.
 
 Consumables: the game describes each one itself, but only on USE ITEM, a line under the list
 (`menu_use_item_draw`: STAT.T member 3, message 374 + id, for the items from 268 of category 20 or 30 that the
 screen lists; `st_names_item_description`, docs/NAMES.md). The shops' BUY and TRADE lists and their confirm box show
 no description, so there the panel shows that same line, word for word off the disc, under the item's name (no
-spoiler: the game shows it; only `stats_overlay` gates it). Items 300 and 301 (the later two records of the pitcher
-299) get none: their message is a developers' placeholder. An effect's duration, which no screen gives, gets a line
-after it (spoiler level 1, with `stats_special`): the measured items below. On the other screens (arrange lists,
-equip info) a consumable gets only the duration line, as before.
+spoiler: the game shows it; only `stats_overlay` gates it). So does the pick-up card in play. Items 300 and 301 (the
+later two records of the pitcher 299) get none: their message is a developers' placeholder. An effect's duration,
+which no screen gives, gets a line after it (spoiler level 1; in the shops also with `stats_special`, like the rest
+of their Special side): the measured items below. On the other screens (arrange lists, equip info) a consumable gets
+only the duration line, as before.
 
 Guide (an F1 tab between Map and Tools): how the game works, in short points with the true numbers, one heading
 each (attributes, damage, elements, durability and repair, weight, regeneration, ailments, gauges and recast, double
@@ -260,6 +262,7 @@ first, so a schedule with combat or casting stops matching at its first refill.
 | `stats_fix_off`, `stats_fix_on` (disc) | the optional fixes off and on: the element attacks and the stats page's magic attack (`V:report`) |
 | `stats_guide` (disc, SDL3) | `--ui-shot guide@500`: the Guide tab drawn |
 | `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, F: the pick-up card (the helmet's own figures) |
+| `stats_pickup_potion` (disc, SDL3) | the same floor, facing a HEALING POTION (284), F: its card with the game's description |
 
 `--stats-test` steps (each at its vblank, in play): `V:equiv:N[:SEED]`, `V:give:ID`, `V:own:ID` (given and out of
 the bag: the equip info lists only items out of it), `V:equip:SLOT:ID` (as the equip screen puts it, then

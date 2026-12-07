@@ -9,7 +9,8 @@
 //   and repair price. Our own words; the game's names (items, attributes, elements) come off the disc at run time
 //   (port/include/port/names.h).
 //
-// - Pick-up card (in play): only what the held item itself gives, its non-zero figures.
+// - Pick-up card (in play): only what the held item itself gives, its non-zero figures; a consumable the game's own
+//   description and its measured duration.
 //
 // Look: the game's own menu font and window frame, read off the disc and out of VRAM at run time ("the game's look"
 // below, docs/STATS.md "The look"); the ImGui look if the font cannot be read.
@@ -1026,6 +1027,13 @@ void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
 int item_duration_ticks(int item);
 const char *damage_kind_name(int i);
 
+// the game's own description of a consumable (USE ITEM's line, st_names_item_description), NULL where the game has
+// none (stats_item_described) or the disc's text is empty
+const char *consumable_description(int id) {
+    const char *what = stats_item_described(items, id) ? st_names_item_description(id) : nullptr;
+    return what != nullptr && what[0] != 0 ? what : nullptr;
+}
+
 // the pick-up card: only what the item itself gives (its part of the figures: worn against its slot empty, the rest
 // of the gear kept), its non-zero figures, one short line each
 void item_card(const Panel &p, float fs, int id, const StatsDerived &with, const StatsDerived &without) {
@@ -1082,8 +1090,16 @@ void item_card(const Panel &p, float fs, int id, const StatsDerived &with, const
         }
         ImGui::EndTable();
     }
-    if (!equipment && port_stats_option("stats_spoilers") >= 1) {
-        line("Lasts %s", seconds(item_duration_ticks(id)).c_str());
+    // a consumable: the game's own description (USE ITEM's line; no spoiler, the game shows it), then the measured
+    // duration (spoiler level 1), as the shops show them
+    if (!equipment) {
+        const char *what = consumable_description(id);
+        if (what != nullptr) {
+            line("%s", what);
+        }
+        if (item_duration_ticks(id) > 0 && port_stats_option("stats_spoilers") >= 1) {
+            line("Lasts %s", seconds(item_duration_ticks(id)).c_str());
+        }
     }
     // its hidden effects (spoiler level 1), on their own
     if (equipment && port_stats_option("stats_spoilers") >= 1) {
@@ -1711,7 +1727,8 @@ void stats_view_draw(int w, int h, float ui_scale) {
         status_panel(Panel{right_x, top, pw, "##stats_status"}, fs, now);
     }
     if (f.pick_up) { // (in play: the item's own figures alone)
-        if (is_equipment(items[f.item].category) || item_duration_ticks(f.item) > 0) {
+        if (is_equipment(items[f.item].category) || item_duration_ticks(f.item) > 0 ||
+            consumable_description(f.item) != nullptr) {
             item_card(Panel{right_x, top, pw, "##stats_card"}, fs, f.item, with, without);
         }
         f.compare = false; // (no compare, no Special)
@@ -1726,11 +1743,8 @@ void stats_view_draw(int w, int h, float ui_scale) {
     if (f.pick_up) {
     } else if (f.item >= 0 && !is_equipment(items[f.item].category)) {
         int ticks = item_duration_ticks(f.item);
-        const char *what = f.shop && stats_item_described(items, f.item) ? st_names_item_description(f.item) : nullptr;
+        const char *what = f.shop ? consumable_description(f.item) : nullptr;
         bool lasts = ticks > 0 && port_stats_option("stats_special") && port_stats_option("stats_spoilers") >= 1;
-        if (what != nullptr && what[0] == 0) {
-            what = nullptr;
-        }
         if (what != nullptr || lasts) {
             begin_panel(Panel{left_x, top, pw, "##stats_special"}, fs);
             title(item_name(f.item));

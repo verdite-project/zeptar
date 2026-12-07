@@ -1422,8 +1422,8 @@ if(ST_SDL3)
     # More figures, then a weapon from the right hand's list), the arrange lists, a pick-up in play (area 1's floor)
     set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
         --stats-log)
-    foreach(screen shop shop_item trade repair equip_info arrange pickup spell ring_magic soul_pod book book_here
-            book_hover guide)
+    foreach(screen shop shop_item trade repair equip_info arrange pickup pickup_potion spell ring_magic soul_pod book
+            book_here book_hover guide)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
     endforeach()
     st_disc_test(stats_shop COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
@@ -1468,6 +1468,13 @@ if(ST_SDL3)
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
     set_tests_properties(stats_pickup PROPERTIES PASS_REGULAR_EXPRESSION
         "holding item 77 .*panel pick-up 77: [^|]+ \\| [^|]+ [+][0-9]+ \\|.*Weight [0-9.]+ \\| Durability [0-9]+/[0-9]+.*stats_000780.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # a consumable picked up (a HEALING POTION on area 1's floor): its card gives the game's own description
+    st_disc_test(stats_pickup_potion COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup_potion
+        --max-vblanks 820 --auto-key-test 400:warp:1:287232:261044:264000:0
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
+    set_tests_properties(stats_pickup_potion PROPERTIES PASS_REGULAR_EXPRESSION
+        "holding item 284 .*panel pick-up 284: [^|\n]+ \\| [A-Z][^|\n]+\n.*stats_000780.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # the spell card: the equip screen's magic list (a fire ring worn) and the equip info's ring grid (a spell the
     # ring cannot cast)
