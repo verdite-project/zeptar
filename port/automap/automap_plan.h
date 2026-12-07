@@ -26,6 +26,14 @@ void amap_plan_free(PortAutomapPlan *plan);
 /* the plan changed (its seen or walked bits): a new version, never one any plan had before */
 void amap_plan_changed(PortAutomapPlan *plan);
 
+/* bridges (docs/AUTOMAP.md "Bridges over hazards"): flags PORT_AUTOMAP_COVERED each hazard layer (lava, water, poison,
+ * acid, a deadly floor) whose next floor up is a plain floor (a railing's wall floor too) at most AMAP_COVER_GAP over
+ * it: a bridge, a walkway or a platform over it, which the views show in its place (where the hazard is exposed it is
+ * drawn as before). amap_plan_build calls it; the layers and their order stay as they were (the fog keeps a bit per
+ * layer) */
+#define AMAP_COVER_GAP 2400 /* the views' level band (automap_view.cpp SLICE_BAND): a floor this near is on its level */
+void amap_cover_hazards(PortAutomapPlan *p);
+
 /* the layout hash of the records (their parts and turns: a door's part swap changes it) */
 unsigned int amap_layout_hash(int area, const unsigned char *records);
 

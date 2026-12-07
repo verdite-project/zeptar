@@ -42,6 +42,7 @@ enum {
 #define PORT_AUTOMAP_WALL 1   /* layer flag: a wall rises from this floor here */
 #define PORT_AUTOMAP_WALKED 2 /* layer flag: the player has stood here (M3) */
 #define PORT_AUTOMAP_FAR 4    /* layer flag: not drawn */
+#define PORT_AUTOMAP_COVERED 8 /* layer flag: a hazard with a floor just over it (a bridge: automap_plan.c amap_cover_hazards) */
 
 typedef struct {
     int y;                /* the floor's height (y grows downward); PORT_AUTOMAP_NO_Y: no layer */
