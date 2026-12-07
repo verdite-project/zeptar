@@ -883,18 +883,134 @@ static double decal_embed_depth(const MVertex *v, int n, double bound) {
  * tablet or a hanging sheet standing on the floor with its foot in it). Every other world face in front of the
  * part (a wall, a pillar, a floor retail draws after the part) keeps hiding what it hid: the pull stops short
  * of it. The picture does not move (the pull is along the view rays). Returns the depth to pull by (camera
- * z), 0 for none. */
+ * z), 0 for none.
+ *
+ * One part can hold several separate pieces: a table setting on area 5's floor is one area object part (model
+ * 310, 67 vertices) holding two plates lying on the floor and a vase standing beside them, 557 units tall
+ * (floor-plates). Judged as one, the vase's height failed "lies on the floor" for the plates too, and the far
+ * plate's face keys were above those of the small floor faces the near plate's edge dips under, so the plates'
+ * inner discs (up to 36 units under the floor face, drawn over it by retail's OT) stayed cut off. So the rule is applied to each
+ * piece on its own: the vertices the part's faces join (part_pieces), each with its own corners, keys and
+ * pull (a vertex no face uses is in no piece: it is not drawn). */
 #define GROUND_EMBED_MAX 256.0  /* a part's corners at most this far from the floor face's plane */
 #define GROUND_EMBED_LEVEL 0.5  /* a floor: its normal within 60 degrees of up */
 
 static double m_up[3];          /* the world's up in camera space (the picture's camera), m_up_ok 0: unknown */
 static int m_up_ok;
 
-/* the highest OT key of the part's faces (the key the drawers give each: its mean depth, m_key) */
-static int part_key_max(const Part *o, const MVertex *mv, int n) {
+static int *m_piece;            /* (ground-embed) each vertex's piece (the vertices the part's faces join), -1: none */
+static int *m_piece_id;         /* (part_pieces' work: each root's piece) */
+static unsigned char *m_piece_used;
+static double *m_sunk;          /* each piece's pull (camera z), 0 for none */
+static int m_piece_cap, m_sunk_cap;
+
+static int piece_root(int *up, int a) {
+    while (up[a] != a) {
+        up[a] = up[up[a]];
+        a = up[a];
+    }
+    return a;
+}
+
+/* a face's corners ia and ib (byte offsets) are in one piece */
+static void piece_join(int n, unsigned ia, unsigned ib) {
+    int a, b;
+
+    /* (out-of-range indices read vertex 0, as the face loops do) */
+    a = ia + 8u > (unsigned)n * 8u ? 0 : (int)(ia / 8u);
+    b = ib + 8u > (unsigned)n * 8u ? 0 : (int)(ib / 8u);
+    m_piece_used[a] = m_piece_used[b] = 1;
+    a = piece_root(m_piece, a);
+    b = piece_root(m_piece, b);
+    if (a != b) {
+        m_piece[a > b ? a : b] = a > b ? b : a;
+    }
+}
+
+/* the part's pieces: m_piece[j] for each of its n vertices (0 .. count - 1, in the order of their first vertex;
+ * -1 for a vertex no face uses); returns the count, 0 when out of memory */
+static int part_pieces(const Part *o, int n) {
+    const RModelPart *m = o->m;
+    int k, count = 0;
+
+    if (n > m_piece_cap) {
+        int *p = realloc(m_piece, (size_t)n * sizeof *p), *q;
+        unsigned char *u;
+
+        if (p == NULL) {
+            return 0;
+        }
+        m_piece = p;
+        q = realloc(m_piece_id, (size_t)n * sizeof *q);
+        if (q == NULL) {
+            return 0;
+        }
+        m_piece_id = q;
+        u = realloc(m_piece_used, (size_t)n);
+        if (u == NULL) {
+            return 0;
+        }
+        m_piece_used = u;
+        m_piece_cap = n;
+    }
+    for (k = 0; k < n; k++) {
+        m_piece[k] = k;
+        m_piece_used[k] = 0;
+    }
+    {
+        const RWorldFT3 *fc = faces_ft3(o);
+
+        for (k = 0; k < m->n_ft3; k++, fc++) {
+            piece_join(n, fc->i0, fc->i1);
+            piece_join(n, fc->i0, fc->i2);
+        }
+    }
+    {
+        const RWorldFT4 *fc = faces_ft4(o);
+
+        for (k = 0; k < m->n_ft4; k++, fc++) {
+            piece_join(n, fc->i0, fc->i1);
+            piece_join(n, fc->i0, fc->i2);
+            piece_join(n, fc->i0, fc->i3);
+        }
+    }
+    {
+        const RWorldGT3 *fc = faces_gt3(o);
+
+        for (k = 0; k < m->n_gt3; k++, fc++) {
+            piece_join(n, fc->i0, fc->i1);
+            piece_join(n, fc->i0, fc->i2);
+        }
+    }
+    {
+        const RWorldGT4 *fc = faces_gt4(o);
+
+        for (k = 0; k < m->n_gt4; k++, fc++) {
+            piece_join(n, fc->i0, fc->i1);
+            piece_join(n, fc->i0, fc->i2);
+            piece_join(n, fc->i0, fc->i3);
+        }
+    }
+    /* (a root is its piece's lowest vertex: number the roots in order, then give each vertex its root's number) */
+    for (k = 0; k < n; k++) {
+        m_piece[k] = piece_root(m_piece, k);
+        if (m_piece[k] == k && m_piece_used[k]) {
+            m_piece_id[k] = count++;
+        }
+    }
+    for (k = 0; k < n; k++) {
+        m_piece[k] = m_piece_used[k] ? m_piece_id[m_piece[k]] : -1;
+    }
+    return count;
+}
+
+/* the highest OT key of the faces of one piece of the part (the key the drawers give each: its mean depth,
+ * m_key) */
+static int part_key_max(const Part *o, const MVertex *mv, int n, int piece) {
     const RModelPart *m = o->m;
     int k, key = -0x7fffffff;
 #define KV(index) (((unsigned)(index) + 8u > (unsigned)n * 8u) ? &mv[0] : &mv[(index) / 8u])
+#define KP(index) (m_piece[((unsigned)(index) + 8u > (unsigned)n * 8u) ? 0 : (index) / 8u] == piece)
     {
         const RWorldFT3 *fc = faces_ft3(o);
 
@@ -902,7 +1018,7 @@ static int part_key_max(const Part *o, const MVertex *mv, int n) {
             const MVertex *v[3] = { KV(fc->i0), KV(fc->i1), KV(fc->i2) };
             int s = m_key(m, v, 3, fc->depth_bias);
 
-            key = s > key ? s : key;
+            key = KP(fc->i0) && s > key ? s : key;
         }
     }
     {
@@ -912,7 +1028,7 @@ static int part_key_max(const Part *o, const MVertex *mv, int n) {
             const MVertex *v[4] = { KV(fc->i0), KV(fc->i1), KV(fc->i2), KV(fc->i3) };
             int s = m_key(m, v, 4, fc->depth_bias);
 
-            key = s > key ? s : key;
+            key = KP(fc->i0) && s > key ? s : key;
         }
     }
     {
@@ -922,7 +1038,7 @@ static int part_key_max(const Part *o, const MVertex *mv, int n) {
             const MVertex *v[3] = { KV(fc->i0), KV(fc->i1), KV(fc->i2) };
             int s = m_key(m, v, 3, fc->depth_bias);
 
-            key = s > key ? s : key;
+            key = KP(fc->i0) && s > key ? s : key;
         }
     }
     {
@@ -932,9 +1048,10 @@ static int part_key_max(const Part *o, const MVertex *mv, int n) {
             const MVertex *v[4] = { KV(fc->i0), KV(fc->i1), KV(fc->i2), KV(fc->i3) };
             int s = m_key(m, v, 4, fc->depth_bias);
 
-            key = s > key ? s : key;
+            key = KP(fc->i0) && s > key ? s : key;
         }
     }
+#undef KP
 #undef KV
     return key;
 }
@@ -990,7 +1107,7 @@ static void ground_camera(const RDrawCtx *ctx) {
     }
 }
 
-static double ground_embed_depth(const Part *o, const MVertex *v, int n) {
+static double ground_embed_depth(const Part *o, const MVertex *v, int n, int piece) {
     double need = 0.0, limit = 1e30, zmax = 0.0;
     float slo[2] = { 1e30f, 1e30f }, shi[2] = { -1e30f, -1e30f };
     int k, j, c, key_max = 0, keyed = 0;
@@ -998,8 +1115,11 @@ static double ground_embed_depth(const Part *o, const MVertex *v, int n) {
     if (!m_up_ok || n < 1 || surf_list == NULL) {
         return 0.0;
     }
-    /* the part's screen box (x/z, y/z) and depth; none near the eye */
+    /* the piece's screen box (x/z, y/z) and depth; none near the eye */
     for (j = 0; j < n; j++) {
+        if (m_piece[j] != piece) {
+            continue;
+        }
         if (!(v[j].z > 16.0f)) {
             return 0.0;
         }
@@ -1033,7 +1153,7 @@ static double ground_embed_depth(const Part *o, const MVertex *v, int n) {
         for (j = 0; j < n; j++) {
             double nv3 = pn[0] * v[j].x + pn[1] * v[j].y + pn[2] * v[j].z, e = nv3 - pd, t, q[3];
 
-            if (e >= -0.5 || nv3 > -1e-9) {
+            if (m_piece[j] != piece || e >= -0.5 || nv3 > -1e-9) {
                 continue;
             }
             /* the corner's view ray meets the face's plane at t (0 < t < 1: before the corner) inside the face */
@@ -1057,10 +1177,10 @@ static double ground_embed_depth(const Part *o, const MVertex *v, int n) {
             double e = pn[0] * v[j].x + pn[1] * v[j].y + pn[2] * v[j].z - pd;
 
             e = e > 0.0 ? e : -e;
-            reach = e > reach ? e : reach;
+            reach = m_piece[j] == piece && e > reach ? e : reach;
         }
         if (!keyed) {
-            key_max = part_key_max(o, v, n);
+            key_max = part_key_max(o, v, n, piece);
             keyed = 1;
         }
         if (pn[0] * m_up[0] + pn[1] * m_up[1] + pn[2] * m_up[2] >= GROUND_EMBED_LEVEL && p->ot_key > key_max &&
@@ -1080,8 +1200,8 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
     const RModelPart *m = o->m;
     int n = m->n_vertices, k, j, semi = part_semi(m), div = m->drawer == R_MODEL_DIV;
     r_u32 abr = part_abr(m);
-    double pull = 0.0, embed;
-    int decal_lift, ground;
+    double part_pull = 0.0, part_embed;
+    int decal_lift, ground, pieces = 0, sunk_any = 0;
     /* M2h: vertex-animated parts (the posed vertices change) lerp their vertices when the counts match */
     const RWorldVec *pv = pm != NULL && s < 1.0 && pm->n_vertices == m->n_vertices
                               ? (const RWorldVec *)(const void *)((const unsigned char *)pm + pm->vertices)
@@ -1099,12 +1219,13 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
     }
     /* shadows lie on the floor and decals on a wall or floor: the whole part pulled toward the eye */
     if (o->kind == R_KIND_SHADOW || part_is_decal(o)) {
-        pull = 1.0;
+        part_pull = 1.0;
     }
     /* decal-embed: a decal the game lifts by its OT bias, set into a world face, comes out in front of it;
-     * ground-embed: a ground item or area object sunk into the floor retail draws it over, likewise */
-    embed = 0.0;
-    decal_lift = pull != 0.0 && o->kind != R_KIND_SHADOW && m->ot_base < 0 && m->layer == R_LAYER_SCENE && !m->camera;
+     * ground-embed: a piece of a ground item or area object sunk into the floor retail draws it over, likewise */
+    part_embed = 0.0;
+    decal_lift =
+        part_pull != 0.0 && o->kind != R_KIND_SHADOW && m->ot_base < 0 && m->layer == R_LAYER_SCENE && !m->camera;
     ground = (o->kind == R_KIND_OBJECT || o->kind == R_KIND_ITEM) && m->layer == R_LAYER_SCENE && !m->camera;
     if (decal_lift || ground) {
         for (k = 0; k < n; k++) {
@@ -1123,14 +1244,24 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
         }
         surfaces_collect(out);
         if (decal_lift) {
-            embed = decal_embed_depth(m_verts, n, 32.0 * -m->ot_base);
+            part_embed = decal_embed_depth(m_verts, n, 32.0 * -m->ot_base);
         }
+        /* (each piece on its own: a plate and the vase beside it can be one part) */
         if (ground) {
-            double sunk = ground_embed_depth(o, m_verts, n);
+            pieces = part_pieces(o, n);
+            if (pieces > m_sunk_cap) {
+                double *p = realloc(m_sunk, (size_t)pieces * sizeof *p);
 
-            if (sunk > 0.0) {
-                pull = 1.0;
-                embed = sunk > embed ? sunk : embed;
+                if (p == NULL) {
+                    pieces = 0;
+                } else {
+                    m_sunk = p;
+                    m_sunk_cap = pieces;
+                }
+            }
+            for (j = 0; j < pieces; j++) {
+                m_sunk[j] = ground_embed_depth(o, m_verts, n, j);
+                sunk_any |= m_sunk[j] > 0.0;
             }
         }
     }
@@ -1138,6 +1269,8 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
         const RWorldVec *v = part_vertex(o, (unsigned)k * 8u);
         MVertex *c = &m_verts[k];
         double vx = v->x, vy = v->y, vz = v->z, x, y, z;
+        double sunk = sunk_any && m_piece[k] >= 0 ? m_sunk[m_piece[k]] : 0.0;
+        double pull = part_pull != 0.0 || sunk > 0.0 ? 1.0 : 0.0, embed = sunk > part_embed ? sunk : part_embed;
 
         if (pv != NULL) {
             vx = pv[k].x + (vx - pv[k].x) * s;
@@ -1164,7 +1297,8 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
     /* door-zfight: the other parts of creatures (the doors are creatures: vis_table_a), area objects and ground
      * items, face by face against the world faces near them */
     surf_near_n = 0;
-    if (pull == 0.0 && (o->kind == R_KIND_CREATURE || o->kind == R_KIND_OBJECT || o->kind == R_KIND_ITEM) &&
+    if (part_pull == 0.0 && !sunk_any &&
+            (o->kind == R_KIND_CREATURE || o->kind == R_KIND_OBJECT || o->kind == R_KIND_ITEM) &&
             m->layer == R_LAYER_SCENE && !m->camera) {
         surfaces_collect(out);
         surfaces_near(m_verts, n);

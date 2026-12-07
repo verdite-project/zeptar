@@ -18,7 +18,8 @@ is dumped. Three tests:
   leaves the view).
 - shown (ground-embed): the same two runs; the share of the models' pixels the world leaves as they are must be
   at least the spot's `shown` in every picture where the models cover 100 pixels or more (a ground item or
-  bone pile sunk into the floor that retail's OT draws over it: the floor hid it in every picture).
+  bone pile sunk into the floor that retail's OT draws over it: the floor hid it in every picture; floor-plates:
+  plates whose inner discs dip under the floor, in one part with a vase standing beside them).
 
     python tools/zspots/zspot_test.py --exe out/windows-clang-compare/shadowtower.exe \
         --disc "Shadow Tower (USA).cue" --saves E:/code/st-builds/bugs [--keep DIR] [spot...]
@@ -104,6 +105,17 @@ SPOTS = {
         "frames": 360,
         "colour": "shown",
         "shown": 0.6,
+        "from": 41,
+    },
+    # floor-plates: area 5's table setting, one area object part (model 310) holding two plates lying on the floor and
+    # a vase standing beside them; the plates' inner discs dip up to 36 units under the floor faces and retail's OT
+    # draws them over the floor. Judged as one with the vase, the plates' discs stayed cut off; the owner's quick save
+    "plates_area5": {
+        "save": "plates-zfight-1206/quick0.stquick",
+        "input": "decal_area4_look.txt",
+        "frames": 360,
+        "colour": "shown",
+        "shown": 0.95,
         "from": 41,
     },
     "door_stairwell_turn": {
