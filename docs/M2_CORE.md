@@ -75,7 +75,9 @@ The GNU `args...` form is required: the retail preprocessors (GCC 2.5.7 to 2.7.2
    M2c), add `#include <kf/lib/port_hook.h>` and one line `KF_PORT_HOOK(world_draw_enter, ...);` at
    the site. Check retail is byte-identical (all 43 image hashes, `kf check`, the formatter;
    E:\code\st-wsl\README.md has the WSL workflow; the M2b worktree `/work/st-w10` can be reused).
-2. Declare `void port_hook_<name>(...)` in `port/include/port/render_hooks.h`, with the site.
+2. Declare `void port_hook_<name>(...)` in `port/include/port/render_hooks.h`, with the site. (The gameplay
+   hooks go in `port/include/port/gameplay.h` instead: `examine_object`, `menu_load`, and the auto key's; the
+   port's `port_hook.h` includes both headers.)
 3. Define it. A hook that only needs host data goes in `port/render/`; one that reads game
    structures (`MeshHeader`, `world_state`, `vis_records`) goes in a game-side file (for example
    `game/render/st_render_world.c`, added to `st_sdk`'s sources so it is compiled like the game,

@@ -118,6 +118,7 @@ RenderSettings render_settings = {
     FOV_DEFAULT,   /* fov */
     1,             /* message_dim: modern */
     1,             /* auto_key: on */
+    -1,            /* fast_menu_loads: 1 with a window, 0 headless (render_options_done) */
     1,             /* skip_area_blackout: on */
     1,             /* status_display: on */
     0,             /* tick_rate: 15 with a window, 20 headless (render_options_done) */
@@ -394,6 +395,8 @@ static int set_option(const char *key, const char *value) {
         return on_off(value, &render_settings.message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         return on_off(value, &render_settings.auto_key);
+    } else if (strcmp(key, "fast_menu_loads") == 0) {
+        return on_off(value, &render_settings.fast_menu_loads);
     } else if (strcmp(key, "tick_rate") == 0) {
         if (strcmp(value, "12") == 0 || strcmp(value, "15") == 0 || strcmp(value, "20") == 0 ||
                 strcmp(value, "30") == 0) {
@@ -442,7 +445,7 @@ static const char *const option_names[] = {
     "filter_picture", "draw_distance", "debug", "interpolate", "vsync", "frame_cap", "extrapolate_camera",
     "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
-    "fov", "message_dim", "auto_key", "skip_area_blackout", "status_display", "tick_rate", "gpu",
+    "fov", "message_dim", "auto_key", "fast_menu_loads", "skip_area_blackout", "status_display", "tick_rate", "gpu",
     "smooth_texture_anim",
     /* the save states' and quick saves' slot (port/platform/savestate.c keeps it; not in the template: written
      * only while a player's slot differs from the default, settings_write) */
@@ -603,6 +606,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         snprintf(out, (size_t)size, "%d", s->auto_key);
+    } else if (strcmp(key, "fast_menu_loads") == 0) {
+        snprintf(out, (size_t)size, "%d", s->fast_menu_loads);
     } else if (strcmp(key, "tick_rate") == 0) {
         snprintf(out, (size_t)size, "%d", s->tick_rate);
     } else if (strcmp(key, "gpu") == 0) {
@@ -650,7 +655,8 @@ static const struct {
     { "--film-grain", "film_grain" }, { "--fov", "fov" }, { "--message-dim", "message_dim" },
     { "--automap-fog-reach", "automap_fog_reach" }, { "--automap-trail", "automap_trail" },
     { "--automap-trail-steps", "automap_trail_steps" },
-    { "--auto-key", "auto_key" }, { "--skip-area-blackout", "skip_area_blackout" }, { "--tick-rate", "tick_rate" },
+    { "--auto-key", "auto_key" }, { "--fast-menu-loads", "fast_menu_loads" },
+    { "--skip-area-blackout", "skip_area_blackout" }, { "--tick-rate", "tick_rate" },
     { "--status-display", "status_display" },
     { "--gpu", "gpu" },
 };
@@ -775,6 +781,9 @@ const char *render_usage(void) {
            "                    0 or the PS1 look: the PS1's, bright behind the text; docs/M2_2D.md)\n"
            "  --auto-key 0|1    examining a door locked with a key you carry unlocks it, as the item menu's use\n"
            "                    of the key would (default 1; 0: the PS1's; either renderer; docs/GAMEPLAY.md)\n"
+           "  --fast-menu-loads 0|1  pause-menu pages (arrange items, creature book, equip info) switch at once:\n"
+           "                    the load's pictures are hidden and its vblanks not paced (default 1 with a\n"
+           "                    window, 0 headless; either renderer; docs/GAMEPLAY.md)\n"
            "  --skip-area-blackout 0|1  native: the world shows through the 2 seconds of black before an area's\n"
            "                    title (default 1; display only; 0 or the PS1 look: the PS1's black; docs/GAMEPLAY.md)\n"
            "  --status-display 0|1  native: the status icons as timers by the minimap (icon, bar, seconds left;\n"
@@ -909,6 +918,10 @@ static const char settings_template[] =
     "# gameplay (docs/GAMEPLAY.md): examining a door locked with a key you carry unlocks it, as using the key from\n"
     "# the item menu would (1); 0: use the key from the menu, as on the PS1\n"
     "auto_key = 1\n"
+    "# gameplay (docs/GAMEPLAY.md): pause-menu pages (arrange items, creature book, equip info) switch at once:\n"
+    "# the load's pictures are hidden and its vblanks not paced (1); 0: the loading picture and the wait, as on the\n"
+    "# PS1. The game runs every vblank either way\n"
+    "fast_menu_loads = 1\n"
     "# the extended stats (docs/STATS.md): panels beside the item screens with the figures the game keeps from you\n"
     "# (1; 0: none); the compare against what you wear; the hidden effects box; how much they tell (0: the item's\n"
     "# own figures and the compare, 1: + hidden effects and formulas, 2: + creatures' weaknesses before you meet\n"
@@ -1479,6 +1492,12 @@ int render_options_done(void) {
     }
     if (render_settings.tick_rate == 0) {
         render_settings.tick_rate = port_options.headless ? 20 : 15;
+    }
+    if (render_settings.fast_menu_loads < 0) {
+        render_settings.fast_menu_loads = port_options.headless ? 0 : 1;
+    }
+    if (port_options.input != NULL || port_options.timing != NULL) {
+        render_settings.fast_menu_loads = 0; /* a replay of retail: retail's loading screens */
     }
     apply_fov();
     apply_tick_rate();

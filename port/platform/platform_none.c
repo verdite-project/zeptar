@@ -116,6 +116,9 @@ int port_controls_lead(double *yaw, double *pitch) {
 void port_hook_menu_page_flip(void) {
 }
 
+void port_hook_menu_load(void) {
+}
+
 void port_hook_menu_screen(int screen) {
     (void)screen;
 }

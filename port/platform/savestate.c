@@ -61,6 +61,7 @@
 #include "data_dir.h"
 #include "fiber.h"
 #include "../render/render.h"
+#include "../sdk/menu_load.h"
 #include "keys.h"
 #include "../sdk/intro_skip.h"
 #include "quicksave.h"
@@ -603,6 +604,7 @@ static int load(int slot, const char *file) {
     port_state_notify("State loaded: %s", name);
     render_records_reset(); /* the native renderer's records are not in a state: the next picture snaps */
     port_controls_state_loaded(); /* (nothing held, no mouse movement waiting: docs/CONTROLS.md) */
+    menu_load_reset(); /* the host's menu-load flag is not in a state: no load is in progress (port/sdk/menu_load.c) */
     /* the boot movies' skip follows the state's program, not the one the load was made in: a state loaded during
      * STR.EXE would otherwise keep it on, and it keeps every new START and CROSS press (interact) from the game */
     intro_skip_program(port_program_current);

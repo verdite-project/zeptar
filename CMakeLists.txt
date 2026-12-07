@@ -367,6 +367,9 @@ add_test(NAME st_xa_test COMMAND st_xa_test)
 add_executable(st_intro_skip_test port/sdk/tests/test_intro_skip.c port/sdk/intro_skip.c)
 target_compile_options(st_intro_skip_test PRIVATE -Wall -Wextra)
 add_test(NAME st_intro_skip_test COMMAND st_intro_skip_test)
+add_executable(st_menu_load_test port/sdk/tests/test_menu_load.c port/sdk/menu_load.c)
+target_compile_options(st_menu_load_test PRIVATE -Wall -Wextra)
+add_test(NAME st_menu_load_test COMMAND st_menu_load_test)
 
 add_library(st_sdk STATIC
     port/sdk/api.c
@@ -377,6 +380,7 @@ add_library(st_sdk STATIC
     port/sdk/gpu.c
     port/sdk/heap.c
     port/sdk/intro_skip.c
+    port/sdk/menu_load.c
     port/sdk/libc.c
     port/sdk/pad.c
     port/sdk/pad_etc.c
@@ -425,7 +429,7 @@ target_compile_options(st_gpu PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_executable(st_gpu_test port/gpu/tests/test_raster.c $<TARGET_OBJECTS:st_gpu> $<TARGET_OBJECTS:st_render_core>)
 target_include_directories(st_gpu_test PRIVATE port/include)
 # LIBGPU's VRAM clears (port/sdk/gpu.c, compiled like the game) on the reference renderer
-add_library(st_libgpu_test_sdk OBJECT port/sdk/gpu.c)
+add_library(st_libgpu_test_sdk OBJECT port/sdk/gpu.c port/sdk/menu_load.c)
 st_game_target(st_libgpu_test_sdk)
 add_executable(st_libgpu_test port/sdk/tests/test_libgpu.c $<TARGET_OBJECTS:st_libgpu_test_sdk>
     $<TARGET_OBJECTS:st_gpu> $<TARGET_OBJECTS:st_render_core>)
