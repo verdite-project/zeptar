@@ -322,8 +322,11 @@ the list goes on in a column further in. It fades in at once and out over half a
 The behaviour is holyland's timers by the minimap (`port/overlay/stats_timers.cpp` there), with the game's icons in
 place of names. The seconds are the timer's ticks at the tick rate (`tick_rate`); the bar is the share left of the
 most the timer had since it started or was last made longer. The look is read out of VRAM at run time: the icons are
-the records' own textures with the HUD's tints, the digits the damage numbers' glyphs, the box `ui_draw_window`'s
-frame tiles (as feat/stats draws its panels), all texel by texel. Off, the PS1 look or the oracle: the game's icons.
+the records' own textures with the HUD's tints and the digits the damage numbers' glyphs, texel by texel; the box is
+`ui_draw_window`'s frame as the extended stats draw it (`port/ui/stats_view.cpp` `stats_look_frame`, the tiles out of
+VRAM, at half the game's tile size). The minimap's border is the same frame (no wash, the map shows through), in
+every corner, so the two match; the full map keeps its own look (it fills the window, with its own panels). Off, the
+PS1 look or the oracle: the game's icons.
 
 `--status-test [VBLANK:]NAME[,...]` puts statuses on once in play, as the game's own code does (tests and pictures
 only): `poison`, `poison2`, `poison3`, `paralysis`, `paralysis2`, `dark`, `dark2`, `slow`, `curse`, `t5`, `t7` ..

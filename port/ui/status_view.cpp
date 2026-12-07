@@ -9,10 +9,10 @@
 //
 // The look is the game's own, read out of VRAM at run time (nothing of the game's in the repo): the icons are the
 // HUD records' textures, the digits the damage numbers' (hud_sprites 32-35: u 96 + 8 * digit, v 176, 8 x 16), drawn
-// with the HUD's tints (hud_draw_records: 96 grey; poison's yellow and red); the box is ui_draw_window's frame tiles
-// (VRAM 576,256 v 144, CLUT 544,504), as feat/stats (#46) draws its panels. Texel by texel (runs of one colour as one
-// rectangle), so it stays as crisp as the HUD drawn with the nearest filter. When #46 is on main its look helpers
-// (stats_view.cpp look_tiles, draw_frame) are where frame() and tile() below would merge.
+// with the HUD's tints (hud_draw_records: 96 grey; poison's yellow and red), texel by texel (runs of one colour as one
+// rectangle) so they stay as crisp as the HUD drawn with the nearest filter. The box is ui_draw_window's frame, the
+// extended stats' (port/ui/stats_view.cpp stats_look_frame: its tiles out of VRAM), and so is the minimap's border
+// (status_view_frame), so the two match.
 //
 // Also the minimap's square for automap_view.cpp: port/automap/status_hud.c keeps its place in edge coordinates;
 // here it becomes the window's.
@@ -24,6 +24,7 @@
 
 #include "imgui.h"
 
+#include "stats_view.h"
 #include "status_view.h"
 
 extern "C" {
@@ -144,12 +145,12 @@ void blit(ImDrawList *dl, int tpage, int clut, int u, int v, int w, int h, ImVec
     }
 }
 
-// the HUD's page (hud_sprites 0-35: tpage 0x19, CLUT 0x7fe2) holds the digits; the frame's tiles are in the menu
-// page under it (ui_draw_window: tpage 0x19, v 144, CLUT 544,504 = 0x7e22)
-const int HUD_TPAGE = 0x19, HUD_CLUT = 0x7fe2, TILE_CLUT = (504 << 6) | (544 / 16);
-const int GREY[3] = {96, 96, 96}, OWN[3] = {128, 128, 128};
+// the HUD's page (hud_sprites 0-35: tpage 0x19, CLUT 0x7fe2) holds the digits
+const int HUD_TPAGE = 0x19, HUD_CLUT = 0x7fe2;
+const int GREY[3] = {96, 96, 96};
+const float FRAME_TILE = 8.0f; // the frame's tiles, logical pixels: half the game's 16, a thin frame for a small box
 
-// the tiles and the digits are there: a page that is not loaded (a scene, a load) draws nothing rather than noise
+// the digits are there: a page that is not loaded (a scene, a load) draws nothing rather than noise
 bool page_ok(int clut, int u, int v, int w, int h) {
     int colours = 0, ink = 0;
     const unsigned short *cl = &vram_store[((clut >> 6) & 511) * 1024 + (clut & 63) * 16];
@@ -167,43 +168,6 @@ bool page_ok(int clut, int u, int v, int w, int h) {
 // a digit (hud_set_number's glyphs for the damage numbers)
 void digit(ImDrawList *dl, int d, ImVec2 at, float k, float alpha) {
     blit(dl, HUD_TPAGE, HUD_CLUT, 96 + 8 * d, 176, 8, 16, at, ImVec2(8.0f * k, 16.0f * k), GREY, alpha);
-}
-
-// ui_draw_window's frame (feat/stats' draw_frame), its tiles t window pixels wide and high: the black wash the game
-// subtracts, then the corners, bevels and edges; the middle's tile is the wash's (its texels are see-through)
-void frame(ImDrawList *dl, ImVec2 lo, ImVec2 hi, float tw, float th, float alpha, bool tiles) {
-    dl->AddRectFilled(lo, hi, IM_COL32(0, 0, 0, (int)(130.0f * alpha)));
-    int cols = std::max(2, (int)((hi.x - lo.x) / tw + 0.5f)), rows = std::max(4, (int)((hi.y - lo.y) / th + 0.5f));
-    if (!tiles) {
-        // (no tiles in VRAM) ui_draw_panel's border at half strength
-        dl->AddRect(lo, hi, IM_COL32(80, 80, 96, (int)(200.0f * alpha)), 0.0f, 0, std::max(1.0f, tw * 0.25f));
-        return;
-    }
-    tw = (hi.x - lo.x) / (float)cols;
-    th = (hi.y - lo.y) / (float)rows;
-    auto tile = [&](int u, int cx, int cy, int flip) {
-        ImVec2 at(lo.x + (float)cx * tw, lo.y + (float)cy * th);
-        blit(dl, HUD_TPAGE, TILE_CLUT, u, 144, 16, 16, at, ImVec2(tw, th), OWN, alpha, flip, true);
-    };
-    const int H = 1, V = 2;
-    tile(144, 0, 0, 0);
-    tile(144, 0, rows - 1, V);
-    tile(176, cols - 1, 0, 0);
-    tile(176, cols - 1, rows - 1, V);
-    tile(112, 0, 1, 0);
-    tile(112, 0, rows - 2, V);
-    tile(80, cols - 1, 1, 0);
-    tile(80, cols - 1, rows - 2, V);
-    for (int y = 2; y < rows - 2; y++) {
-        tile(192, 0, y, H);
-        tile(192, cols - 1, y, 0);
-    }
-    for (int x = 1; x < cols - 1; x++) {
-        tile(160, x, 0, 0);
-        tile(160, x, rows - 1, V);
-        tile(128, x, 1, 0);
-        tile(128, x, rows - 2, V);
-    }
 }
 
 // each ailment's bar in the colour of what it does (holyland's): poison green, paralysis amber, darkness grey-blue,
@@ -266,6 +230,13 @@ void status_view_minimap_square(float w, float h, ImVec2 &lo, ImVec2 &hi, float 
     alpha = quick_fade;
 }
 
+void status_view_frame(float w, float h, ImVec2 lo, ImVec2 hi, float alpha) {
+    Pic p = picture(w, h);
+    // no wash and no middle tiles: the map shows through, as it did under its old outline
+    stats_look_frame(ImGui::GetBackgroundDrawList(), lo, ImVec2(hi.x - lo.x, hi.y - lo.y), FRAME_TILE * p.k, alpha, 0,
+                     false);
+}
+
 void status_view_draw(float w, float h) {
     if (!status_view_wanted()) {
         return;
@@ -280,7 +251,7 @@ void status_view_draw(float w, float h) {
     ImDrawList *dl = ImGui::GetBackgroundDrawList();
     ImVec2 lo, hi;
     block_rect(p, L.right, L.list_x, L.list_y, L.list_w, L.list_h, lo, hi);
-    frame(dl, lo, hi, 8.0f * p.k, 8.0f * p.k, a, page_ok(TILE_CLUT, 96, 144, 16, 16));
+    stats_look_frame(dl, lo, ImVec2(hi.x - lo.x, hi.y - lo.y), FRAME_TILE * p.k, a, 130, false);
     bool digits_ok = page_ok(HUD_CLUT, 96, 176, 80, 16);
     int cols = (L.timers + L.list_rows - 1) / L.list_rows;
     float cell = (L.list_w - 2.0f * PORT_STATUS_PAD - (float)(cols - 1) * 4.0f) / (float)cols;

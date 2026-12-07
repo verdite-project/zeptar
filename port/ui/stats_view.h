@@ -2,8 +2,16 @@
 #ifndef PORT_UI_STATS_VIEW_H
 #define PORT_UI_STATS_VIEW_H
 
-// whether a panel would show now (the menu's frame then runs even with the F1 menu closed)
+struct ImDrawList;
+struct ImVec2;
+
+// whether a panel would show now (the menu's frame then runs even with the F1 menu closed); also readies the game's
+// look (its font and window tiles out of VRAM) before the frame, for stats_look_frame
 bool stats_view_wanted();
+// the game's window frame (ui_draw_window's tiles, as the panels draw it) at a, size, in tiles of about `tile`
+// pixels, at `alpha`, over a black wash of `wash` (0..255, 0 none), the middle tiles too when `middle`; the status
+// timers' box and the minimap's border (port/ui/status_view.cpp)
+void stats_look_frame(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha, int wash, bool middle);
 // the panels for a w x h picture; `ui_scale` the F1 menu's scale (the display's and its setting)
 void stats_view_draw(int w, int h, float ui_scale);
 // a panel was drawn in the last frame (the pointer's moves then reach ImGui for the hover, nothing else)

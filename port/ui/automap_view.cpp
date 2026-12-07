@@ -1409,7 +1409,7 @@ void draw_minimap(const PortAutomapPlayer &player, ImVec2 g0, ImVec2 g1) {
     float side = hi.x - lo.x;
     ImDrawList *dl = ImGui::GetBackgroundDrawList();
     float alpha = (float)port_automap.opacity / 100.0f * fade;
-    dl->AddRectFilled(lo, hi, col(10, 9, 8, 0.75f * alpha / 0.85f), side * 0.04f);
+    dl->AddRectFilled(lo, hi, col(10, 9, 8, 0.75f * alpha / 0.85f)); // (square, inside the game's window frame)
     dl->PushClipRect(lo, hi, true);
     View v;
     v.o = ImVec2((lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f);
@@ -1421,7 +1421,7 @@ void draw_minimap(const PortAutomapPlayer &player, ImVec2 g0, ImVec2 g1) {
     draw_markers(dl, p, v, lo, hi, false, std::fmax(4.0f, side * 0.022f), 0.0f);
     draw_player(dl, v, player, std::fmax(5.0f, side * 0.045f));
     dl->PopClipRect();
-    dl->AddRect(lo, hi, col(200, 180, 130, 0.8f * fade), side * 0.04f, 0, 1.5f);
+    status_view_frame(g1.x - g0.x, g1.y - g0.y, lo, hi, fade); // the status timers' frame, so the two match
 }
 
 // ---- The map browser's buttons (holyland's browse_buttons) -------------------------------------------------------

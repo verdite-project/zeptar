@@ -268,18 +268,24 @@ void draw_box(ImDrawList *dl, ImVec2 a, ImVec2 size, int inside_alpha) {
                       IM_COL32(0, 0, 0, inside_alpha));
 }
 
-// a window frame at a, size in whole tiles (16 game pixels): the wash, then the tiles as ui_draw_window lays them
-void draw_frame(ImDrawList *dl, ImVec2 a, ImVec2 size) {
-    float t = 16.0f * look.s;
-    int cols = (int)(size.x / t + 0.5f), rows = (int)(size.y / t + 0.5f);
-    // the game subtracts 48 from what is behind; the menus draw only blended, so a black film of about that strength
-    dl->AddRectFilled(a, ImVec2(a.x + size.x, a.y + size.y), IM_COL32(0, 0, 0, look.over_page ? 176 : 72));
+// a window frame at a, size about whole tiles of t pixels (each tile stretched a little to fill it exactly): a black
+// wash of `wash` (0: none), then the tiles as ui_draw_window lays them, the middle ones too when `middle`; all at
+// `alpha`. Also the status timers' box and the minimap's border (port/ui/status_view.cpp, stats_look_frame)
+void draw_frame_tiles(ImDrawList *dl, ImVec2 a, ImVec2 size, float t, float alpha, int wash, bool middle) {
+    int cols = std::max(2, (int)(size.x / t + 0.5f)), rows = std::max(4, (int)(size.y / t + 0.5f));
+    if (wash > 0) {
+        dl->AddRectFilled(a, ImVec2(a.x + size.x, a.y + size.y), IM_COL32(0, 0, 0, (int)((float)wash * alpha)));
+    }
     ImFontAtlas *atlas = ImGui::GetIO().Fonts;
     ImFontAtlasRect r;
-    if (!look.tiles_ok || cols < 2 || rows < 4 || !atlas->GetCustomRect(look.tiles, &r)) {
-        draw_box(dl, a, size, 150); // (no tiles)
+    if (!look.tiles_ok || !atlas->GetCustomRect(look.tiles, &r)) {
+        // (no tiles) ui_draw_panel's border at half strength
+        dl->AddRect(a, ImVec2(a.x + size.x, a.y + size.y), IM_COL32(80, 80, 96, (int)(200.0f * alpha)), 0.0f, 0,
+                    std::max(1.0f, t * 0.125f));
         return;
     }
+    float tw = size.x / (float)cols, th = size.y / (float)rows;
+    ImU32 tint = IM_COL32(255, 255, 255, (int)(255.0f * alpha));
     auto tile = [&](int u, int cx, int cy, int flip) {
         float du = (r.uv1.x - r.uv0.x) / 8.0f;
         ImVec2 uv0(r.uv0.x + du * (float)((u - 80) / 16), r.uv0.y), uv1(uv0.x + du, r.uv1.y);
@@ -289,8 +295,8 @@ void draw_frame(ImDrawList *dl, ImVec2 a, ImVec2 size) {
         if (flip & 2) {
             std::swap(uv0.y, uv1.y);
         }
-        ImVec2 p(a.x + (float)cx * t, a.y + (float)cy * t);
-        dl->AddImage(atlas->TexRef, p, ImVec2(p.x + t, p.y + t), uv0, uv1);
+        ImVec2 p(a.x + (float)cx * tw, a.y + (float)cy * th);
+        dl->AddImage(atlas->TexRef, p, ImVec2(p.x + tw, p.y + th), uv0, uv1, tint);
     };
     const int H = 1, V = 2;
     tile(144, 0, 0, 0);
@@ -310,10 +316,22 @@ void draw_frame(ImDrawList *dl, ImVec2 a, ImVec2 size) {
         tile(160, x, rows - 1, V);
         tile(128, x, 1, 0);
         tile(128, x, rows - 2, V);
-        for (int y = 2; y < rows - 2; y++) {
+        for (int y = 2; y < rows - 2 && middle; y++) {
             tile(96, x, y, 0);
         }
     }
+}
+
+// a window frame at a, size in whole tiles (16 game pixels)
+void draw_frame(ImDrawList *dl, ImVec2 a, ImVec2 size) {
+    float t = 16.0f * look.s;
+    if (!look.tiles_ok || (int)(size.x / t + 0.5f) < 2 || (int)(size.y / t + 0.5f) < 4) {
+        // the game subtracts 48 from what is behind; the menus draw only blended, so a black film of that strength
+        dl->AddRectFilled(a, ImVec2(a.x + size.x, a.y + size.y), IM_COL32(0, 0, 0, look.over_page ? 176 : 72));
+        draw_box(dl, a, size, 150); // (no tiles)
+        return;
+    }
+    draw_frame_tiles(dl, a, size, t, 1.0f, look.over_page ? 176 : 72, true);
 }
 
 // a window's height in whole tiles (at least 4: the frame's corners and bevels)
@@ -1518,6 +1536,10 @@ void status_panel(const Panel &p, float fs, const StatsDerived &now) {
 }
 
 } // namespace
+
+void stats_look_frame(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha, int wash, bool middle) {
+    draw_frame_tiles(dl, a, size, tile, alpha, wash, middle);
+}
 
 bool stats_view_wanted() {
     look_setup();
