@@ -1502,10 +1502,12 @@ static void test_decal_depth(void) {
  * corners 40 deeper: a solid part) lies `sunk` units under the floor, centred at z 2000; `ot_base` its OT bias.
  * Retail draws the floor first when the floor's key (its farthest corner) is above the part's (its mean depth):
  * then the part shows whole, as the Cune area 12's creature dropped 56 to 74 units under its floor face does.
- * Returns the pixels the part changed in the picture (0: hidden); -2 when the floor itself was not drawn. */
+ * Returns the pixels the part changed in the picture (0: hidden); -2 when the floor itself was not drawn.
+ * `post`: the part also holds a second piece, a post 600 units tall standing beside it with its foot in the floor
+ * (floor-plates: area 5's plates and the vase beside them are one area object part). */
 static unsigned char ground_base[320 * 240 * 4];
 
-static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
+static int ground_scene_post(int kind, int sunk, int floor_far, int ot_base, int post) {
     static RDrawList list;
     static RDrawOut out;
     static const float black[3] = { 0, 0, 0 };
@@ -1518,7 +1520,7 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
     RWorldVec *v;
     RModelPart *m;
     size_t wsize;
-    int i, k, rw, rh, changed = 0, floor = 0;
+    int i, k, rw, rh, changed = 0, floor = 0, nv = post ? 12 : 8;
 
     port_hook_frame_begin();
     wsize = sizeof *w + sizeof *b + sizeof *me + 4 * sizeof(RWorldVec) + sizeof(RWorldVec) + sizeof(RWorldFT4);
@@ -1561,7 +1563,8 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
     v[4].y = -4096; /* the normal: up */
     decal_quad_ft4((RWorldFT4 *)(void *)((unsigned char *)w + me->faces), TP15, 0, 0);
     if (kind != R_KIND_NONE) {
-        size_t msize = sizeof *m + 8 * sizeof(RWorldVec) + 8 * sizeof(RModelVertex) + sizeof(RWorldVec) + sizeof(RWorldFT4);
+        size_t msize = sizeof *m + (size_t)nv * (sizeof(RWorldVec) + sizeof(RModelVertex)) + sizeof(RWorldVec) +
+                       (size_t)(1 + post) * sizeof(RWorldFT4);
 
         m = render_rec_alloc(R_EMIT_MODEL, R_ID(kind, 3, 663, 0), (r_u32)msize);
         memset(m, 0, msize);
@@ -1581,12 +1584,12 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
         }
         m->tr[1] = 600 + sunk;
         m->tr[2] = 2000;
-        m->n_vertices = 8;
+        m->n_vertices = nv;
         m->n_normals = 1;
-        m->n_ft4 = 1;
+        m->n_ft4 = 1 + post;
         m->vertices = sizeof *m;
-        m->screen = m->vertices + 8 * sizeof(RWorldVec);
-        m->normals = m->screen + 8 * sizeof(RModelVertex);
+        m->screen = m->vertices + (r_u32)nv * sizeof(RWorldVec);
+        m->normals = m->screen + (r_u32)nv * sizeof(RModelVertex);
         m->faces = m->normals + sizeof(RWorldVec);
         m->size = (r_u32)msize;
         v = (RWorldVec *)(void *)((unsigned char *)m + m->vertices);
@@ -1595,9 +1598,25 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
             v[k].y = (short)(k < 4 ? 0 : 40);
             v[k].z = (short)(k & 2 ? -400 : 400);
         }
+        /* the post: a second piece of the part, 600 units tall beside the first with its foot in the floor; its
+         * face turned away from the eye (not drawn: only the first piece's pixels are counted) */
+        for (k = 0; post && k < 4; k++) {
+            v[8 + k].x = (short)(k & 1 ? 600 : 700);
+            v[8 + k].y = (short)(k & 2 ? 0 : -600);
+            v[8 + k].z = 0;
+        }
         v = (RWorldVec *)(void *)((unsigned char *)m + m->normals);
         v->y = -4096;
         decal_quad_ft4((RWorldFT4 *)(void *)((unsigned char *)m + m->faces), TP4, CLUT4, 0);
+        if (post) {
+            RWorldFT4 *f = (RWorldFT4 *)(void *)((unsigned char *)m + m->faces) + 1;
+
+            decal_quad_ft4(f, TP4, CLUT4, 0);
+            f->i0 = 64;
+            f->i1 = 72;
+            f->i2 = 80;
+            f->i3 = 88;
+        }
     }
     port_hook_frame_draw();
     memset(&s, 0, sizeof s);
@@ -1644,8 +1663,12 @@ static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
     return changed;
 }
 
+static int ground_scene(int kind, int sunk, int floor_far, int ot_base) {
+    return ground_scene_post(kind, sunk, floor_far, ot_base, 0);
+}
+
 static void test_ground_embed(void) {
-    int above, item, object, deep, floor_last, creature, wall_floor;
+    int above, item, object, deep, floor_last, creature, wall_floor, post_above, post_item, post_deep;
 
     CHECK(ground_scene(R_KIND_NONE, 0, 5000, 0) == 0, "ground-embed: the floor alone drawn and read back");
     above = ground_scene(R_KIND_ITEM, -2, 5000, 0);       /* (lying on the floor: drawn with or without the fix) */
@@ -1657,6 +1680,12 @@ static void test_ground_embed(void) {
     CHECK(ground_scene(R_KIND_NONE, 0, 2600, 0) == 0, "ground-embed: the short floor alone drawn and read back");
     floor_last = ground_scene(R_KIND_ITEM, 60, 2600, 20);
     wall_floor = ground_scene(R_KIND_ITEM, 60, 2600, 0);  /* the same short floor, no bias (key 62): drawn */
+    /* floor-plates: the part also holds a post 600 tall standing beside it, its foot in the floor; each piece is
+     * judged on its own (the post alone failed "lies on the floor" for the whole part: the sunk piece stayed hidden) */
+    CHECK(ground_scene(R_KIND_NONE, 0, 5000, 0) == 0, "ground-embed: the floor alone drawn and read back again");
+    post_above = ground_scene_post(R_KIND_OBJECT, -2, 5000, 0, 1);
+    post_item = ground_scene_post(R_KIND_OBJECT, 60, 5000, 0, 1);
+    post_deep = ground_scene_post(R_KIND_OBJECT, 300, 5000, 0, 1);
     printf("ground-embed: the part changes %d on the floor, %d 60 under (item), %d 120 under (object), %d 300 under, "
            "%d 60 under (creature), %d under a floor retail draws last, %d under the short floor\n",
         above, item, object, deep, creature, floor_last, wall_floor);
@@ -1670,6 +1699,12 @@ static void test_ground_embed(void) {
     CHECK(floor_last == 0, "ground-embed: a part retail's OT draws the floor over stays hidden (%d pixels)", floor_last);
     CHECK(wall_floor >= above * 8 / 10, "ground-embed: under the short floor with a lower key it is drawn (%d of %d)",
         wall_floor, above);
+    printf("ground-embed: with a post beside it the part changes %d on the floor, %d 60 under, %d 300 under\n", post_above,
+        post_item, post_deep);
+    CHECK(post_above >= above * 9 / 10, "ground-embed: with a post the part on the floor is drawn (%d of %d)", post_above, above);
+    CHECK(post_item >= above * 8 / 10, "ground-embed: a piece 60 under its floor beside a tall piece is drawn over it (%d of %d)",
+        post_item, above);
+    CHECK(post_deep == 0, "ground-embed: with a post a piece 300 under the floor stays hidden (%d pixels)", post_deep);
 }
 
 
