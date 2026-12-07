@@ -21,6 +21,7 @@
 #include "display.h"
 #include "keys.h"
 #include "../render/render.h"
+#include "../sdk/menu_load.h"
 #include "audio.h"
 
 /* The PS1's NTSC vblank: 263 lines of 3,413 clocks at 53.693175 MHz, 59.826 Hz. It is the simulated
@@ -413,6 +414,13 @@ void platform_present(void) {
     display->show(window, picture_ns); /* (the picture, the F1 menu over it, shown) */
 }
 
+/* the pacing starts again at `now`: no time is owed (Tab held, a hidden menu load, the F1 menu closed) */
+static void pace_restart(Uint64 now) {
+    pace_start = now;
+    pace_vblanks = 0;
+    slice_from = now;
+}
+
 /* the simulated vblank at real time: 59.826 a second, with a window (Tab held: as fast as it
  * goes); a run more than a few frames behind starts counting again rather than racing */
 static void pace(void) {
@@ -422,9 +430,7 @@ static void pace(void) {
     pace_vblanks++;
     due = pace_start + vblank_time_ns(pace_vblanks);
     if (fast_forward || now > due + 6 * VBLANK_NS) {
-        pace_start = now;
-        pace_vblanks = 0;
-        slice_from = now;
+        pace_restart(now);
         return;
     }
     if (due > now) {
@@ -559,8 +565,7 @@ static void menu_pause_loop(void) {
         }
     }
     audio_device_pause(0);
-    pace_start = SDL_GetTicksNS();
-    pace_vblanks = 0;
+    pace_restart(SDL_GetTicksNS());
     cap_slot = 0;
 }
 
@@ -599,12 +604,18 @@ void platform_vblank(void) {
     if (menu_paused()) {
         menu_pause_loop();
     }
+    menu_load_set_enabled(render_settings.fast_menu_loads);
     shown = gpu_frames_shown();
     if (headless && !render_settings.realtime) {
         /* the native renderer's clock: each frame record is stamped with the time of the vblank that closed it
          * (headless: simulated time, so runs repeat exactly) */
         picture_ns = vblank_time_ns(port_vblank_count);
         render_records_stamp(picture_ns);
+        if (menu_load_hiding(port_vblank_count)) {
+            /* a pause-menu page's load (port/sdk/menu_load.c): no picture, though the game runs this vblank as
+             * on the PS1; the next picture shown is the page's first */
+            return;
+        }
         if (picture_ready && render_settings.mode == RENDER_NATIVE && render_settings.display_hz > 0) {
             /* M2h: a simulated display at display_hz: a picture at each of its refreshes until the next vblank
              * (deterministic: a one-picture glitch reproduces; with interpolation off or the PS1 look the same
@@ -632,6 +643,12 @@ void platform_vblank(void) {
     /* with a window (or --realtime): a record is stamped with the time its vblank was due (the pacing's even
      * clock: a slice's own running time does not shake the interpolation), the pictures with real time */
     render_records_stamp(pace_start + vblank_time_ns(pace_vblanks));
+    if (menu_load_hiding(port_vblank_count)) {
+        /* a pause-menu page's load (port/sdk/menu_load.c): no picture and no wait, though the game runs this
+         * vblank as on the PS1; the next picture shown is the page's first */
+        pace_restart(SDL_GetTicksNS());
+        return;
+    }
     if (high_rate() && !fast_forward) {
         display_loop(shown);
     } else {

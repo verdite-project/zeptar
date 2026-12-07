@@ -12,6 +12,7 @@
 #include <port/stubs.h>
 #include <port/render_record.h>
 #include "../gpu/gpu.h"
+#include "menu_load.h"
 #ifdef PORT_DRAW_CENSUS /* the comparison build (tools/draw-census) */
 #include <port/draw_census.h>
 #define CENSUS_VRAM(kind, r) port_census_vram(kind, (r)->x, (r)->y, (r)->w, (r)->h)
@@ -230,6 +231,7 @@ DISPENV *PutDispEnv(DISPENV *env) {
     gpu_set_display(env->disp.x, env->disp.y, env->disp.w, env->disp.h, env->isinter, env->isrgb24);
     render_note_display(env->disp.x, env->disp.y, env->disp.w, env->disp.h, env->isrgb24);
     gpu_frame_shown();
+    menu_load_display(); /* a hidden menu load ends at its screen's second flip (menu_load.c) */
     return env;
 }
 

@@ -29,6 +29,7 @@
 #include <port/stats.h>
 
 #include "../render/render.h"
+#include "../sdk/menu_load.h"
 
 extern int port_program_current; /* game/st_overlay.c: the running program (3 = ST.EXE) */
 
@@ -1223,9 +1224,14 @@ void port_hook_menu_page_flip(void) {
     pages_seen = 1;
 }
 
+void port_hook_menu_load(void) {
+    menu_load_begin(port_vblank_count);
+}
+
 void port_hook_menu_screen(int screen) {
     int kind = jump_request, x, y, moved;
 
+    menu_load_screen();
     if (screen <= PORT_MENU_NONE || screen >= PORT_MENU_COUNT) {
         return;
     }

@@ -93,6 +93,9 @@ typedef struct {
     /* gameplay (docs/GAMEPLAY.md); not part of the PS1 look */
     int auto_key;         /* examining a door locked with a key in the bag unlocks it as the item menu would (1,
                              default; game/st_auto_key.c); 0: retail's (use the key from the menu) */
+    int fast_menu_loads;  /* a pause-menu page's load is hidden and not paced to real time (1 with a window, 0
+                             headless, as retail, unless given; -1 until the options are read; port/sdk/menu_load.c);
+                             the game runs every vblank either way */
     int skip_area_blackout; /* native, modern: the world shows through the 2 seconds of black the area entry fade
                              draws before an area's title (1, default; display only); 0 or the PS1 look: retail's */
     int status_display;   /* native, modern: the game's status icons (ailments right, timed effects left) replaced by

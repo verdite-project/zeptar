@@ -24,6 +24,7 @@
 
 #include "data_dir.h"
 #include "state_file.h"
+#include "../sdk/menu_load.h"
 
 extern int port_program_current; /* game/st_overlay.c: the running program (3 = ST.EXE) */
 
@@ -361,6 +362,9 @@ void port_quick_teleport_target(int *area, int *place) {
 static void done_now(const PortQuickInfo *now) {
     char name[1100];
 
+    if (active.kind == PORT_QUICK_LOAD) {
+        menu_load_reset(); /* the image's own load ended any menu load in progress */
+    }
     if (active.kind == PORT_QUICK_NONE) {
         return; /* a save state taken during the load or warp was loaded: no request of this run */
     }
