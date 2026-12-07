@@ -55,6 +55,11 @@ typedef struct {
                        * slot (6 right, 12 left); else -1 */
     int spell_known;  /* PORT_FOCUS_RING_MAGIC: the ring can cast the spell under the cursor (1) or not (0); -1 */
     int held_item;    /* the item a pick-up holds, else -1 */
+    /* the shops (PORT_FOCUS_SHOP_*): which list is up (PORT_FOCUS_SHOP_BUY, _TRADE or _REPAIR; the confirm box
+     * asks about an entry of it), else 0; the TRADE and REPAIR lists: the rows drawn (at most 5, the item on each,
+     * top down) and the row the cursor is on */
+    int shop_list, shop_rows, shop_cursor;
+    short shop_row_item[5];
     unsigned short equipment[21];
     unsigned short base_attributes[14];
     short attributes[14], attribute_bonuses[14];

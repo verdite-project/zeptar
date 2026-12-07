@@ -94,6 +94,27 @@ the speeds and the weights): the three weapon attacks, the element attack, the s
 element while raised, the true spell levels, and at spoiler level 1 what the gear worn adds up to (regeneration,
 double damage, drain, ailment time, light, seal).
 
+Worn items in the shops: the shops have two kinds of list of your own items, REPAIR (472: every item you carry
+that is worn down, worn or not) and the two trades, TRADE FOR HP POTION (452, an item for a HEALING POTION 284) and
+the one for a MAGIC POTION (462, 285): the potion shops. Neither marks what you wear. On those lists and their
+confirm box the panel says so under the item's name: "Equipped (R HAND)", with the equip screen's slot names (STAT.T
+member 0, 900 + the slot list's row; a quick item "QUICK 1" .. "QUICK 5"), several slots joined with commas; else
+"Not worn." The REPAIR list also gets a mark: "EQUIPPED" in green at the right end of each worn row's name line,
+in the game's font at the page's scale, for every row drawn (no cursor needed). Only `stats_overlay` gates them
+(the equip screen shows what you wear: no spoiler); the mark shows on the 4:3 page with or without the Stats key.
+The rows are the menu's own: `st_stats_read` copies `state.list.ids` from `scroll` (5 rows at most) and the
+cursor, and `shop_draw_*_list` puts row i's name at y 48 + 36 i of the 320 x 240 screen, which sits in the
+picture's middle at its full height (`render_map_point`), so the marks follow the scroll exactly.
+
+Copies: the equipment slots hold item ids and the inventory holds a count per id (`inventory.counts[id]`, the worn
+ones included: equipping changes no count), and the durability lives in the item's record (`vis_table_c.types[id]`).
+So two of one item are one row in every list, with one durability, and the game has no "which copy" to mark: the
+row is marked when the id is in any slot, and with more carried than worn the panel adds "1 of the 2 you carry; the
+copies share this row and one durability." (a repair mends them all). The trades are stricter: `shop_run` leaves out
+every id that is in any of the 19 item slots (the hands, reserves, armour, rings, bracelets, amulet and the five
+quick items), the spare copies too, so nothing you wear is ever on a TRADE list and there the panel says "Not worn
+(this list leaves out all you wear)." The BUY list is the shop's stock, not yours: no line there.
+
 Above Special, the number carried; for what is not worn, its weight and that carried items weigh nothing (only
 the equipment counts against the limit). With the compare panel off or not shown, Special starts with the item's
 name.
@@ -263,6 +284,8 @@ first, so a schedule with combat or casting stops matching at its first refill.
 | `stats_shop` (disc, SDL3) | Cunes given, `--teleport 400:44:1`: the shop opens after its keeper's line; S x9 down the BUY list to the first weapon; its compare and Special |
 | `stats_shop_item` (disc, SDL3) | the same shop: the BUY list's first item (its description and measured duration), S to the second (its description), F: the confirm box (the same) |
 | `stats_trade` (disc, SDL3) | `--teleport 400:45:1`: the TRADE list's first item, a weapon given |
+| `stats_trade_worn` (disc, SDL3) | the FIERY LONG SWORD given twice, one in the right hand: the TRADE FOR HP POTION list leaves it out (rows 0 and 23), the SHORT SWORD's panel says "Not worn (this list leaves out all you wear)." |
+| `stats_repair_worn` (disc, SDL3) | the same on the REPAIR list: its rows 0, 7, 23 with 7 marked (`[stats] marks`), the SHORT SWORD "Not worn.", S to the sword: "Equipped (R HAND)" and "1 of the 2 you carry", F: the confirm box says the same |
 | `stats_repair` (disc, SDL3) | `--teleport 400:47:1`: the REPAIR list, S to a worn weapon; its durability and the repair price the list shows (507 HP) |
 | `stats_equip_info` (disc, SDL3) | the figure page's More figures, then the attribute page, the right hand's list and Right through it (items given out of the bag: `V:own:ID`) |
 | `stats_arrange` (disc, SDL3) | the arrange lists, S down to a helmet: compared against no helmet |
@@ -281,7 +304,8 @@ first, so a schedule with combat or casting stops matching at its first refill.
 `--stats-test` steps (each at its vblank, in play): `V:equiv:N[:SEED]`, `V:give:ID`, `V:own:ID` (given and out of
 the bag: the equip info lists only items out of it), `V:equip:SLOT:ID` (as the equip screen puts it, then
 `player_recalc_stats`), `V:use:ID` (and when each status timer it started runs out), `V:seen:KIND` / `V:killed:KIND` (the book lists the kind; killed counts as met), `V:report` (also the viewer's
-place and the area's items on the ground, for the pick-up test). `--stats-log` logs the screens' focus, the pick-ups and each panel's lines when they change.
+place and the area's items on the ground, for the pick-up test). `--stats-log` logs the screens' focus, the pick-ups and each panel's lines when they change, and on the TRADE and
+REPAIR lists the rows drawn (`[stats] marks shop_repair: 0 7* 23, cursor 1`: the item on each row, `*` worn).
 `--stats-shot V[,...]` writes the window's picture with the panels as `DIR/stats_VVVVVV.png` (`--ui-shot-dir`).
 
 ## Measurements (S0)

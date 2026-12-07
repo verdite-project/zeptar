@@ -1,0 +1,6 @@
+# The extended stats' worn-item test (CMakeLists.txt, stats_repair_worn; docs/STATS.md): area 47's repair list opens
+# on arrival with the FIERY LONG SWORD worn (one of two carried); S to its row, then F: its confirm box.
+1040 key down S
+1044 key up S
+1070 key down F
+1074 key up F
