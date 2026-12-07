@@ -19,6 +19,7 @@
 #include <port/automap.h>
 #include <port/controls.h>
 #include <port/gameplay.h>
+#include <port/stats.h>
 #include <port/host.h>
 #include <port/platform.h>
 #include <port/savestate.h>
@@ -418,6 +419,9 @@ static int set_option(const char *key, const char *value) {
             return -1;
         }
     } else {
+        if (port_stats_set_option(key, value) == 0) {
+            return 0; /* (stats_*: port/stats/stats_options.c) */
+        }
         return port_automap_set_option(key, value) == 0 ? 0 : -1; /* (automap_*: port/automap/automap.c) */
     }
     return 0;
@@ -441,6 +445,9 @@ static const char *const option_names[] = {
     "automap_minimap_opacity", "automap_full_opacity", "automap_pause", "automap_fog_reach",
     "automap_cheat_reveal", "automap_cheat_items", "automap_cheat_creatures", "automap_cheat_secrets",
     "automap_cheat_hints", "automap_cheat_ids", "automap_trail", "automap_trail_steps",
+    /* the extended stats' (port/stats/stats_options.c keeps them) */
+    "stats_overlay", "stats_compare", "stats_special", "stats_spoilers", "stats_side", "stats_scale",
+    "fix_weapon_element", "fix_focus_speed", "fix_magic_attack_display",
 };
 static int print_settings; /* --print-settings 1 (render_settings_print) */
 #define OPTION_COUNT ((int)(sizeof option_names / sizeof option_names[0]))
@@ -589,6 +596,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->tick_rate);
     } else if (strcmp(key, "gpu") == 0) {
         snprintf(out, (size_t)size, "%s", s->gpu == RENDER_GPU_VULKAN ? "vulkan" : "gl");
+    } else if (port_stats_get_option(key, out, size) == 0) {
+        /* (a stats_* key) */
     } else if (port_automap_get_option(key, out, size) == 0) {
         /* (an automap_* key) */
     } else {
@@ -877,6 +886,17 @@ static const char settings_template[] =
     "# gameplay (docs/GAMEPLAY.md): examining a door locked with a key you carry unlocks it, as using the key from\n"
     "# the item menu would (1); 0: use the key from the menu, as on the PS1\n"
     "auto_key = 1\n"
+    "# the extended stats (docs/STATS.md): panels beside the item screens with the figures the game keeps from you\n"
+    "# (1; 0: none); the compare against what you wear; the hidden effects box; how much they tell (0: the item's\n"
+    "# own figures and the compare, 1: + hidden effects and formulas, 2: + creatures' weaknesses before you meet\n"
+    "# them); where (auto: the side margins in a wide picture, the Stats key over the page in 4:3; left; right);\n"
+    "# the text size in percent\n"
+    "stats_overlay = 1\n"
+    "stats_compare = 1\n"
+    "stats_special = 1\n"
+    "stats_spoilers = 1\n"
+    "stats_side = auto\n"
+    "stats_scale = 100\n"
     "# the game's ticks a second, and so its speed (walking, turning, enemies, timers; not the music): 12, 15, 20 or\n"
     "# 30. The PS1 caps it at 20 and fell below wherever a frame took longer than 50 ms; 15 is a typical rate there\n"
     "tick_rate = 15\n"

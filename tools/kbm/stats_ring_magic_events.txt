@@ -1,0 +1,24 @@
+# The extended stats' ring grid test (stats_ring_magic): EQUIP INFO, its attribute page (C), Right to the right
+# ring (the first press after the page change is not taken), F its spell grid, Right to the next element.
+400 key down Escape
+404 key up Escape
+450 key down S
+454 key up S
+490 key down S
+494 key up S
+530 key down S
+534 key up S
+570 key down S
+574 key up S
+610 key down F
+614 key up F
+720 key down C
+724 key up C
+760 key down Right
+764 key up Right
+800 key down Right
+804 key up Right
+840 key down F
+844 key up F
+920 key down Right
+924 key up Right

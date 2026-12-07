@@ -392,6 +392,8 @@ add_library(st_sdk STATIC
     game/st_controls.c
     game/st_menu_mouse.c
     game/st_auto_key.c
+    game/st_stats.c
+    port/stats/stats_model.c
     game/render/st_render_world.c
     game/render/st_render_model.c
     ${CMAKE_BINARY_DIR}/gen/overlay_table.c)
@@ -550,6 +552,8 @@ add_library(st_platform STATIC
     port/platform/keys.c
     port/platform/quicksave.c
     port/platform/gameplay.c
+    port/stats/stats_options.c
+    port/stats/stats_creatures.c
     port/platform/savestate.c
     port/platform/state_file.c
     port/platform/stubs.c
@@ -579,9 +583,9 @@ if(ST_SDL3)
     set_target_properties(st_imgui PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_imgui PRIVATE -fno-exceptions -fno-rtti)
     target_sources(st_platform PRIVATE port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp
-        port/ui/menu_gl.cpp)
+        port/ui/menu_gl.cpp port/ui/stats_view.cpp)
     set_source_files_properties(port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp port/ui/menu_gl.cpp
-        PROPERTIES
+        port/ui/stats_view.cpp PROPERTIES
         COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
     target_link_libraries(st_platform PUBLIC st_imgui)
     if(ST_VULKAN)
@@ -682,6 +686,12 @@ add_executable(st_names_test port/platform/tests/test_names.c port/platform/name
 target_include_directories(st_names_test PRIVATE port/include)
 target_compile_options(st_names_test PRIVATE -Wall -Wextra)
 add_test(NAME st_names_test COMMAND st_names_test)
+# the extended stats' model (port/stats, docs/STATS.md): hand-worked figures for each formula, the slot rules, the
+# retail quirks; the equivalence with the game's own functions is the disc test stats_equiv below
+add_executable(st_stats_test port/stats/tests/test_stats_model.c port/stats/stats_model.c)
+target_include_directories(st_stats_test PRIVATE port/include port/stats)
+target_compile_options(st_stats_test PRIVATE -Wall -Wextra)
+add_test(NAME st_stats_test COMMAND st_stats_test)
 # the native renderer's core (port/render/tests): ordering, batching, VRAM dirty tiles, tick factors
 # without GL; then, on a hidden GL context, synthetic records drawn natively at 1x in the PS1 look
 # against the same primitives drawn by the oracle, per path (skipped, 77, where no GL context opens)
@@ -1342,6 +1352,134 @@ st_disc_test(kbm_headless
 st_disc_test(auto_key
     COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDISC=${ST_TEST_DISC}
         -DDIR=${CMAKE_BINARY_DIR}/test_auto_key -DSRC=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/auto_key_check.cmake)
+# the extended stats (docs/STATS.md): the model (port/stats/stats_model.c) against the game's own
+# player_sum_equipment_bonuses + player_compute_derived_stats on 3000 random equipment sets, every figure, the game's
+# memory put back after each; an item's duration (Evil Eye: its timer runs twice its peak, 600 ticks)
+st_disc_test(stats_equiv COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    --max-vblanks 500 --stats-test 400:equiv:3000:7)
+set_tests_properties(stats_equiv PROPERTIES PASS_REGULAR_EXPRESSION "equiv: 3000 sets [^\n]*: 0 differ"
+    ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+st_disc_test(stats_duration COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    --max-vblanks 2400 --stats-test 300:give:290,310:use:290)
+set_tests_properties(stats_duration PROPERTIES PASS_REGULAR_EXPRESSION
+    "timer 6 started \\(peak 300\\).*timer 6 ran out after 600 ticks, 1800 vblanks"
+    ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+# the equip screen's panels headless (tools/kbm/stats_equip_events.txt: the menu, EQUIP, the right hand's list
+# paged): the compare and the hidden effects of each candidate as logged, and their pictures in test_stats
+if(ST_SDL3)
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats)
+    st_disc_test(stats_panel COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 1000 --renderer native --window 1280x720 --stats-test 300:give:23,301:give:7,302:give:8
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_equip_events.txt --stats-log --stats-shot 820,980
+        --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats)
+    set_tests_properties(stats_panel PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel equip 7: [^|]+ \\| against [^|]+ \\| Max HP 754 \\+2 .*[A-Z]+ 72: [A-Z]+ damage on each hit, level 43.*panel equip 23: [^|]+ .*[A-Z]+ atk 56 \\+56 .*Drains MP: 5%.*Repair: 1248 HP.*stats_000980.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # the other screens with the panels (tools/kbm/stats_*_events.txt): the shops (area 44's BUY list walked down to a
+    # piece of equipment; area 45's TRADE list; area 47's REPAIR list, its price), the equip info (the figure page's
+    # More figures, then a weapon from the right hand's list), the arrange lists, a pick-up in play (area 1's floor)
+    set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
+        --stats-log)
+    foreach(screen shop trade repair equip_info arrange pickup spell ring_magic soul_pod book book_here book_hover guide)
+        file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
+    endforeach()
+    st_disc_test(stats_shop COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
+        --stats-test 300:give:266,301:give:7 --teleport 400:44:1
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_shop_events.txt --stats-shot 1440)
+    set_tests_properties(stats_shop PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel shop_buy 18: [^|]+ \\| against [^|]+ \\| Max HP .*Special .*stats_001440.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_trade COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/trade --max-vblanks 1180
+        --stats-test 300:give:266,301:give:23,302:give:7 --teleport 400:45:1 --stats-shot 1140)
+    set_tests_properties(stats_trade PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel shop_trade 7: [^|]+ \\| against [^|]+ \\| Max HP 754 \\+2 .*stats_001140.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_repair COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/repair --max-vblanks 1100
+        --stats-test 300:give:23,301:give:7 --teleport 400:47:1
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_repair_events.txt --stats-shot 1060)
+    set_tests_properties(stats_repair PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel shop_repair 7: .*Durability 2 / 15 \\| Repair: 507 HP.*stats_001060.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_equip_info COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/equip_info --max-vblanks 1120
+        --stats-test 300:own:23,301:own:7,302:own:8,303:own:77
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_equip_info_events.txt --stats-shot 700,1060)
+    set_tests_properties(stats_equip_info PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel status -1: More figures \\| [A-Z]+ atk 33 .*stats_000700.png.*panel equip_info_item 7: [^|]+ \\| against [^|]+ \\| Max HP 754 \\+2 .*stats_001060.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_arrange COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/arrange --max-vblanks 840
+        --stats-test 300:give:23,301:give:7,302:give:77,304:give:284
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_arrange_events.txt --stats-shot 800)
+    set_tests_properties(stats_arrange PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel arrange 77: [^|]+ \\| against nothing worn \\| Max HP 811 \\+59 .*stats_000800.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_pickup COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup --max-vblanks 820
+        --auto-key-test 400:warp:1:287744:261044:260300:2048
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
+    set_tests_properties(stats_pickup PROPERTIES PASS_REGULAR_EXPRESSION
+        "holding item 77 .*panel pick-up 77: [^|]+ \\| [^|]+ [+][0-9]+ \\|.*Weight [0-9.]+ \\| Durability [0-9]+/[0-9]+.*stats_000780.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # the spell card: the equip screen's magic list (a fire ring worn) and the equip info's ring grid (a spell the
+    # ring cannot cast)
+    st_disc_test(stats_spell COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/spell
+        --max-vblanks 960 --stats-test 300:give:196,301:equip:0:196
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_spell_events.txt --stats-shot 920)
+    set_tests_properties(stats_spell PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel equip_magic -1: [^|]+ \\| [A-Z]+, 30 MP, 1 shot \\| Level 69, x3 on a hit \\| .*Ring wear 1 a cast \\(18 / 18\\) \\| Recast 2.5 s.*stats_000920.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # the Soul Pod's attribute screen: the attribute's blurb, the next point, the points placed so far
+    st_disc_test(stats_soul_pod COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/soul_pod
+        --max-vblanks 940 --stats-test 300:give:310
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_soul_pod_events.txt --stats-shot 900)
+    set_tests_properties(stats_soul_pod PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel soul pod -1: [^|]+ \| [^|]+ \| Next point: Max HP \+1\. \| 3 placed, 2 left \| Max HP 763 \+11 .*stats_000900.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_ring_magic COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/ring_magic
+        --max-vblanks 1020 --stats-test 300:give:196,301:equip:0:196
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_ring_magic_events.txt --stats-shot 980)
+    set_tests_properties(stats_ring_magic PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel ring_magic -1: [^|]+ \\| Not on this ring \\| [A-Z]+, 39 MP, 4 shots .*stats_000980.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # the optional fixes: a fire sword and a cold spell worn, the element attacks and the stats page's magic attack
+    # as the game has them, then with fix_weapon_element and fix_magic_attack_display on
+    set(stats_fix_steps 300:give:7,301:equip:3:7,302:give:196,303:equip:0:196,304:equip:6:3,400:report)
+    st_disc_test(stats_fix_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 420 --stats-test ${stats_fix_steps})
+    set_tests_properties(stats_fix_off PROPERTIES PASS_REGULAR_EXPRESSION
+        "element attack 0 0 0 0 0 0 magic attack shown 25 0"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_fix_on COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 420 --stats-test ${stats_fix_steps}
+        --ui-set 10:fix_weapon_element=1,10:fix_magic_attack_display=1)
+    set_tests_properties(stats_fix_on PROPERTIES PASS_REGULAR_EXPRESSION
+        "element attack 44 0 0 0 0 0 magic attack shown 120 0"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data_fix")
+    # the F1 Guide tab drawn (its text takes the attribute and element names off the disc)
+    st_disc_test(stats_guide COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --renderer native --window 1280x720 --max-vblanks 600 --ui-shot guide@500
+        --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/guide)
+    set_tests_properties(stats_guide PROPERTIES PASS_REGULAR_EXPRESSION "ui_guide_000500.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # the creature book: a kind met (killed) and seen only, the second where its record differs from the book's
+    st_disc_test(stats_book COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book
+        --max-vblanks 940 --stats-test 300:killed:2
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_events.txt --stats-shot 900)
+    set_tests_properties(stats_book PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel book -1: [^|]+ \| Weak: [A-Z]+ 38 \| Strong: [A-Z]+ 72, [A-Z]+ 81 \| Full swing [0-9]+: [0-9]+ hits? to kill .*stats_000900.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_book_here COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_here
+        --max-vblanks 1240 --stats-test 300:seen:4 --teleport 250:26:1
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_here_events.txt --stats-shot 1200)
+    set_tests_properties(stats_book_here PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel book -1: [^|]+ \| HP 2100 here \(book 384\) \| Kill one to see more.*stats_001200.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # a kind killed: its weak and strong kinds, a weight shown on hover (the pointer over the first weak one)
+    st_disc_test(stats_book_hover COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_hover
+        --max-vblanks 1240 --stats-test 300:killed:4 --teleport 250:26:1
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_hover_events.txt --stats-shot 1200)
+    set_tests_properties(stats_book_hover PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel book -1: [^|]+ \| HP 2100 here \(book 384\) \| Weak: SMASH 40.*hover SMASH 40: x1.2 damage.*stats_001200.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+endif()
 # a save state round trip across the same events (saved before them; the loaded run replays them from its vblank)
 st_state_test(kbm 280 700 "--skip-frontend;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/kbm_events.txt")
 st_state_test(kbm_highfps 280 700

@@ -50,7 +50,7 @@ typedef struct {
     int font;
     const unsigned char *text; /* the message chunk (offsets, then text) */
     unsigned int text_size;
-    unsigned char ink[PICTURE][PICTURE]; /* 1 where the picture is not transparent */
+    unsigned short ink[PICTURE][PICTURE]; /* the picture's colours (15-bit; 0x0000: transparent) */
     char *messages[MESSAGES];
 } Member;
 
@@ -150,7 +150,7 @@ static void glyph_cell(int font, unsigned int code, int *u, int *v, int *w, int 
 }
 
 static int ink_at(const Member *m, int x, int y) {
-    return x >= 0 && y >= 0 && x < PICTURE && y < PICTURE && m->ink[y][x];
+    return x >= 0 && y >= 0 && x < PICTURE && y < PICTURE && m->ink[y][x] != 0;
 }
 
 static int cell_has_ink(const Member *m, unsigned int code) {
@@ -313,7 +313,40 @@ static int parse_member(Member *m, int index, const unsigned char *data, unsigne
             unsigned int b = tim[at + 12 + y * (w / 2) + x / 2];
             unsigned int index4 = x & 1 ? b >> 4 : b & 15;
 
-            m->ink[y][x] = clut[index4] != 0; /* 0x0000: transparent */
+            m->ink[y][x] = (unsigned short)clut[index4]; /* 0x0000: transparent */
+        }
+    }
+    return 0;
+}
+
+int st_names_font_glyph(int member, int c, unsigned short *out, int *w, int *h) {
+    const Member *m;
+    unsigned int code, best = 0, split;
+    int u, v, x, y, found = 0;
+
+    if (st_names_load() != 0 || member < 0 || member >= MEMBERS || c <= 32 || c > 126) {
+        return -1;
+    }
+    m = &members[member];
+    split = m->font == FONT_LOW ? 64 : 4;
+    /* the cell the glyph table gives the character, a half-width one first */
+    for (code = 1; code < (m->font == FONT_LOW ? LOW_CODES : HIGH_CODES); code++) {
+        const char *e = table_entry(m->font, code);
+
+        if (e != NULL && e[0] == (char)c && e[1] == 0 && cell_has_ink(m, code)) {
+            if (!found || (best >= split && code < split)) {
+                best = code;
+                found = 1;
+            }
+        }
+    }
+    if (!found) {
+        return -1;
+    }
+    glyph_cell(m->font, best, &u, &v, w, h);
+    for (y = 0; y < *h; y++) {
+        for (x = 0; x < *w; x++) {
+            out[y * *w + x] = m->ink[v + y][u + x];
         }
     }
     return 0;

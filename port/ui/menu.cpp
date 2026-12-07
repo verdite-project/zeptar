@@ -31,6 +31,7 @@
 #include "automap_view.h"
 #include "menu_gpu.h"
 #include "menu_rows.h"
+#include "stats_view.h"
 
 #include <port/automap.h>
 #include <port/menu.h>
@@ -68,6 +69,7 @@ SDL_Window *window;
 const MenuGpu *gpu; // (set while ready)
 bool ready;
 bool headless;
+ImVec2 stats_pointer(-FLT_MAX, -FLT_MAX); // headless: where --kbm-events last moved the pointer over the stats panels
 bool is_open;
 int tab_now;            // the tab shown
 int tab_request = -1;   // a tab to select at the next frame (--ui-open, L1 / R1, Ctrl+Tab)
@@ -280,6 +282,9 @@ const Row audio_rows[] = {
      5, "%d%%", 0, true},
 };
 
+// the extended stats (port/stats/stats_options.c's keys, docs/STATS.md)
+const Choice stats_spoilers[] = {{"Figures only", "0"}, {"Hidden effects", "1"}, {"Everything", "2"}};
+const Choice stats_sides[] = {{"Both margins", "auto"}, {"Left", "left"}, {"Right", "right"}};
 const Choice tick_rates[] = {{"30 a second (fast)", "30"}, {"20 a second (the PS1's limit)", "20"},
                              {"15 a second (default, a typical PS1)", "15"}, {"12 a second (slower)", "12"}};
 
@@ -299,6 +304,29 @@ const Row gameplay_rows[] = {
      "Examining a locked door or gate whose key is in your bag unlocks and opens it, as using the key from the "
      "item menu would (a key the menu uses up is used up). Off: use the key from the menu, as on the PS1.",
      RowKind::toggle},
+    {nullptr, "Extended Stats", "", RowKind::heading},
+    {"stats_overlay", "Stats Panels",
+     "Panels beside the item screens with what the game works out but never shows: what an item would change if "
+     "you wore it, its hidden effects, its repair price. In 4:3 the Stats key (I) shows them. Off: the PS1's "
+     "screens alone.",
+     RowKind::toggle},
+    {"stats_compare", "Compare", "The item against what you wear in its slot: max HP and MP, attacks, defences, "
+     "weight, the attributes that change.", RowKind::toggle},
+    {"stats_special", "Special", "The item's hidden effects (regeneration, double damage, drain, light, seal, its "
+     "element), its durability and repair price.", RowKind::toggle},
+    {"stats_spoilers", "Spoilers", "How much the panels tell: the item's own figures and the compare; then also its "
+     "hidden effects; then also the weaknesses of creatures you have not met.", RowKind::choice, stats_spoilers,
+     COUNT(stats_spoilers)},
+    {"stats_side", "Panel Side", "Where the panels sit in a wide picture: the compare right and the rest left, or "
+     "both on one side.", RowKind::choice, stats_sides, COUNT(stats_sides)},
+    {"stats_scale", "Panel Text Size", "The panels' text size.", RowKind::slider, nullptr, 0, 50, 200, 10, "%d%%"},
+    {nullptr, "Gameplay Fixes", "", RowKind::heading},
+    {"fix_weapon_element", "Weapon Elements", "Changes play. A weapon's element hits as that element; the game as it "
+     "is counts every weapon element as the first one.", RowKind::toggle},
+    {"fix_focus_speed", "Focus and Speed Gauges", "Changes play. FOCUS refills the magic gauge faster and SPEED the "
+     "weapon gauge; the game as it is drops both parts.", RowKind::toggle},
+    {"fix_magic_attack_display", "Magic Attack Figure", "The equip info's magic attack shows the level a spell hits "
+     "with (its own attribute, x3 against creatures). Changes nothing in play.", RowKind::toggle},
 };
 
 const Row menu_rows[] = {
@@ -379,6 +407,7 @@ const Tab tabs[] = {
     {"gameplay", "Gameplay", gameplay_rows, COUNT(gameplay_rows), nullptr},
     {"controls", "Controls", nullptr, 0, controls_tab},
     {"map", "Map", map_rows, COUNT(map_rows), nullptr},
+    {"guide", "Guide", nullptr, 0, stats_guide_tab},
     {"tools", "Tools", nullptr, 0, tools_tab},
 };
 const int TAB_COUNT = COUNT(tabs);
@@ -949,7 +978,17 @@ void draw_fps_counter() {
 }
 
 // ---- --ui-shot ----------------------------------------------------------------------------------------------------
+void shot_write_named(unsigned int fbo, int w, int h, const char *name);
+
 void shot_write(unsigned int fbo, int w, int h) {
+    char name[64];
+    std::snprintf(name, sizeof name, "%s_%s%s_%06u", shots[shot_next].kind == SHOT_MENU ? "ui" : "amap",
+                  shots[shot_next].tab, shots[shot_next].end ? "_end" : "", shots[shot_next].vblank);
+    shot_write_named(fbo, w, h, name);
+}
+
+// the window's picture as DIR/NAME.png
+void shot_write_named(unsigned int fbo, int w, int h, const char *name) {
     unsigned char *rgba = (unsigned char *)std::malloc((size_t)w * (size_t)h * 4);
     if (rgba == nullptr || !gpu->read_rgba(fbo, w, h, rgba)) {
         port_log("[menu] vblank %u: the picture was not read back\n", port_vblank_count);
@@ -957,8 +996,7 @@ void shot_write(unsigned int fbo, int w, int h) {
         return;
     }
     char path[1100];
-    std::snprintf(path, sizeof path, "%s/%s_%s%s_%06u.png", shot_dir, shots[shot_next].kind == SHOT_MENU ? "ui" : "amap",
-                  shots[shot_next].tab, shots[shot_next].end ? "_end" : "", shots[shot_next].vblank);
+    std::snprintf(path, sizeof path, "%s/%s.png", shot_dir, name);
     if (render_write_png(path, rgba, w, h) == 0) {
         port_log("[menu] vblank %u: %dx%d, %s\n", port_vblank_count, w, h, path);
     } else {
@@ -1016,9 +1054,12 @@ extern "C" int menu_parse_option(int argc, char **argv, int *i) {
     if (next == nullptr) {
         return 0;
     }
+    if (stats_view_parse_option(argc, argv, i)) {
+        return 1; // (--stats-shot: port/ui/stats_view.cpp)
+    }
     if (std::strcmp(arg, "--ui-open") == 0) {
         if (tab_index(next) < 0) {
-            std::fprintf(stderr, "--ui-open: no tab %s (display, graphics, framerate, audio, controls, map, tools)\n", next);
+            std::fprintf(stderr, "--ui-open: no tab %s (display, graphics, framerate, audio, controls, map, guide, tools)\n", next);
             std::exit(1);
         }
         open_tab_at_start = next;
@@ -1038,7 +1079,7 @@ extern "C" int menu_parse_option(int argc, char **argv, int *i) {
                 *end = 0;
             }
             if (tab_index(item) < 0) {
-                std::fprintf(stderr, "--ui-shot: no tab %s (display, graphics, framerate, audio, controls, map, tools)\n",
+                std::fprintf(stderr, "--ui-shot: no tab %s (display, graphics, framerate, audio, controls, map, guide, tools)\n",
                              item);
                 std::exit(1);
             }
@@ -1129,7 +1170,7 @@ extern "C" int menu_init(void *sdl_window, int menu_gpu, int is_headless) {
         return 0;
     }
     headless = is_headless != 0;
-    if (headless && open_tab_at_start == nullptr && shot_count == 0) {
+    if (headless && open_tab_at_start == nullptr && shot_count == 0 && !stats_view_has_shots()) {
         return -1; // (headless: only for --ui-open and --ui-shot; tests and comparisons never start it)
     }
     static const MenuGpu *const gpus[] = {
@@ -1224,6 +1265,12 @@ extern "C" int menu_event(const void *sdl_event) {
     }
     if (!is_open) {
         if (!port_automap_full_open()) {
+            if (e->type == SDL_EVENT_MOUSE_MOTION && stats_view_drawn()) {
+                // only where the pointer is (the stats panels' hover); not taken. (Straight to ImGui: --kbm-events'
+                // moves name no window, and headless there is none for the backend to match)
+                ImGui::GetIO().AddMousePosEvent(e->motion.x, e->motion.y);
+                stats_pointer = ImVec2(e->motion.x, e->motion.y);
+            }
             return 0;
         }
         // the full map has the input (its own keys; the save states' close it and go on: automap_view_event)
@@ -1317,8 +1364,9 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     }
     last_draw_ns = now;
     bool fps = int_of("show_fps") != 0;
+    bool stats = stats_view_wanted(); // (the extended stats' panels: port/ui/stats_view.cpp)
     bool map = automap_view_visible();
-    if (!is_open && !fps && !map && !shot_opened) {
+    if (!is_open && !fps && !map && !stats && !shot_opened) {
         return;
     }
     float scale = wanted_scale(h);
@@ -1330,12 +1378,15 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     if (headless) { // (the hidden window's size is not the offscreen picture's)
         io.DisplaySize = ImVec2((float)w, (float)h);
         io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
-        io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+        io.AddMousePosEvent(stats_pointer.x, stats_pointer.y); // (none, unless --kbm-events moved it over the panels)
     }
     ImGui::NewFrame();
     help_text = nullptr;
     if (map) {
         automap_view_draw((float)w, (float)h); // (under the menu's windows)
+    }
+    if (stats) {
+        stats_view_draw(w, h, scale); // (under the menu's windows)
     }
     if (is_open) {
         draw_menu(w, h);
@@ -1348,6 +1399,10 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     }
     ImGui::Render();
     gpu->render(fbo);
+    if (const char *name = stats_view_shot_due()) {
+        shot_write_named(fbo, w, h, name); // (--stats-shot: the picture with the panels as they are)
+        stats_view_shot_done();
+    }
     if (shot_opened && ++shot_draws >= SHOT_SETTLE) {
         shot_write(fbo, w, h);
         shot_opened = false;
