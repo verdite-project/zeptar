@@ -41,6 +41,7 @@ void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 }
 
 #include "automap_view.h"
+#include "../automap/automap_markers.h"
 #include "../automap/automap_plan.h"
 #include "../automap/automap_tower.h"
 
@@ -1151,10 +1152,10 @@ void draw_markers(ImDrawList *dl, const PortAutomapPlan *p, const View &v, ImVec
     }
 }
 
-// the marker under the mouse: the nearest within reach (pixels; a door anywhere along it); -1 none
+// the marker under the mouse: of those within reach (pixels; a door anywhere along it), a way out first (drawn on its
+// door), then in reverse draw order, the nearest (amap_markers_pick); -1 none
 int pick_marker(const View &v, ImVec2 mouse, float reach) {
-    float best = reach * reach;
-    int bi = -1;
+    std::vector<float> d2((size_t)(shown_count > 0 ? shown_count : 0));
     for (int i = 0; i < shown_count; i++) {
         const PortAutomapMarker &m = shown_list[i];
         ImVec2 p = v.at(m.x, m.z);
@@ -1167,14 +1168,11 @@ int pick_marker(const View &v, ImVec2 mouse, float reach) {
             float t = len > 0.0f ? ((mouse.x - a.x) * ex + (mouse.y - a.y) * ey) / len : 0.0f;
             t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
             float qx = a.x + ex * t - mouse.x, qy = a.y + ey * t - mouse.y;
-            d = qx * qx + qy * qy + 1.0f; // (a point marker on it wins)
+            d = qx * qx + qy * qy;
         }
-        if (d < best) {
-            best = d;
-            bi = i;
-        }
+        d2[(size_t)i] = d;
     }
-    return bi;
+    return amap_markers_pick(shown_list, d2.data(), shown_count, reach * reach);
 }
 
 // the marker under the mouse, labelled beside it

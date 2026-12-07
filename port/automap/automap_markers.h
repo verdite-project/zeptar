@@ -97,6 +97,12 @@ int amap_markers_fit(PortAutomapMarker *list, int n, const PortAutomapThing *thi
  * a floor near it (or with reveal); the list is compacted, its new count returned */
 int amap_markers_place(PortAutomapMarker *list, int n, const PortAutomapPlan *plan, int reveal);
 
+/* the marker the mouse picks (hover and click on the full map): of those within reach (d2: each one's squared
+ * distance from the mouse, in pixels, a door's from its line; reach2: the reach squared), a way out first (it is drawn
+ * on its door and is the one to click), then in reverse draw order: people, creatures and hazards, the other point
+ * markers, doors last; the nearest of a rank. Its index, -1 none */
+int amap_markers_pick(const PortAutomapMarker *list, const float *d2, int n, float reach2);
+
 #ifdef __cplusplus
 }
 #endif

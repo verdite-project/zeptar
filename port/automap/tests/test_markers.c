@@ -946,8 +946,32 @@ static void test_door_way(void) {
     amap_plan_free(&p);
 }
 
+/* the full map's hover and click: a way out on its door wins, then reverse draw order, then the nearest */
+static void test_pick(void) {
+    PortAutomapMarker list[4];
+    float d2[4];
+
+    memset(list, 0, sizeof list);
+    list[0].kind = PORT_AUTOMAP_MARK_DOOR;
+    list[1].kind = PORT_AUTOMAP_MARK_EXIT;
+    list[2].kind = PORT_AUTOMAP_MARK_ITEM;
+    list[3].kind = PORT_AUTOMAP_MARK_PERSON;
+    d2[0] = 1.0f, d2[1] = 120.0f, d2[2] = 900.0f, d2[3] = 900.0f; /* the mouse on the door's edge, the exit's icon */
+    CHECK(amap_markers_pick(list, d2, 2, 400.0f) == 1, "the way out over its door");
+    CHECK(amap_markers_pick(list, d2, 4, 400.0f) == 1, "the others out of reach");
+    d2[1] = 500.0f;
+    CHECK(amap_markers_pick(list, d2, 2, 400.0f) == 0, "the way out out of reach: the door");
+    d2[2] = 50.0f, d2[3] = 300.0f;
+    CHECK(amap_markers_pick(list, d2, 4, 400.0f) == 3, "a person drawn over an item wins");
+    d2[3] = 600.0f;
+    CHECK(amap_markers_pick(list, d2, 4, 400.0f) == 2, "the item over the door");
+    d2[0] = d2[1] = d2[2] = d2[3] = 1000.0f;
+    CHECK(amap_markers_pick(list, d2, 4, 400.0f) == -1, "none in reach");
+}
+
 int test_markers_run(void) {
     test_door_way();
+    test_pick();
     test_hidden_items();
     test_switch();
     test_notes();

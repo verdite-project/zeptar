@@ -1139,6 +1139,42 @@ int amap_markers_place(PortAutomapMarker *list, int n, const PortAutomapPlan *pl
     return kept;
 }
 
+/* the rank amap_markers_pick gives a marker: lower wins */
+static int pick_rank(int kind) {
+    switch (kind) {
+    case PORT_AUTOMAP_MARK_EXIT:
+        return 0;
+    case PORT_AUTOMAP_MARK_PERSON:
+    case PORT_AUTOMAP_MARK_ENEMY:
+    case PORT_AUTOMAP_MARK_HAZARD:
+        return 1; /* (drawn over the rest) */
+    case PORT_AUTOMAP_MARK_DOOR:
+    case PORT_AUTOMAP_MARK_LOCKED_DOOR:
+        return 3; /* (drawn under the rest) */
+    default:
+        return 2;
+    }
+}
+
+int amap_markers_pick(const PortAutomapMarker *list, const float *d2, int n, float reach2) {
+    int i, best = -1, best_rank = 4;
+    float best_d = 0.0f;
+
+    for (i = 0; i < n; i++) {
+        int rank = pick_rank(list[i].kind);
+
+        if (d2[i] >= reach2) {
+            continue;
+        }
+        if (best < 0 || rank < best_rank || (rank == best_rank && d2[i] < best_d)) {
+            best = i;
+            best_rank = rank;
+            best_d = d2[i];
+        }
+    }
+    return best;
+}
+
 /* a passage's floor: the one nearest its cell's middle (cx, cz) within the cell (4096 square; entering any of it
  * takes the player, objects_update), nearest height y; 0 and (x, y, z), or -1 when its cell has no floor */
 static int passage_floor(const PortAutomapPlan *p, float cx, float cz, int y, float *x, int *fy, float *z) {

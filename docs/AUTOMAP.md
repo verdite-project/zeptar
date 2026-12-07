@@ -294,6 +294,12 @@ Icons on the full map and the minimap for what is in the area now, as the game h
 under the mouse on the full map (holyland's `draw_icon`, `draw_markers`, `pick_marker` and `draw_hover`, ported in
 `port/ui/automap_view.cpp`). A legend lists the kinds the area has.
 
+**Which marker the mouse picks** (hover and click, `amap_markers_pick`): of the markers within reach of the mouse (a
+door anywhere along its line), a way out first, then in reverse draw order (people, creatures and hazards, then the
+other point markers, doors last), the nearest of a rank. A way out often stands on its door (the stairwell's ways, a
+passage opened by a door of table A) and is drawn over it: before the owner's report of 12-07 the nearest won, and a
+door's line is nearer than the way out's icon anywhere off its middle, so the way out was hard to click.
+
 **Where they come from.** At each poll in play the game's side copies the live entries of its three tables
 (`st_automap_read_things`, `game/st_automap.c`, read only). `port/automap/automap_markers.c` (pure code) makes the
 markers and their labels, then places them on the plan.
@@ -811,7 +817,9 @@ higher, coloured as follows:
   only, a group, none); a warp and a passage named by their area, an area without a name, a passage to its own area;
   items (one without a name, a hidden one only with the items cheat, one picked up); creatures only with the
   creatures cheat, named only once in the creature book, not while waiting or gone; a person without cheats; the
-  placing: only markers near a seen floor, each on its own floor, all with the reveal cheat.
+  placing: only markers near a seen floor, each on its own floor, all with the reveal cheat; a door of table A seen
+  shows its passage's way out (a passage no door opens keeps its own look); the pick: a way out over its door, a
+  person over an item, an item over a door, none out of reach.
 - `automap_hover` (native, 1280x720): area 12 with the reveal cheat; its markers are counted as the disc has them
   and the mouse on its first way out shows "To <the area's own name>" (never "To Area N"). The picture is in
   `test_automap/hover`.
