@@ -881,8 +881,16 @@ static int gl_init(int es) {
     return 0;
 }
 
+/* The objects are forgotten, not deleted: the context goes with them right after (display_gl.c), and a later gl_init
+ * on a new context (the F1 menu's Graphics API switched back) makes every one again. */
 static void gl_shutdown(void) {
     ready = 0;
+    memset(targets, 0, sizeof targets);
+    memset(&ms, 0, sizeof ms);
+    memset(&lk, 0, sizeof lk);
+    overlay_w = overlay_h = 0;
+    bound = -1;
+    view_x = view_w = 0;
 }
 
 static void gl_upload_vram(const unsigned short *vram, const VramRect *rects, int n) {

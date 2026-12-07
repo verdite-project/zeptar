@@ -8,10 +8,19 @@ pictures: the renderer core (records, ordering, batching) is shared, and only `R
 
 | Setting | Values |
 | --- | --- |
-| `gpu` (settings file), `--gpu` | `gl` (default) or `vulkan`. Read once, when the window opens. The F1 menu's Display tab has it as *Graphics API* (takes effect at the next start) |
+| `gpu` (settings file), `--gpu` | `gl` (default) or `vulkan`. Read when the window opens. The F1 menu's Display tab has it as *Graphics API*: a change there switches at once (below) |
 
 When Vulkan does not start (no Vulkan 1.1 driver, no surface, a backend error), the window opens on OpenGL instead and
-the log says why. The window title ends in *Vulkan* when the Vulkan backend is drawing.
+the log says why.
+
+**Switching while playing.** A change of `gpu` in the F1 menu (or `--ui-set N:gpu=...`) opens the window again on the
+other API before the next picture (`switch_display` in `platform_sdl.c`, never inside a picture: the menu changes the
+setting while it draws). The open display closes (the menu, the renderer, the device or context), a new window opens
+on the other one at the old one's place and size, then the old window goes. The game, its records and VRAM are the
+host's and carry on; the renderer uploads VRAM again and the menu stays open on its tab. A fallback (Vulkan did not
+start: OpenGL) is not retried until the setting changes again. Before the Vulkan menu goes, the GPU finishes the last
+picture (`render_finish`): its buffers and pipelines are in it. `vulkan_gpu_switch` (ctest) switches four times, with
+the menu open and under the oracle, with the validation layer on. The window title ends in *Vulkan* when the Vulkan backend is drawing.
 
 Both renderers work on it: the native one draws through `render_backend_vk`; the oracle's picture is shown through the
 same window picture (`render_vk_show_rgba`). The F1 menu uses Dear ImGui's Vulkan backend. Headless runs draw into an

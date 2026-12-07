@@ -78,6 +78,7 @@ static void vk_show(SDL_Window *window, uint64_t now_ns) {
 static void vk_close(void) {
     int errors;
 
+    render_finish(); /* (the GPU done with the last picture: the menu's buffers and pipelines are in it) */
     menu_shutdown();
     render_shutdown();
     if (!device_open) {
