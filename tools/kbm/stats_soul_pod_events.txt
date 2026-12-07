@@ -1,0 +1,16 @@
+# The extended stats' Soul Pod test (stats_soul_pod): the menu, USE ITEM (F), the Soul Pod given (F, F: used),
+# then the attribute screen: F x2 into the first attribute, S down, F once more.
+400 key down Escape
+404 key up Escape
+450 key down F
+454 key up F
+540 key down F
+544 key up F
+620 key down F
+624 key up F
+700 key down F
+704 key up F
+760 key down S
+764 key up S
+820 key down F
+824 key up F

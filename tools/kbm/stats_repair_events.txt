@@ -1,0 +1,3 @@
+# The extended stats' repair test (stats_repair): area 47's repair list opens on arrival; S moves to the next item.
+1040 key down S
+1044 key up S

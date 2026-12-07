@@ -43,6 +43,7 @@ front end, dialogue and door scenes.
 | `pad_l1` / `pad_r1` | Z / C | L1 / R1 as they are (a menu's pages) | L1 / R1 |
 | `cancel` | Backspace | CIRCLE as it is | CIRCLE |
 | `release_mouse` | F8 | let the mouse go, or take it back | same |
+| `stats` | I | nothing in a wide picture; in 4:3 show or hide the extended stats' panels ([STATS.md](STATS.md)) | same (the game sees nothing) |
 | `map` | M | the automap's full map, with the automap on ([AUTOMAP.md](AUTOMAP.md)); M, Escape or B close it | nothing |
 | (mouse) | moving | turn and look | nothing |
 

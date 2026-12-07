@@ -1,0 +1,19 @@
+# The creature book in another area, a kind killed (stats_book_hover): stats_book_here's keys, then the pointer over
+# the first Weak damage kind (the panel at 1280x720).
+700 key down Escape
+704 key up Escape
+750 key down S
+754 key up S
+790 key down S
+794 key up S
+830 key down S
+834 key up S
+880 key down F
+884 key up F
+1000 key down F
+1004 key up F
+1060 key down F
+1064 key up F
+1100 move 1176 101
+1120 move 1178 101
+1150 move 1179 101

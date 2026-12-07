@@ -64,6 +64,12 @@ live; none needs a restart.
 | Audio | Volume | `volume` (new) | 0..100 % | yes: heard while dragging (`SDL_SetAudioStreamGain`; `--dump-audio` keeps the full level) |
 | Gameplay | No Blackout Between Areas | `skip_area_blackout` (new) | 0, 1 | yes (native, modern; display only; [GAMEPLAY.md](GAMEPLAY.md)) |
 | Gameplay | Unlock With Keys You Carry | `auto_key` | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
+| | Extended Stats: Stats Panels | `stats_overlay` (new) | 0, 1 | yes, either renderer ([STATS.md](STATS.md)) |
+| | Compare | `stats_compare` (new) | 0, 1 | yes |
+| | Special | `stats_special` (new) | 0, 1 | yes |
+| | Spoilers | `stats_spoilers` (new) | 0, 1, 2 | yes |
+| | Panel Side | `stats_side` (new) | auto, left, right | yes |
+| | Panel Text Size | `stats_scale` (new) | 50..200 % | yes |
 | Controls | (held for the keyboard and mouse controls) | | | |
 | Map | Automap, Pause While Open, Full Map Opacity, Fog Reach, Trail, Recent Trail Length, Minimap, Corner, Size, Range, Opacity | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
 | Tools | Slot, Save / Load State (F5 / F7), Quick Save / Load (F2 / F4) | | the slot's file times | the save states' and quick saves' own functions |

@@ -301,6 +301,18 @@ bool rock_over(const PortAutomapPlan *p, size_t cell, int y) {
     return false;
 }
 
+// the layer a cell shows for its layer n: a hazard covered by the floor just over it (amap_cover_hazards: a bridge
+// over lava, at most AMAP_COVER_GAP over it, so on the same level) shows that floor, its kind and its walls (a
+// railing). Seen with the cell, it is what is there to see from above; where the hazard is exposed it shows as before
+// (docs/AUTOMAP.md "Bridges over hazards")
+int uncovered(const PortAutomapPlan *p, size_t cell, int n) {
+    const PortAutomapLayer *l = layers_of(p, cell);
+    while (n > 0 && (l[n].flags & PORT_AUTOMAP_COVERED) && !(l[n - 1].flags & PORT_AUTOMAP_FAR)) {
+        n--;
+    }
+    return n;
+}
+
 void rebuild_cache(const PortAutomapPlan *p, int py, long long seed_cell) {
     size_t cells = (size_t)p->width * p->height;
     cache.colours.assign(cells, 0);
@@ -331,7 +343,7 @@ void rebuild_cache(const PortAutomapPlan *p, int py, long long seed_cell) {
             }
         }
         if (n >= 0) {
-            shown[cell] = (int8_t)n;
+            shown[cell] = (int8_t)uncovered(p, cell, n);
             cache.level[cell] = 1;
             continue;
         }
@@ -354,7 +366,7 @@ void rebuild_cache(const PortAutomapPlan *p, int py, long long seed_cell) {
             n = best;
         }
         if (n >= 0) {
-            shown[cell] = (int8_t)n;
+            shown[cell] = (int8_t)uncovered(p, cell, n);
         }
     }
     for (int j = 0; j < p->height; j++) {

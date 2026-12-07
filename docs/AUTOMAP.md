@@ -166,6 +166,29 @@ file as bytes, from the game's memory or from the disc.
     than 1200 over it.
   - A stair's riser (256) is not a wall.
 - **Surfaces.** A surface (0x400) gives its kind to the floors at most 6000 under it.
+- **Bridges over hazards** (`amap_cover_hazards`). A hazard floor (lava, water, poison, acid, a deadly floor) whose
+  next floor up in its cell is a plain floor at most 2400 over it (`AMAP_COVER_GAP`, the views' level band) is flagged
+  `PORT_AUTOMAP_COVERED`: a bridge, a walkway or a platform lies over it. A floor with a wall flag covers too (a
+  railing), a hazard over a hazard does not. The layers and their order stay as they were (the fog keeps a bit per
+  layer).
+  - **The bug it fixes** (owner, 12-06, area 3 PHOENIX CAVE): the wooden bridge over the lava river was not drawn,
+    so the river looked uncrossable. The collision has the lava as a fire floor at the banks' own height (262144)
+    and the bridge's deck 352 to 565 over it (an arch). The view shows, of the floors of the player's level in a
+    cell, the one nearest his height: from a bank that is the lava, never the bridge. The fog's rays also stop on the
+    layer nearest their height, the lava.
+  - **The view** (`uncovered`, `port/ui/automap_view.cpp`) shows a covered hazard's floor in its place, on the
+    minimap and the full map: its colour, its walls and its walked mark. A cell's hazard seen is its bridge seen
+    (what is there to see from above; the bridge is within the level band). Where the hazard is exposed it is drawn
+    as before.
+  - **What it keeps.** The map follows the game's collision as it is: the bridges behind area 3's locked doors are
+    in the door's swap parts, so they show once the door is opened, not before (as the doors' own gaps). A walkway
+    further over the hazard than 2400 is another level (area 27's walkway 4096 over the poison, area 21's floors
+    4096 over the acid): it shows as its own level, as before. The fog's reach, the secret doors and lids and the
+    stairs are not changed.
+  - **Where they are.** On the retail disc only areas 3, 24 and 27 have covered cells: area 3's five bridges over
+    its lava river (two arched ones always there, three flat ones behind locked doors) and the banks' lips along it;
+    area 24's stepping stones, the item's pillar and the island's pier in the lava hall; area 27's thresholds at the
+    poison's edge. No bridge crosses water.
 - **The layout hash.** It is FNV over every record's part and turn, plus the area. A door's swap changes it, and
   the plan is rebuilt.
 - **Cost.** Building a plan takes a few milliseconds.
@@ -983,6 +1006,8 @@ higher, coloured as follows:
   - two blocks one above the other: two layers, 4096 + 256 apart, each with its block, and the `y_offset` step;
   - a water surface over part of a floor;
   - a stair riser that is not a wall;
+  - a bridge over lava (`test_bridge`): the lava under it covered, the lava beside it exposed; a walkway 3000 over it
+    and a lava ledge over it cover nothing;
   - the layout hash following a part swap;
   - bad input: no blocks, a part the file does not have, a short file.
 - `automap_dump` (with the disc, `cmake/automap_dump.cmake`) teleports to area 12 and dumps every area. It

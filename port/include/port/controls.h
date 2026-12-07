@@ -48,6 +48,7 @@ enum {
     PORT_ACT_PAD_R1,       /* R1 as it is (a menu's next page) */
     PORT_ACT_CANCEL,       /* CIRCLE as it is */
     PORT_ACT_RELEASE_MOUSE, /* let the mouse go / take it back (a click in the window also takes it back) */
+    PORT_ACT_STATS,        /* the extended stats' panels in 4:3: show / hide (docs/STATS.md); no button of the game's */
     PORT_ACT_MAP,          /* the automap's full map: open / close (docs/AUTOMAP.md); no button of the game's */
     PORT_ACT_COUNT
 };

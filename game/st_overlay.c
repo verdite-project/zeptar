@@ -23,6 +23,7 @@
 #include <port/images.h>
 #include <port/overlays.h>
 #include <port/gameplay.h>
+#include <port/stats.h>
 #include <port/replay.h>
 #include <port/savestate.h>
 
@@ -50,6 +51,7 @@ static void counted_frame_hook(void) {
         return;
     }
     st_auto_key_frame(); /* --auto-key-test's steps (game/st_auto_key.c); none: nothing */
+    st_stats_frame();    /* --stats-test's steps and durations (game/st_stats.c); none: nothing */
     frame_hook();
 }
 
