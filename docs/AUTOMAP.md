@@ -275,7 +275,7 @@ command line wins over the file.
 | `automap_minimap_size` | 10..45 | 24 | its side, in percent of the picture's height |
 | `automap_minimap_zoom` | 1..8 | 3 | blocks from its centre to its edge |
 | `automap_minimap_opacity` | 20..100 | 85 | the minimap's opacity |
-| `automap_fog_reach` | 1..6 | 3 | how far around the player the fog clears, in blocks (4096 units, 16 m); `--automap-fog-reach N` |
+| `automap_fog_reach` | 1..6 | 3 | how far around the player the fog clears, in blocks (4096 units, 16 m), across and as far up or down ("The fog of war"); `--automap-fog-reach N` |
 | `automap_trail` | `off`, `recent`, `full` (or 0, 1, 2) | `full` | the trail the player's walking leaves ("The trail"); `--automap-trail MODE` |
 | `automap_trail_steps` | 10..400 | 60 | the Recent trail's length in steps of 2048 units (about 2 a second of walking); `--automap-trail-steps N` |
 | `automap_cheat_reveal` | 0, 1 | 0 | the cheats ("The cheats"): the whole map |
@@ -643,26 +643,41 @@ The map shows only what the player has seen (`port/automap/automap_fog.c`, after
 - **Revealing.** At each poll in play, when the player is in another cell than at the last reveal, or 20 vblanks
   after it:
   - 720 rays go out from his cell along the floor, out to `automap_fog_reach` blocks (3 by default: 12,288 units).
+  - **The vertical reach** is the same: a floor more than `automap_fog_reach` blocks over or under the floor he
+    stands on is not seen (3 by default: 12,288 up or down). A map block is 4096 across and 4096 high (its record's
+    origin is `cell_x << 12`, `cell_y << 12`, `cell_z << 12`), so "N blocks" is one length every way, and one
+    setting holds for both.
   - A ray steps from cell to cell while the next floor is within 400 of the one it is on (the view's levels), and
-    stops at a floor flagged wall (after seeing it) or at a wall span with no floor that rises 600 over its floor and
-    starts less than 1200 over it.
-  - Over a drop it sees the floor below and goes on at most 3 cells.
+    stops at a floor flagged wall (after seeing it), at a wall span with no floor that rises 600 over its floor and
+    starts less than 1200 over it, or where the floor (a ramp, a stair) has climbed or fallen past the vertical
+    reach. Walking up or down reveals as he goes.
+  - Over a drop it sees the floor below, when that is within the vertical reach, and goes on at most 3 cells.
+  - Before the vertical reach (the owner's report of 12-07) the floor below a drop was seen however far down: on a
+    new game, on the bridge where the player starts in area 0 (the stairwell), the rays off its edges saw 56 cells of
+    the stairwell's floors 23,500 to 26,100 under him at once, a ramp and landings he cannot see from there. Now
+    the start shows his bridge and the ramp only (0 over, 1024 under his feet; the `automap_fog` test, step 6).
   - It does not climb to a floor far above, so a closed door (its wall faces) stops it.
   - The 3 x 3 cells around the player are seen too.
 - **Walked.** The floor under the player's feet (within 300 of them) is marked walked.
-- **What is kept.** For each area and each of its 512 map blocks, a bit per 256-unit cell of the block's 16 x 16
-  for seen and another for walked: 64 bytes a block, in the block's own frame (its origin `cell_x << 12`,
-  `cell_z << 12`).
-  - So the fog does not depend on the plan's bounds or cell rules, and a door's part swap keeps it (the blocks stay).
-  - A cell holding two floors of one block shares the bit.
+- **What is kept.** For each area and each of its 512 map blocks, a byte per 256-unit cell of the block's 16 x 16:
+  4 bits seen and 4 walked, a bit for each floor of that block over that cell, from the highest (a cell keeps up to 4
+  floors). 256 bytes a block, in the block's own frame (its origin `cell_x << 12`, `cell_z << 12`).
+  - So the fog is per floor, does not depend on the plan's bounds or cell rules, and a door's part swap keeps it
+    (the blocks stay).
+  - Floors of other blocks are kept apart by their blocks. Two floors of one block over one cell (versions 1 and 2
+    shared a bit there) are in most world areas, up to 5,476 apart (area 18); 100 to 176 such
+    pairs in areas 5, 18 and 27 are more than 4096 apart, past the vertical reach of 1 block.
   - The plan's per-layer `seen` bits and `PORT_AUTOMAP_WALKED` flags are made from it whenever a plan is built or
     the fog is replaced (`amap_fog_apply`).
-- **Its file form** (`.stamap`, and the save state's `amap` section): `STAMAP\0\0`, the version (2), the area
-  count, then per area its number, its packed size and its 32 KB run-length packed. Then the trail ("The trail"):
+- **Its file form** (`.stamap`, and the save state's `amap` section): `STAMAP\0\0`, the version (3), the area
+  count, then per area its number, its packed size and its 128 KB run-length packed. Then the trail ("The trail"):
   the odometer, the point count and the points, oldest first, 8 bytes each (block, cell, area, odometer), only those
-  within 400 steps. A new game is 24 bytes. A walk through a room is about 1-2 KB.
-  - Version 1 files (before the trail) still load: their seen and walked cells as they were, the trail empty (so
-    Recent shows nothing until the player walks on; Full shows all their walked cells).
+  within 400 steps. A new game is 24 bytes. A walk through a room is about 2-4 KB.
+  - Version 2 files (a bit per cell, 32 KB an area) still load: a cell seen (walked) there has every floor of its
+    block seen (walked), as they showed before, so an existing player loses nothing. What the old reveal showed
+    past the vertical reach stays seen (a file cannot tell it from the rest); new floors follow the new rule.
+  - Version 1 files (before the trail) load as version 2, the trail empty (so Recent shows nothing until the player
+    walks on; Full shows all their walked cells).
 - **The reveal cheat** (`--automap-cheats`) draws everything as seen. It does not change what is kept.
 
 The map only reads the game. The fog is host memory (`malloc`, in `port/automap/automap.c`), outside every image a
@@ -763,6 +778,11 @@ higher, coloured as follows:
   - the reveal's reach: seen 2.5 blocks away, fog at 3.25 (reach 3);
   - a wall across the floor: the wall seen, nothing behind it (reach 6);
   - a floor 4096 over the player's: the rays go on under it and do not climb to it;
+  - the vertical reach (`test_vertical`): floors 8192, 12288 and 20480 under a ledge, seen, seen and fogged at reach
+    3, all fogged at a vertical reach of 1; a ramp falling 300 a cell seen down to 3900 under him at a vertical reach
+    of 1, fogged from 4200, revealed as he walks down it, the top kept; two floors of one block over one cell, 6000
+    apart: only the one seen is kept, after a load too; the same fog as a version 2 file: the same cells, both
+    floors seen and walked;
   - the walked mark: once, under the feet only;
   - the file form: read back to the same bytes, and a plan of other bounds made from it shows the same fog;
   - the trail (`test_trail`): the odometer over a walk of 98 cells, a point a cell, the last 2 steps (16 cells)

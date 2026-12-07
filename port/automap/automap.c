@@ -365,6 +365,28 @@ void port_automap_trail_log(void) {
     port_log("[automap] trail: %s, %d steps: %d recent cells, %d points kept, %d cells walked here, odometer %u\n",
         trail_names[port_automap.trail], port_automap.trail_steps, recent, amap_fog_trail_count(&fog, player.area),
         amap_fog_count(&fog, player.area, 1), fog.distance);
+    if (live_plan.layers != NULL && live_plan.area == player.area) {
+        /* the fog's vertical reach (docs/AUTOMAP.md "The fog of war"): how far over and under his feet it shows */
+        int seen = 0, above = 0, below = 0;
+        size_t cell, cells = (size_t)live_plan.width * live_plan.height;
+
+        for (cell = 0; cell < cells; cell++) {
+            const PortAutomapLayer *l = &live_plan.layers[cell * PORT_AUTOMAP_LAYERS];
+
+            for (int n = 0; n < PORT_AUTOMAP_LAYERS && l[n].y != PORT_AUTOMAP_NO_Y; n++) {
+                int d = l[n].y - (int)player.y; /* (positive: under his feet) */
+
+                if (live_plan.seen[cell] & (1u << n)) {
+                    seen++;
+                    above = -d > above ? -d : above;
+                    below = d > below ? d : below;
+                }
+            }
+        }
+        port_log("[automap] fog: area %d: %d floors seen, from %d over to %d under his feet (reach %d across and up "
+                 "or down)\n",
+            player.area, seen, above, below, (int)((float)port_automap.fog_reach * AMAP_FOG_REACH_UNIT));
+    }
 }
 
 int port_automap_markers(const PortAutomapMarker **list) {
@@ -1668,7 +1690,8 @@ void port_automap_vblank(void) {
                 reveal_cell = cell;
                 reveal_vblank = port_vblank_count;
                 changed |= amap_fog_reveal(&fog, &live_plan, g.records, player.x, (int)player.y, player.z,
-                    (float)port_automap.fog_reach * 4096.0f);
+                    (float)port_automap.fog_reach * AMAP_FOG_REACH_UNIT,
+                    (float)port_automap.fog_reach * AMAP_FOG_REACH_UNIT); /* (as far up and down as across) */
             }
             if (changed) {
                 live_dirty = 1;
