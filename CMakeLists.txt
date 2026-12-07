@@ -1422,8 +1422,8 @@ if(ST_SDL3)
     # More figures, then a weapon from the right hand's list), the arrange lists, a pick-up in play (area 1's floor)
     set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
         --stats-log)
-    foreach(screen shop shop_item trade repair equip_info arrange pickup spell ring_magic soul_pod book book_here
-            book_hover guide)
+    foreach(screen shop shop_item trade repair equip_info arrange pickup pickup_potion spell ring_magic ring_spells
+            soul_pod book book_here book_hover guide)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
     endforeach()
     st_disc_test(stats_shop COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
@@ -1469,6 +1469,13 @@ if(ST_SDL3)
     set_tests_properties(stats_pickup PROPERTIES PASS_REGULAR_EXPRESSION
         "holding item 77 .*panel pick-up 77: [^|]+ \\| [^|]+ [+][0-9]+ \\|.*Weight [0-9.]+ \\| Durability [0-9]+/[0-9]+.*stats_000780.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # a consumable picked up (a HEALING POTION on area 1's floor): its card gives the game's own description
+    st_disc_test(stats_pickup_potion COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup_potion
+        --max-vblanks 820 --auto-key-test 400:warp:1:287232:261044:264000:0
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
+    set_tests_properties(stats_pickup_potion PROPERTIES PASS_REGULAR_EXPRESSION
+        "holding item 284 .*panel pick-up 284: [^|\n]+ \\| [A-Z][^|\n]+\n.*stats_000780.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # the spell card: the equip screen's magic list (a fire ring worn) and the equip info's ring grid (a spell the
     # ring cannot cast)
     st_disc_test(stats_spell COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/spell
@@ -1489,6 +1496,16 @@ if(ST_SDL3)
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_ring_magic_events.txt --stats-shot 980)
     set_tests_properties(stats_ring_magic PROPERTIES PASS_REGULAR_EXPRESSION
         "panel ring_magic -1: [^|]+ \\| Not on this ring \\| [A-Z]+, 39 MP, 4 shots .*stats_000980.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # the magics a ring lets you equip, in its Special box: a 4-spell ring worn (the slot list's right ring row, then
+    # its item list), then a 1-spell fire ring further on in the list
+    # one magic in the log: its name, then the spell card's figures
+    set(spell " \\| [^|]+ \\| [A-Z]+, [0-9]+ MP, [0-9] shots?, level [0-9]+")
+    st_disc_test(stats_ring_spells COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/ring_spells
+        --max-vblanks 1120 --stats-test 300:give:196,301:give:223,302:equip:0:223
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_ring_spells_events.txt --stats-shot 840,920,1080)
+    set_tests_properties(stats_ring_spells PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel equip slots 223: [^|]+ \\| Special .*\\| Magic${spell}${spell}${spell}${spell} \\| Durability.*stats_000840.png.*panel equip 196: .*\\| Magic \\| [^|]+ \\| [A-Z]+, 30 MP, 1 shot, level 69 \\| Durability.*stats_001080.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # the optional fixes: a fire sword and a cold spell worn, the element attacks and the stats page's magic attack
     # as the game has them, then with fix_weapon_element and fix_magic_attack_display on

@@ -11,7 +11,7 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 | --- | --- | --- |
 | S0 | decomp hooks, the game side, the model and its equivalence test, this document | done |
 | S1 | compare panel and Special box on the equip item list, the shops (buy, trade, repair, confirm), the arrange lists and icons, the equip info (item list, and More figures beside the figure page), and the pick-up card in play | done, each screen tested headless |
-| S1b | spell card on the equip screen's magic list and the equip info's ring grid; consumables: in the shops the game's own description (USE ITEM's line), elsewhere no panel; an effect's duration on both | done |
+| S1b | spell card on the equip screen's magic list and the equip info's ring grid; a ring's magics in its Special box; consumables: in the shops and on the pick-up card the game's own description (USE ITEM's line), elsewhere no panel; an effect's duration on both | done |
 | S2 | Soul Pod helper with a live preview; extended status page (its first part, More figures, came with S1) | Soul Pod done; More figures as in S1 |
 | S3 | consumable, spell and key lines; ailment lines; the F1 "Guide" tab | Guide done (ailments are in it); spells and consumables as in S1b |
 | S4 | creature book: weaknesses (Weak / Strong, numbers on hover), live vs book HP, hits to kill, drops | done |
@@ -25,7 +25,7 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 | `stats_overlay` | 1 | the panels at all |
 | `stats_compare` | 1 | the compare panel (the item against what you wear in its slot) |
 | `stats_special` | 1 | the Special box (hidden effects, durability, repair) |
-| `stats_spoilers` | 1 | 0: the item's own figures and the compare only; 1: + hidden effects and formulas; 2: + weaknesses of creatures not met yet (S4) |
+| `stats_spoilers` | 1 | 0: the item's own figures and the compare only; 1: + hidden effects and formulas, a ring's magics; 2: + weaknesses of creatures not met yet (S4) |
 | `stats_side` | auto | auto: Compare in the right margin, Special in the left; `left` / `right`: both on that side |
 | `stats_scale` | 100 | text size in percent |
 
@@ -74,7 +74,20 @@ wear (regeneration per second below half, double damage chance, light, ailment s
 its element and what that element does from this slot (armour pieces and bracelets: element defence; a shield:
 defence while raised; a weapon: its element's damage on each hit and the level; rings and amulets: the attack bonus
 the game works out for that element, amount / 5), the max HP and MP its
-attributes give, durability and the repair price in HP.
+attributes give, durability and the repair price in HP. A ring also lists the magics it lets you equip (Magic,
+below).
+
+Magic (a ring's Special box, spoiler level 1 like its hidden effects, so also for a ring never worn): the spells the
+equip screen's magic list offers once the ring is worn. A ring's spells are not one to one: the disc holds a word of
+spell bits per ring (STAT.T member 1, the 36 words after its font picture, one per ring 196..231; `menu_equip_open`
+copies them into `equip_magic_list.bits`, `menu_equip_info_run` into `ring_magic_bits`, both index them by ring id -
+196; `st_names_ring_spells`, docs/NAMES.md). Rings grant 1 to 7 spells (231, BRACELET OF RESIST, none); RING OF
+DESIRE, RING OF ICE and BLACK RING grant 4. Each spell: its name as the equip screen's magic list names it (member
+0, 916 + `magic_name_messages`), then what the spell card shows, as one line: element, MP, shots a cast, and the
+level a hit carries with that ring worn. The game has no description of a spell: the ring grid's line under the grid
+(member 4, 512 + spell) is only a name, and a different one (FIREBALL where the magic list says EXPLOSIVE). It shows
+wherever the Special box shows a ring: the equip screen's slot list (the worn ring) and item list, the shops, the
+arrange lists, the equip info.
 
 More figures (the equip info's figure page, which shows HP, MP, the attack range, the magic attacks, the defences,
 the speeds and the weights): the three weapon attacks, the element attack, the six element defences, the shield's
@@ -101,17 +114,19 @@ the weight limit). The points reach `viewer.base_attributes` when the last one i
 Pick-up card (in play, an item held up to take or put back): only what the item itself gives, one short line per
 figure that is not zero: its part of the attacks, element attacks and defences (worn against its slot empty, the
 rest of the gear kept), its attribute bonuses, its element amount, weight and durability, and at spoiler level 1
-its hidden effects (regeneration, double damage, light, ailment shortening, drain, seal). A consumable with a
-measured duration gets that line; anything else shows no card.
+its hidden effects (regeneration, double damage, light, ailment shortening, drain, seal). A consumable gets the
+same card in the same place, with what the shops show for it: the game's own description (below; no spoiler, only
+`stats_overlay` gates it) and, at spoiler level 1, its measured duration. An item with neither shows no card.
 
 Consumables: the game describes each one itself, but only on USE ITEM, a line under the list
 (`menu_use_item_draw`: STAT.T member 3, message 374 + id, for the items from 268 of category 20 or 30 that the
 screen lists; `st_names_item_description`, docs/NAMES.md). The shops' BUY and TRADE lists and their confirm box show
 no description, so there the panel shows that same line, word for word off the disc, under the item's name (no
-spoiler: the game shows it; only `stats_overlay` gates it). Items 300 and 301 (the later two records of the pitcher
-299) get none: their message is a developers' placeholder. An effect's duration, which no screen gives, gets a line
-after it (spoiler level 1, with `stats_special`): the measured items below. On the other screens (arrange lists,
-equip info) a consumable gets only the duration line, as before.
+spoiler: the game shows it; only `stats_overlay` gates it). So does the pick-up card in play. Items 300 and 301 (the
+later two records of the pitcher 299) get none: their message is a developers' placeholder. An effect's duration,
+which no screen gives, gets a line after it (spoiler level 1; in the shops also with `stats_special`, like the rest
+of their Special side): the measured items below. On the other screens (arrange lists, equip info) a consumable gets
+only the duration line, as before.
 
 Guide (an F1 tab between Map and Tools): how the game works, in short points with the true numbers, one heading
 each (attributes, damage, elements, durability and repair, weight, regeneration, ailments, gauges and recast, double
@@ -253,6 +268,7 @@ first, so a schedule with combat or casting stops matching at its first refill.
 | `stats_arrange` (disc, SDL3) | the arrange lists, S down to a helmet: compared against no helmet |
 | `stats_spell` (disc, SDL3) | a fire ring given and worn; EQUIP's right magic list: the spell card (level 69, 30 MP, ring wear, recast 2.5 s) |
 | `stats_ring_magic` (disc, SDL3) | EQUIP INFO's ring grid: a spell this ring cannot cast |
+| `stats_ring_spells` (disc, SDL3) | two rings given, one worn: EQUIP's slot list on the right ring (its 4 magics in Special), its item list, then the other ring (1 magic, level 69) |
 | `stats_soul_pod` (disc, SDL3) | USE ITEM, the 5-point Soul Pod: two points in STR, one in SPD, the panels after each |
 | `stats_book` (disc, SDL3) | `V:killed:2`, the book's first entry: Weak / Strong with the weights, a full swing and the hits it takes |
 | `stats_book_here` (disc, SDL3) | `V:seen:4`, `--teleport 250:26:1`: a kind seen, not killed, whose record here differs from the book: the HP line only |
@@ -260,6 +276,7 @@ first, so a schedule with combat or casting stops matching at its first refill.
 | `stats_fix_off`, `stats_fix_on` (disc) | the optional fixes off and on: the element attacks and the stats page's magic attack (`V:report`) |
 | `stats_guide` (disc, SDL3) | `--ui-shot guide@500`: the Guide tab drawn |
 | `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, F: the pick-up card (the helmet's own figures) |
+| `stats_pickup_potion` (disc, SDL3) | the same floor, facing a HEALING POTION (284), F: its card with the game's description |
 
 `--stats-test` steps (each at its vblank, in play): `V:equiv:N[:SEED]`, `V:give:ID`, `V:own:ID` (given and out of
 the bag: the equip info lists only items out of it), `V:equip:SLOT:ID` (as the equip screen puts it, then
