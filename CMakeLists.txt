@@ -1422,7 +1422,7 @@ if(ST_SDL3)
     # More figures, then a weapon from the right hand's list), the arrange lists, a pick-up in play (area 1's floor)
     set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
         --stats-log)
-    foreach(screen shop shop_item trade repair equip_info arrange pickup pickup_potion spell ring_magic ring_spells
+    foreach(screen shop shop_item trade trade_worn repair repair_worn equip_info arrange pickup pickup_potion spell ring_magic ring_spells
             soul_pod book book_here book_hover guide)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
     endforeach()
@@ -1443,7 +1443,21 @@ if(ST_SDL3)
     st_disc_test(stats_trade COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/trade --max-vblanks 1180
         --stats-test 300:give:266,301:give:23,302:give:7 --teleport 400:45:1 --stats-shot 1140)
     set_tests_properties(stats_trade PROPERTIES PASS_REGULAR_EXPRESSION
-        "panel shop_trade 7: [^|]+ \\| against [^|]+ \\| Max HP 754 \\+2 .*stats_001140.png"
+        "panel shop_trade 7: [^|]+ \\| Not worn [^|]+ \\| against [^|]+ \\| Max HP 754 \\+2 .*stats_001140.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # an item worn and one more of it carried (V:give twice, V:equip): the TRADE list leaves it out (its rows: 0 and
+    # 23); the REPAIR list holds it once, marked EQUIPPED, its panel and confirm box saying where it is worn
+    st_disc_test(stats_trade_worn COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/trade_worn
+        --max-vblanks 1180 --stats-test 300:give:266,301:give:7,302:give:7,303:equip:3:7,304:give:23 --teleport 400:45:1
+        --stats-shot 1140)
+    set_tests_properties(stats_trade_worn PROPERTIES PASS_REGULAR_EXPRESSION
+        "marks shop_trade: 0 23, cursor 0\n.*panel shop_trade 0: SHORT SWORD \\| Not worn \\(this list leaves out all you wear\\)\\. \\| against FIERY LONG SWORD .*stats_001140.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_repair_worn COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/repair_worn
+        --max-vblanks 1140 --stats-test 300:give:23,301:give:7,302:give:7,303:equip:3:7 --teleport 400:47:1
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_repair_worn_events.txt --stats-shot 1000,1060,1110)
+    set_tests_properties(stats_repair_worn PROPERTIES PASS_REGULAR_EXPRESSION
+        "marks shop_repair: 0 7\\* 23, cursor 0\n.*panel shop_repair 0: SHORT SWORD \\| Not worn\\. \\| against FIERY LONG SWORD .*stats_001000.png.*marks shop_repair: 0 7\\* 23, cursor 1\n.*panel shop_repair 7: FIERY LONG SWORD \\| Equipped \\(R HAND\\) \\| 1 of the 2 you carry; the copies share this row and one durability\\. \\| Max HP 754 .*stats_001060.png.*panel shop_confirm 7: FIERY LONG SWORD \\| Equipped \\(R HAND\\) \\| 1 of the 2 .*stats_001110.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     st_disc_test(stats_repair COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/repair --max-vblanks 1100
         --stats-test 300:give:23,301:give:7 --teleport 400:47:1

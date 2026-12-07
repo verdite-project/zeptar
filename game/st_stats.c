@@ -20,6 +20,7 @@
 #include <game/world/vis.h>
 #include <game/effect/effect.h>
 #include <game/menu/menu.h>
+#include <game/menu/menu_ids.h>
 #include <game/menu/equip.h>
 #include <game/item/item.h>
 #include <game/item/item_ids.h>
@@ -136,6 +137,27 @@ void st_stats_read(PortStatsGame *out) {
             int s = (int)(equip_menu_state.slot - viewer.equipment);
 
             out->slot = s >= 0 && s < 21 ? (int)s : -1;
+        }
+        if (focus_screen >= PORT_FOCUS_SHOP_BUY && focus_screen <= PORT_FOCUS_SHOP_CONFIRM) {
+            const MenuScratch *sp = MENU_SCRATCH;
+
+            /* which list (the confirm box asks about an entry of one); shop_draw_* draw rows 0..4 of
+             * state.list.ids from scroll, the cursor on row `cursor` */
+            out->shop_list = (sp->mode & SHOP_MODE_BUY) ? PORT_FOCUS_SHOP_BUY
+                             : (sp->mode & SHOP_MODE_REPAIR) ? PORT_FOCUS_SHOP_REPAIR
+                                                             : PORT_FOCUS_SHOP_TRADE;
+            if ((focus_screen == PORT_FOCUS_SHOP_TRADE || focus_screen == PORT_FOCUS_SHOP_REPAIR) &&
+                    sp->state.list.ids != NULL && sp->scroll >= 0) {
+                int rows = sp->state.list.count < 5 ? sp->state.list.count : 5;
+
+                out->shop_cursor = sp->cursor;
+                for (i = 0; i < rows; i++) {
+                    int id = sp->state.list.ids[sp->scroll + i];
+
+                    out->shop_row_item[i] = (short)(id >= 0 && id < ITEM_TYPES ? id : -1);
+                }
+                out->shop_rows = rows > 0 ? rows : 0;
+            }
         }
         if (focus_screen == PORT_FOCUS_SOUL_POD) {
             out->sp_left = MENU_SCRATCH->state.stats.value;

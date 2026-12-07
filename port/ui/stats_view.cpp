@@ -41,6 +41,7 @@ extern "C" {
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 extern unsigned int port_vblank_count;
 extern unsigned short vram_store[1024 * 512]; // (port/render/vram_store.h: the game's VRAM as it stands)
+void render_window_picture(int win_w, int win_h, double *left, double *top, double *width, double *height);
 }
 
 namespace {
@@ -531,6 +532,47 @@ bool is_equipment(int category) {
 // the equip screen's slot list rows (menu_equip_draw_slots) -> equipment slots
 const int row_slot[15] = {8, 9, 2, 10, 3, 4, 16, 17, 1, 14, 7, 0, 6, 13, 12};
 
+// the quick items' slots in player_update's order (quick item 1 .. 5)
+const int quick_slot[5] = {5, 19, 11, 20, 18};
+
+// a slot's name as the equip screen's slot list names it (STAT.T member 0, 900 + row: "R HAND"); the quick items,
+// which that list does not show, "QUICK 1" .. "QUICK 5"
+std::string slot_name(int s) {
+    for (int r = 0; r < 15; r++) {
+        if (row_slot[r] == s) {
+            const char *m = st_names_message(0, 900 + r);
+            if (m != nullptr && m[0] != 0) {
+                return m;
+            }
+            static const char *const fallback[15] = {"HELMET", "ARMOR",  "GLOVES", "BOOTS",  "R HAND",
+                                                     "R RESR", "L HAND", "L RESR", "R BRAC", "L BRAC",
+                                                     "AMULET", "R RING", "R MAG",  "L RING", "L MAG"};
+            return fallback[r];
+        }
+    }
+    for (int q = 0; q < 5; q++) {
+        if (quick_slot[q] == s) {
+            return "QUICK " + std::to_string(q + 1);
+        }
+    }
+    return "?";
+}
+
+// the slots an item is worn in. The slots hold item ids and the inventory a count per id (inventory.counts), so the
+// copies of one item are one entry everywhere (one row in a list, one durability in its record): "which copy" does
+// not exist in the game's data, only how many of the id are in slots. Not the magic slots (they hold spells) nor
+// the gloves' mirror (set with the gloves)
+int worn_slots(int item, int out[STATS_SLOTS]) {
+    int n = 0;
+    for (int s = 0; s < STATS_SLOTS && item >= 0; s++) {
+        if (s != STATS_SLOT_RIGHT_MAGIC && s != STATS_SLOT_LEFT_MAGIC && s != STATS_SLOT_GLOVES_MIRROR &&
+            game.equipment[s] == (uint16_t)item) {
+            out[n++] = s;
+        }
+    }
+    return n;
+}
+
 // ---- what is in focus -------------------------------------------------------------------------------------------
 struct Focus {
     int item = -1;      // the item the panels are about
@@ -540,6 +582,7 @@ struct Focus {
     bool status = false;   // the equip info's figure page: the figures it does not show
     bool pick_up = false;  // in play, an item held up to take or put back
     bool shop = false;     // a shop's list or its confirm box (they show no description)
+    bool own = false;      // a shop list of the player's own items (TRADE, REPAIR) or its confirm box: worn or not
     int soul_attr = -1;    // the Soul Pod's attribute screen: the attribute selected (0..13)
     int spell = -1;        // the equip screen's magic list, the ring's spell grid: the spell (0..17)
     int spell_slot = -1;   // its magic slot (6 right, 12 left), -1 unknown
@@ -591,6 +634,7 @@ Focus focus_now() {
     case PORT_FOCUS_SHOP_REPAIR:
     case PORT_FOCUS_SHOP_CONFIRM:
         f.shop = true;
+        f.own = g.shop_list == PORT_FOCUS_SHOP_TRADE || g.shop_list == PORT_FOCUS_SHOP_REPAIR;
         [[fallthrough]];
     case PORT_FOCUS_ARRANGE:
     case PORT_FOCUS_EQUIP_INFO_ITEM:
@@ -802,6 +846,32 @@ void row(const char *label, int now, int then, bool higher_better = true, const 
     }
 }
 
+// the shops' lists of your own items (TRADE, REPAIR) and their confirm box: whether the entry is worn, and where
+// (the equip screen's slot names). An item's copies are one entry (worn_slots): with more carried than worn, the
+// line says how many of them are worn. The TRADE lists leave out every item worn (shop_run skips an id that is in
+// any slot, spare copies too), so there it is never worn. 1: it is worn
+bool worn_lines(const Focus &f) {
+    int s[STATS_SLOTS];
+    int n = worn_slots(f.item, s);
+    if (n == 0) {
+        note(game.shop_list == PORT_FOCUS_SHOP_TRADE ? "Not worn (this list leaves out all you wear)." : "Not worn.");
+        return false;
+    }
+    std::string where;
+    for (int i = 0; i < n; i++) {
+        where += (i ? ", " : "") + slot_name(s[i]);
+    }
+    push_ink(I_GOOD);
+    ImGui::TextWrapped("Equipped (%s)", where.c_str());
+    pop_ink();
+    log_line("Equipped (%s)", where.c_str());
+    int carried = game.items[f.item].carried;
+    if (carried > n) {
+        note("%d of the %d you carry; the copies share this row and one durability.", n, carried);
+    }
+    return true;
+}
+
 void compare_panel(const Panel &p, float fs, const Focus &f, const StatsDerived &a, const StatsDerived &b) {
     const StatsRetail &x = a.retail, &y = b.retail;
     begin_panel(p, fs);
@@ -814,9 +884,12 @@ void compare_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
     }
     title(head);
     log_line("%s", head);
+    bool said = f.own && worn_lines(f);
     if (!f.take_off) {
         if (worn == f.item) {
-            note("worn now");
+            if (!said) {
+                note("worn now");
+            }
         } else {
             note("against %s", worn != STATS_NONE ? item_name(worn) : "nothing worn");
         }
@@ -923,6 +996,9 @@ void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
     if (!named) { // (no compare panel names it)
         title(item_name(f.item));
         log_line("%s", item_name(f.item));
+        if (f.own) {
+            worn_lines(f);
+        }
     }
     title("Special");
     log_line("Special");
@@ -1651,15 +1727,69 @@ bool stats_view_drawn() {
     return drawn_last;
 }
 
+// the shops' TRADE and REPAIR lists: "EQUIPPED" on each row drawn whose item is worn, at the right end of the row's
+// name line, in the game's font at the game's own scale. shop_draw_*_list draw row i's name at y 48 + 36 i; the
+// cursor's box spans x 24 .. 296 (the trades 50 .. 268) of the 320 x 240 screen, which sits in the picture's middle
+// at its full height (render_map_point). The rows come from the menu's own list (st_stats_read), so the marks follow
+// the scroll exactly. Under the panels (the background list), on the 4:3 page with or without the Stats key
+void shop_marks(int w, int h) {
+    const PortStatsGame &g = game;
+    if ((g.screen != PORT_FOCUS_SHOP_TRADE && g.screen != PORT_FOCUS_SHOP_REPAIR) || g.shop_rows <= 0) {
+        return;
+    }
+    double pl, pt, pw, ph;
+    render_window_picture(w, h, &pl, &pt, &pw, &ph);
+    float k = (float)ph / 240.0f, x0 = (float)pl + ((float)pw - 320.0f * k) * 0.5f, y0 = (float)pt;
+    float right = g.screen == PORT_FOCUS_SHOP_TRADE ? 261.0f : 285.0f; // (the right end of the row's figures)
+    const char *mark = "EQUIPPED";
+    ImFont *font = look.on ? look.font[I_GOOD] : ImGui::GetFont();
+    float size = (look.on ? line_px : 12.0f) * k;
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    std::string logged_rows;
+    for (int i = 0; i < g.shop_rows && i < 5; i++) {
+        int id = g.shop_row_item[i], s[STATS_SLOTS];
+        bool worn = worn_slots(id, s) > 0;
+        logged_rows += (i ? " " : "") + std::to_string(id) + (worn ? "*" : "");
+        if (!worn) {
+            continue;
+        }
+        float tw = font->CalcTextSizeA(size, FLT_MAX, 0.0f, mark).x;
+        // (the game font's glyphs have a pixel of air above: the name's top at y 48)
+        ImVec2 at(std::floor(x0 + right * k - tw + 0.5f), std::floor(y0 + (48.0f + 36.0f * (float)i - 1.0f) * k + 0.5f));
+        if (look.on) {
+            ImGuiPlatformIO &pio = ImGui::GetPlatformIO();
+            if (pio.DrawCallback_SetSamplerNearest != nullptr) {
+                dl->AddCallback(pio.DrawCallback_SetSamplerNearest, nullptr);
+            }
+            dl->AddText(font, size, at, IM_COL32_WHITE, mark);
+            if (pio.DrawCallback_SetSamplerLinear != nullptr) {
+                dl->AddCallback(pio.DrawCallback_SetSamplerLinear, nullptr);
+            }
+        } else {
+            dl->AddText(font, size, at, ImGui::ColorConvertFloat4ToU32(c_good), mark);
+        }
+    }
+    static std::string last;
+    if (port_stats_logging()) {
+        std::string all = std::string(port_stats_focus_name(g.screen)) + ": " + logged_rows + ", cursor " +
+                          std::to_string(g.shop_cursor);
+        if (all != last) {
+            last = all;
+            port_log("[stats] marks %s\n", all.c_str());
+        }
+    }
+}
+
 void stats_view_draw(int w, int h, float ui_scale) {
     Focus f;
     drawn_last = false;
     if (!want_now(&f)) {
         return;
     }
-    log_lines.clear();
     // the game's look when its font is readable: sizes in game pixels (s screen pixels each, 1 at 720 lines)
     look.on = look.font[I_TEXT] != nullptr;
+    shop_marks(w, h);
+    log_lines.clear();
     float fs = (float)h / 720.0f * (look.on ? 1.0f : 0.75f) * (float)port_stats_option("stats_scale") / 100.0f;
     (void)ui_scale;
     float page_w = (float)h * 4.0f / 3.0f;
