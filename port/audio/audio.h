@@ -90,8 +90,10 @@ void audio_no_device(void);
 /* one simulated vertical blank: renders the samples of the vblank that ends now (port_vblank) */
 void audio_vblank(void);
 /* (host) sends what audio_vblank rendered to the device: port/platform/savestate.c runs it on the
- * host's stack at the end of each vblank */
-void audio_device_vblank(void);
+ * host's stack at the end of each vblank. `ahead`: the host will not pace this vblank to real time and shows
+ * no picture of it (a hidden pause-menu load, port/sdk/menu_load.c): its samples are kept and played out in
+ * real time after the load, under the next vblanks' (port/audio/rate.h), instead of overfilling the device */
+void audio_device_vblank(int ahead);
 /* (host) the device's volume, 0..100 (the settings' volume key); the WAV file of --dump-audio keeps the full level */
 void audio_set_volume(int percent);
 /* (host) stops the device (1) while the F1 menu holds the game still, and starts it again (0): the queue is kept,

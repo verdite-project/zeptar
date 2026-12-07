@@ -13,6 +13,11 @@
  *    jittering by up to 3 ms) plays the stream at the ratio rate.c sets: after the start, nothing
  *    may be dropped and the device may never run dry. The old fixed 200 ms queue, paced at
  *    59.94 Hz, dropped a whole vblank every 8.2 s, which the test also shows.
+ * 3. A hidden pause-menu load (fast_menu_loads): the game runs the load's vblanks in a fraction of a
+ *    millisecond each while the menu's selection sound plays. Fed as usual, the device queue passed
+ *    250 ms and the rest of the load's sound was dropped (the sound cut off about halfway). With the
+ *    ahead buffer (rate.h) the sound plays whole in real time, the device queue stays at its target
+ *    (no delay for the sounds after the load), and the kept sound mixes under the next page's.
  */
 #include <math.h>
 #include <stdarg.h>
@@ -319,10 +324,262 @@ static void test_device(void) {
     }
 }
 
+/* ---- 3. a hidden menu load -------------------------------------------------------------------- */
+
+#define LOAD_START 60 /* vblanks */
+#define SIM_VBLANKS 420
+#define HIDDEN_VBLANK_S 0.0002 /* a hidden vblank's real time (0.17 ms measured) */
+#define SOUND_LOUD_S 0.25 /* the selection sound (VAB 0 tone 12): a quarter second, */
+#define SOUND_S 1.4 /* then its reverb tail, 30 dB down within a second */
+#define SOUND_AMP 4000.0
+#define BEEP_AFTER 10 /* a sound of the next page, this many vblanks after the load */
+#define LOUD_LEVEL 1000 /* the sound's loud part: above this */
+#define SIM_FIFO (SPU_RATE * 10)
+
+typedef struct {
+    double energy; /* of the sound as the device played it, relative to the game's */
+    double loud_seconds; /* how long the device played it above LOUD_LEVEL (the game: SOUND_LOUD_S) */
+    double beep_delay_ms; /* the next page's sound: from the real time its vblank ended to the device playing it */
+    double queue_after_ms; /* the device queue a vblank after the kept sound has played out */
+    unsigned int kept_after; /* frames still kept then */
+} LoadReport;
+
+/* the game's sound at sample k (44,100 Hz from the start): the selection sound keyed on at the load's first
+ * vblank (a 600 Hz tone, flat for SOUND_LOUD_S, then decaying), and a beep BEEP_AFTER vblanks after the load */
+static int load_sample(unsigned long long k, unsigned long long sound_at, unsigned long long beep_at) {
+    double v = 0;
+
+    if (k >= sound_at && k < sound_at + (unsigned long long)(SOUND_S * SPU_RATE)) {
+        double t = (double)(k - sound_at) / SPU_RATE;
+        double env = t < SOUND_LOUD_S ? 1.0 : 0.15 * exp(-(t - SOUND_LOUD_S) / 0.3);
+
+        v += SOUND_AMP * env * sin(2 * PI * 600.0 * t);
+    }
+    if (k >= beep_at && k < beep_at + 441) {
+        v += 12000.0 * sin(2 * PI * 2000.0 * (double)(k - beep_at) / SPU_RATE);
+    }
+    return (int)v;
+}
+
+/* The game paced to real time except the load's vblanks, which take HIDDEN_VBLANK_S each; a device that plays
+ * 441 frames every 10 ms from its queue. ahead_buffer 0: the old feed (audio_rate_update alone, never ahead). */
+static LoadReport load_run(int ahead_buffer, int load_vblanks, int beep) {
+    static short fifo[2 * SIM_FIFO], played[2 * SIM_FIFO], buf[2 * 800];
+    unsigned int fifo_head = 0, fifo_count = 0, played_n = 0, i;
+    LoadReport rep = { 0, 0, -1, -1, 0 };
+    AudioFeed feed;
+    unsigned long long frac = 0, sample = 0, never = ~0ull, sound_at = never, beep_at = never;
+    double now = 0, next_pull = 0.010, beep_made = -1, energy_game = 0, energy_played = 0;
+    int load_end = LOAD_START + load_vblanks, v, loud = 0;
+
+    CHECK(audio_feed_init(&feed, SPU_RATE) == 0, "audio_feed_init");
+    for (v = 0; v < SIM_VBLANKS; v++) {
+        int hidden = v >= LOAD_START && v < load_end;
+        unsigned int n;
+        AudioFeedOut out;
+
+        frac += AUDIO_VBLANK_NUM;
+        n = (unsigned int)(frac / AUDIO_VBLANK_DEN);
+        frac %= AUDIO_VBLANK_DEN;
+        if (v == LOAD_START) {
+            sound_at = sample;
+        }
+        if (beep && v == load_end + BEEP_AFTER) {
+            beep_at = sample;
+        }
+        for (i = 0; i < n; i++) {
+            int x = load_sample(sample + i, sound_at, beep_at);
+
+            buf[i * 2] = buf[i * 2 + 1] = (short)x;
+            energy_game += (double)x * x;
+        }
+        sample += n;
+        /* real time: the vblank's run */
+        now += hidden ? HIDDEN_VBLANK_S : (double)AUDIO_VBLANK_NUM / (double)AUDIO_VBLANK_DEN / SPU_RATE;
+        if (beep && v == load_end + BEEP_AFTER) {
+            beep_made = now;
+        }
+        /* the device plays what it took up to now */
+        while (next_pull <= now) {
+            for (i = 0; i < 441 && played_n < SIM_FIFO; i++, played_n++) {
+                played[played_n * 2] = played[played_n * 2 + 1] = 0;
+                if (fifo_count > 0) {
+                    played[played_n * 2] = fifo[fifo_head * 2];
+                    played[played_n * 2 + 1] = fifo[fifo_head * 2 + 1];
+                    fifo_head = (fifo_head + 1) % SIM_FIFO;
+                    fifo_count--;
+                }
+            }
+            next_pull += 0.010;
+        }
+        /* the vblank's end (savestate.c's host_vblank): its samples to the device */
+        audio_feed_vblank(&feed, (int)fifo_count, buf, (int)n, ahead_buffer && hidden, &out);
+        for (i = 0; i < (unsigned int)(out.silence + out.count); i++) {
+            unsigned int at = (fifo_head + fifo_count) % SIM_FIFO;
+            int from = (int)i - out.silence;
+
+            fifo[at * 2] = from < 0 ? 0 : out.frames[from * 2];
+            fifo[at * 2 + 1] = from < 0 ? 0 : out.frames[from * 2 + 1];
+            fifo_count++;
+        }
+        if (v == load_end + load_vblanks + 1) {
+            rep.queue_after_ms = fifo_count * 1000.0 / SPU_RATE;
+            rep.kept_after = audio_feed_ahead(&feed);
+        }
+    }
+    for (i = 0; i < played_n; i++) {
+        double x = played[i * 2];
+
+        energy_played += x * x;
+        if (abs(played[i * 2]) > LOUD_LEVEL) {
+            loud = 1;
+        }
+    }
+    (void)loud;
+    /* the loud part: from the first sample above LOUD_LEVEL to the last before the beep (a sample above it within
+     * 2 ms: the tone's peaks) */
+    {
+        int first = -1, last = -1;
+        unsigned int end = played_n;
+
+        if (beep_made >= 0) {
+            end = (unsigned int)(beep_made * SPU_RATE);
+        }
+        for (i = 0; i < end && i < played_n; i++) {
+            if (abs(played[i * 2]) > LOUD_LEVEL) {
+                if (first < 0) {
+                    first = (int)i;
+                }
+                last = (int)i;
+            }
+        }
+        rep.loud_seconds = first >= 0 ? (double)(last - first) / SPU_RATE : 0;
+    }
+    if (beep_made >= 0) {
+        for (i = (unsigned int)(beep_made * SPU_RATE); i < played_n; i++) {
+            if (abs(played[i * 2]) > 9000) { /* (the beep's peaks; the sound's never pass 4,000 + 600) */
+                rep.beep_delay_ms = ((double)i / SPU_RATE - beep_made) * 1000.0;
+                break;
+            }
+        }
+    }
+    rep.energy = energy_game > 0 ? energy_played / energy_game : 0;
+    audio_feed_free(&feed);
+    return rep;
+}
+
+static void test_menu_load(void) {
+    static const int loads[] = { 26, 40, 96 }; /* ARRANGE ITEMS' opening, EQUIP INFO's, a closing (vblanks) */
+    unsigned int i;
+
+    for (i = 0; i < sizeof(loads) / sizeof(loads[0]); i++) {
+        LoadReport old_rep = load_run(0, loads[i], 0), rep = load_run(1, loads[i], 0);
+        LoadReport old_beep = load_run(0, loads[i], 1), beep = load_run(1, loads[i], 1);
+
+        printf("menu load of %d vblanks, old feed: loud part %.3f s of %.3f, energy %.3f; the next page's sound "
+               "%.0f ms late\n",
+               loads[i], old_rep.loud_seconds, SOUND_LOUD_S, old_rep.energy, old_beep.beep_delay_ms);
+        printf("menu load of %d vblanks, ahead buffer: loud part %.3f s, energy %.3f; the next page's sound %.0f ms "
+               "late; afterwards queue %.1f ms, %u frames kept\n",
+               loads[i], rep.loud_seconds, rep.energy, beep.beep_delay_ms, rep.queue_after_ms, rep.kept_after);
+        CHECK(old_rep.loud_seconds < SOUND_LOUD_S - 0.03, "the old feed should cut the sound (%.3f s)",
+              old_rep.loud_seconds);
+        CHECK(old_beep.beep_delay_ms > 150, "the old feed leaves 250 ms queued (%.0f ms)", old_beep.beep_delay_ms);
+        /* whole: the loud part as long as the game's, and the energy the game made: exactly when the load
+         * outlasts the sound; when it does not, the sound's own later part plays at the same time as the kept
+         * part, and the two tones add or cancel a little (the same 600 Hz here; a reverb tail in the game) */
+        CHECK(fabs(rep.loud_seconds - SOUND_LOUD_S) < 0.005, "load %d: loud part %.3f s", loads[i],
+              rep.loud_seconds);
+        if (loads[i] * (double)AUDIO_VBLANK_NUM / (double)AUDIO_VBLANK_DEN / SPU_RATE >= SOUND_S) {
+            CHECK(fabs(rep.energy - 1.0) < 0.005, "load %d: energy %.3f", loads[i], rep.energy);
+        } else {
+            CHECK(rep.energy > 0.85 && rep.energy < 1.15, "load %d: energy %.3f", loads[i], rep.energy);
+        }
+        /* no delay after the load: the device at its target, nothing kept */
+        CHECK(beep.beep_delay_ms >= 0 && beep.beep_delay_ms < 80, "load %d: the next sound %.0f ms late", loads[i],
+              beep.beep_delay_ms);
+        CHECK(rep.queue_after_ms < 80 && rep.kept_after == 0, "load %d: queue %.1f ms, %u kept", loads[i],
+              rep.queue_after_ms, rep.kept_after);
+    }
+}
+
+/* the ahead buffer's own arithmetic: kept while ahead, the device topped up to its target, mixed and clamped
+ * afterwards, a full buffer counts its drops, a clear forgets */
+static void test_feed_buffer(void) {
+    AudioFeed f;
+    AudioFeedOut out;
+    static short buf[2 * 800];
+    int target = SPU_RATE * AUDIO_RATE_TARGET_MS / 1000, i;
+
+    CHECK(audio_feed_init(&f, SPU_RATE) == 0, "init");
+    for (i = 0; i < 737; i++) {
+        buf[i * 2] = (short)i;
+        buf[i * 2 + 1] = (short)-i;
+    }
+    /* ahead with the device at its target: all kept, nothing sent (four vblanks) */
+    for (i = 0; i < 4; i++) {
+        audio_feed_vblank(&f, target, buf, 737, 1, &out);
+        CHECK(out.count == 0 && out.silence == 0 && !out.set_ratio, "at the target: sent %d", out.count);
+    }
+    CHECK(audio_feed_ahead(&f) == 4 * 737, "kept %u", audio_feed_ahead(&f));
+    /* ahead with the device 100 frames short: the oldest 100 sent, the vblank's kept */
+    audio_feed_vblank(&f, target - 100, buf, 737, 1, &out);
+    CHECK(out.count == 100 && out.frames[0] == 0 && out.frames[99 * 2] == 99 && out.frames[99 * 2 + 1] == -99,
+          "top-up %d", out.count);
+    CHECK(audio_feed_ahead(&f) == 5 * 737 - 100, "kept %u", audio_feed_ahead(&f));
+    /* paced: mixed with the kept frames from the 101st on; the last AUDIO_AHEAD_FADE kept fade out */
+    for (i = 0; i < 737; i++) {
+        buf[i * 2] = 1000;
+        buf[i * 2 + 1] = 32000;
+    }
+    audio_feed_vblank(&f, target, buf, 737, 0, &out);
+    CHECK(out.set_ratio && out.count == 737 && out.frames == buf, "paced: %d sent", out.count);
+    CHECK(buf[0] == 1000 + 100 && buf[636 * 2] == 1000 + 736 && buf[637 * 2] == 1000 + 0, "mixed %d %d %d", buf[0],
+          buf[636 * 2], buf[637 * 2]);
+    CHECK(buf[1] == 32000 - 100, "right %d", buf[1]);
+    CHECK(audio_feed_ahead(&f) == 4 * 737 - 100, "kept %u", audio_feed_ahead(&f));
+    /* two vblanks on: from kept frame 100 + 2 * 737 = 1,574 (value 100), with 2,111 left, all fading */
+    audio_feed_vblank(&f, target, buf, 737, 0, &out);
+    for (i = 0; i < 737; i++) {
+        buf[i * 2] = 0;
+        buf[i * 2 + 1] = 0;
+    }
+    audio_feed_vblank(&f, target, buf, 737, 0, &out);
+    /* kept frame k holds k % 737 (and its negative on the right) */
+    CHECK(buf[0] == 100 * 2111 / AUDIO_AHEAD_FADE && buf[1] == -100 * 2111 / AUDIO_AHEAD_FADE, "fading %d %d",
+          buf[0], buf[1]);
+    CHECK(buf[636 * 2] == 736 * (2111 - 636) / AUDIO_AHEAD_FADE, "fading %d", buf[636 * 2]);
+    CHECK(audio_feed_ahead(&f) == 2111 - 737, "kept %u", audio_feed_ahead(&f));
+    audio_feed_vblank(&f, target, buf, 737, 0, &out);
+    audio_feed_vblank(&f, target, buf, 737, 0, &out);
+    CHECK(audio_feed_ahead(&f) == 0, "played out: %u", audio_feed_ahead(&f));
+    /* clamping */
+    for (i = 0; i < 737; i++) {
+        buf[i * 2] = 32767;
+        buf[i * 2 + 1] = -32768;
+    }
+    audio_feed_clear(&f);
+    audio_feed_vblank(&f, target, buf, 737, 1, &out);
+    audio_feed_vblank(&f, target, buf, 737, 0, &out);
+    CHECK(buf[0] == 32767 && buf[1] == -32768, "clamped %d %d", buf[0], buf[1]);
+    CHECK(audio_feed_ahead(&f) == 0, "cleared and played: %u", audio_feed_ahead(&f));
+    /* full: the rest is dropped and counted */
+    for (i = 0; i < SPU_RATE * AUDIO_AHEAD_MS / 1000 / 737 + 2; i++) {
+        audio_feed_vblank(&f, target, buf, 737, 1, &out);
+    }
+    CHECK(audio_feed_ahead(&f) == (unsigned int)(SPU_RATE * AUDIO_AHEAD_MS / 1000) && f.dropped > 0,
+          "full: %u kept, %u dropped", audio_feed_ahead(&f), f.dropped);
+    audio_feed_clear(&f);
+    CHECK(audio_feed_ahead(&f) == 0, "clear");
+    audio_feed_free(&f);
+}
+
 int main(void) {
     test_cd_clock();
     test_xa();
     test_device();
+    test_feed_buffer();
+    test_menu_load();
     if (failures) {
         printf("%d failures\n", failures);
         return 1;
