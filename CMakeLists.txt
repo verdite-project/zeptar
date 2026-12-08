@@ -1147,7 +1147,7 @@ if(ST_SDL3)
         --teleport 12:1 --max-vblanks 1000 --renderer native --window 1280x720 --automap --automap-cheat reveal
         --automap-hover exit --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/hover)
     set_tests_properties(automap_hover PROPERTIES PASS_REGULAR_EXPRESSION
-        "area 12 markers: 2 doors .0 locked., 2 exits, 0 save points, 0 healing points, 1 message stones.*hover: To [A-Z][A-Z' ]+[|]A passage.*amap_full_000900.png"
+        "area 12 markers: 2 doors .0 locked., 2 exits, 0 save points, 0 healing points, 1 message stones.*hover: To [A-Z][A-Z' -]+[|]A passage.*amap_full_000900.png"
         FAIL_REGULAR_EXPRESSION "hover: To Area ")
     # with every cheat, over the oracle: the creatures, and a creature's label (not in the creature book of a new game:
     # no name, its HP)

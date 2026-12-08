@@ -206,7 +206,7 @@ static void test_place(void) {
 
     memset(&p, 0, sizeof p);
     p.width = p.height = 8;
-    p.layers = malloc(64 * PORT_AUTOMAP_LAYERS * sizeof *p.layers);
+    p.layers = calloc(64 * PORT_AUTOMAP_LAYERS, sizeof *p.layers);
     p.seen = calloc(64, 1);
     for (c = 0; c < 64 * PORT_AUTOMAP_LAYERS; c++) {
         p.layers[c].y = PORT_AUTOMAP_NO_Y;
@@ -257,7 +257,7 @@ static void test_hazards(void) {
 
     memset(&p, 0, sizeof p);
     p.width = p.height = 8;
-    p.layers = malloc(64 * PORT_AUTOMAP_LAYERS * sizeof *p.layers);
+    p.layers = calloc(64 * PORT_AUTOMAP_LAYERS, sizeof *p.layers);
     p.seen = calloc(64, 1);
     for (c = 0; c < 64 * PORT_AUTOMAP_LAYERS; c++) {
         p.layers[c].y = PORT_AUTOMAP_NO_Y;
@@ -461,7 +461,7 @@ static void doorway_plan(PortAutomapPlan *p) {
     memset(p, 0, sizeof *p);
     p->width = 32;
     p->height = 16;
-    p->layers = malloc(32 * 16 * PORT_AUTOMAP_LAYERS * sizeof *p->layers);
+    p->layers = calloc(32 * 16 * PORT_AUTOMAP_LAYERS, sizeof *p->layers);
     p->seen = calloc(32 * 16, 1);
     for (c = 0; c < 32 * 16 * PORT_AUTOMAP_LAYERS; c++) {
         p->layers[c].y = PORT_AUTOMAP_NO_Y;
@@ -928,7 +928,7 @@ static void test_door_way(void) {
     memset(&p, 0, sizeof p);
     p.width = 16;
     p.height = 4;
-    p.layers = malloc(64 * PORT_AUTOMAP_LAYERS * sizeof *p.layers);
+    p.layers = calloc(64 * PORT_AUTOMAP_LAYERS, sizeof *p.layers);
     p.seen = calloc(64, 1);
     for (c = 0; c < 64 * PORT_AUTOMAP_LAYERS; c++) {
         p.layers[c].y = PORT_AUTOMAP_NO_Y;
