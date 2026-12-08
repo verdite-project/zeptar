@@ -1228,6 +1228,29 @@ static double ground_embed_depth(const Part *o, const MVertex *v, int n, int pie
     return need > 0.0 ? need : 0.0;
 }
 
+/* M2h: a vertex-animated part's vertices jumped between the ticks (a vertex moved more than R_SNAP_PART_DIST,
+ * measured through the pose: world units): the animation restarted, or set the mesh somewhere else. Area 6's falling
+ * corpses (objects 24 and 25) drop by their posed vertices, about 800 units a tick, then go back up to the ceiling
+ * in one tick (about 9,900 units) and fall again; lerped, the corpse flew back up through the picture. */
+static int part_vertices_jumped(const Part *o, const RWorldVec *pv, const RPose *pose) {
+    int n = o->m->n_vertices, k, i;
+
+    for (k = 0; k < n; k++) {
+        const RWorldVec *v = part_vertex(o, (unsigned)k * 8u);
+        double d[3] = { v->x - pv[k].x, v->y - pv[k].y, v->z - pv[k].z }, d2 = 0.0;
+
+        for (i = 0; i < 3; i++) {
+            double e = pose->m[i][0] * d[0] + pose->m[i][1] * d[1] + pose->m[i][2] * d[2];
+
+            d2 += e * e;
+        }
+        if (d2 > R_SNAP_PART_DIST * R_SNAP_PART_DIST) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, double s, RDrawList *out) {
     const RModelPart *m = o->m;
     int n = m->n_vertices, k, j, semi = part_semi(m), div = m->drawer == R_MODEL_DIV;
@@ -1240,6 +1263,9 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
                               : NULL;
     MFace f;
 
+    if (pv != NULL && part_vertices_jumped(o, pv, pose)) {
+        pv = NULL; /* the animation restarted: the latest tick's vertices, as a moved part snaps */
+    }
     if (n > m_cap) {
         MVertex *p = realloc(m_verts, (size_t)n * sizeof *p);
 

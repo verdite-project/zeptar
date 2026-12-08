@@ -233,7 +233,7 @@ either renderer and at the window's resolution.
 - **The minimap** shows the map around the player in a corner of the window, in play only: not in menus, scenes,
   shops or the front end (`port_automap_player`, `in_play`). The top corners sit under the game's HP and MP gauges,
   and it moves aside for the game's status icons ("The minimap and the status icons" below). The area's name is
-  drawn above it ("The area's name over the minimap"). Its range is in the
+  drawn over it with its world's ("The area's name over the minimap"). Its range is in the
   game's blocks (4096 units, 16 m) from its centre to its edge.
 - **The full map** opens on the map action (M by default, rebindable in the Controls tab, a controller button too).
   It opens only in play. While it is open:
@@ -270,8 +270,10 @@ either renderer and at the window's resolution.
     climbed (it rises less than 400 a cell): area 18's long ramp shows the same before and after.
   - It applies to the minimap and to the full map at the player's own level. PgUp and PgDn levels are found as
     before.
-- **The title** is the area's own name, from the game's text (`st_names_area`, [NAMES.md](NAMES.md)), or "Area N"
-  when it has none. The shops (44 to 47) show the title only: "No map here". The stairwell (areas 0, 40 and 41) has a
+- **The title** is the area's own name, from the game's text (`st_names_area`, [NAMES.md](NAMES.md)), on a line under
+  its world's as the Tower view groups it (`automap_area_world`: "FIRE WORLD" / "BURNING CAVERN"; the stairwell, VOID
+  and the shops have none, so their name alone; with two lines the map's area starts a line lower), or "Area N" when
+  it has none. The shops (44 to 47) show the title only: "No map here". The stairwell (areas 0, 40 and 41) has a
   map since M7 (below).
 - **Cheats** (M6): six settings, all off by default, in place of an online guide: see "The cheats" below.
 - **Markers and hover labels** (M4): see "Markers" below.
@@ -305,7 +307,7 @@ gauges, the ailments and both timer columns at the picture's left or right edge,
 measured inward from an edge the HUD is the same at every aspect ratio.
 
 **The layout** (`port/automap/status_hud.c`): the minimap and the status timers (below) are one block in the
-minimap's corner, with the area's name in a band of its own just above the minimap (below). The top corners start
+minimap's corner, with the area's name and its world's drawn over the minimap (below). The top corners start
 under the gauges' frames (y 42 + 4). The block moves inward along its edge
 just far enough to clear every icon the game draws on its side at its height, with 4 logical pixels between: the
 ailments and timed effects while the game draws them (the switch off, the PS1 look, the oracle) and the damage
@@ -350,34 +352,42 @@ the bar and the seconds.
 The owner's request (12-07): the area's name above the minimap, in the game's own font, not too large but readable.
 
 - **What and where.** The player's area's title as the map has it (`PortAutomapPlayer.title`: `automap_area_name`,
-  so `st_names_area` off the disc, [NAMES.md](NAMES.md); nothing hand-written), centred just above the minimap, within
-  its width. `status_hud.c` keeps a band of `AMAP_LABEL_BAND` (10 logical pixels of the 240-line picture) for it
-  above the minimap in every corner: in a top corner the minimap moves down by it (the band starts under the gauges),
-  in a bottom corner the status timers sit above it. The band is part of the minimap's block, so the block's slide
-  clear of the game's icons and the damage numbers and its fade under the quick item row take it along. It is kept
-  whenever the minimap shows with the switch on, also while the name itself is hidden, so the minimap never jumps.
+  so `st_names_area` off the disc, [NAMES.md](NAMES.md); nothing hand-written), drawn over the minimap, inside its frame
+  (the owner's call, 12-08): its world's (`PortAutomapPlayer.world`, `automap_area_world`) in the top left corner
+  and the area's in the bottom right one ("FIRE WORLD" / the map / "BURNING CAVERN"), each line's ink `AMAP_LABEL_GAP` (1.5
+  logical pixels, rounded to whole screen pixels) in from the frame's inside on both its sides, so the four margins
+  are even (the font's capitals' ink lies from texel row 3 to 11 of their 12-texel cells and each letter's advance
+  ends in a texel of air: `AMAP_LABEL_INK_TOP`, `_BOTTOM`, `_RIGHT`, measured off the disc's font; the lines are
+  placed by the ink, not the cells). Measured: 6 pixels each side at 720 lines, 10 at 1440, 14-15 at 2160 (where the
+  frame's lines end mid-pixel), both at one size (the smaller of the two fits) within the frame's inside
+  width less that gap each side. The stairwell, VOID and the shops are in no world: their name in the top left corner,
+  nothing at the bottom. The name
+  takes no room of its own: the minimap's place (`status_hud.c`) is the same with it on or off, and it moves and fades
+  with the minimap.
 - **The font.** The game's menu font (STAT.T member 0, the glyphs its pages draw the area names with: the Triangle page,
   the card screen), read out of the disc at run time, as the extended stats draw it (`stats_look_font`,
   `port/ui/stats_view.cpp`), in the font's own colour, with a black outline of the same glyphs (the 8 neighbours at
   half a texel, at 60 %, and a drop shadow) so it reads over any background. The area's title card is a picture
   (`area_draw_entry_fade`, VRAM 960,256), not glyphs, so it is not reused.
-- **Its size** (`port/automap/automap_label.c`, pure code): at most 0.6 of the game's own text size (7.2 logical
-  pixels high: 22 pixels at 720 lines, 65 at 2160) and as large as fits the minimap's width less a texel each side.
+- **Its size** (`port/automap/automap_label.c`, pure code): at most 0.3 of the game's own text size (3.6 logical
+  pixels high: 11 pixels at 720 lines, 32 at 2160; 0.6, then 0.48, then 0.24, until the owner's calls of 12-08) and as large as
+  fits the inside of the minimap's frame less the gap each side. Under 1 screen pixel a texel (0.9 at 720 lines) the
+  glyphs are drawn smaller than the font's own pixels, with the linear filter.
   Sizes are made whole screen pixels a texel where that is within a fifth (drawn with nearest sampling, crisp as the
   game's text); others are drawn with the linear filter.
-- **Long names.** The whole name while it fits at 0.5 of the game's size or more; else the name without its last word
-  when that only says what kind of place it is (AREA, REGION, CAVERN, CAVE, DOMAIN, LAYER: WATERY LABYRINTH AREA
-  shows as WATERY LABYRINTH at the default size); else the longer of the two that fits at 0.4 (4.8 logical pixels,
-  14 at 720 lines); else the short form cut a letter at a time and ended with a `.` (WATERY L. on the smallest
-  minimap, 10 %). At the largest minimap (45 %) every name fits whole.
+- **Long names.** The whole name while it fits at 0.25 of the game's size or more (at the default size every name on
+  the disc does: WATERY LABYRINTH AREA, the longest, fits at 0.42); else the name without its last word when that only says
+  what kind of place it is (AREA, REGION, CAVERN, CAVE, DOMAIN, LAYER); else the longer of the two that fits at 0.2
+  (2.4 logical pixels); else the short form cut a letter at a time and ended with a `.` (the smallest minimap, 10 %).
+  The unit test exercises these rules at fixed limits (0.6, 0.5, 0.4) and checks the view's own separately.
 - **When.** Only while the minimap shows (in play, the automap and the minimap on, an area with a map; not in menus,
   scenes, shops or the full map). Hidden while the area's entry runs (`PortAutomapPlayer.entering`:
   `area_state.loading` or `area_state.entry_fade_start` set, from the load through the blackout and the game's own
   title card, `src/game/gfx/fade.c`), then faded in over a fifth of a second. It follows the minimap in the PS1 look
   and the oracle too. Display only: it reads the game's memory and writes nothing.
 - **The switch:** `automap_minimap_area_name` (default 1), the Map tab's Area Name row, `--automap-area-name 0|1`.
-- **The log:** `[automap] minimap name: "SHOWN" for "TITLE" (whole|short|cut), T px a texel, W of B px wide, at X,Y
-  in WxH` whenever any of it changes (the tests read it).
+- **The log:** `[automap] minimap name: "SHOWN" for "TITLE" (whole|short|cut), T px a texel, W of B px wide (B: the
+  frame's inside), at X,Y in WxH; world "WORLD" at X,Y` (the world's line, "" none) whenever any of it changes (the tests read it).
 
 ### The stairwell (M7)
 
@@ -387,10 +397,11 @@ showed its title only. `area_has_map` (`port/automap/automap.c`) now leaves out 
 - **Three sections, one overlay.** Areas 0, 40 and 41 all run area 0's overlay; the map reads `area_state.area`, so
   each gets its own plan, fog and markers. Each has 6 or 7 doors of table A into world areas (and passages within its
   area, the secrets cheat only); no way joins the three to each other (`decomp/src/maps/README.md`).
-- **Its tabs.** So a section's full map shows a tab per section under the title ("Stairwell: area 0, area 40, area
-  41"); a click shows that section's map as a browsed area (`open_section`; the player's own: home). Its ways out are
-  clickable as any area's, and the Tower view opens each section. `--automap-browse` uses a tab for a step naming
-  another section when the map shown has no way into it ("area N by the stairwell's tab").
+- **Its tabs.** So a section's full map shows a tab per section under the title ("Stairwell: Top, Middle, Bottom": areas
+  0, 40 and 41, the shaft's sections from the top, as their doors' heights stack them); a click shows that section's
+  map as a browsed area (`open_section`; the player's own: home). Its ways out are clickable as any area's, and the
+  Tower view opens each section. `--automap-browse` uses a tab for a step naming another section when the map shown
+  has no way into it ("area N by the stairwell's tab").
 - **Its levels are its landings.** The stairwell is one tall shaft (floors from y 258048 to 302080): a spiral stair up its
   wall passes landings and bridges at the heights of its doors. A slice grown along the stair runs through every
   height, so `slice_of` alone made scraps (a few cells of stair) of most levels. In the stairwell, PgUp and PgDn step
@@ -398,6 +409,35 @@ showed its title only. `area_has_map` (`port/automap/automap.c`) now leaves out 
   neighbours within 64), the stair's own steps (a few cells each) left out. Area 0 has 7, 4096 apart; each shows its
   landing lit and the rest dimmed.
 - **Memory**: 1.7-1.8 MB a section; the 4-floor cap drops 16 floors in area 0 and 40 in area 41 (above).
+
+### Depth (EXPERIMENTAL)
+
+**Experimental:** the numbers are an inference from the stairwell's geometry and the doors its sections share, not
+anything the game says; the stacking of the three sections is the uncertain part (see below).
+
+The owner's request (12-08): under the full map's title, how deep the area lies in the tower, `DEPTH N` counted in
+the stairwell's landings from its top one (DEPTH 0, where a new game starts). Nothing in the game numbers them; it is
+inferred from the disc (`automap_area_depth`, `port/automap/automap.c`):
+
+- **Landings.** Each stairwell section's big flat floors lie from y 265216 down in steps of exactly 4096 (a block),
+  and its doors to the worlds stand on them.
+- **Stacking the sections.** Areas 40 and 41 both have a door to 10 IMPURE POOL AREA, at 40's landing 4 and 41's
+  landing 0: one landing, so 41 starts at 40's 4. The Earth World's doors stand at 0's landing 8 (11, 27) and 40's
+  landing 0 (15): 40 starts at 0's 8. So the shaft runs DEPTH 0 to 17: area 0 holds 0-8, 40 holds 8-12, 41 holds 12-17,
+  meeting at the landings they share. Each section ends at its last door to a world: 40's lowest landing (its landing
+  9, y 302080, with the door to area 39, which has no data on the disc) would stack at 17 beside 41's lowest, but it
+  is left out (standing there shows 12, 40's last).
+- **An area's depth** is its stairwell door's: Human World 2-6 (4 and 5 at 2, 1 at 5, 6 at 5-6: two doors), Earth 8,
+  Fire 10, Water 12, Illusion 13, Monster 14, Death 16-17 (25, 26, 23 at 16; 14 at 17), VOID 17. An area with no door
+  of its own takes the one it is entered by (5 by 4, 12 by 27, 26 and 23 by 25, ...), or its world's (8, 13, 18, 24,
+  28, 32, 37, 38: reached by lifts and passages, each in a world of one depth).
+- **The stairwell** shows the player's own landing (the nearest to the floor under him, within his section's range);
+  a browsed section its range (Top "DEPTH 0-8", Middle "DEPTH 8-12", Bottom "DEPTH 12-17"). The shops have none.
+- **A range's end** shows `?` until its last floor has been discovered, by what the map has seen (its fog; all with
+  the reveal cheat): a stairwell section's last landing among its seen landings ("DEPTH 8-?" until Middle's landing
+  12 is seen), area 6's anything of it seen (as "Not explored yet" says) (`depth_end_seen`,
+  `port/ui/automap_view.cpp`).
+- What sits under the title (the stairwell's tabs, the map) moves down by the line.
 
 ### Settings
 
@@ -415,7 +455,7 @@ command line wins over the file.
 | `automap_minimap_size` | 10..45 | 24 | its side, in percent of the picture's height |
 | `automap_minimap_zoom` | 1..8 | 3 | blocks from its centre to its edge |
 | `automap_minimap_opacity` | 20..100 | 85 | the minimap's opacity |
-| `automap_minimap_area_name` | 0, 1 | 1 | the area's name above the minimap, in the game's font ("The area's name over the minimap"); `--automap-area-name 0\|1` |
+| `automap_minimap_area_name` | 0, 1 | 1 | the area's name and its world's over the minimap, in the game's font ("The area's name over the minimap"); `--automap-area-name 0\|1` |
 | `status_display` | 0, 1 | 1 | the status timers by the minimap in place of the game's icons (native, modern; display only; `--status-display 0\|1`) |
 | `automap_fog_reach` | 1..6 | 3 | how far around the player the fog clears, in blocks (4096 units, 16 m), across and as far up or down ("The fog of war"); `--automap-fog-reach N` |
 | `automap_trail` | `off`, `recent`, `full` (or 0, 1, 2) | `full` | the trail the player's walking leaves ("The trail"); `--automap-trail MODE` |
@@ -434,7 +474,8 @@ The map action is `map` in `[controls]` ([CONTROLS.md](CONTROLS.md)). A controll
 
 Icons on the full map and the minimap for what is in the area now, as the game holds it, with a label for the marker
 under the mouse on the full map (holyland's `draw_icon`, `draw_markers`, `pick_marker` and `draw_hover`, ported in
-`port/ui/automap_view.cpp`). A legend lists the kinds the area has.
+`port/ui/automap_view.cpp`). A legend lists the kinds the area has, in a column on the right
+(0.30 of the window's height wide; a longer line wraps within it, so none runs off the window).
 
 **Which marker the mouse picks** (hover and click, `amap_markers_pick`): of the markers within reach of the mouse (a
 door anywhere along its line), a way out first, then in reverse draw order (people, creatures and hazards, then the
@@ -454,7 +495,7 @@ markers and their labels, then places them on the plan.
 | switch (a barred square) | kind 52 (OBJECT_KIND_GROUP_GATE) | "Switch" (it was "Gate"), "Opens and shuts others with it" when a door or mechanism here has its group as its lock, "On" once worked; locked with a key: "Locked switch", "Key: <item>" (area 21's two: it was "Gate") |
 | chest (the switch's icon) | kind 51 (OBJECT_KIND_ITEM_GATE: opening it shows the ground item it hides) | "Chest", "Open", "Empty" once open with its item taken; "Locked chest", "A key opens it" (the key's name only with the `items` or `hints` cheat: what opens a chest tells what is in it); "Hides <item>" with the `items` cheat, or "Empty" for a shut one with nothing in it |
 | door of table A (a line) | creature table A's entries 56-63 (below) | "Door", "To <area>", "The event button opens it and takes you through" |
-| way out (a white diamond) | warps 237 (the event button) and 239 (walked into): `params.b[0]`; passages 224 (`objects_update`: entering the object's cell loads `params.b[5]`) | "To <the area's name>" (`st_names_area`), how it is used; on the full map the name is written beside it. A passage to its own area: "A passage within this area" |
+| way out (a white diamond) | warps 237 (the event button) and 239 (walked into): `params.b[0]`; passages 224 (`objects_update`: entering the object's cell loads `params.b[5]`) | "To <the world's name> - <the area's name>" (`st_names_world`, `st_names_area`; the area's alone when it is in no world), how it is used; on the full map the name is written beside it, on two lines ("To FIRE WORLD" / "BURNING CAVERN", the second lined up after the "To "). A passage to its own area: "A passage within this area" |
 | save point (cyan) | kind 14 | "Save point" |
 | healing point (a green cross) | kind 226 | "Healing point" |
 | message stone | kind 225 | "Message stone" |
@@ -969,7 +1010,7 @@ The walked floor ("Walked" above) is the trail the player leaves. The owner's ca
 | `--automap-markers-log` | every marker and its label in the log whenever the area's markers change ("Markers") |
 | `--automap-hover X,Z\|KIND[:N]` | the full map's mouse on a world point, or on the N-th marker of KIND (`door`, `locked`, `exit`, `save`, `healing`, `message`, `item`, `person`, `creature`, `secret`; gates count as doors): its label is drawn and logged (`[automap] hover: ...`, lines split by `\|`) |
 | `--automap-fog-reach N` | the `automap_fog_reach` key: blocks around the player the fog clears (1..6) |
-| `--automap-area-name 0\|1` | the `automap_minimap_area_name` key: the area's name above the minimap |
+| `--automap-area-name 0\|1` | the `automap_minimap_area_name` key: the area's name and its world's over the minimap |
 | `--automap-trail MODE` | the `automap_trail` key: `off`, `recent` or `full` ("The trail") |
 | `--automap-trail-steps N` | the `automap_trail_steps` key: the Recent trail's steps (10..400) |
 | `--automap-shot full@VBLANK\|mini@VBLANK\|tower@VBLANK[,...]` | the full map opened (or the minimap waited for, or the full map opened on the Tower view) once in play from that vblank; the window's picture written 4 pictures later as `DIR/amap_KIND_VBLANK.png`. Headless too; needs `--automap` |

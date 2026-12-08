@@ -1158,9 +1158,23 @@ void draw_markers(ImDrawList *dl, const PortAutomapPlan *p, const View &v, ImVec
         if (labelled) {
             continue;
         }
-        std::string label = first_line(m.text);
+        // "To FIRE WORLD - BURNING CAVERN" on two lines, as the title has it: "To FIRE WORLD" / "BURNING CAVERN", the
+        // second lined up with the first's name, after its "To "
+        std::string label = first_line(m.text), second;
+        size_t dash = label.find(" - ");
+        if (dash != std::string::npos) {
+            second = label.substr(dash + 3);
+            label.resize(dash);
+        }
+        ImFont *font = ImGui::GetFont();
+        float indent = font->CalcTextSizeA(ts * 0.85f, FLT_MAX, 0.0f, "To ").x;
+        ImVec2 ext = font->CalcTextSizeA(ts * 0.85f, FLT_MAX, 0.0f, label.c_str());
+        float line_h = ext.y;
+        if (!second.empty()) {
+            ext.x = std::fmax(ext.x, indent + font->CalcTextSizeA(ts * 0.85f, FLT_MAX, 0.0f, second.c_str()).x);
+            ext.y += line_h;
+        }
         ImVec2 q = v.at(m.x, m.z);
-        ImVec2 ext = ImGui::GetFont()->CalcTextSizeA(ts * 0.85f, FLT_MAX, 0.0f, label.c_str());
         // its own icon is not in the way
         ImVec4 own(q.x - r * 0.8f, q.y - r * 0.8f, q.x + r * 0.8f, q.y + r * 0.8f);
         auto inside_area = [&](ImVec2 a) {
@@ -1176,8 +1190,12 @@ void draw_markers(ImDrawList *dl, const PortAutomapPlan *p, const View &v, ImVec
         for (int shift = 0; shift < 3 && !found; shift++) {
             for (int k = 0; k < 4 && !found; k++) {
                 float dy = (shift == 0 ? 0.0f : shift == 1 ? 1.0f : -1.0f) * ext.y;
-                ImVec2 a = inside_area(ImVec2(tries_at[k].x, tries_at[k].y + dy));
-                if (!overlaps(placed, a, ext, nullptr) && !overlaps(icons, a, ext, &own)) {
+                ImVec2 want(tries_at[k].x, tries_at[k].y + dy);
+                ImVec2 a = inside_area(want);
+                // a place the map's edge pushed back is not that place: it may lie over its own icon (which the test
+                // leaves out), so the next is tried (by the right edge: the left side)
+                bool pushed = std::fabs(a.x - want.x) > 0.5f || std::fabs(a.y - want.y) > 0.5f;
+                if (!pushed && !overlaps(placed, a, ext, nullptr) && !overlaps(icons, a, ext, &own)) {
                     at = a;
                     found = true;
                 }
@@ -1193,6 +1211,9 @@ void draw_markers(ImDrawList *dl, const PortAutomapPlan *p, const View &v, ImVec
         placed.push_back(ImVec4(at.x, at.y, at.x + ext.x, at.y + ext.y));
         ImU32 c = on_level_shown(p, m) ? palette.exit : fade(palette.exit, 0.5f);
         text(dl, at, ts * 0.85f, c, label.c_str());
+        if (!second.empty()) {
+            text(dl, ImVec2(at.x + indent, at.y + line_h), ts * 0.85f, c, second.c_str());
+        }
     }
 }
 
@@ -1289,7 +1310,16 @@ bool any_layer(const PortAutomapPlan *p, int kind) {
     return false;
 }
 
-void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) {
+// the legend in a column `width` wide from at.x: a line longer than that wraps (onto the lines after it)
+void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts, float width) {
+    ImFont *font = ImGui::GetFont();
+    // a line at a (wrapped within the column); how much lower than one line it ends
+    auto line = [&](ImVec2 a, float size, ImU32 c, const char *s) {
+        float wrap = std::fmax(size * 4.0f, at.x + width - a.x);
+        dl->AddText(font, size, ImVec2(a.x + 1, a.y + 1), col(0, 0, 0, 0.9f), s, nullptr, wrap);
+        dl->AddText(font, size, a, c, s, nullptr, wrap);
+        return font->CalcTextSizeA(size, FLT_MAX, wrap, s).y - font->CalcTextSizeA(size, FLT_MAX, 0.0f, "A").y;
+    };
     struct Item {
         int kind;
         ImU32 c;
@@ -1309,7 +1339,7 @@ void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) 
         }
         dl->AddRectFilled(ImVec2(at.x, y + ts * 0.1f), ImVec2(at.x + box, y + ts * 0.1f + box), it.c);
         dl->AddRect(ImVec2(at.x, y + ts * 0.1f), ImVec2(at.x + box, y + ts * 0.1f + box), col(0, 0, 0, 0.8f));
-        text(dl, ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text, it.label);
+        y += line(ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text, it.label);
         y += ts * 1.35f;
     }
     // the markers this area has (and the ones the cheats would show), each with its icon
@@ -1355,7 +1385,7 @@ void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) 
         v.s = box * 0.9f / AMAP_LEGEND_DOOR;
         m.length = mk.line == 0 ? 0.0f : AMAP_LEGEND_DOOR;
         draw_icon(dl, v, m, box * 0.55f);
-        text(dl, ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text, mk.label);
+        y += line(ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text, mk.label);
         y += ts * 1.35f;
     }
     bool slot_links = any_marker(PORT_AUTOMAP_MARK_KEY_SLOT, PORT_AUTOMAP_MARK_OPENER);
@@ -1368,10 +1398,10 @@ void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) 
         }
         bool gates = any_marker(PORT_AUTOMAP_MARK_DOOR, PORT_AUTOMAP_MARK_OPENER) ||
                      any_marker(PORT_AUTOMAP_MARK_LOCKED_DOOR, PORT_AUTOMAP_MARK_OPENER);
-        text(dl, ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text,
-             gates && slot_links ? "Opened by a group gate or key slot (cheat)"
-             : gates             ? "Opened by a group gate (cheat)"
-                                 : "Opened by a key slot (cheat)");
+        y += line(ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text,
+                  gates && slot_links ? "Opened by a group gate or key slot (cheat)"
+                  : gates             ? "Opened by a group gate (cheat)"
+                                      : "Opened by a key slot (cheat)");
         y += ts * 1.35f;
     }
     if (port_automap.hints) {
@@ -1381,7 +1411,7 @@ void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) 
         ImVec2 ext = ImGui::GetFont()->CalcTextSizeA(br * 1.6f, FLT_MAX, 0.0f, "?");
         dl->AddText(ImGui::GetFont(), br * 1.6f, ImVec2(bp.x - ext.x * 0.5f, bp.y - ext.y * 0.5f), col(255, 255, 255),
                     "?");
-        text(dl, ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text, "A hint (point at it)");
+        y += line(ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text, "A hint (point at it)");
         y += ts * 1.35f;
     }
     y += ts * 0.8f;
@@ -1389,15 +1419,15 @@ void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) 
                           "Point at a marker for details", "Click a way out: that area's map",
                           "Backspace: back    Tab: the Tower", "M / Esc: close"};
     for (const char *h : help) {
-        text(dl, ImVec2(at.x, y), ts * 0.85f, palette.dim, h);
+        y += line(ImVec2(at.x, y), ts * 0.85f, palette.dim, h);
         y += ts * 1.15f;
     }
 }
 
 // ---- The area's name over the minimap -------------------------------------------------------------------------
-// (docs/AUTOMAP.md "The area's name over the minimap") in the band status_hud.c keeps above it, centred, in the game's
-// own menu font (stats_look_font: STAT.T member 0's glyphs, the ones its pages draw the area names with) with a black
-// outline of the same glyphs; at most AMAP_LABEL_SCALE of the game's text size, shortened to the minimap's width
+// (docs/AUTOMAP.md "The area's name over the minimap") inside its frame, its world's in the top left corner and the
+// area's in the bottom right one (an area in no world: its name top left), in the game's own menu font (stats_look_font: STAT.T member 0's glyphs, the ones its
+// pages draw the area names with) with a black outline of the same glyphs; at most AMAP_LABEL_SCALE of the game's text size, shortened to the minimap's width
 // (automap_label.c). Hidden while the area's entry runs (its blackout and title card), faded in after it.
 float name_alpha;
 unsigned int name_vblank;
@@ -1407,12 +1437,11 @@ float label_measure(const char *text, void *ctx) {
     return font->CalcTextSizeA(14.0f, FLT_MAX, 0.0f, text).x; // (14: a texel a pixel, stats_look_font)
 }
 
-void draw_minimap_name(const PortAutomapPlayer &player, float w, float h, float fade) {
-    static AmapLabel label;
-    static std::string label_of;
+void draw_minimap_name(const PortAutomapPlayer &player, ImVec2 lo, ImVec2 hi, float w, float h, float fade) {
+    static AmapLabel label, world;
+    static std::string label_of, world_of;
     static float label_avail = -1.0f, label_k = -1.0f;
     static std::string logged;
-    ImVec2 lo, hi;
     float k;
     if (port_vblank_count != name_vblank) { // (stepped a vblank at a time: headless pictures are the same every run)
         unsigned int steps = std::min(port_vblank_count - name_vblank, 30u);
@@ -1420,26 +1449,55 @@ void draw_minimap_name(const PortAutomapPlayer &player, float w, float h, float 
         name_alpha = player.entering ? 0.0f : std::min(1.0f, name_alpha + (float)steps / 12.0f);
     }
     ImFont *font = stats_look_font(false), *shadow = stats_look_font(true);
-    if (!status_view_minimap_name(w, h, lo, hi, k) || font == nullptr || shadow == nullptr) {
+    if (!status_view_minimap_name(w, h, k) || font == nullptr || shadow == nullptr) {
         return;
     }
-    // a texel of the font's air each side: the text within the minimap's frame
-    float avail = (hi.x - lo.x) - 2.0f * k * AMAP_LABEL_SCALE;
-    if (label_of != player.title || label_avail != avail || label_k != k) {
+    // the gap in from the frame's sides (the lines sit in its corners)
+    float avail = (hi.x - lo.x) - 2.0f * k * AMAP_LABEL_GAP;
+    if (label_of != player.title || world_of != player.world || label_avail != avail || label_k != k) {
         label_of = player.title;
+        world_of = player.world;
         label_avail = avail;
         label_k = k;
         amap_label_fit(player.title, avail, AMAP_LABEL_SCALE * k, AMAP_LABEL_READABLE * k, AMAP_LABEL_MIN * k,
                        label_measure, font, &label);
+        world = AmapLabel{};
+        if (player.world[0] != 0) {
+            amap_label_fit(player.world, avail, AMAP_LABEL_SCALE * k, AMAP_LABEL_READABLE * k, AMAP_LABEL_MIN * k,
+                           label_measure, font, &world);
+            // both are drawn at the smaller size: the other fitted again at it (a name shortened to stay readable at
+            // its own size may fit whole at the shared one)
+            float shared = std::min(label.t, world.t);
+            float readable = std::min(AMAP_LABEL_READABLE * k, shared);
+            if (label.t > shared) {
+                amap_label_fit(player.title, avail, shared, readable, AMAP_LABEL_MIN * k, label_measure, font, &label);
+            }
+            if (world.t > shared) {
+                amap_label_fit(player.world, avail, shared, readable, AMAP_LABEL_MIN * k, label_measure, font, &world);
+            }
+        }
     }
     float a = fade * name_alpha;
     if (label.text[0] == 0 || a <= 0.01f) {
         return;
     }
-    float t = label.t, tw = label_measure(label.text, font) * t;
-    // its glyphs' bottom (a cell's texel row 12, after a texel of air) the gap over the minimap's frame
-    float x = std::floor((lo.x + hi.x - tw) * 0.5f + 0.5f);
-    float y = std::floor(hi.y - AMAP_LABEL_GAP * k - 13.0f * t + 0.5f);
+    // the world's name in the minimap's top left corner, the area's in its bottom right one ("FIRE WORLD" / the map /
+    // "BURNING CAVERN"), at one size: the smaller of the two fits (either still fits at it). An area in
+    // no world (the stairwell, VOID, the shops): its name on top, nothing under
+    float t = world.text[0] != 0 ? std::min(label.t, world.t) : label.t;
+    float tw = label_measure(label.text, font) * t;
+    // every line's ink the same gap in from the frame's inside, on all four sides: the cells' air above and under the
+    // capitals and after the last letter taken off (AMAP_LABEL_INK_*)
+    float g = std::floor(AMAP_LABEL_GAP * k + 0.5f); // (whole pixels: the four sides round alike)
+    float top_y = std::floor(lo.y + g - AMAP_LABEL_INK_TOP * t + 0.5f);
+    float bottom_y = std::floor(hi.y - g - AMAP_LABEL_INK_BOTTOM * t + 0.5f);
+    // the top line in the top left corner, the bottom one in the bottom right, each the gap in from the frame's side
+    bool on_top = world.text[0] == 0;
+    float left_x = std::floor(lo.x + g + 0.5f);
+    float x = on_top ? left_x : std::floor(hi.x - g - (tw - AMAP_LABEL_INK_RIGHT * t) + 0.5f);
+    float y = on_top ? top_y : bottom_y;
+    float wx = left_x;
+    float wy = top_y;
     float o = std::max(1.0f, std::floor(t * 0.5f + 0.5f)); // the outline: half a texel, a pixel at least
     ImDrawList *dl = ImGui::GetBackgroundDrawList();
     ImGuiPlatformIO &pio = ImGui::GetPlatformIO();
@@ -1448,23 +1506,31 @@ void draw_minimap_name(const PortAutomapPlayer &player, float w, float h, float 
         dl->AddCallback(pio.DrawCallback_SetSamplerNearest, nullptr); // (whole texels: crisp, as the game draws)
     }
     ImU32 sc = IM_COL32(255, 255, 255, (int)(150.0f * a)), fc = IM_COL32(255, 255, 255, (int)(255.0f * a));
-    for (int dy = -1; dy <= 1; dy++) {
-        for (int dx = -1; dx <= 1; dx++) {
-            if (dx != 0 || dy != 0) {
-                dl->AddText(shadow, 14.0f * t, ImVec2(x + (float)dx * o, y + (float)dy * o), sc, label.text);
+    auto line_at = [&](float lx, float ly, const char *s) {
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                if (dx != 0 || dy != 0) {
+                    dl->AddText(shadow, 14.0f * t, ImVec2(lx + (float)dx * o, ly + (float)dy * o), sc, s);
+                }
             }
         }
+        dl->AddText(shadow, 14.0f * t, ImVec2(lx + o, ly + 2.0f * o), sc, s); // (a drop shadow under the outline)
+        dl->AddText(font, 14.0f * t, ImVec2(lx, ly), fc, s);
+    };
+    if (world.text[0] != 0) {
+        line_at(wx, wy, world.text);
     }
-    dl->AddText(shadow, 14.0f * t, ImVec2(x + o, y + 2.0f * o), sc, label.text); // (a drop shadow under the outline)
-    dl->AddText(font, 14.0f * t, ImVec2(x, y), fc, label.text);
+    line_at(x, y, label.text);
     if (whole && pio.DrawCallback_SetSamplerLinear != nullptr) {
         dl->AddCallback(pio.DrawCallback_SetSamplerLinear, nullptr);
     }
-    char line[256];
+    char line[384];
     std::snprintf(line, sizeof line,
-                  "\"%s\" for \"%s\" (%s), %.2f px a texel, %.0f of %.0f px wide, at %.0f,%.0f in %.0fx%.0f",
+                  "\"%s\" for \"%s\" (%s), %.2f px a texel, %.0f of %.0f px wide, at %.0f,%.0f in %.0fx%.0f; world "
+                  "\"%s\" at %.0f,%.0f",
                   label.text, player.title, label.shortened == 0 ? "whole" : label.shortened == 1 ? "short" : "cut",
-                  (double)t, (double)tw, (double)(hi.x - lo.x), (double)x, (double)y, (double)w, (double)h);
+                  (double)t, (double)tw, (double)(hi.x - lo.x), (double)x, (double)y, (double)w, (double)h, world.text,
+                  (double)wx, (double)wy);
     if (logged != line) {
         logged = line;
         port_log("[automap] minimap name: %s\n", line);
@@ -1505,7 +1571,46 @@ void draw_minimap(const PortAutomapPlayer &player, ImVec2 g0, ImVec2 g1) {
     draw_player(dl, v, player, std::fmax(5.0f, side * 0.045f));
     dl->PopClipRect();
     status_view_frame(g1.x - g0.x, g1.y - g0.y, lo, hi, alpha, col(10, 9, 8, 1.0f)); // the status timers' frame
-    draw_minimap_name(player, g1.x - g0.x, g1.y - g0.y, fade);
+    draw_minimap_name(player, in_lo, in_hi, g1.x - g0.x, g1.y - g0.y, fade);
+}
+
+// ---- The depth line's range (automap_area_depth) --------------------------------------------------------------------
+// whether a depth range's last floor has been discovered, by what the map has seen of the area (its fog; all with the
+// reveal cheat): a stairwell section's last landing among its seen ones (landings: the stair's levels), another
+// area's anything of it seen (as "Not explored yet" says). Counted again only when the plan's fog changes
+bool depth_end_seen(const PortAutomapPlan *p, int area, int lo, int hi) {
+    static const PortAutomapPlan *of = nullptr;
+    static unsigned int of_version;
+    static int of_area = -1, of_lo, of_hi;
+    static bool seen;
+    if (p == nullptr) {
+        return false;
+    }
+    if (p == of && p->version == of_version && area == of_area && lo == of_lo && hi == of_hi) {
+        return seen;
+    }
+    of = p;
+    of_version = p->version;
+    of_area = area;
+    of_lo = lo;
+    of_hi = hi;
+    seen = false;
+    if (stairwell(area)) {
+        // the section's landings lie from y 265216, 4096 apart, its first at depth lo (automap.c)
+        int y = 265216 + (hi - lo) * 4096;
+        for (int ly : landings(p)) {
+            seen = seen || std::abs(ly - y) <= 2048;
+        }
+    } else {
+        size_t n = (size_t)p->width * p->height;
+        for (size_t cell = 0; cell < n && !seen; cell++) {
+            const PortAutomapLayer *l = layers_of(p, cell);
+            for (int k = 0; k < PORT_AUTOMAP_LAYERS && l[k].y != NO_Y && !seen; k++) {
+                seen = !(l[k].flags & PORT_AUTOMAP_FAR) && layer_visible(p, cell, k);
+            }
+        }
+    }
+    return seen;
 }
 
 // ---- The map browser's buttons (holyland's browse_buttons) -------------------------------------------------------
@@ -1598,14 +1703,16 @@ void open_section(int area) {
 
 // the tabs under the title, the one shown lit; the section under a click, -1 none
 int section_tabs(ImDrawList *dl, ImVec2 at, float ts, int shown, ImVec2 mouse, bool click) {
+    // the shaft's three sections from the top (their doors' heights stack them: 0 over 40 over 41)
     static const int sections[3] = {0, 40, 41};
+    static const char *const names[3] = {"Top", "Middle", "Bottom"};
     float pad = ts * 0.4f, x = at.x;
     int hit = -1;
     text(dl, ImVec2(x, at.y + pad), ts, palette.dim, "Stairwell:");
     x += ImGui::GetFont()->CalcTextSizeA(ts, FLT_MAX, 0.0f, "Stairwell:").x + ts * 0.5f;
-    for (int area : sections) {
-        char label[32];
-        std::snprintf(label, sizeof label, "area %d", area);
+    for (int i = 0; i < 3; i++) {
+        int area = sections[i];
+        const char *label = names[i];
         ImVec2 ext = ImGui::GetFont()->CalcTextSizeA(ts, FLT_MAX, 0.0f, label);
         ImVec2 lo(x, at.y), hi(x + ext.x + pad * 2.0f, at.y + ext.y + pad * 2.0f);
         bool over = mouse.x >= lo.x && mouse.x < hi.x && mouse.y >= lo.y && mouse.y < hi.y;
@@ -1932,21 +2039,50 @@ void draw_full(const PortAutomapPlayer &own, ImVec2 g0, ImVec2 g1) {
     }
     dl->AddRectFilled(g0, g1, col(6, 5, 4, (float)port_automap.full_opacity / 100.0f));
     float ts = text_size_for(gh);
-    text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.02f), ts * 1.4f, col(240, 220, 170), player.title);
+    // the title: the area's world, then its name on a line under it ("FIRE WORLD" / "BURNING CAVERN"); the stairwell,
+    // VOID and the shops are in no world: their name alone. What sits under the title moves down by the world's line
+    char title[160];
+    if (player.world[0] != 0) {
+        std::snprintf(title, sizeof title, "%s\n%s", player.world, player.title);
+    } else {
+        std::snprintf(title, sizeof title, "%s", player.title);
+    }
+    float title_line = ImGui::GetFont()->CalcTextSizeA(ts * 1.4f, FLT_MAX, 0.0f, "A").y;
+    float title_more = player.world[0] != 0 ? title_line : 0.0f;
+    text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.02f), ts * 1.4f, col(240, 220, 170), title);
     const PortAutomapPlan *p = player.has_map ? current_plan(shown, player, true) : nullptr;
-    char sub[160];
+    // under it, how deep the area lies in the tower (automap_area_depth): in the stairwell the player's own landing, a
+    // browsed section its range; none for the shops. What sits under the title moves down by its line too
+    int depth_lo, depth_hi;
+    float under_title = title_more;
+    if (automap_area_depth(player.area, browsing >= 0 ? NAN : player.y, &depth_lo, &depth_hi)) {
+        char depth[32];
+        if (depth_lo == depth_hi) {
+            std::snprintf(depth, sizeof depth, "DEPTH %d", depth_lo);
+        } else if (!depth_end_seen(p, player.area, depth_lo, depth_hi)) {
+            std::snprintf(depth, sizeof depth, "DEPTH %d-?", depth_lo); // (its last floor not discovered yet)
+        } else {
+            std::snprintf(depth, sizeof depth, "DEPTH %d-%d", depth_lo, depth_hi);
+        }
+        text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.02f + title_more + title_line), ts * 1.4f,
+             col(200, 180, 140), depth);
+        under_title += title_line;
+    }
+    // beside the title: the level shown when it is not his own, or his own when it is the top or the bottom (no area
+    // number: the title names the area, Back and Home say it is browsed)
     char level[96] = "";
     if (view_level != 0) {
-        std::snprintf(level, sizeof level, "   %d level%s %s %s%s (Home: yours)", std::abs(view_level),
+        std::snprintf(level, sizeof level, "%d level%s %s %s%s (Home: yours)", std::abs(view_level),
                       std::abs(view_level) == 1 ? "" : "s", view_level > 0 ? "above" : "below",
                       browsing >= 0 ? "the way in" : "yours",
                       !view_level_last ? "" : view_level > 0 ? ", the top" : ", the bottom");
     } else if (view_level_end != 0) {
-        std::snprintf(level, sizeof level, "   yours is the %s level", view_level_end > 0 ? "top" : "bottom");
+        std::snprintf(level, sizeof level, "yours is the %s level", view_level_end > 0 ? "top" : "bottom");
     }
-    std::snprintf(sub, sizeof sub, "area %d%s%s", player.area, browsing >= 0 ? " (browsing)" : "", level);
+    // beside the title's last line (the area's name)
     ImVec2 ext = ImGui::GetFont()->CalcTextSizeA(ts * 1.4f, FLT_MAX, 0.0f, player.title);
-    text(dl, ImVec2(g0.x + gh * 0.04f + ext.x + ts, g0.y + gh * 0.02f + ts * 0.35f), ts * 0.9f, palette.dim, sub);
+    text(dl, ImVec2(g0.x + gh * 0.04f + ext.x + ts, g0.y + gh * 0.02f + title_more + ts * 0.35f), ts * 0.9f, palette.dim,
+         level);
     // the map browser: Back and Home
     if (browsing >= 0) {
         Button buttons[2];
@@ -1962,17 +2098,17 @@ void draw_full(const PortAutomapPlayer &own, ImVec2 g0, ImVec2 g1) {
     }
     // the stairwell's sections
     if (player.has_map && stairwell(player.area)) {
-        int to = section_tabs(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.02f + ts * 1.9f), ts * 0.8f, player.area,
-                              io.MousePos, click);
+        int to = section_tabs(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.02f + under_title + ts * 1.9f), ts * 0.8f,
+                              player.area, io.MousePos, click);
         if (to >= 0) {
             open_section(to);
             return;
         }
     }
     if (p == nullptr) {
-        text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.12f), ts, palette.dim,
+        text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.12f + under_title), ts, palette.dim,
              player.has_map ? "No map of this area yet." : "No map here (the shops).");
-        text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.12f + ts * 1.5f), ts * 0.85f, palette.dim,
+        text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.12f + under_title + ts * 1.5f), ts * 0.85f, palette.dim,
              browsing >= 0 ? "Backspace: back    Home: your map    M / Esc: close" : "Tab: the Tower    M / Esc: close");
         return;
     }
@@ -1994,8 +2130,8 @@ void draw_full(const PortAutomapPlayer &own, ImVec2 g0, ImVec2 g1) {
     x1 += 2048.0f;
     z1 += 2048.0f;
     float legend_w = gh * 0.30f;
-    float area_x = g0.x + gh * 0.04f, area_y = g0.y + gh * 0.08f;
-    float area_w = gw - legend_w - gh * 0.08f, area_h = gh * 0.88f;
+    float area_x = g0.x + gh * 0.04f, area_y = g0.y + gh * 0.08f + under_title;
+    float area_w = gw - legend_w - gh * 0.08f, area_h = gh * 0.88f - under_title;
     // fitted, but no closer than a few corridors across
     float fit = std::fmin(std::fmin(area_w / (x1 - x0), area_h / (z1 - z0)), gh / 20000.0f);
     if (!centred) {
@@ -2083,7 +2219,8 @@ void draw_full(const PortAutomapPlayer &own, ImVec2 g0, ImVec2 g1) {
     if (inside) {
         draw_hover(dl, v, p, mouse, g0, g1, ts, reach);
     }
-    draw_legend(dl, p, ImVec2(g1.x - legend_w, g0.y + gh * 0.1f), ts);
+    // (its lines wrapped within the column, a margin short of the window's edge)
+    draw_legend(dl, p, ImVec2(g1.x - legend_w, g0.y + gh * 0.1f), ts, legend_w - gh * 0.02f);
     if (click && inside) {
         int bi = pick_marker(v, mouse, reach);
         if (bi >= 0) {

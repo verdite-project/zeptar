@@ -81,6 +81,8 @@ bool cursor_was_shown, relative_was_on; // the mouse as it was before the menu o
 float style_scale;      // the scale the style was made with
 const char *help_text;  // the help line: the row hovered or focused this frame
 const char *help_shown; // the line shown (last frame's)
+PortAutomapGame at_open; // where the player stood when the menu opened (the paused game's frame hook stops, and
+                         // st_automap_read then says not in play): Copy Position's
 char status[256];       // the last change: "Saved to ..." or why not
 double status_until;
 
@@ -386,7 +388,8 @@ const Row map_rows[] = {
     {"automap_minimap_opacity", "Opacity", "How much of the game shows through the minimap (100: none).",
      RowKind::slider, nullptr, 0, 20, 100, 5, "%d%%"},
     {"automap_minimap_area_name", "Area Name",
-     "The area's name above the minimap, in the game's own font; a long name is shortened to the minimap's width. "
+     "The area's world and name over the minimap's top and bottom edges, in the game's own font; a long name is "
+     "shortened to the minimap's width. "
      "Hidden with the minimap and while the area's own title shows.",
      RowKind::toggle},
     {nullptr, "Cheats", "", RowKind::heading},
@@ -500,6 +503,7 @@ void set_open(bool want) {
     ImGuiIO &io = ImGui::GetIO();
     if (is_open) {
         port_automap_set_full_open(0); // (the menu over the full map: the map closes)
+        st_automap_read(&at_open);
         io.ClearInputKeys();
         io.ClearInputMouse();
         focus_request = true;
@@ -748,6 +752,86 @@ void states_section() {
     ImGui::TextColored(colour_dim, "%s", when_quick);
 }
 
+// ---- The teleport's exact places: copied to and pasted from the clipboard ----------------------------------------
+// One line, its numbers first and the area's name last for whoever reads it:
+//   area 13 pos 251904 266240 258048 heading 3072  # Human Graveyard (load: F1 > Tools > Paste Position)
+// pos is viewer.position (4096 a cell, y grows downward: the eye), heading viewer.view_rot.vy (4096 a turn).
+// Anything after '#' is ignored when pasted.
+void format_position(const PortAutomapGame &g, char *out, size_t size) {
+    std::snprintf(out, size, "area %d pos %d %d %d heading %d  # %s (load: F1 > Tools > Paste Position)", g.area,
+                  g.position[0], g.position[1], g.position[2], g.heading & 0xfff, automap_area_name(g.area));
+}
+
+// The clipboard served from a buffer of our own that is never freed. SDL_SetClipboardText's own copy is freed when the
+// clipboard is taken over or cancelled (on Wayland: a clipboard manager, a later copy), and SDL can still be asked for
+// it after that: a paste then got freed heap bytes. Headless (no video) ImGui's own clipboard.
+char clipboard_text[256];
+
+const void *SDLCALL clipboard_data(void *, const char *, size_t *size) {
+    *size = std::strlen(clipboard_text);
+    return clipboard_text;
+}
+
+void copy_to_clipboard(const char *text) {
+    static const char *mime_types[] = {"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "TEXT", "STRING"};
+    std::snprintf(clipboard_text, sizeof clipboard_text, "%s", text);
+    if (headless || !SDL_SetClipboardData(clipboard_data, nullptr, nullptr, mime_types, COUNT(mime_types))) {
+        ImGui::SetClipboardText(text);
+    }
+}
+
+bool parse_position(const char *text, int *area, int position[3], int *heading) {
+    char line[256];
+    std::snprintf(line, sizeof line, "%s", text);
+    if (char *hash = std::strchr(line, '#')) {
+        *hash = 0;
+    }
+    const char *a = std::strstr(line, "area");
+    const char *p = std::strstr(line, "pos");
+    const char *h = std::strstr(line, "heading");
+    return a != nullptr && p != nullptr && h != nullptr && std::sscanf(a, "area %d", area) == 1 &&
+           std::sscanf(p, "pos %d %d %d", &position[0], &position[1], &position[2]) == 3 &&
+           std::sscanf(h, "heading %d", heading) == 1;
+}
+
+void position_rows() {
+    PortAutomapGame g;
+    char text[256];
+    bool pressed;
+
+    st_automap_read(&g);
+    if (!g.ready) {
+        g = at_open; // (the game paused while the menu is open: it stands where it was)
+    }
+    ImGui::BeginDisabled(!g.ready);
+    tool_button("Copy Position", "Copies the area, the position and the heading where you stand to the clipboard.",
+                &pressed);
+    ImGui::EndDisabled();
+    if (pressed && g.ready) {
+        format_position(g, text, sizeof text);
+        copy_to_clipboard(text);
+        set_status("Copied the position to the clipboard.");
+    }
+    ImGui::SameLine();
+    tool_button("Paste Position", "Teleports to a position copied with Copy Position (from the clipboard), and "
+                "closes the menu. Waits for play.", &pressed);
+    if (pressed) {
+        const char *clip = ImGui::GetClipboardText();
+        int area, position[3], heading;
+        if (clip == nullptr || !parse_position(clip, &area, position, &heading)) {
+            set_status("The clipboard holds no position (area N pos X Y Z heading H).");
+        } else if (port_teleport_exact(area, position, heading)) {
+            set_open(false);
+        }
+    }
+    if (g.ready) {
+        ImGui::TextColored(colour_dim, "Here: %s (area %d), %d %d %d, heading %d", automap_area_name(g.area), g.area,
+                           g.position[0], g.position[1], g.position[2], g.heading & 0xfff);
+    } else {
+        ImGui::TextColored(colour_dim, "Here: not in play");
+    }
+}
+
 void teleport_section() {
     static int area = -1, place;
     char text[256];
@@ -827,6 +911,7 @@ void teleport_section() {
         port_teleport_go();
         set_open(false);
     }
+    position_rows();
 }
 
 void performance_section() {

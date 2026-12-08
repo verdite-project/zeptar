@@ -33,6 +33,15 @@ extern "C" {
 
 #define PORT_QUICK_SLOTS 10
 
+/* a teleport's target (StWarp's fields) and the area its warp is in (-1: the area's start; -2: by one of its own
+ * objects; -3: an exact position pasted in the F1 menu) */
+typedef struct {
+    unsigned char area, x, y, z;
+    short dx, dy, dz;
+    unsigned short yaw;
+    int from_area;
+} PortTeleportPlace;
+
 /* what a quick save says about itself (the file's PC header), for messages and the checks */
 typedef struct {
     int area;          /* area_state.loaded_area */
@@ -53,6 +62,9 @@ void port_teleport_go(void);
 void port_teleport_select(int area, int place);
 void port_teleport_describe(int area, int place, char *out, int size);
 void port_quick_slot_file(int slot, char *out, int size);
+/* the F1 menu's pasted place: a teleport to an exact position (viewer.position, 4096 a cell) and heading (4096 a
+ * turn) in `area`, through the same warp; 0 with a message when it cannot be a target */
+int port_teleport_exact(int area, const int position[3], int heading);
 
 /* ---- The game's side calls these (game/st_quicksave.c) ---------------------------------------- */
 #define PORT_QUICK_NONE 0
@@ -80,16 +92,12 @@ const void *port_quick_read(int size, PortQuickInfo *info);
 void port_quick_done(const PortQuickInfo *now);
 /* (a teleport) the target: area and arrival point (an index into st_teleport_place's list) */
 void port_quick_teleport_target(int *area, int *place);
+/* (a teleport) 1 and the target when it is an exact position (port_teleport_exact), not an arrival point */
+int port_quick_teleport_exact(PortTeleportPlace *out);
 
 /* game/st_teleport.c: the arrival points of `area` (the game must be running ST.EXE). Returns how
  * many there are; with place in range, fills the target (StWarp's fields) and the area its warp is
  * in (-1: the area's start). */
-typedef struct {
-    unsigned char area, x, y, z;
-    short dx, dy, dz;
-    unsigned short yaw;
-    int from_area;
-} PortTeleportPlace;
 int st_teleport_place(int area, int place, PortTeleportPlace *out);
 /* 1 when ST.EXE runs and its archives are open (st_teleport_place can read) */
 int st_teleport_ready(void);

@@ -44,6 +44,9 @@ static short ti_s(double v) {
     return (short)floor(v * 4096.0 + 0.5);
 }
 
+/* >= 0: the creature's vertex z in the next records (its vertex animation; else 50 s) */
+static int ti_vertex_z = -1;
+
 /* a tick's record: the world chunk (camera only), the creature's part (a quad), a placement drawn twice, the
  * weapon in camera space */
 static void ti_record(double s, int jump, int with_creature, uint64_t stamp_ns) {
@@ -157,7 +160,7 @@ static void ti_record(double s, int jump, int with_creature, uint64_t stamp_ns) 
             for (k = 0; k < 4; k++) {
                 v[k].x = (short)(k & 1 ? 100 : -100);
                 v[k].y = (short)(k & 2 ? 100 : -100);
-                v[k].z = (short)(n == 0 ? (int)floor(50.0 * s) : 0); /* a vertex-animated part */
+                v[k].z = (short)(n == 0 ? ti_vertex_z >= 0 ? ti_vertex_z : (int)floor(50.0 * s) : 0); /* vertex-animated */
                 v[k].pad = 0;
             }
         }
@@ -376,6 +379,27 @@ static void test_interp(void) {
     render_build(&ctx, &l2, &o2);
     CHECK(l1.count == l2.count && memcmp(l1.prims, l2.prims, (size_t)l1.count * sizeof *l1.prims) != 0,
         "t = 0.5: the primitives moved");
+    /* the creature's vertices jump 4000 (its animation restarted: area 6's falling corpses go back up to the
+     * ceiling in one tick): halfway, its latest vertices (as if the previous tick had them), not lerped up there */
+    render_records_reset();
+    ti_vertex_z = 0;
+    ti_record(0.0, 0, 1, 1000);
+    ti_vertex_z = 4000;
+    ti_record(0.05, 0, 1, 50001000);
+    ctx.cur = render_latest();
+    ctx.prev = render_previous();
+    render_interp_setup(&ip, ctx.cur, ctx.prev, 0.5f, 0.5f);
+    render_build(&ctx, &l1, &o1);
+    render_records_reset();
+    ti_record(0.0, 0, 1, 1000);
+    ti_record(0.05, 0, 1, 50001000);
+    ti_vertex_z = -1;
+    ctx.cur = render_latest();
+    ctx.prev = render_previous();
+    render_interp_setup(&ip, ctx.cur, ctx.prev, 0.5f, 0.5f);
+    render_build(&ctx, &l2, &o2);
+    CHECK(l1.count == l2.count && l1.count > 0 && memcmp(l1.prims, l2.prims, (size_t)l1.count * sizeof *l1.prims) == 0,
+        "vertices that jump are not lerped: the latest tick's (%d, %d)", l1.count, l2.count);
     free(l1.prims);
     free(l1.seq);
     free(l2.prims);

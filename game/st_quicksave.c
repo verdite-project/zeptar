@@ -262,7 +262,7 @@ int st_quick_frame(void) {
         StWarp to;
 
         port_quick_teleport_target(&area, &place);
-        if (place >= st_teleport_place(area, place, &p)) {
+        if (!port_quick_teleport_exact(&p) && place >= st_teleport_place(area, place, &p)) {
             port_quick_fail("no such arrival point");
             return 0;
         }
