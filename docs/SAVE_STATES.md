@@ -197,6 +197,13 @@ area's object records from `ST\COM\FDAT.T` (member `area * 10 + 3`, the records
 start. F9 walks through them ("Teleport to area 13, point 2 of 5 (the way in from area 12)"), F10
 goes, and the warp is the game's own `player_warp`, as a door does.
 
+The F1 menu's Tools tab also copies where the player stands to the clipboard (Copy Position) as one
+line, `area 0 pos 250160 263616 258048 heading 3072  # SHADOW TOWER (load: F1 > Tools > Paste Position)`: the area,
+`viewer.position` (4096 a cell, the eye) and `viewer.view_rot.vy` (4096 a turn), then, after `#`, the
+area's name and how to load it, for whoever reads it. Paste Position teleports to such a line
+through the same `player_warp` (`port_teleport_exact`: the cell and the rest of each coordinate, as
+`viewer.warp_return` holds them); what follows `#` is ignored, so the line can be edited or shared.
+
 A teleport also sets where a warp back returns (`viewer.warp_return`, which a warp object sets): the
 shops (areas 44..47) send the player back there when the visit ends, so a teleport into one comes
 back to where it was made.

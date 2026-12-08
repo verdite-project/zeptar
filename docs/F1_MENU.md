@@ -76,12 +76,13 @@ live; none needs a restart.
 | Map | Automap, Pause While Open, Full Map Opacity, Fog Reach, Trail, Recent Trail Length, Minimap, Corner, Size, Range, Opacity, Area Name (new: the area's name above the minimap) | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
 | Tools | Slot, Save / Load State (F5 / F7), Quick Save / Load (F2 / F4) | | the slot's file times | the save states' and quick saves' own functions |
 | | Teleport: Area, Place, Teleport (F9 / F10) | | every area's arrival points | `port_teleport_select` + `port_teleport_go` |
+| | Copy Position, Paste Position | | where you stand, to and from the clipboard (one line: `area 0 pos 250160 263616 258048 heading 3072  # SHADOW TOWER (load: F1 > Tools > Paste Position)`) | `port_teleport_exact` |
 | | Performance | | pictures a second, mean and worst frame time, a graph of the last 240 pictures | |
 | | Debug View | `debug` | none, vram | yes (native) |
 | | Pause While Open | `menu_pause` (new) | 0, 1 | yes |
 | | Menu Size | `ui_scale` (new) | 50..200 % (over the display's scaling) | yes |
 
-Load State, Quick Load and Teleport close the menu (the player then sees where they went); the saves leave it open.
+Load State, Quick Load, Teleport and Paste Position close the menu (the player then sees where they went); the saves leave it open.
 A change is written into the settings file at once (`render_settings_save`): only the keys the menu changed, each on
 its own line where the file has it (its comment after the value kept), the others added at the end of the general part
 (before `[controls]`, under the default file's comment for the key); every other line stays as it was. The file's

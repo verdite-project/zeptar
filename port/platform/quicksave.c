@@ -53,6 +53,8 @@ typedef struct {
     int slot;              /* -1: path */
     char path[1024];
     int area, place;       /* a teleport */
+    int exact;             /* a teleport to `to`, not to an arrival point */
+    PortTeleportPlace to;
     int patient;           /* the command line's: waits as long as it takes */
     double since;
     int refused_logged;
@@ -231,6 +233,42 @@ void port_teleport_go(void) {
     active.place = target_place;
 }
 
+int port_teleport_exact(int area, const int position[3], int heading) {
+    PortTeleportPlace p;
+    int i, known = 0;
+
+    for (i = 0; i < port_overlay_count; i++) {
+        known |= port_overlays[i].area == area;
+    }
+    if (!known) {
+        port_state_notify("Teleport: there is no area %d", area);
+        return 0;
+    }
+    for (i = 0; i < 3; i++) {
+        if (position[i] < 0 || position[i] >= 256 << 12) {
+            port_state_notify("Teleport: %d is outside the world (0..%d)", position[i], (256 << 12) - 1);
+            return 0;
+        }
+    }
+    /* as st_quick_frame fills viewer.warp_return: the cell, then the rest (player_warp adds them back) */
+    memset(&p, 0, sizeof p);
+    p.area = (unsigned char)area;
+    p.x = (unsigned char)(position[0] >> 12);
+    p.y = (unsigned char)(position[1] >> 12);
+    p.z = (unsigned char)(position[2] >> 12);
+    p.dx = (short)(position[0] & 0xfff);
+    p.dy = (short)(position[1] & 0xfff);
+    p.dz = (short)(position[2] & 0xfff);
+    p.yaw = (unsigned short)(heading & 0xfff);
+    p.from_area = -3;
+    start(PORT_QUICK_TELEPORT, -1, NULL);
+    active.area = area;
+    active.place = -1;
+    active.exact = 1;
+    active.to = p;
+    return 1;
+}
+
 /* ---- The game's side ------------------------------------------------------------------------- */
 int port_quick_wanted(void) {
     return active.kind;
@@ -357,6 +395,14 @@ static const void *read_now(int size, PortQuickInfo *info) {
 void port_quick_teleport_target(int *area, int *place) {
     *area = active.area;
     *place = active.place;
+}
+
+int port_quick_teleport_exact(PortTeleportPlace *out) {
+    if (!active.exact) {
+        return 0;
+    }
+    *out = active.to;
+    return 1;
 }
 
 static void done_now(const PortQuickInfo *now) {
