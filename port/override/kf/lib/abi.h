@@ -74,4 +74,13 @@ extern unsigned char port_unread_record[64];
 #define KF_PAST_END_ADDRESS(table, i, n) \
     ((unsigned)(i) < (unsigned)(n) ? &(table)[i] : (__typeof__(&(table)[0]))(void *)port_unread_record)
 
+/* a pointer in a stack record retail never sets and then writes through (anim_node_command's scratch node:
+ * its record's relative_set and parent, for a command whose key has no node; on the PS1 wherever the stack's
+ * leftover word points): a record of the function's own that nothing reads */
+#define KF_UNSET_POINTER(p)                                                                     \
+    do {                                                                                        \
+        static __typeof__(*(p)) kf_unset_sink_;                                                 \
+        (p) = &kf_unset_sink_;                                                                  \
+    } while (0)
+
 #endif
