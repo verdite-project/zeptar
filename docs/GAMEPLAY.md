@@ -160,13 +160,14 @@ such packet; nothing is left out then).
 | --- | --- | --- | --- |
 | `fast_menu_loads` (settings.ini) | `--fast-menu-loads 0\|1` | Gameplay, "No Loading Screens In Menus" | 1 with a window; 0 headless unless given |
 
-On the PS1, three pause-menu pages show a loading picture while the game reads from the CD, in both directions:
+On the PS1, four pause-menu pages show a loading picture while the game reads from the CD, in both directions:
 
 | Page (pause menu row) | Opening | Closing |
 | --- | --- | --- |
 | ARRANGE ITEMS (`menu_arrange_list_run`; R1 held: `menu_arrange_icons_run`) | "Now Loading" (LOAD02.TIM), then the reads | "Now Loading", then the reloads |
 | CREATURE BOOK (`menu_creature_book_run`) | "Now Loading", then the reads | "Now Loading", then the reloads |
 | EQUIP INFO (`menu_equip_info_run`) | a 16-frame fade to black, then the reads | "Now Loading", then the reloads |
+| EQUIP (`menu_equip_run`) | no loading picture | "Now Loading", then the reloads, when equipment was changed for a piece not loaded yet (`menu_equip_close`) |
 
 The port reads the disc almost at once, but every read still waits on simulated vblanks (`cd_read_sectors` does
 `VSync(4)` before each), and a window paces those to real time, so the loading picture stays up for a visible
@@ -181,6 +182,9 @@ loading picture, no fade, no wait.
   frames), then its reads.
 - **Closing**: all four close paths end in `menu_reload_assets` (`menu_main.c`): the loading picture, the menu
   messages, `area_reload_images`, the four equipment models and two spells, then `loading_screen_end`.
+- **The EQUIP page's close**: `menu_equip_close` (`src/game/menu/equip_open.c`) shows the loading picture only when
+  a hand, reserve or magic slot now holds something other than when the page opened (and not nothing), then
+  reloads the changed models and spells and calls `loading_screen_end`.
 - **The waits**: `cd_read_sectors` (`src/game/cd/cd_file.c`) waits 4 vblanks before every read, so the creature
   book's opening (about 20 reads) takes more than a second; the loading screen's own `loading_screen_step` draws a
   frame during each CD wait.
@@ -188,7 +192,7 @@ loading picture, no fade, no wait.
 ### What the port does
 
 The decomp carries `KF_PORT_HOOK(menu_load)` at the start of `menu_show_loading_screen`, `menu_reload_assets` and
-`menu_equip_info_run` (retail expands it to nothing; `include/kf/lib/port_hook.h`). `port_hook_menu_load`
+`menu_equip_info_run`, and in `menu_equip_close` just before its loading picture (retail expands it to nothing; `include/kf/lib/port_hook.h`). `port_hook_menu_load`
 (`port/platform/controls.c`) starts a window in `port/sdk/menu_load.c`, which ends once the new page (or the pause menu, after a close) is on the display. While the window is open, `platform_vblank`
 (`port/platform/platform_sdl.c`) shows no picture, does not dump one, and does not pace the vblank to real time:
 the load's vblanks pass as fast as the CPU runs them, and the first picture afterwards is the new page's first.
@@ -232,8 +236,7 @@ also passes `--fast-menu-loads 0`, so its frame dumps keep retail's loading pict
 when settings.ini does not name it. The PS1 look (`ps1_look`) does not turn it off: it is about loading, not the
 picture.
 
-Not covered (unchanged): the EQUIP page's close when equipment changed (`menu_equip_close`,
-`src/game/menu/equip_open.c`, still shows its loading picture), area changes, and the hitches inside a page
+Not covered (unchanged): area changes, and the hitches inside a page
 (turning a creature book page, scrolling the arrange icons, changing the equip info's list). Those in-page reads
 show no loading picture; the page just stops for 4 vblanks a read, so the right fix there is a different one.
 
@@ -246,7 +249,7 @@ mix buffer plays the loud part whole, with the game's energy, and the next page'
 device's 50 ms. A sequence (open 26, 20 paced, close 96, 20 paced, open 40, 20 paced, close 96) starts every sound
 42 to 48 ms after its key-on and plays its loud part whole (the old feed: up to 940 ms late, cut to 17 ms).
 
-With the disc, headless: open and close each page (ARRANGE ITEMS with and without R1, CREATURE BOOK, EQUIP INFO)
+With the disc, headless: open and close each page (ARRANGE ITEMS with and without R1, CREATURE BOOK, EQUIP INFO, EQUIP)
 with `--fast-menu-loads 1 --realtime --interpolate 0 --dump-pictures DIR --dump-pictures-at A:B`. The pictures
 between the pause menu and each page, and back, are the pause menu and then the page (and back): no "Now
 Loading" picture and no darkening fade. The same run with `--fast-menu-loads 0` shows the loading picture and
