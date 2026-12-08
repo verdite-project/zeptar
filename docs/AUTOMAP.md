@@ -397,10 +397,11 @@ showed its title only. `area_has_map` (`port/automap/automap.c`) now leaves out 
 - **Three sections, one overlay.** Areas 0, 40 and 41 all run area 0's overlay; the map reads `area_state.area`, so
   each gets its own plan, fog and markers. Each has 6 or 7 doors of table A into world areas (and passages within its
   area, the secrets cheat only); no way joins the three to each other (`decomp/src/maps/README.md`).
-- **Its tabs.** So a section's full map shows a tab per section under the title ("Stairwell: area 0, area 40, area
-  41"); a click shows that section's map as a browsed area (`open_section`; the player's own: home). Its ways out are
-  clickable as any area's, and the Tower view opens each section. `--automap-browse` uses a tab for a step naming
-  another section when the map shown has no way into it ("area N by the stairwell's tab").
+- **Its tabs.** So a section's full map shows a tab per section under the title ("Stairwell: Top, Middle, Bottom": areas
+  0, 40 and 41, the shaft's sections from the top, as their doors' heights stack them); a click shows that section's
+  map as a browsed area (`open_section`; the player's own: home). Its ways out are clickable as any area's, and the
+  Tower view opens each section. `--automap-browse` uses a tab for a step naming another section when the map shown
+  has no way into it ("area N by the stairwell's tab").
 - **Its levels are its landings.** The stairwell is one tall shaft (floors from y 258048 to 302080): a spiral stair up its
   wall passes landings and bridges at the heights of its doors. A slice grown along the stair runs through every
   height, so `slice_of` alone made scraps (a few cells of stair) of most levels. In the stairwell, PgUp and PgDn step

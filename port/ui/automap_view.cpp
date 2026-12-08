@@ -1651,14 +1651,16 @@ void open_section(int area) {
 
 // the tabs under the title, the one shown lit; the section under a click, -1 none
 int section_tabs(ImDrawList *dl, ImVec2 at, float ts, int shown, ImVec2 mouse, bool click) {
+    // the shaft's three sections from the top (their doors' heights stack them: 0 over 40 over 41)
     static const int sections[3] = {0, 40, 41};
+    static const char *const names[3] = {"Top", "Middle", "Bottom"};
     float pad = ts * 0.4f, x = at.x;
     int hit = -1;
     text(dl, ImVec2(x, at.y + pad), ts, palette.dim, "Stairwell:");
     x += ImGui::GetFont()->CalcTextSizeA(ts, FLT_MAX, 0.0f, "Stairwell:").x + ts * 0.5f;
-    for (int area : sections) {
-        char label[32];
-        std::snprintf(label, sizeof label, "area %d", area);
+    for (int i = 0; i < 3; i++) {
+        int area = sections[i];
+        const char *label = names[i];
         ImVec2 ext = ImGui::GetFont()->CalcTextSizeA(ts, FLT_MAX, 0.0f, label);
         ImVec2 lo(x, at.y), hi(x + ext.x + pad * 2.0f, at.y + ext.y + pad * 2.0f);
         bool over = mouse.x >= lo.x && mouse.x < hi.x && mouse.y >= lo.y && mouse.y < hi.y;
@@ -1997,21 +1999,21 @@ void draw_full(const PortAutomapPlayer &own, ImVec2 g0, ImVec2 g1) {
     float title_more = player.world[0] != 0 ? title_line : 0.0f;
     text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.02f), ts * 1.4f, col(240, 220, 170), title);
     const PortAutomapPlan *p = player.has_map ? current_plan(shown, player, true) : nullptr;
-    char sub[160];
+    // beside the title: the level shown when it is not his own, or his own when it is the top or the bottom (no area
+    // number: the title names the area, Back and Home say it is browsed)
     char level[96] = "";
     if (view_level != 0) {
-        std::snprintf(level, sizeof level, "   %d level%s %s %s%s (Home: yours)", std::abs(view_level),
+        std::snprintf(level, sizeof level, "%d level%s %s %s%s (Home: yours)", std::abs(view_level),
                       std::abs(view_level) == 1 ? "" : "s", view_level > 0 ? "above" : "below",
                       browsing >= 0 ? "the way in" : "yours",
                       !view_level_last ? "" : view_level > 0 ? ", the top" : ", the bottom");
     } else if (view_level_end != 0) {
-        std::snprintf(level, sizeof level, "   yours is the %s level", view_level_end > 0 ? "top" : "bottom");
+        std::snprintf(level, sizeof level, "yours is the %s level", view_level_end > 0 ? "top" : "bottom");
     }
-    std::snprintf(sub, sizeof sub, "area %d%s%s", player.area, browsing >= 0 ? " (browsing)" : "", level);
     // beside the title's last line (the area's name)
     ImVec2 ext = ImGui::GetFont()->CalcTextSizeA(ts * 1.4f, FLT_MAX, 0.0f, player.title);
     text(dl, ImVec2(g0.x + gh * 0.04f + ext.x + ts, g0.y + gh * 0.02f + title_more + ts * 0.35f), ts * 0.9f, palette.dim,
-         sub);
+         level);
     // the map browser: Back and Home
     if (browsing >= 0) {
         Button buttons[2];
