@@ -353,6 +353,45 @@ const char *automap_area_world(int area) {
     return s != NULL && s[0] != 0 ? s : NULL;
 }
 
+int automap_area_depth(int area, float y, int *lo, int *hi) {
+    /* the stairwell's sections stacked by their shared doors (10 IMPURE POOL AREA from 40 and 41 on one landing,
+     * the Earth World's doors at the foot of 0 and the head of 40): each one's landing 0 is this depth; its landings
+     * lie from y 265216, 4096 (a block) apart. Each ends at its last door to a world: 40's lowest landing (its
+     * landing 9, a door to area 39, which has no data on the disc) is left out, so the sections meet at the landings
+     * they share (0-8, 8-12, 12-17) */
+    static const struct {
+        int area, first, last;
+    } sections[] = { { 0, 0, 8 }, { 40, 8, 12 }, { 41, 12, 17 } };
+    /* the depth of each area's stairwell door (or its world's); -1 none. Area 6 has doors at 5 and 6 */
+    static const signed char depth[48] = {
+        -1, 5, 14, 10, 2, 2, 5, -1, 13, 13, 12, 8, 8, 13, 17, 8,  /* 0-15 */
+        -1, 14, 10, -1, 10, 12, -1, 16, 10, 16, 16, 8, 8, -1, 17, -1, /* 16-31 */
+        12, 8, -1, -1, -1, 12, 13, -1, -1, -1, -1, -1, -1, -1, -1, -1, /* 32-47 */
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof sections / sizeof sections[0]; i++) {
+        if (sections[i].area == area) {
+            if (y != y) { /* (NAN) */
+                *lo = sections[i].first;
+                *hi = sections[i].last;
+            } else {
+                int d = sections[i].first + (int)floorf((y - 265216.0f) / 4096.0f + 0.5f);
+
+                d = d < sections[i].first ? sections[i].first : d > sections[i].last ? sections[i].last : d;
+                *lo = *hi = d;
+            }
+            return 1;
+        }
+    }
+    if (area < 0 || area >= 48 || depth[area] < 0) {
+        return 0;
+    }
+    *lo = depth[area];
+    *hi = area == 6 ? 6 : depth[area];
+    return 1;
+}
+
 /* an area's title and world into the player's (or the browsed area's) */
 static void set_titles(PortAutomapPlayer *p, int area) {
     const char *world = automap_area_world(area);

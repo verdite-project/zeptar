@@ -1574,6 +1574,45 @@ void draw_minimap(const PortAutomapPlayer &player, ImVec2 g0, ImVec2 g1) {
     draw_minimap_name(player, in_lo, in_hi, g1.x - g0.x, g1.y - g0.y, fade);
 }
 
+// ---- The depth line's range (automap_area_depth) --------------------------------------------------------------------
+// whether a depth range's last floor has been discovered, by what the map has seen of the area (its fog; all with the
+// reveal cheat): a stairwell section's last landing among its seen ones (landings: the stair's levels), another
+// area's anything of it seen (as "Not explored yet" says). Counted again only when the plan's fog changes
+bool depth_end_seen(const PortAutomapPlan *p, int area, int lo, int hi) {
+    static const PortAutomapPlan *of = nullptr;
+    static unsigned int of_version;
+    static int of_area = -1, of_lo, of_hi;
+    static bool seen;
+    if (p == nullptr) {
+        return false;
+    }
+    if (p == of && p->version == of_version && area == of_area && lo == of_lo && hi == of_hi) {
+        return seen;
+    }
+    of = p;
+    of_version = p->version;
+    of_area = area;
+    of_lo = lo;
+    of_hi = hi;
+    seen = false;
+    if (stairwell(area)) {
+        // the section's landings lie from y 265216, 4096 apart, its first at depth lo (automap.c)
+        int y = 265216 + (hi - lo) * 4096;
+        for (int ly : landings(p)) {
+            seen = seen || std::abs(ly - y) <= 2048;
+        }
+    } else {
+        size_t n = (size_t)p->width * p->height;
+        for (size_t cell = 0; cell < n && !seen; cell++) {
+            const PortAutomapLayer *l = layers_of(p, cell);
+            for (int k = 0; k < PORT_AUTOMAP_LAYERS && l[k].y != NO_Y && !seen; k++) {
+                seen = !(l[k].flags & PORT_AUTOMAP_FAR) && layer_visible(p, cell, k);
+            }
+        }
+    }
+    return seen;
+}
+
 // ---- The map browser's buttons (holyland's browse_buttons) -------------------------------------------------------
 // Back and Home in the full map's top right corner while another area is browsed, as label and rectangle; the one
 // under a click, -1 none
@@ -2012,6 +2051,23 @@ void draw_full(const PortAutomapPlayer &own, ImVec2 g0, ImVec2 g1) {
     float title_more = player.world[0] != 0 ? title_line : 0.0f;
     text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.02f), ts * 1.4f, col(240, 220, 170), title);
     const PortAutomapPlan *p = player.has_map ? current_plan(shown, player, true) : nullptr;
+    // under it, how deep the area lies in the tower (automap_area_depth): in the stairwell the player's own landing, a
+    // browsed section its range; none for the shops. What sits under the title moves down by its line too
+    int depth_lo, depth_hi;
+    float under_title = title_more;
+    if (automap_area_depth(player.area, browsing >= 0 ? NAN : player.y, &depth_lo, &depth_hi)) {
+        char depth[32];
+        if (depth_lo == depth_hi) {
+            std::snprintf(depth, sizeof depth, "DEPTH %d", depth_lo);
+        } else if (!depth_end_seen(p, player.area, depth_lo, depth_hi)) {
+            std::snprintf(depth, sizeof depth, "DEPTH %d-?", depth_lo); // (its last floor not discovered yet)
+        } else {
+            std::snprintf(depth, sizeof depth, "DEPTH %d-%d", depth_lo, depth_hi);
+        }
+        text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.02f + title_more + title_line), ts * 1.4f,
+             col(200, 180, 140), depth);
+        under_title += title_line;
+    }
     // beside the title: the level shown when it is not his own, or his own when it is the top or the bottom (no area
     // number: the title names the area, Back and Home say it is browsed)
     char level[96] = "";
@@ -2042,17 +2098,17 @@ void draw_full(const PortAutomapPlayer &own, ImVec2 g0, ImVec2 g1) {
     }
     // the stairwell's sections
     if (player.has_map && stairwell(player.area)) {
-        int to = section_tabs(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.02f + ts * 1.9f), ts * 0.8f, player.area,
-                              io.MousePos, click);
+        int to = section_tabs(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.02f + under_title + ts * 1.9f), ts * 0.8f,
+                              player.area, io.MousePos, click);
         if (to >= 0) {
             open_section(to);
             return;
         }
     }
     if (p == nullptr) {
-        text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.12f + title_more), ts, palette.dim,
+        text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.12f + under_title), ts, palette.dim,
              player.has_map ? "No map of this area yet." : "No map here (the shops).");
-        text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.12f + title_more + ts * 1.5f), ts * 0.85f, palette.dim,
+        text(dl, ImVec2(g0.x + gh * 0.04f, g0.y + gh * 0.12f + under_title + ts * 1.5f), ts * 0.85f, palette.dim,
              browsing >= 0 ? "Backspace: back    Home: your map    M / Esc: close" : "Tab: the Tower    M / Esc: close");
         return;
     }
@@ -2074,8 +2130,8 @@ void draw_full(const PortAutomapPlayer &own, ImVec2 g0, ImVec2 g1) {
     x1 += 2048.0f;
     z1 += 2048.0f;
     float legend_w = gh * 0.30f;
-    float area_x = g0.x + gh * 0.04f, area_y = g0.y + gh * 0.08f + title_more;
-    float area_w = gw - legend_w - gh * 0.08f, area_h = gh * 0.88f - title_more;
+    float area_x = g0.x + gh * 0.04f, area_y = g0.y + gh * 0.08f + under_title;
+    float area_w = gw - legend_w - gh * 0.08f, area_h = gh * 0.88f - under_title;
     // fitted, but no closer than a few corridors across
     float fit = std::fmin(std::fmin(area_w / (x1 - x0), area_h / (z1 - z0)), gh / 20000.0f);
     if (!centred) {

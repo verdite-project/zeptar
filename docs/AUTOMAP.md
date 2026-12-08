@@ -410,6 +410,35 @@ showed its title only. `area_has_map` (`port/automap/automap.c`) now leaves out 
   landing lit and the rest dimmed.
 - **Memory**: 1.7-1.8 MB a section; the 4-floor cap drops 16 floors in area 0 and 40 in area 41 (above).
 
+### Depth (EXPERIMENTAL)
+
+**Experimental:** the numbers are an inference from the stairwell's geometry and the doors its sections share, not
+anything the game says; the stacking of the three sections is the uncertain part (see below).
+
+The owner's request (12-08): under the full map's title, how deep the area lies in the tower, `DEPTH N` counted in
+the stairwell's landings from its top one (DEPTH 0, where a new game starts). Nothing in the game numbers them; it is
+inferred from the disc (`automap_area_depth`, `port/automap/automap.c`):
+
+- **Landings.** Each stairwell section's big flat floors lie from y 265216 down in steps of exactly 4096 (a block),
+  and its doors to the worlds stand on them.
+- **Stacking the sections.** Areas 40 and 41 both have a door to 10 IMPURE POOL AREA, at 40's landing 4 and 41's
+  landing 0: one landing, so 41 starts at 40's 4. The Earth World's doors stand at 0's landing 8 (11, 27) and 40's
+  landing 0 (15): 40 starts at 0's 8. So the shaft runs DEPTH 0 to 17: area 0 holds 0-8, 40 holds 8-12, 41 holds 12-17,
+  meeting at the landings they share. Each section ends at its last door to a world: 40's lowest landing (its landing
+  9, y 302080, with the door to area 39, which has no data on the disc) would stack at 17 beside 41's lowest, but it
+  is left out (standing there shows 12, 40's last).
+- **An area's depth** is its stairwell door's: Human World 2-6 (4 and 5 at 2, 1 at 5, 6 at 5-6: two doors), Earth 8,
+  Fire 10, Water 12, Illusion 13, Monster 14, Death 16-17 (25, 26, 23 at 16; 14 at 17), VOID 17. An area with no door
+  of its own takes the one it is entered by (5 by 4, 12 by 27, 26 and 23 by 25, ...), or its world's (8, 13, 18, 24,
+  28, 32, 37, 38: reached by lifts and passages, each in a world of one depth).
+- **The stairwell** shows the player's own landing (the nearest to the floor under him, within his section's range);
+  a browsed section its range (Top "DEPTH 0-8", Middle "DEPTH 8-12", Bottom "DEPTH 12-17"). The shops have none.
+- **A range's end** shows `?` until its last floor has been discovered, by what the map has seen (its fog; all with
+  the reveal cheat): a stairwell section's last landing among its seen landings ("DEPTH 8-?" until Middle's landing
+  12 is seen), area 6's anything of it seen (as "Not explored yet" says) (`depth_end_seen`,
+  `port/ui/automap_view.cpp`).
+- What sits under the title (the stairwell's tabs, the map) moves down by the line.
+
 ### Settings
 
 The keys follow the renderer's pattern: `port_automap_set_option` and `port_automap_get_option` behind `set_option`

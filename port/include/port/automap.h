@@ -251,6 +251,11 @@ const char *automap_area_name(int area);
 /* the world an area is in, as the Tower view groups it (amap_tower_groups, the game's Triangle page): the game's own
  * name ("FIRE WORLD", st_names_world); NULL for the areas in none (the stairwell 0, 40, 41, VOID, the shops) */
 const char *automap_area_world(int area);
+/* EXPERIMENTAL (inferred, not the game's): how deep an area lies in the tower, in the stairwell's landings from its top one (DEPTH 0, where a new game
+ * starts): an area by the depth of the stairwell's door it is entered by (or its world's, reached past another area of
+ * it), *lo .. *hi when it has doors at two (docs/AUTOMAP.md "Depth"). A stairwell section (0, 40, 41): the landing at
+ * floor height y (the floor under the player; NAN: the section's whole range). 0 when none (the shops) */
+int automap_area_depth(int area, float y, int *lo, int *hi);
 
 /* ---- The markers (port/automap/automap_markers.c, docs/AUTOMAP.md "Markers") ------------------------------- */
 enum {
