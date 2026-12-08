@@ -78,6 +78,7 @@ A snap draws the latest tick as it is (no blend) for the thing that snapped:
 | Area change, loading picture | either record has no world chunk: no interpolation (the arrival's first tick is drawn as it is) |
 | State load (F-load, `--load-state`) | the records are reset; the first tick after the load has no previous record: drawn as it is, interpolation resumes from the next |
 | A part jumps | more than 3000 units in world space (`R_SNAP_PART_DIST`, a creature respawned in place): that part at the latest pose through the picture's camera |
+| Vertices jump | a vertex-animated part's vertex moved more than 3000 units (`R_SNAP_PART_DIST`, through the pose) between the ticks (`part_vertices_jumped`): its latest vertices, not lerped. Area 6's falling corpses (objects 24 and 25) fall by their vertices, then go back up to the ceiling in one tick and fall again; lerped, they flew back up through the picture |
 | New identity | no previous chunk: drawn at its latest pose through the picture's camera |
 | Removed identity | gone at the tick (it is not in the latest record) |
 | Long gap (load, hitch over 250 ms, pause) | `t` = 1 |
