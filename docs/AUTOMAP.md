@@ -445,7 +445,8 @@ The map action is `map` in `[controls]` ([CONTROLS.md](CONTROLS.md)). A controll
 
 Icons on the full map and the minimap for what is in the area now, as the game holds it, with a label for the marker
 under the mouse on the full map (holyland's `draw_icon`, `draw_markers`, `pick_marker` and `draw_hover`, ported in
-`port/ui/automap_view.cpp`). A legend lists the kinds the area has.
+`port/ui/automap_view.cpp`). A legend lists the kinds the area has, in a column on the right
+(0.30 of the window's height wide; a longer line wraps within it, so none runs off the window).
 
 **Which marker the mouse picks** (hover and click, `amap_markers_pick`): of the markers within reach of the mouse (a
 door anywhere along its line), a way out first, then in reverse draw order (people, creatures and hazards, then the

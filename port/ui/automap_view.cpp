@@ -1190,8 +1190,12 @@ void draw_markers(ImDrawList *dl, const PortAutomapPlan *p, const View &v, ImVec
         for (int shift = 0; shift < 3 && !found; shift++) {
             for (int k = 0; k < 4 && !found; k++) {
                 float dy = (shift == 0 ? 0.0f : shift == 1 ? 1.0f : -1.0f) * ext.y;
-                ImVec2 a = inside_area(ImVec2(tries_at[k].x, tries_at[k].y + dy));
-                if (!overlaps(placed, a, ext, nullptr) && !overlaps(icons, a, ext, &own)) {
+                ImVec2 want(tries_at[k].x, tries_at[k].y + dy);
+                ImVec2 a = inside_area(want);
+                // a place the map's edge pushed back is not that place: it may lie over its own icon (which the test
+                // leaves out), so the next is tried (by the right edge: the left side)
+                bool pushed = std::fabs(a.x - want.x) > 0.5f || std::fabs(a.y - want.y) > 0.5f;
+                if (!pushed && !overlaps(placed, a, ext, nullptr) && !overlaps(icons, a, ext, &own)) {
                     at = a;
                     found = true;
                 }
@@ -1306,7 +1310,16 @@ bool any_layer(const PortAutomapPlan *p, int kind) {
     return false;
 }
 
-void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) {
+// the legend in a column `width` wide from at.x: a line longer than that wraps (onto the lines after it)
+void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts, float width) {
+    ImFont *font = ImGui::GetFont();
+    // a line at a (wrapped within the column); how much lower than one line it ends
+    auto line = [&](ImVec2 a, float size, ImU32 c, const char *s) {
+        float wrap = std::fmax(size * 4.0f, at.x + width - a.x);
+        dl->AddText(font, size, ImVec2(a.x + 1, a.y + 1), col(0, 0, 0, 0.9f), s, nullptr, wrap);
+        dl->AddText(font, size, a, c, s, nullptr, wrap);
+        return font->CalcTextSizeA(size, FLT_MAX, wrap, s).y - font->CalcTextSizeA(size, FLT_MAX, 0.0f, "A").y;
+    };
     struct Item {
         int kind;
         ImU32 c;
@@ -1326,7 +1339,7 @@ void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) 
         }
         dl->AddRectFilled(ImVec2(at.x, y + ts * 0.1f), ImVec2(at.x + box, y + ts * 0.1f + box), it.c);
         dl->AddRect(ImVec2(at.x, y + ts * 0.1f), ImVec2(at.x + box, y + ts * 0.1f + box), col(0, 0, 0, 0.8f));
-        text(dl, ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text, it.label);
+        y += line(ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text, it.label);
         y += ts * 1.35f;
     }
     // the markers this area has (and the ones the cheats would show), each with its icon
@@ -1372,7 +1385,7 @@ void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) 
         v.s = box * 0.9f / AMAP_LEGEND_DOOR;
         m.length = mk.line == 0 ? 0.0f : AMAP_LEGEND_DOOR;
         draw_icon(dl, v, m, box * 0.55f);
-        text(dl, ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text, mk.label);
+        y += line(ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text, mk.label);
         y += ts * 1.35f;
     }
     bool slot_links = any_marker(PORT_AUTOMAP_MARK_KEY_SLOT, PORT_AUTOMAP_MARK_OPENER);
@@ -1385,10 +1398,10 @@ void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) 
         }
         bool gates = any_marker(PORT_AUTOMAP_MARK_DOOR, PORT_AUTOMAP_MARK_OPENER) ||
                      any_marker(PORT_AUTOMAP_MARK_LOCKED_DOOR, PORT_AUTOMAP_MARK_OPENER);
-        text(dl, ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text,
-             gates && slot_links ? "Opened by a group gate or key slot (cheat)"
-             : gates             ? "Opened by a group gate (cheat)"
-                                 : "Opened by a key slot (cheat)");
+        y += line(ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text,
+                  gates && slot_links ? "Opened by a group gate or key slot (cheat)"
+                  : gates             ? "Opened by a group gate (cheat)"
+                                      : "Opened by a key slot (cheat)");
         y += ts * 1.35f;
     }
     if (port_automap.hints) {
@@ -1398,7 +1411,7 @@ void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) 
         ImVec2 ext = ImGui::GetFont()->CalcTextSizeA(br * 1.6f, FLT_MAX, 0.0f, "?");
         dl->AddText(ImGui::GetFont(), br * 1.6f, ImVec2(bp.x - ext.x * 0.5f, bp.y - ext.y * 0.5f), col(255, 255, 255),
                     "?");
-        text(dl, ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text, "A hint (point at it)");
+        y += line(ImVec2(at.x + box + ts * 0.5f, y), ts, palette.text, "A hint (point at it)");
         y += ts * 1.35f;
     }
     y += ts * 0.8f;
@@ -1406,7 +1419,7 @@ void draw_legend(ImDrawList *dl, const PortAutomapPlan *p, ImVec2 at, float ts) 
                           "Point at a marker for details", "Click a way out: that area's map",
                           "Backspace: back    Tab: the Tower", "M / Esc: close"};
     for (const char *h : help) {
-        text(dl, ImVec2(at.x, y), ts * 0.85f, palette.dim, h);
+        y += line(ImVec2(at.x, y), ts * 0.85f, palette.dim, h);
         y += ts * 1.15f;
     }
 }
@@ -2150,7 +2163,8 @@ void draw_full(const PortAutomapPlayer &own, ImVec2 g0, ImVec2 g1) {
     if (inside) {
         draw_hover(dl, v, p, mouse, g0, g1, ts, reach);
     }
-    draw_legend(dl, p, ImVec2(g1.x - legend_w, g0.y + gh * 0.1f), ts);
+    // (its lines wrapped within the column, a margin short of the window's edge)
+    draw_legend(dl, p, ImVec2(g1.x - legend_w, g0.y + gh * 0.1f), ts, legend_w - gh * 0.02f);
     if (click && inside) {
         int bi = pick_marker(v, mouse, reach);
         if (bi >= 0) {
