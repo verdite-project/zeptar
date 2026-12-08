@@ -6,8 +6,7 @@
  * The layout rule (in edge coordinates, so the same at every aspect ratio):
  * - the minimap and the status timers by it make one block in the minimap's corner: the minimap at the corner, the
  *   timers above it in a bottom corner and under it in a top one (or in the corner when the minimap is not shown);
- * - the area's name (automap_minimap_area_name) has a band of its own just above the minimap, in every corner (in a
- *   top one the minimap moves down by it), between the minimap and the timers in a bottom one;
+ * - the area's name (automap_minimap_area_name) is drawn over the minimap, inside its frame: it takes no room;
  * - the top corners start under the HP and MP gauges (PORT_STATUS_TOP), a bottom corner's timers stop there;
  * - the block moves inward, along its edge, just far enough to clear every icon the game draws now on its side and
  *   at its height (with PORT_STATUS_GAP between): the ailments' and timed effects' icons while the game draws them
@@ -26,7 +25,6 @@
 #include <port/status_hud.h>
 
 #include "../render/render.h"
-#include "automap_label.h"
 
 PortStatusHud port_status_hud;
 PortStatusLayout port_status_layout;
@@ -126,13 +124,8 @@ static void layout_step(const PortStatusHud *h, int on) {
     L->minimap = port_automap.enabled && port_automap.minimap && player.in_play && player.has_map &&
                  !port_automap_full_open() && port_automap_plan() != NULL;
     L->side = (float)PORT_STATUS_SCREEN_H * (float)port_automap.minimap_size / 100.0f;
-    /* (the band is kept whenever the minimap shows with the name on, also while the name is hidden for the area's
-     * title card: the minimap does not move as it comes and goes) */
     L->name = L->minimap && port_automap.minimap_name;
-    L->name_h = L->name ? AMAP_LABEL_BAND : 0.0f;
-    L->map_y = L->bottom ? PORT_STATUS_SCREEN_H - PORT_STATUS_MARGIN - L->side
-                         : PORT_STATUS_TOP + PORT_STATUS_GAP + L->name_h;
-    L->name_y = L->map_y - L->name_h;
+    L->map_y = L->bottom ? PORT_STATUS_SCREEN_H - PORT_STATUS_MARGIN - L->side : PORT_STATUS_TOP + PORT_STATUS_GAP;
 
     /* the timers: as many rows a column as fit between the gauges (or the minimap) and the picture's edge */
     rows = port_status_row_count;
@@ -140,7 +133,7 @@ static void layout_step(const PortStatusHud *h, int on) {
     L->timers_alpha = alpha;
     if (L->bottom) {
         avail_top = PORT_STATUS_TOP + PORT_STATUS_GAP;
-        avail_bottom = L->minimap ? L->name_y - PORT_STATUS_GAP : PORT_STATUS_SCREEN_H - PORT_STATUS_MARGIN;
+        avail_bottom = L->minimap ? L->map_y - PORT_STATUS_GAP : PORT_STATUS_SCREEN_H - PORT_STATUS_MARGIN;
     } else {
         avail_top = L->minimap ? L->map_y + L->side + PORT_STATUS_GAP : PORT_STATUS_TOP + PORT_STATUS_GAP;
         avail_bottom = PORT_STATUS_SCREEN_H - PORT_STATUS_MARGIN;
@@ -185,7 +178,7 @@ static void layout_step(const PortStatusHud *h, int on) {
     }
     for (i = 0; i < nobs; i++) {
         if (L->minimap) {
-            need = fmaxf(need, clear_of(&obs[i], PORT_STATUS_MARGIN, L->name_y, L->map_y + L->side));
+            need = fmaxf(need, clear_of(&obs[i], PORT_STATUS_MARGIN, L->map_y, L->map_y + L->side));
         }
         if (L->timers > 0) {
             need = fmaxf(need, clear_of(&obs[i], PORT_STATUS_MARGIN, L->list_y, L->list_y + L->list_h));

@@ -83,8 +83,7 @@ typedef struct {
     float side;           /* the minimap's side (logical pixels) */
     float map_x, map_y;   /* its top-left corner's edge distance and y (the edge distance of its outer side) */
     float shift;          /* how far it and the timers moved inward out of the icons' way (in map_x already) */
-    int name;             /* the area's name has its band above the minimap (automap_minimap_area_name) */
-    float name_y, name_h; /* that band: its top and height (AMAP_LABEL_BAND), across the minimap's width */
+    int name;             /* the area's name is drawn over the minimap (automap_minimap_area_name) */
     int timers;           /* the status timers' rows shown (0: none) */
     float timers_alpha;   /* their fade, 0 .. 1 */
     float list_x, list_y, list_w, list_h; /* the timers' box (edge distance of its outer side, y, size) */

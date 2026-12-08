@@ -101,8 +101,18 @@ static int real_area(int area) {
     return 0;
 }
 
+/* a way out's area as the markers name it: "FIRE WORLD - BURNING CAVERN", the world first as the full map's title has
+ * it; the area's name alone when it is in no world */
 static const char *marker_area_name(int area) {
-    return real_area(area) ? st_names_area(area) : NULL; /* (NULL: "Area N") */
+    static char name[160];
+    const char *s = real_area(area) ? st_names_area(area) : NULL; /* (NULL: "Area N") */
+    const char *world = automap_area_world(area);
+
+    if (s == NULL || s[0] == 0 || world == NULL) {
+        return s;
+    }
+    snprintf(name, sizeof name, "%s - %s", world, s);
+    return name;
 }
 
 static const AmapNames game_names = { marker_area_name, st_names_item, st_names_creature, amap_guide_hint,
@@ -229,7 +239,7 @@ const char *port_automap_usage(void) {
            "  --automap-cheats  every cheat on (the settings' automap_cheat_* keys): reveal, items, creatures,\n"
            "                    secrets, hints, ids\n"
            "  --automap-fog-reach N  blocks (16 m) around you the fog of war clears, 1..6 (default 3)\n"
-           "  --automap-area-name 0|1  the area's name above the minimap, in the game's font (default 1)\n"
+           "  --automap-area-name 0|1  the area's name and its world's over the minimap (default 1)\n"
            "  --automap-cheat NAME[,...]  some cheats on: reveal, items, creatures, secrets, hints, ids\n"
            "  --automap-hints FILE  more guide hints from a text file (\"AREA object|item|creature INDEX text\")\n"
            "  --automap-markers-log  every marker's label in the log whenever the markers change (tests)\n"
@@ -333,6 +343,22 @@ const char *automap_area_name(int area) {
     }
     snprintf(name, sizeof name, "Area %d", area);
     return name;
+}
+
+const char *automap_area_world(int area) {
+    int group = amap_tower_group_of(area);
+    int world = group >= 0 ? amap_tower_groups[group].world : -1;
+    const char *s = world >= 0 ? st_names_world(world) : NULL;
+
+    return s != NULL && s[0] != 0 ? s : NULL;
+}
+
+/* an area's title and world into the player's (or the browsed area's) */
+static void set_titles(PortAutomapPlayer *p, int area) {
+    const char *world = automap_area_world(area);
+
+    snprintf(p->title, sizeof p->title, "%s", automap_area_name(area));
+    snprintf(p->world, sizeof p->world, "%s", world != NULL ? world : "");
 }
 
 static int area_has_map(int area) {
@@ -1381,7 +1407,7 @@ static int browse_build(const BrowseStop *s) {
     memset(&browse_focus_, 0, sizeof browse_focus_);
     browse_focus_.area = s->area;
     browse_focus_.has_map = area_has_map(s->area);
-    snprintf(browse_focus_.title, sizeof browse_focus_.title, "%s", automap_area_name(s->area));
+    set_titles(&browse_focus_, s->area);
     if (!browse_focus_.has_map) {
         browse_area = s->area; /* (the stairwell and the shops: the title only) */
         port_log("[automap] browse: area %d (%s): no map, the title only (vblank %u)\n", s->area, browse_focus_.title,
@@ -1742,7 +1768,7 @@ void port_automap_vblank(void) {
         port_automap_browse_home(); /* (the player's own area changed under the map browser) */
         player.area = g.area;
         player.has_map = area_has_map(g.area);
-        snprintf(player.title, sizeof player.title, "%s", automap_area_name(g.area));
+        set_titles(&player, g.area);
     }
     player.x = (float)g.position[0];
     player.y = (float)(g.position[1] + EYE_HEIGHT);

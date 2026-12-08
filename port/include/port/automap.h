@@ -191,7 +191,7 @@ typedef struct {
     int minimap_size;   /* automap_minimap_size: its side, percent of the picture's height (10 to 45) */
     int minimap_zoom;   /* automap_minimap_zoom: blocks (4096 units) from its centre to its edge (1 to 8) */
     int opacity;        /* automap_minimap_opacity: percent (20 to 100) */
-    int minimap_name;   /* automap_minimap_area_name: the area's name above the minimap, in the game's font (1) */
+    int minimap_name;   /* automap_minimap_area_name: the area's name and its world's over the minimap (1) */
     int full_opacity;   /* automap_full_opacity: the full map's background, percent (40 to 100) */
     int pause;          /* automap_pause: the game holds still while the full map is open (as the F1 menu) */
     int fog_reach;      /* automap_fog_reach: blocks (4096 units) around the player the fog clears (1 to 6) */
@@ -241,12 +241,16 @@ typedef struct {
     int in_play;        /* the last poll found him in play (no menu) */
     int has_map;        /* the area is mapped (the stairwell's 0, 40, 41 and the shops 44-47: a title only) */
     char title[96];     /* the area's name (automap_area_name) */
+    char world[32];     /* its world's name (automap_area_world), "" none (the stairwell, VOID, the shops) */
     int entering;       /* the area's entry runs: its blackout and title card (area_state.entry_fade_start set) */
 } PortAutomapPlayer;
 void port_automap_player(PortAutomapPlayer *out);
 
 /* the area's name for the map's title: the game's own (st_names_area, port/include/port/names.h), else "Area N" */
 const char *automap_area_name(int area);
+/* the world an area is in, as the Tower view groups it (amap_tower_groups, the game's Triangle page): the game's own
+ * name ("FIRE WORLD", st_names_world); NULL for the areas in none (the stairwell 0, 40, 41, VOID, the shops) */
+const char *automap_area_world(int area);
 
 /* ---- The markers (port/automap/automap_markers.c, docs/AUTOMAP.md "Markers") ------------------------------- */
 enum {
