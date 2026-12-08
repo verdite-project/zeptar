@@ -1,7 +1,7 @@
 /*
  * The area's name over the minimap (docs/AUTOMAP.md "The area's name over the minimap"): what of it fits and at which
  * size. Pure code (the unit test feeds it a made-up font): the view (port/ui/automap_view.cpp) measures the text in
- * the game's own menu font and draws it; the band above the minimap is kept by port/automap/status_hud.c.
+ * the game's own menu font and draws it over the minimap, inside its frame.
  *
  * Sizes: the game's menu font (STAT.T member 0, docs/NAMES.md) has 12-high cells, the letters 6 wide. "t" below is
  * screen pixels a font texel; the caller gives the limits in it (k * AMAP_LABEL_* with k the screen pixels a logical
@@ -15,13 +15,17 @@ extern "C" {
 #endif
 
 #define AMAP_LABEL_FONT_H 12.0f  /* the font's cell height, texels */
-#define AMAP_LABEL_SCALE 0.6f    /* at most: texels 0.6 logical pixel (7.2 high; the game's menu text is 12, its area
-                                    title card bigger still) */
-#define AMAP_LABEL_READABLE 0.5f /* the whole name is shortened before it goes under this (6 high) ... */
-#define AMAP_LABEL_MIN 0.4f      /* ... and nothing goes under this (4.8 high: 14 pixels at 720 lines, 43 at 2160) */
-#define AMAP_LABEL_GAP 1.5f      /* logical pixels between the name and the minimap's frame */
-/* the band above the minimap kept for it, logical pixels: the text at its largest, its outline, the gap */
-#define AMAP_LABEL_BAND (AMAP_LABEL_FONT_H * AMAP_LABEL_SCALE + 1.3f + AMAP_LABEL_GAP)
+#define AMAP_LABEL_SCALE 0.3f     /* at most: texels 0.3 logical pixel (3.6 high; the game's menu text is 12, its area
+                                     title card bigger still) */
+#define AMAP_LABEL_READABLE 0.25f /* the whole name is shortened before it goes under this (3 high) ... */
+#define AMAP_LABEL_MIN 0.2f       /* ... and nothing goes under this (2.4 high: 7 pixels at 720 lines, 22 at 2160) */
+#define AMAP_LABEL_GAP 1.5f      /* logical pixels between a line's ink and the minimap's frame, inside it */
+/* where the menu font's capitals' ink lies in their 12-texel cells (measured off the disc's font in screenshots): from
+ * row 3 to row 11 (ending AMAP_LABEL_INK_BOTTOM texels from the cell's top), and each glyph's advance has a texel of
+ * air after its ink (a line's ink ends AMAP_LABEL_INK_RIGHT before its measured width) */
+#define AMAP_LABEL_INK_TOP 3.0f
+#define AMAP_LABEL_INK_BOTTOM 12.0f
+#define AMAP_LABEL_INK_RIGHT 1.0f
 
 /* a text's width in font texels (the caller's font) */
 typedef float (*AmapLabelMeasure)(const char *text, void *ctx);

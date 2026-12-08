@@ -26,9 +26,16 @@ static float six(const char *text, void *ctx) {
     return 6.0f * (float)strlen(text);
 }
 
-/* the view's call: a minimap of `side` logical pixels (its width less a texel's air each side), k pixels each */
+/* the fitting at fixed limits (0.6 at most, whole down to 0.5, nothing under 0.4: the view's until 12-08, picked to
+ * exercise every rule on the disc's names): `side` logical pixels of width, k pixels each */
 static void fit(const char *name, float side, float k, AmapLabel *out) {
-    amap_label_fit(name, side * k, AMAP_LABEL_SCALE * k, AMAP_LABEL_READABLE * k, AMAP_LABEL_MIN * k, six, NULL, out);
+    amap_label_fit(name, side * k, 0.6f * k, 0.5f * k, 0.4f * k, six, NULL, out);
+}
+
+/* the view's own call (port/ui/automap_view.cpp): the minimap's frame's inside less the gap each side */
+static void view_fit(const char *name, float side, float k, AmapLabel *out) {
+    amap_label_fit(name, (side - 2.0f * AMAP_LABEL_GAP) * k, AMAP_LABEL_SCALE * k, AMAP_LABEL_READABLE * k,
+        AMAP_LABEL_MIN * k, six, NULL, out);
 }
 
 static void test_snap(void) {
@@ -80,12 +87,27 @@ static void test_fit(void) {
     CHECK(l.text[0] == 0, "no name: nothing");
     fit("SHADOW TOWER", 0.5f, 3.0f, &l);
     CHECK(l.text[0] == 0, "no room: nothing ('%s')", l.text);
-    /* the band holds the text at its largest */
-    CHECK(AMAP_LABEL_BAND >= AMAP_LABEL_FONT_H * AMAP_LABEL_SCALE + AMAP_LABEL_GAP, "the band");
+}
+
+static void test_view(void) {
+    AmapLabel l;
+    float side = 24.0f * 2.4f - 4.6f; /* the default minimap's frame's inside (about 2.3 logical pixels of frame a side) */
+
+    /* the view's limits in order (a whole-name threshold well over the cap would shorten names that fit at the cap) */
+    CHECK(AMAP_LABEL_MIN <= AMAP_LABEL_READABLE && AMAP_LABEL_READABLE <= AMAP_LABEL_SCALE + 0.011f,
+        "limits in order: min %g, readable %g, cap %g", (double)AMAP_LABEL_MIN, (double)AMAP_LABEL_READABLE,
+        (double)AMAP_LABEL_SCALE);
+    /* 720 lines (k 3): VOID at the cap, 0.3 * 3 = 0.9 (under 1: not snapped) */
+    view_fit("VOID", side, 3.0f, &l);
+    CHECK(strcmp(l.text, "VOID") == 0 && fabsf(l.t - 0.9f) < 1e-4f, "view VOID: %s %g", l.text, (double)l.t);
+    /* the longest name on the disc whole on the default minimap */
+    view_fit("WATERY LABYRINTH AREA", side, 3.0f, &l);
+    CHECK(strcmp(l.text, "WATERY LABYRINTH AREA") == 0 && l.shortened == 0, "view WATERY LABYRINTH AREA: %s", l.text);
 }
 
 int test_label_run(void) {
     test_snap();
     test_fit();
+    test_view();
     return failures;
 }

@@ -114,7 +114,7 @@ if(NOT seen1 GREATER seen0 OR over1 LESS 3000 OR under1 GREATER 12288)
         "(the ramp walked down) and ${under1} under his feet (${DIR}/vertical.log)")
 endif()
 if(NOT log_vertical MATCHES "area 0 markers: 1 doors [^\n]* 1 exits"
-   OR NOT log_vertical MATCHES "hover: To SOLITARY REGION")
+   OR NOT log_vertical MATCHES "hover: To HUMAN WORLD - SOLITARY REGION")
     message(FATAL_ERROR "automap_fog: the door to area 4 seen, its way out not shown or not picked over the door "
         "(${DIR}/vertical.log)")
 endif()
