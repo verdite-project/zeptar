@@ -523,6 +523,16 @@ void spu_write(uint32_t offset, uint16_t value) {
     case SPU_ENDX:
     case SPU_ENDX + 2:
         break; /* read-only */
+    case SPU_MVOLL:
+    case SPU_MVOLR:
+        /* A fixed main volume is the current level at once, as on the hardware (CURVOL follows within a sample)
+         * and as a voice's volume already does here. Without this, END.EXE's CdInit reads the old CURVOL after
+         * ST's sound_shutdown set the volume to 0 with no vblank between, so CD_initvol does not restore it and
+         * the ending's movies play silent. */
+        if (!(value & 0x8000)) {
+            spu.mvol_level[(offset - SPU_MVOLL) / 2] = (int16_t)(value << 1);
+        }
+        break;
     case SPU_MBASE:
         spu.rev_addr = (uint32_t)value << 3;
         break;
