@@ -40,7 +40,7 @@
 #define R2 PAD_BUTTON_R2
 
 /* a wheel notch in a long list moves this many entries */
-#define LIST_WHEEL_STEPS 3
+#define LIST_WHEEL_STEPS 1
 
 static int in(int x, int y, int x0, int y0, int x1, int y1) {
     return x >= x0 && x < x1 && y >= y0 && y < y1;
