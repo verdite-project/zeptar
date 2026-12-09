@@ -493,6 +493,22 @@ std::string weight_text(unsigned int w) {
     return buf;
 }
 
+// Regeneration as points a second: the game gives 1 point on each tick the interval divides (player_update), so
+// 20 / interval a second. The interval is 100 / the bonus sum, whole ticks, so past a sum of 50 it stays at 1 tick.
+std::string regen_rate(int interval) {
+    char buf[64];
+    double r = (double)STATS_TICKS_PER_SECOND / interval;
+    if (r == (int)r) {
+        std::snprintf(buf, sizeof buf, "%d a second", (int)r);
+    } else {
+        std::snprintf(buf, sizeof buf, "%.1f a second", r);
+    }
+    if (interval == 1) {
+        std::strncat(buf, " (the most)", sizeof buf - std::strlen(buf) - 1);
+    }
+    return buf;
+}
+
 std::string seconds(double ticks) {
     char buf[32];
     double s = ticks / STATS_TICKS_PER_SECOND;
@@ -1029,9 +1045,8 @@ void special_panel(const Panel &p, float fs, const Focus &f, const StatsDerived 
             case STATS_BONUS_MP_REGEN: {
                 int sum = k == STATS_BONUS_HP_REGEN ? with.truth.hp_regen_sum : with.truth.mp_regen_sum;
                 int interval = sum ? 100 / sum : 0;
-                line("%s regeneration %d: with your gear 1 %s every %s while below half.",
-                     k == STATS_BONUS_HP_REGEN ? "HP" : "MP", n, k == STATS_BONUS_HP_REGEN ? "HP" : "MP",
-                     seconds(interval).c_str());
+                line("%s regeneration %d: with your gear %s %s while below half.", k == STATS_BONUS_HP_REGEN ? "HP" : "MP",
+                     n, k == STATS_BONUS_HP_REGEN ? "HP" : "MP", interval ? regen_rate(interval).c_str() : "none");
                 break;
             }
             case STATS_BONUS_DOUBLE_DAMAGE:
@@ -1662,11 +1677,11 @@ void status_panel(const Panel &p, float fs, const StatsDerived &now) {
         };
         if (x.hp_regen_interval != 0) {
             head();
-            line("HP: 1 back every %s while below half.", seconds(x.hp_regen_interval).c_str());
+            line("HP: %s back while below half.", regen_rate(x.hp_regen_interval).c_str());
         }
         if (x.mp_regen_interval != 0) {
             head();
-            line("MP: 1 back every %s while below half.", seconds(x.mp_regen_interval).c_str());
+            line("MP: %s back while below half.", regen_rate(x.mp_regen_interval).c_str());
         }
         if (x.double_damage_chance != 0) {
             head();
@@ -2018,8 +2033,9 @@ const char *const guide_weight[] = {
     "Over the limit you walk slower: top speed - the excess / 5, down to standing still.",
 };
 const char *const guide_regen[] = {
-    "HP and MP come back only from gear with regeneration: 1 point every 100 / (the bonus sum) ticks (20 ticks a "
-    "second), and only while below half.",
+    "HP and MP come back only from gear with regeneration: 1 point every 100 / (the bonus sum) ticks, rounded "
+    "down (20 ticks a second), and only while below half. Past a sum of 50 that is every tick, 20 a second: more "
+    "regeneration gear adds nothing.",
     "Drain gear returns a share of the damage you deal.",
 };
 const char *const guide_ailments[] = {
