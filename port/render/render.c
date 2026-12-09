@@ -2166,7 +2166,7 @@ void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_n
     int vw, vh, w, h, ow = 0, oh = 0, ss, ov_w;
     const unsigned char *osd;
     const RFrame *cur = render_latest();
-    double a, t0 = 0.0;
+    double a, hor, t0 = 0.0;
 
     if (backend == NULL || target_w <= 0 || target_h <= 0) {
         return;
@@ -2197,8 +2197,14 @@ void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_n
         w = vw * ss;
         h = vh * ss;
     }
+    hor = (double)w / ((double)h * 4.0 / 3.0);
+    if (!render_settings.ps1_look && cur != NULL && w < cur->screen_w) {
+        /* a hi-res screen (640 wide: the equip info, the shops' text) needs 640 columns or its glyphs lose every
+         * other one at a small render scale: the picture keeps its shape, only its columns are finer */
+        w = cur->screen_w;
+    }
     if (draw_picture(0, w, h, render_settings.ps1_look, render_settings.draw_only, now_ns, NULL,
-            render_settings.ps1_look ? 1.0f : (float)((double)w / ((double)h * 4.0 / 3.0))) != 0) {
+            render_settings.ps1_look ? 1.0f : (float)hor) != 0) {
         return;
     }
     osd = osd_overlay(&ow, &oh);
