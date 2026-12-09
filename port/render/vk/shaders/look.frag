@@ -32,9 +32,11 @@ void main() {
         c *= 1.0 - u_look.y * 0.85 * smoothstep(0.25, 1.0, length(d));
     }
     if (u_look.z > 0.0) {
-        uint h = hash(uint(p.x) * 1973u + uint(p.y) * 9277u + uint(u_seed) * 26699u);
+        // grain cells scale with the picture's height (one pixel at the 240-row native picture), so the grain looks the same at any resolution
+        ivec2 g = ivec2(floor(vec2(p) / max(u_vp.w / 240.0, 1.0)));
+        uint h = hash(uint(g.x) * 1973u + uint(g.y) * 9277u + uint(u_seed) * 26699u);
         float n = float(h & 0xffffu) / 65535.0 + float(h >> 16) / 65535.0 - 1.0;
-        c = c * (1.0 + n * 0.35 * u_look.z) + n * 0.012 * u_look.z;
+        c = c * (1.0 + n * 0.7 * u_look.z) + n * 0.024 * u_look.z;
     }
     if (u_look.w > 0.0 && max(c.r, max(c.g, c.b)) > 0.0)
         c += (ign(frag) - ign(frag + vec2(29.0, 71.0))) / 255.0;

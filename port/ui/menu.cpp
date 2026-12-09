@@ -254,7 +254,7 @@ const Row graphics_rows[] = {
     {"vignette", "Vignette", "Darker corners of the picture. 0 is off.", RowKind::slider, nullptr, 0, 0, 100, 5, "%d",
      NEEDS_NATIVE | NEEDS_MODERN},
     {"film_grain", "Film Grain", "Moving grain over the 3D. 0 is off.", RowKind::slider, nullptr, 0, 0, 100, 5, "%d",
-     NEEDS_NATIVE | NEEDS_MODERN},
+     NEEDS_NATIVE | NEEDS_MODERN, true},
     {nullptr, "HUD", "", RowKind::heading},
     {"status_display", "Status Timers",
      "Poison, the other ailments and the items' timed effects as a list by the minimap: each one's icon, the seconds "

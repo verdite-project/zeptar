@@ -55,7 +55,7 @@ colours are interpolated in float, and the 8-bit vertex colour (128 = 1.0) is fi
 | `darkness` | A toe curve in the look pass: `c * ((1 - s) + s * c * 1.25 / (c + 0.25))`. Deeper shadows; the slope at black stays `1 - s` (nothing crushed), mids and highlights move little | 0 (recommended 25) |
 | `fog_shape` | `planar`: the PS1's depth cue by camera z. `radial`: by the distance from the eye, a sphere of light around the player (darker towards the screen's edges and corners, also in widescreen) | planar |
 | `vignette` | Darker picture corners (up to 85% at 100) | 0 |
-| `film_grain` | Monochrome grain, animated per picture, stronger in mid tones, black nearly untouched | 0 |
+| `film_grain` | Monochrome grain (100 is twice the strength it once had), animated per picture, its cells growing with the picture's height (one pixel per native row, 240) so it looks the same at any resolution, stronger in mid tones, black nearly untouched | 0 |
 
 Debug views (`debug`): `lighting`, `albedo`, `occlusion` (with `ssao` > 0).
 

@@ -669,9 +669,10 @@ static const char *look_fs =
     "        c *= 1.0 - u_look.y * 0.85 * smoothstep(0.25, 1.0, length(d));\n"
     "    }\n"
     "    if (u_look.z > 0.0) {\n"
-    "        uint h = hash(uint(p.x) * 1973u + uint(p.y) * 9277u + uint(u_seed) * 26699u);\n"
+    "        ivec2 g = ivec2(floor(vec2(p) / max(u_vp.w / 240.0, 1.0)));\n" /* grain cells scale with the height */
+    "        uint h = hash(uint(g.x) * 1973u + uint(g.y) * 9277u + uint(u_seed) * 26699u);\n"
     "        float n = float(h & 0xffffu) / 65535.0 + float(h >> 16) / 65535.0 - 1.0;\n"
-    "        c = c * (1.0 + n * 0.35 * u_look.z) + n * 0.012 * u_look.z;\n"
+    "        c = c * (1.0 + n * 0.7 * u_look.z) + n * 0.024 * u_look.z;\n"
     "    }\n"
     "    if (u_look.w > 0.0 && max(c.r, max(c.g, c.b)) > 0.0)\n"
     "        c += (ign(gl_FragCoord.xy) - ign(gl_FragCoord.xy + vec2(29.0, 71.0))) / 255.0;\n"
