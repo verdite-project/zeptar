@@ -21,6 +21,9 @@ bool automap_view_set_test_hover(const char *what);
 // (menu.cpp's --automap-shot) a test picture's full map has just opened: the Tower view when tower, then the next of
 // --automap-browse's steps
 void automap_view_shot_opened(bool tower);
+// (menu.cpp's --automap-shot) a test picture of the minimap or the full map: the cells the view draws, of the level
+// shown (lit) and of the others (greyed), logged (`[automap] view: ...`)
+void automap_view_shot_log();
 // --automap-browse STEPS[,...]: for each test picture of the full map in turn, its steps ('/' between them): an area's
 // number (click the way into it, or its row in the Tower view), back, home, tower, self. false: none
 bool automap_view_set_test_browse(const char *steps);

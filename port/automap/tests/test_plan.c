@@ -2,12 +2,14 @@
  * The automap's floor plan builder on synthetic collision parts (port/automap/automap_plan.c, docs/AUTOMAP.md
  * "Tests"): a room (a square floor with four walls), a ramp turned each of the four quarter turns, two floors one
  * above the other, a water surface, a stair riser that is no wall, the layout hash following a part swap, the stair under the player,
- * and a bridge over lava (the lava under it covered, the rest exposed).
+ * a bridge over lava (the lava under it covered, the rest exposed), and a door whose part swap changes its room (the
+ * plan built with it open, its doorway marked while it is shut, the fog kept under either block).
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "automap_fog.h"
 #include "automap_plan.h"
 
 static int failures;
@@ -23,7 +25,7 @@ static int failures;
     } while (0)
 
 /* ---- a collision file being written ------------------------------------------------------------------------ */
-#define MAX_PARTS 5
+#define MAX_PARTS 8
 #define MAX_VERTS 64
 #define MAX_FACES 32
 
@@ -214,6 +216,34 @@ static void make_parts(void) {
     c = vert(p, 1024, -300, 1024);
     d = vert(p, 3072, -300, 1024);
     quad(p, 1 | 0x80, a, b, c, d); /* a lava ledge over it */
+    /* parts 4-6, about the block's middle (its origin, as the fog takes it): a door's swap run. Part 4 (open): a floor
+     * over x -2048..2048, z -3072..2048, past the block's south edge into the next block's floor (area 6's cell
+     * doors' part 15). Part 5 (shut): the same without its doorway (z -512..512) and not past the edge (part 44).
+     * Part 6: the next block's plain floor, -2048..2048 */
+    p = &parts[4];
+    a = vert(p, -2048, 0, -3072);
+    b = vert(p, 2048, 0, -3072);
+    c = vert(p, -2048, 0, 2048);
+    d = vert(p, 2048, 0, 2048);
+    quad(p, 1, a, b, c, d);
+    p = &parts[5];
+    a = vert(p, -2048, 0, -2048);
+    b = vert(p, 2048, 0, -2048);
+    c = vert(p, -2048, 0, -512);
+    d = vert(p, 2048, 0, -512);
+    quad(p, 1, a, b, c, d);
+    a = vert(p, -2048, 0, 512);
+    b = vert(p, 2048, 0, 512);
+    c = vert(p, -2048, 0, 2048);
+    d = vert(p, 2048, 0, 2048);
+    quad(p, 1, a, b, c, d);
+    p = &parts[6];
+    a = vert(p, -2048, 0, -2048);
+    b = vert(p, 2048, 0, -2048);
+    c = vert(p, -2048, 0, 2048);
+    d = vert(p, 2048, 0, 2048);
+    quad(p, 1, a, b, c, d);
+    nparts = 7;
     write_file();
 }
 
@@ -412,6 +442,97 @@ static void test_bridge(void) {
     amap_plan_free(&plan);
 }
 
+/* the seen bit of the layer of (x, z) nearest y: -1 no layer */
+static int seen_here(const PortAutomapPlan *p, float x, float z, int y) {
+    const PortAutomapLayer *l = layer_at(p, x, z, y);
+    long cell = amap_plan_cell(p, x, z);
+
+    if (l == NULL) {
+        return -1;
+    }
+    return (p->seen[cell] >> (int)(l - &p->layers[cell * PORT_AUTOMAP_LAYERS])) & 1;
+}
+
+/* a door whose part swap changes its room (docs/AUTOMAP.md "Doors keep the map's shape"): block 0 its run (part 4
+ * open, part 5 shut), block 1 the floor south of it, which part 4 reaches into */
+static void test_doors(void) {
+    static unsigned char open_rec[AMAP_RECORDS * AMAP_RECORD_BYTES], shut_rec[AMAP_RECORDS * AMAP_RECORD_BYTES];
+    PortAutomapPlan open_p = { .area = -1 }, shut_p = { .area = -1 }, bare = { .area = -1 };
+    const float ox = 10 * 4096.0f, oz = 20 * 4096.0f; /* block 0's middle */
+    const int y = 10 * 4096;
+    const float south = oz - 2048.0f - 512.0f; /* in block 1, where part 4 reaches */
+    const PortAutomapLayer *l;
+    AmapDoorSpan span;
+    AmapFog fog;
+    long cell;
+    int k, found;
+
+    memset(records, 0, sizeof records);
+    block(0, 4, 0, 10, 10, 20, 128);
+    block(1, 6, 0, 10, 10, 19, 128);
+    memcpy(open_rec, records, sizeof records);
+    block(0, 5, 0, 10, 10, 20, 128);
+    memcpy(shut_rec, records, sizeof records);
+    CHECK(amap_plan_build(&open_p, 6, open_rec, file, file_size) == 0, "the door open builds");
+    CHECK(amap_plan_build(&shut_p, 6, shut_rec, file, file_size) == 0, "the door shut builds");
+    CHECK(amap_plan_build(&bare, 6, open_rec, file, file_size) == 0, "the door open builds again");
+
+    /* what the swap changes: the doorway, and whose the floor south of the block is */
+    CHECK(layer_at(&open_p, ox, oz, y) != NULL && layer_at(&shut_p, ox, oz, y) == NULL, "the doorway: open only");
+    l = layer_at(&open_p, ox, south, y);
+    CHECK(l != NULL && l->block == 0, "open, the floor south of the block is block 0's (merged, the first)");
+    l = layer_at(&shut_p, ox, south, y);
+    CHECK(l != NULL && l->block == 1, "shut, block 1's");
+
+    /* the plan with the door open, as it stands shut */
+    CHECK(amap_plan_doors(&open_p, &shut_p, &shut_p) == 0, "the doors");
+    cell = amap_plan_cell(&open_p, ox, oz);
+    CHECK(amap_plan_shut(&open_p, cell, 0), "the doorway is shut");
+    CHECK(!amap_plan_shut(&open_p, amap_plan_cell(&open_p, ox, oz + 1500.0f), 0), "the room is not");
+    CHECK(!amap_plan_shut(&open_p, amap_plan_cell(&open_p, ox, south), 0), "nor the floor south of it");
+    cell = amap_plan_cell(&open_p, ox, south);
+    for (k = 0, found = 0; k < open_p.alt_count; k++) {
+        found |= open_p.alt[k].cell == (unsigned int)cell && open_p.alt[k].layer == 0 && open_p.alt[k].block == 1 &&
+                 open_p.alt[k].rank == 0;
+        CHECK(open_p.alt[k].block == 1, "only the floor block 1 has while shut is listed (%u)", open_p.alt[k].block);
+    }
+    CHECK(found, "the floor south of the block: kept under block 1 too");
+
+    /* a shut door's span: as its doorway's gap (amap_door_span sees no floor where the plan is shut) */
+    CHECK(amap_door_span(&open_p, ox, y, oz, 0, &span) == 0 && span.shut, "shut: a shut door's span");
+    CHECK(amap_door_span(&bare, ox, y, oz, 0, &span) == 0 && !span.shut, "the plan without its doors: open");
+
+    /* the fog seen with the door shut (block 1's floor where part 4 reaches) shows on the plan with it open. Seen from
+     * block 1's south end, short of block 0 (a floor of block 0 past its edge shares the fog byte of its edge's cell:
+     * block_cell keeps to the block's 16 x 16) */
+    memset(&fog, 0, sizeof fog);
+    amap_fog_apply(&fog, &shut_p, shut_rec);
+    amap_fog_reveal(&fog, &shut_p, shut_rec, ox, y, oz - 4096.0f - 1700.0f, 3700.0f, 3700.0f);
+    CHECK(seen_here(&shut_p, ox, south, y) == 1, "seen, the door shut");
+    CHECK(seen_here(&shut_p, ox, oz - 2048.0f + 128.0f, y) == 0, "block 0's edge is not");
+    amap_fog_apply(&fog, &open_p, open_rec);
+    CHECK(seen_here(&open_p, ox, south, y) == 1, "the plan with the door open: seen (under block 1)");
+    CHECK(seen_here(&open_p, ox, oz - 2048.0f + 128.0f, y) == 0 && seen_here(&open_p, ox, oz, y) == 0,
+        "not block 0's edge, nor the doorway");
+    amap_fog_apply(&fog, &bare, open_rec);
+    CHECK(seen_here(&bare, ox, south, y) == 0, "(without the list: not seen, its bit is block 1's)");
+
+    /* the rays stop at a shut doorway */
+    amap_fog_reveal(&fog, &open_p, open_rec, ox, y, oz - 1500.0f, 6 * 4096.0f, 6 * 4096.0f);
+    CHECK(seen_here(&open_p, ox, oz, y) == 0 && seen_here(&open_p, ox, oz + 1500.0f, y) == 0,
+        "shut: nothing seen through the doorway");
+    amap_fog_reveal(&fog, &bare, open_rec, ox, y, oz - 1500.0f, 6 * 4096.0f, 6 * 4096.0f);
+    CHECK(seen_here(&bare, ox, oz + 1500.0f, y) == 1, "open: the room past it seen");
+    amap_fog_apply(&fog, &open_p, open_rec);
+    CHECK(seen_here(&open_p, ox, oz + 1500.0f, y) == 1, "and kept: the plan with the door shut shows it");
+
+    amap_fog_clear(&fog);
+    amap_plan_free(&open_p);
+    CHECK(open_p.shut == NULL && open_p.alt == NULL && open_p.alt_count == 0, "freed");
+    amap_plan_free(&shut_p);
+    amap_plan_free(&bare);
+}
+
 static void test_bad_input(void) {
     PortAutomapPlan plan = { .area = -1 };
 
@@ -438,6 +559,7 @@ int main(void) {
     test_kinds();
     test_stair();
     test_bridge();
+    test_doors();
     test_bad_input();
     failures += test_fog_run();
     failures += test_markers_run();

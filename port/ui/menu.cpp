@@ -1451,6 +1451,9 @@ extern "C" void menu_vblank(void) {
     if (shots[shot_next].kind == SHOT_MAP_FULL || shots[shot_next].kind == SHOT_MAP_MINI) {
         port_automap_trail_log(); // (what the picture's trail shows: docs/AUTOMAP.md "The trail")
     }
+    if (shots[shot_next].kind == SHOT_MAP_MINI) {
+        automap_view_shot_log(); // (its cells lit and greyed: docs/AUTOMAP.md "Doors keep the map's shape")
+    }
     shot_opened = true;
     shot_draws = 0;
 }

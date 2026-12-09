@@ -20,6 +20,7 @@
 #include <game/item/item_ids.h>
 #include <port/automap.h>
 #include <port/host.h>
+#include <string.h>
 
 extern int port_program_current;            /* game/st_overlay.c */
 extern unsigned int port_frame_hook_vblank; /* game/st_overlay.c */
@@ -481,6 +482,97 @@ int st_automap_disc_records(int area, unsigned char *buf, int max) {
         }
     }
     return size;
+}
+
+/* ---- The doors' runs as they stand open or shut (st_automap_door_records, docs/AUTOMAP.md "Doors keep the map's
+ * shape") -------------------------------------------------------------------------------------------------------
+ * The disc's records hold every door open: objects_load swaps every door's run (SWAP_RECORDS) as the area is loaded,
+ * shutting it, and opening swaps it back. So a run whose parts are the disc's stands open, and one holding its other
+ * run's disc parts stands shut. Kept per area: the doors' runs and the disc's parts of both. */
+#define DOOR_RUNS 240
+static struct {
+    int area;      /* -1: none read */
+    int count;
+    struct {
+        unsigned short a, b;
+        unsigned char n;
+    } run[DOOR_RUNS];
+    u8 parts[512]; /* the disc's part of each record */
+} door_runs = { -1 };
+
+static int door_runs_of(int area) {
+    static u8 objects[256 * 1024], blocks[0x10000];
+    const u8 *types = NULL, *rec;
+    int r, i;
+
+    if (door_runs.area == area) {
+        return 0;
+    }
+    door_runs.area = -1;
+    door_runs.count = 0;
+    if (st_fdat_read_member(area * 10 + 1, blocks, sizeof blocks) < 512 * 12 ||
+        disc_objects(area, objects, sizeof objects, &rec, &types, NULL) != 0) {
+        return -1;
+    }
+    for (i = 0; i < 512; i++) {
+        door_runs.parts[i] = blocks[i * 12];
+    }
+    for (r = 0; r < 240; r++, rec += 24) {
+        int kind = record_kind(rec, types);
+        unsigned int a = rec[18] | rec[19] << 8, b = rec[20] | rec[21] << 8, n = rec[22];
+
+        if ((kind != OBJECT_KIND_DOOR && kind != OBJECT_KIND_MODEL_DOOR) || n == 0 || a + n > 512 || b + n > 512) {
+            continue;
+        }
+        door_runs.run[door_runs.count].a = (unsigned short)a;
+        door_runs.run[door_runs.count].b = (unsigned short)b;
+        door_runs.run[door_runs.count].n = (unsigned char)n;
+        door_runs.count++;
+    }
+    door_runs.area = area;
+    return 0;
+}
+
+int st_automap_door_records(int area, const unsigned char *now, unsigned char *out, int open,
+    const unsigned char *except) {
+    int d;
+
+    memcpy(out, now, 512 * 12);
+    if (area < 0 || area >= 48 || !st_fdat_ready() || door_runs_of(area) != 0) {
+        return -1;
+    }
+    for (d = 0; d < door_runs.count; d++) {
+        unsigned int a = door_runs.run[d].a, b = door_runs.run[d].b, n = door_runs.run[d].n, k;
+        int as_disc = 1, swapped = 1;
+
+        for (k = 0; k < n; k++) {
+            as_disc &= out[(a + k) * 12] == door_runs.parts[a + k] && out[(b + k) * 12] == door_runs.parts[b + k];
+            swapped &= out[(a + k) * 12] == door_runs.parts[b + k] && out[(b + k) * 12] == door_runs.parts[a + k];
+        }
+        if (as_disc == swapped || (except != NULL && except[a])) {
+            continue; /* (the same parts both ways, or neither, or left as it is) */
+        }
+        if (open ? swapped : as_disc) {
+            swap_parts(out, a, b, n);
+        }
+    }
+    return 0;
+}
+
+int st_automap_door_run_of(int area, int block) {
+    int d;
+
+    if (area < 0 || area >= 48 || block < 0 || block >= 512 || !st_fdat_ready() || door_runs_of(area) != 0) {
+        return -1;
+    }
+    for (d = 0; d < door_runs.count; d++) {
+        int a = door_runs.run[d].a, b = door_runs.run[d].b, n = door_runs.run[d].n;
+
+        if ((block >= a && block < a + n) || (block >= b && block < b + n)) {
+            return a;
+        }
+    }
+    return -1;
 }
 
 /* ---- A door in the walls' own look (st_automap_door_wall_share, docs/AUTOMAP.md "Secret doors") ----------------

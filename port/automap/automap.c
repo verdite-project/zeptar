@@ -976,6 +976,132 @@ static int disc_census(int area, char *line, size_t size, PortAutomapPlan *plan)
     return bad ? -1 : 0;
 }
 
+/* ---- An area's plan and its doors (docs/AUTOMAP.md "Doors keep the map's shape") ------------------------------
+ * A door's part swap changes its room's collision, not just its doorway: area 6's cell doors swap record 33's part 44
+ * (shut: no doorway, the room smaller, walled across) for part 15 (open). Built from the records as they are, the
+ * room changed shape with its door, and floors the fog had under one block were under another. So a door the player
+ * knows (open now, or its doorway seen open: the fog has a floor of its open part that is not there now) is built
+ * open, whichever way it stands; its doorway's floors, while shut, are marked (amap_plan_doors: the fog's rays and
+ * the lit level stop there, so the room behind it is drawn greyed, its shape kept). A door he does not know is built
+ * as it stands, as before: a secret door shows the wall. The fog saved with doors shut keeps its floors under the
+ * blocks they had then (the plan's alt list) */
+static char doors_line[160]; /* the last area_plan's doors, for the log */
+
+static void plan_take(PortAutomapPlan *to, PortAutomapPlan *from) {
+    amap_plan_free(to);
+    *to = *from;
+    memset(from, 0, sizeof *from);
+    from->area = -1;
+}
+
+static int area_plan(PortAutomapPlan *plan, int area, const unsigned char *now, const unsigned char *collision,
+    unsigned int size) {
+    static unsigned char open_rec[AMAP_RECORDS * AMAP_RECORD_BYTES], use_rec[AMAP_RECORDS * AMAP_RECORD_BYTES];
+    static unsigned char shut_rec[AMAP_RECORDS * AMAP_RECORD_BYTES], unknown[AMAP_RECORDS];
+    const size_t bytes = AMAP_RECORDS * AMAP_RECORD_BYTES;
+    PortAutomapPlan probe = { .area = -1 }, now_plan = { .area = -1 }, shut_plan = { .area = -1 };
+    const PortAutomapPlan *shut_of;
+    int rc = -1, shut_doors = 0, known = 0, masked = 0;
+    long cells, c;
+
+    snprintf(doors_line, sizeof doors_line, "none");
+    if (st_automap_door_records(area, now, open_rec, 1, NULL) != 0 || memcmp(open_rec, now, bytes) == 0) {
+        /* (no door, or every door open now: the plan as it is) */
+        if (amap_plan_build(plan, area, now, collision, size) != 0) {
+            return -1;
+        }
+        memcpy(use_rec, now, bytes);
+    } else {
+        /* which shut doors he knows: a floor of the plan with every door open, not there now, seen */
+        if (amap_plan_build(&probe, area, open_rec, collision, size) != 0 ||
+            amap_plan_build(&now_plan, area, now, collision, size) != 0 ||
+            amap_plan_doors(&probe, &now_plan, NULL) != 0) {
+            goto out;
+        }
+        amap_fog_apply(&fog, &probe, now);
+        memset(unknown, 1, sizeof unknown);
+        cells = (long)probe.width * probe.height;
+        for (c = 0; probe.shut != NULL && c < cells; c++) {
+            const PortAutomapLayer *l = &probe.layers[c * PORT_AUTOMAP_LAYERS];
+            int n, a;
+
+            for (n = 0; n < PORT_AUTOMAP_LAYERS && l[n].y != PORT_AUTOMAP_NO_Y; n++) {
+                if (amap_plan_shut(&probe, c, n) && (probe.seen[c] & (1u << n)) &&
+                    (a = st_automap_door_run_of(area, l[n].block)) >= 0) {
+                    unknown[a] = 0;
+                }
+            }
+        }
+        st_automap_door_records(area, now, use_rec, 1, unknown);
+        for (c = 0; c < AMAP_RECORDS; c++) {
+            if (open_rec[c * AMAP_RECORD_BYTES] != now[c * AMAP_RECORD_BYTES] &&
+                st_automap_door_run_of(area, (int)c) == (int)c) {
+                shut_doors++;
+                known += !unknown[c];
+            }
+        }
+        if (memcmp(use_rec, now, bytes) == 0) {
+            plan_take(plan, &now_plan);
+        } else if (memcmp(use_rec, open_rec, bytes) == 0) {
+            plan_take(plan, &probe);
+        } else if (amap_plan_build(plan, area, use_rec, collision, size) != 0) {
+            goto out;
+        }
+    }
+    /* the fog saved with the doors shut: their floors' blocks then */
+    st_automap_door_records(area, now, shut_rec, 0, NULL);
+    shut_of = NULL;
+    if (memcmp(shut_rec, use_rec, bytes) != 0) {
+        if (memcmp(shut_rec, now, bytes) == 0 && now_plan.layers != NULL) {
+            shut_of = &now_plan;
+        } else if (amap_plan_build(&shut_plan, area, shut_rec, collision, size) == 0) {
+            shut_of = &shut_plan;
+        }
+    }
+    if (amap_plan_doors(plan, memcmp(use_rec, now, bytes) != 0 && now_plan.layers != NULL ? &now_plan : NULL,
+            shut_of) != 0) {
+        amap_plan_free(plan);
+        goto out;
+    }
+    plan->layout = amap_layout_hash(area, now); /* (the lids' covers follow the records as they are) */
+    cells = (long)plan->width * plan->height;
+    for (c = 0; plan->shut != NULL && c < cells; c++) {
+        unsigned char b = plan->shut[c];
+
+        for (; b != 0; b &= (unsigned char)(b - 1)) {
+            masked++;
+        }
+    }
+    {
+        /* the plan's shape (its floors, their kinds and walls, and the wall spans): the same whichever way a known
+         * door stands (the test automap_door_shape) */
+        unsigned int h = 2166136261u;
+        long k;
+
+        for (k = 0; k < cells * PORT_AUTOMAP_LAYERS; k++) {
+            const PortAutomapLayer *l = &plan->layers[k];
+            unsigned int v[3] = { (unsigned int)l->y, l->kind, l->flags & (unsigned)~PORT_AUTOMAP_WALKED };
+            int b;
+
+            for (b = 0; b < 3; b++) {
+                h = (h ^ v[b]) * 16777619u;
+            }
+        }
+        for (k = 0; k < cells * PORT_AUTOMAP_SOLIDS; k++) {
+            h = (h ^ (unsigned int)plan->solid_top[k]) * 16777619u;
+            h = (h ^ (unsigned int)plan->solid_bottom[k]) * 16777619u;
+        }
+        snprintf(doors_line, sizeof doors_line, "%d shut, %d of them known (drawn open), %d doorway floors shut, "
+                 "%d floors under other blocks shut; shape %08x", shut_doors, known, masked, plan->alt_count, h);
+    }
+    rc = 0;
+out:
+    amap_plan_free(&probe);
+    amap_plan_free(&now_plan);
+    amap_plan_free(&shut_plan);
+    return rc;
+}
+
 static int dump_area(int area, unsigned char *records, unsigned char *collision, const PortAutomapGame *g) {
     PortAutomapPlan plan = { .area = -1 };
     char path[1100], marks[256];
@@ -1229,6 +1355,7 @@ static int fog_cells(void) {
 
 static void fog_replaced(const char *why) {
     fog_apply = 1;
+    tried_area = -1; /* (the doors the player knows come from the fog: area_plan builds the plan again) */
     live_dirty = 1;
     live_changed = port_vblank_count;
     reveal_cell = -2;
@@ -1408,7 +1535,7 @@ static int disc_plan(int area, PortAutomapPlan *plan, unsigned char *records) {
         return -1;
     }
     size = st_fdat_read_member(area * 10 + 5, disc_collision, MEMBER_MAX);
-    if (size <= 0 || amap_plan_build(plan, area, records, disc_collision, (unsigned int)size) != 0) {
+    if (size <= 0 || area_plan(plan, area, records, disc_collision, (unsigned int)size) != 0) {
         return -1;
     }
     amap_fog_apply(&fog, plan, records);
@@ -1816,9 +1943,9 @@ void port_automap_vblank(void) {
     if (player.has_map && (tried_area != g.area || tried_layout != amap_layout_hash(g.area, g.records))) {
         tried_area = g.area;
         tried_layout = amap_layout_hash(g.area, g.records);
-        if (amap_plan_build(&live_plan, g.area, g.records, g.collision, g.collision_size) == 0) {
-            port_log("[automap] area %d: plan %d x %d cells (%d blocks)\n", g.area, live_plan.width, live_plan.height,
-                live_plan.blocks);
+        if (area_plan(&live_plan, g.area, g.records, g.collision, g.collision_size) == 0) {
+            port_log("[automap] area %d: plan %d x %d cells (%d blocks); doors: %s\n", g.area, live_plan.width,
+                live_plan.height, live_plan.blocks, doors_line);
             fog_apply = 1;
         } else {
             port_log("[automap] area %d: no plan\n", g.area);

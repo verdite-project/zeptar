@@ -120,7 +120,7 @@ static int layer_bit(const PortAutomapPlan *p, const unsigned char *records, int
 
 void amap_fog_apply(const AmapFog *fog, PortAutomapPlan *p, const unsigned char *records) {
     const unsigned char *a = p->area >= 0 && p->area < AMAP_FOG_AREAS ? fog->area[p->area] : NULL;
-    int i, j, n;
+    int i, j, n, k;
 
     if (p->layers == NULL) {
         return;
@@ -146,6 +146,25 @@ void amap_fog_apply(const AmapFog *fog, PortAutomapPlan *p, const unsigned char 
                     l[n].flags |= PORT_AUTOMAP_WALKED;
                 }
             }
+        }
+    }
+    /* the floors the fog may hold under another block (saved with the doors shut: amap_plan_doors): either counts */
+    for (k = 0; a != NULL && k < p->alt_count; k++) {
+        const PortAutomapAlt *alt = &p->alt[k];
+        int cell_k = block_cell(p, records, alt->block, (int)(alt->cell % (unsigned int)p->width),
+            (int)(alt->cell / (unsigned int)p->width));
+        unsigned char mask = (unsigned char)(1u << alt->rank);
+        size_t at;
+
+        if (cell_k < 0 || alt->rank >= 4) {
+            continue;
+        }
+        at = (size_t)alt->block * AMAP_FOG_BLOCK_BYTES + (size_t)cell_k;
+        if (a[at] & mask) {
+            p->seen[alt->cell] |= (unsigned char)(1u << alt->layer);
+        }
+        if (a[at] & (mask << 4)) {
+            p->layers[(size_t)alt->cell * LAYERS + alt->layer].flags |= PORT_AUTOMAP_WALKED;
         }
     }
     amap_plan_changed(p);
@@ -329,7 +348,8 @@ int amap_fog_reveal(AmapFog *fog, PortAutomapPlan *p, const unsigned char *recor
         for (di = -1; di <= 1; di++) {
             int i = pi + di, j = pj + dj, n;
 
-            if (i >= 0 && j >= 0 && i < p->width && j < p->height && (n = layer_near(p, i, j, y0, CLIMB)) >= 0) {
+            if (i >= 0 && j >= 0 && i < p->width && j < p->height && (n = layer_near(p, i, j, y0, CLIMB)) >= 0 &&
+                !amap_plan_shut(p, (long)j * p->width + i, n)) {
                 reveal_bit(&r, i, j, n);
             }
         }
@@ -365,6 +385,9 @@ int amap_fog_reveal(AmapFog *fog, PortAutomapPlan *p, const unsigned char *recor
             if (n >= 0 && abs(l[n].y - y0) > band) {
                 break; /* a ramp or stair has taken the floor out of the vertical reach: what is further is further */
             }
+            if (n >= 0 && amap_plan_shut(p, (long)cell, n)) {
+                break; /* a shut door's doorway (the plan is built with the doors open): nothing seen through it */
+            }
             if (n >= 0) {
                 /* the floor goes on (or, after a gap, starts again at the height the ray goes) */
                 reveal_bit(&r, i, j, n);
@@ -386,7 +409,7 @@ int amap_fog_reveal(AmapFog *fog, PortAutomapPlan *p, const unsigned char *recor
                     below = m;
                 }
             }
-            if (below >= 0 && l[below].y - y0 <= band) {
+            if (below >= 0 && l[below].y - y0 <= band && !amap_plan_shut(p, (long)cell, below)) {
                 reveal_bit(&r, i, j, below); /* (the floor below, when it is within the vertical reach) */
             }
             if (++air > AIR_CELLS) {

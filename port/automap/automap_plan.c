@@ -441,9 +441,14 @@ void amap_plan_free(PortAutomapPlan *p) {
     free(p->solid_top);
     free(p->solid_bottom);
     free(p->seen);
+    free(p->shut);
+    free(p->alt);
     p->layers = NULL;
     p->solid_top = p->solid_bottom = NULL;
     p->seen = NULL;
+    p->shut = NULL;
+    p->alt = NULL;
+    p->alt_count = 0;
     p->width = p->height = 0;
     p->area = -1;
 }
@@ -624,6 +629,117 @@ void amap_plan_counts(const PortAutomapPlan *p, int *floor_cells, int *layers, i
     }
 }
 
+/* ---- The doors (amap_plan_doors, docs/AUTOMAP.md "Doors keep the map's shape") ------------------------------------ */
+
+int amap_plan_shut(const PortAutomapPlan *p, long cell, int n) {
+    return p->shut != NULL && cell >= 0 && ((p->shut[cell] >> n) & 1);
+}
+
+/* the layer of plan q's cell under the middle of p's cell `cell` within MERGE_Y of y: -1 none */
+static int layer_in(const PortAutomapPlan *q, const PortAutomapPlan *p, long cell, int y) {
+    float x = p->x0 + ((float)(cell % p->width) + 0.5f) * PORT_AUTOMAP_CELL;
+    float z = p->z0 + ((float)(cell / p->width) + 0.5f) * PORT_AUTOMAP_CELL;
+    long c = amap_plan_cell(q, x, z);
+    const PortAutomapLayer *l;
+    int n;
+
+    if (c < 0) {
+        return -1;
+    }
+    l = &q->layers[c * PORT_AUTOMAP_LAYERS];
+    for (n = 0; n < PORT_AUTOMAP_LAYERS && l[n].y != PORT_AUTOMAP_NO_Y; n++) {
+        if (abs(l[n].y - y) <= MERGE_Y) {
+            return n;
+        }
+    }
+    return -1;
+}
+
+/* the rank of layer n among the layers of its own block in the cell (the fog's bit: automap_fog.c layer_bit) */
+static int block_rank(const PortAutomapLayer *l, int n) {
+    int m, rank = 0;
+
+    for (m = 0; m < n; m++) {
+        rank += l[m].block == l[n].block;
+    }
+    return rank;
+}
+
+int amap_plan_doors(PortAutomapPlan *p, const PortAutomapPlan *now, const PortAutomapPlan *shut) {
+    long cells, c;
+    int n, room = 0;
+
+    free(p->shut);
+    free(p->alt);
+    p->shut = NULL;
+    p->alt = NULL;
+    p->alt_count = 0;
+    if (p->layers == NULL) {
+        return -1;
+    }
+    cells = (long)p->width * p->height;
+    if (now != NULL && now->layers != NULL) {
+        int any = 0;
+
+        p->shut = calloc((size_t)cells, 1);
+        if (p->shut == NULL) {
+            return -1;
+        }
+        for (c = 0; c < cells; c++) {
+            const PortAutomapLayer *l = &p->layers[c * PORT_AUTOMAP_LAYERS];
+
+            for (n = 0; n < PORT_AUTOMAP_LAYERS && l[n].y != PORT_AUTOMAP_NO_Y; n++) {
+                if (layer_in(now, p, c, l[n].y) < 0) {
+                    p->shut[c] |= (unsigned char)(1u << n);
+                    any = 1;
+                }
+            }
+        }
+        if (!any) {
+            free(p->shut);
+            p->shut = NULL;
+        }
+    }
+    if (shut != NULL && shut->layers != NULL) {
+        for (c = 0; c < cells; c++) {
+            const PortAutomapLayer *l = &p->layers[c * PORT_AUTOMAP_LAYERS];
+
+            for (n = 0; n < PORT_AUTOMAP_LAYERS && l[n].y != PORT_AUTOMAP_NO_Y; n++) {
+                float x = p->x0 + ((float)(c % p->width) + 0.5f) * PORT_AUTOMAP_CELL;
+                float z = p->z0 + ((float)(c / p->width) + 0.5f) * PORT_AUTOMAP_CELL;
+                long sc = amap_plan_cell(shut, x, z);
+                int m = layer_in(shut, p, c, l[n].y), rank;
+                const PortAutomapLayer *sl;
+
+                if (m < 0) {
+                    continue;
+                }
+                sl = &shut->layers[sc * PORT_AUTOMAP_LAYERS];
+                rank = block_rank(sl, m);
+                if (sl[m].block == l[n].block && rank == block_rank(l, n)) {
+                    continue; /* (kept under the same bit either way) */
+                }
+                if (p->alt_count == room) {
+                    PortAutomapAlt *more;
+
+                    room = room == 0 ? 64 : room * 2;
+                    more = realloc(p->alt, (size_t)room * sizeof *more);
+                    if (more == NULL) {
+                        return -1;
+                    }
+                    p->alt = more;
+                }
+                p->alt[p->alt_count].cell = (unsigned int)c;
+                p->alt[p->alt_count].layer = (unsigned char)n;
+                p->alt[p->alt_count].rank = (unsigned char)rank;
+                p->alt[p->alt_count].block = sl[m].block;
+                p->alt_count++;
+            }
+        }
+    }
+    return 0;
+}
+
 /* ---- A door's span (amap_door_span) ------------------------------------------------------------------------------
  * A shut door's map blocks have no floor in its doorway (the part swapped in when it opens has): on the plan a shut
  * door is a gap of three or four cells with no floor, between the floors of its two sides. The door stands in the gap
@@ -646,6 +762,9 @@ static int floor_at(const PortAutomapPlan *p, float x, float z, int y) {
     }
     l = &p->layers[c * PORT_AUTOMAP_LAYERS];
     for (n = 0; n < PORT_AUTOMAP_LAYERS && l[n].y != PORT_AUTOMAP_NO_Y; n++) {
+        if (amap_plan_shut(p, c, n)) {
+            continue; /* (a shut door's doorway: no floor there now) */
+        }
         if (abs(l[n].y - y) <= SPAN_CLIMB && (best == PORT_AUTOMAP_NO_Y || abs(l[n].y - y) < abs(best - y))) {
             best = l[n].y;
         }

@@ -114,10 +114,13 @@ Floor, wall and ceiling are decided by the flag bits alone (1, 2 and 4). A face 
   - Door kinds 0 and 1 swap `vis_records[block_a + n].part` with `vis_records[block_b + n].part` (`SWAP_RECORDS`,
     `src/game/object/objects_update.c:43-50`). This happens when they start to open and when they finish
     closing.
-  - `area_restore_snapshot` swaps them back in for finished doors when an area is entered
-    (`src/game/save/save.c:214-265`).
-  - So the live plan is built from the live records, and rebuilt when the layout hash (the parts and turns)
-    changes. On the disc the records hold every door shut.
+  - On the disc the records hold every door open: `objects_load` swaps every door's runs as the area is loaded,
+    which shuts it, and `area_restore_snapshot` swaps them back for the doors left open (finished) when an area is
+    entered (`src/game/save/save.c:214-265`). (Area 6's cell door, object 11: record 33 holds part 15 on the disc,
+    the cell open, and part 44 once loaded, shut.)
+  - The live plan is rebuilt when the layout hash of the live records (the parts and turns) changes. It is built
+    with the doors the player knows open ("Doors keep the map's shape" below), so a door's swap changes what is
+    lit, not the shape.
 - **Overlays.**
   - No overlay installs `load_object`.
   - `update_object` is installed only by 272, for a scene, not geometry.
@@ -191,13 +194,52 @@ file as bytes, from the game's memory or from the disc.
     poison's edge. No bridge crosses water.
 - **The layout hash.** It is FNV over every record's part and turn, plus the area. A door's swap changes it, and
   the plan is rebuilt.
-- **Cost.** Building a plan takes a few milliseconds.
+- **Cost.** Building a plan takes a few milliseconds. With a door shut that the player knows, `area_plan` builds up
+  to four (below): 6 ms in area 6, 13 ms in area 23, the biggest, on a door's swap or an area's entry only.
 - **Memory.** A plan's memory is 65 bytes a cell: 24 MB for area 23, the biggest, about 1 MB for a typical
   corridor area, 1.7-1.8 MB for each of the stairwell's sections (M7).
 - **The 4 floors a cell keeps (M7 check).** The dump logs, per area, the floors a cell had no room for
   (`PortAutomapPlan.dropped`) and the plan's memory. On the retail disc only three areas drop any: area 0 16, area 41
   40 (the stairwell, tall: its spiral stair passes over its lower landings) and area 27 12, the lowest floors of a few
   cells each, out of thousands. The cap stays 4 (a fifth would cost every area a fifth more memory).
+
+### Doors keep the map's shape
+
+**The bug** (owner, 12-08, area 6 FORGOTTEN REGION, no cheats): when a cell's door shut, the room behind it went
+dark, its walls took another shape, and part of it looked unexplored. A door's swap does not only fill its doorway:
+it changes its room's collision. Area 6's cell doors (objects 8, 9, 11, 21, 22, 23) swap their room's own block
+(object 11: record 33 at cell 65, 61) with a block parked out of the way (record 119 at 65, 59). Open, record 33
+holds part 15: the doorway, a passage 4 cells deep, and the cell reaching into the next block south. Shut, it holds
+part 44: no doorway, walls across the cell's top, the cell smaller. So the plan, built from the live records, had
+another room each time. The floors part 15 reaches into the next block (record 34) were kept under record 33 open and
+under record 34 shut, and the fog keeps a bit per block (below): what was seen with the door open was not seen with it
+shut. And with no floor in the doorway the lit level stopped there, so the room was drawn greyed.
+
+**Now** (`area_plan`, `port/automap/automap.c`):
+- **The plan is built with the doors the player knows open**, whichever way they stand
+  (`st_automap_door_records`, `game/st_automap.c`: a door's runs as on the disc). A room keeps its shape.
+  - A door he knows: one open now, or whose doorway he has seen open (the fog has a floor of its open part that is
+    not there now). A door he does not know is built as it stands, as before: a secret door not found shows its wall,
+    and a door never opened its gap.
+- **A shut door's doorway is marked** (`amap_plan_doors`, `PortAutomapPlan.shut`: a bit per layer the live records
+  have no floor at, within 96). There:
+  - the fog's rays stop (`amap_fog_reveal`), so nothing behind a shut door is seen;
+  - the lit level stops (`slice_grow`, `port/ui/automap_view.cpp`): the room behind a shut door is drawn as another
+    level's, greyed, with its own walls (the owner's call: greyed when shut, lit when open, the same shape);
+  - a door's span sees no floor (`amap_door_span`), so a shut door's marker is as before.
+- **The fog keeps what was seen.** The fog saved with the doors shut has some floors under other blocks (or another
+  bit) than the plan built open. `amap_plan_doors` lists them (`PortAutomapPlan.alt`, from a plan of the records with
+  every door shut) and `amap_fog_apply` takes either bit. Why a list and not another rule for a merged floor's block:
+  the plan built open keeps every floor's block as the live plan had it with the door open (and every floor of an
+  area with no door as before), so the fog saved that way keeps all of it, and the list (262 floors in area 6) covers
+  the fog saved with the doors shut. A rule such as "the block whose own 16 x 16 holds the cell" would have moved the
+  floors of every overlap in every area and lost what was seen there.
+- **Where it shows.** The live plan and browsed areas (`disc_plan`: the doors as the player left them). The dump
+  (`--automap-dump`) builds each area off the disc as before: its records hold every door open.
+- **Logged** with each plan: `doors: N shut, K of them known (drawn open), D doorway floors shut, A floors under
+  other blocks shut; shape H` (H: the plan's floors, kinds, walls and wall spans; the same whichever way a known door
+  stands). Area 6 from the owner's save: 10 shut, 10 known, 929 doorway floors shut, 262 under other blocks; 829 once
+  object 11 is open; the same shape. A new game there: 10 shut, none known, the plan as before.
 
 ### When the map may read the game
 
@@ -726,7 +768,8 @@ markers and their labels, then places them on the plan.
 - **Levels.** A marker on another level than the one shown is drawn faint (its cell, or one beside it, does not show
   the slice at its height).
 - **Doors redraw the map.** A door that opens or shuts swaps its map blocks' parts. The layout hash changes, and the
-  plan is built again (since M1), the fog with it, and the door's marker follows its state. Every plan's version comes
+  plan is built again (since M1), the fog with it, and the door's marker follows its state; a door the player knows
+  keeps its room's shape ("Doors keep the map's shape"). Every plan's version comes
   from one count (`amap_plan_changed`, the builder's and the fog's): before M7 the fog bumped a plan's version by one
   and a plan built again took the builder's own next number, so the new plan could take a version the view had
   already drawn for the old one and the view kept its cells: an opened door's way still drawn as the old wall.
@@ -914,7 +957,8 @@ The map shows only what the player has seen (`port/automap/automap_fog.c`, after
     new game, on the bridge where the player starts in area 0 (the stairwell), the rays off its edges saw 56 cells of
     the stairwell's floors 23,500 to 26,100 under him at once, a ramp and landings he cannot see from there. Now
     the start shows his bridge and the ramp only (0 over, 1024 under his feet; the `automap_fog` test, step 6).
-  - It does not climb to a floor far above, so a closed door (its wall faces) stops it.
+  - It does not climb to a floor far above, so a closed door (its wall faces) stops it, and it stops at a shut
+    door's doorway ("Doors keep the map's shape").
   - The 3 x 3 cells around the player are seen too.
 - **Walked.** The floor under the player's feet (within 300 of them) is marked walked.
 - **What is kept.** For each area and each of its 512 map blocks, a byte per 256-unit cell of the block's 16 x 16:
@@ -1062,6 +1106,16 @@ higher, coloured as follows:
      the walk more seen and the ramp 4096 over him; the door to area 4 seen with its way out (1 door, 1 exit), and the
      mouse 300 units off the door's middle along it picks the way out (`hover: To SOLITARY REGION`).
 - `automap_area4`: teleported to area 4, the plan is built and the full map opens.
+- `st_automap_test` (`test_doors`, "Doors keep the map's shape"): a door's run whose open part reaches into the next
+  block and whose shut part has no doorway. Built open with the shut plan's floors: the doorway marked shut, nothing
+  else; the floor in the next block listed under that block; a shut door's span; the fog seen with the door shut
+  shows on the plan built open (not without the list); the rays stop at the shut doorway, and what is seen with it
+  open is kept.
+- `automap_door_shape` (`cmake/automap_door_shape.cmake`; needs a quick save facing area 6's shut cell door, object
+  11, with its `.stamap`: `ST_TEST_SHAPE_SAVE`, or `ST_SHAPE_SAVE` in the environment; no save ships): the door is
+  opened (F). The two plans have the same shape, fewer doorway floors shut; object 11 shut then "Door / Open" with a
+  floor through its doorway; the two minimaps draw the same cells, fewer greyed once open (`[automap] view: ...`,
+  logged with each minimap picture); the fog's floors seen do not drop.
 - `automap_trail` (`cmake/automap_trail.cmake`): the fog test's walk in area 3 with `automap_trail` off, recent
   (10 steps) and full, the full map and the minimap of each at 1280x720 over the native renderer. Every mode records
   the same walked cells and odometer (the log's `[automap] trail:` line, written as a picture is taken); off and full
