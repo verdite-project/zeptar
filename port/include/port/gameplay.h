@@ -16,6 +16,11 @@ void port_hook_examine_object(void *object);
 /* KF_PORT_HOOK(menu_load): a pause-menu page's load starts (menu_show_loading_screen, menu_reload_assets,
  * menu_equip_info_run, menu_equip_close's reload of changed equipment). Hides the load's pictures until the next menu screen draws (port/sdk/menu_load.c). */
 void port_hook_menu_load(void);
+/* KF_PORT_HOOK(void_hall_loaded, &hall, &knight_scene, &lizard_beaten) (src/maps/302_void/map.c, end of
+ * map_restore_progress) and KF_PORT_HOOK(void_hall_back, &hall) (map_update_events, after the hall moves
+ * forward): the Void hall's two fixes, always on (game/st_void_hall.c) */
+void port_hook_void_hall_loaded(int *hall, int *knight_scene, int *lizard_beaten);
+void port_hook_void_hall_back(int *hall);
 /* render_settings.auto_key (port/render/render.c: set_option, settings.ini, --auto-key) */
 int port_auto_key_enabled(void);
 /* doors unlocked this run, and the last key used (-1: none); the tests' */
@@ -32,9 +37,11 @@ int port_auto_key_last(void);
  *   V:report               log the viewer, the keys held and every key-locked door, gate and mechanism of the area
  *   V:equip:SLOT:ID        a hand or reserve (EQUIP_SLOT_* 3, 4, 16, 17) holds item ID (65535: none), its model
  *                          loaded as a new game loads the right hand's (the swap keys' test, docs/CONTROLS.md)
+ *   V:gone:AREA:ENTRY      table A entry ENTRY of AREA counted killed (game_progress.creatures_gone), as leaving
+ *                          the area after killing it records (the Void hall's test, docs/GAMEPLAY.md)
  */
 enum { PORT_AUTO_KEY_WARP, PORT_AUTO_KEY_GIVE, PORT_AUTO_KEY_DROP, PORT_AUTO_KEY_USE, PORT_AUTO_KEY_REPORT,
-    PORT_AUTO_KEY_EQUIP };
+    PORT_AUTO_KEY_EQUIP, PORT_AUTO_KEY_GONE };
 typedef struct {
     unsigned int vblank;
     int op;

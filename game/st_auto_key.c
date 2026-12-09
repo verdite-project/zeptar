@@ -199,6 +199,10 @@ void st_auto_key_frame(void) {
             port_log("[autokey] test: equipment slot %d = item %d\n", s.arg[0], s.arg[1]);
             break;
         }
+        case PORT_AUTO_KEY_GONE:
+            game_progress.creatures_gone[s.arg[0]][s.arg[1] / 32] |= 1u << (s.arg[1] % 32);
+            port_log("[autokey] test: area %d creature %d counted killed\n", s.arg[0], s.arg[1]);
+            break;
         }
     }
 }

@@ -5,6 +5,9 @@ the picture) and work with either renderer, except the blackout's, which only ch
 comparison with PCSX-Redux turns off those that change the game (`tools/state-compare/run_case.sh` passes
 `--auto-key 0 --tick-rate 20`), since retail has none of them.
 
+Fixes that keep the game from getting stuck have no switch: they are always on (the last section, "The Void's
+hall").
+
 ## Tick rate
 
 `tick_rate` in settings.ini, the F1 menu's Gameplay tab "Tick Rate", `--tick-rate 12|15|20|30`. **15 by default**,
@@ -255,3 +258,63 @@ between the pause menu and each page, and back, are the pause menu and then the 
 Loading" picture and no darkening fade. The same run with `--fast-menu-loads 0` shows the loading picture and
 the equip info's fade. The two runs also save the same states at the same vblanks (`st_state_tool same` says the
 game is the same; only host stack bytes differ).
+
+## The Void's hall
+
+Always on, no switch: without these fixes the game cannot be finished.
+
+The last hall of the Void (area 30) is one stretch of corridor walked forever. The demon king comes only after
+the armored knight and the lizard it turns into are beaten and the player has walked far enough forward. Two things
+could stop that:
+
+- **A quick save made in the hall** (a port feature: the PS1 has no save point in the Void) loaded from its save
+  image left the hall empty for good. The king never came, and nothing could set the hall up again, because the
+  player was already past the square that does it. Now loading the area with the player in the hall rebuilds it.
+  If the knight and the lizard are both beaten, the hall is as it was after the lizard: two hall lengths forward
+  bring the king. If either is not beaten, the hall starts over from its square: the knight wakes again (a beaten
+  knight too, since the lizard comes only from the knight's death).
+- **Walking the wrong way** (a retail trap). The game counts hall lengths, forward +1 and back -1, with no floor,
+  and the king comes at exactly 3. A player who walked back after the lizard's speech had to walk every length
+  back again before the king could come, with nothing to say so (one player reached -28). Now the count does not
+  fall below 0, so however far you wander, turning round takes at most 3 hall lengths.
+
+### What the game does (decomp names)
+
+`src/maps/302_void/`, the overlay's words static in its `header.c`:
+
+- `map_update_events` (`map.c`): past z 288768 the player and every creature move back 24576 and the hall word
+  (`fdat_801ee470`) goes up by 1; below z 264192 they move forward 24576 and it goes down by 1. Until the lizard
+  (table A entry 3) is beaten (`fdat_801ee478` 0xff, after its fade and talk 1) the word is held at 1 at most. At
+  exactly 3 the king (entry 5) is let in (`map_set_block_zones(2)`, `spawn_chance` 100). He talks once the
+  player is past z 266240.
+- Table B entry 9's square (`map_warp_player`, `step_creature.c`): the player put in the hall facing +z, the word
+  1 (0 the same frame: the arrival, z 262144, is below the hall), the knight (entry 0) woken. The knight's death
+  runs `map_transform_creature`, which brings the lizard and leaves `fdat_801ee474` 0xff.
+- `map_restore_progress` (`map.c`), the area's loaded hook, after `area_restore_snapshot` has set the creatures
+  killed there GONE: zeroes the knight's and the lizard's words, while the hall word starts over at 0 with the
+  overlay's `.bss`. A quick save image's load (docs/SAVE_STATES.md) loads the area as the card load does, so it
+  runs. The lizard is GONE but has the file's hp, never 0, so it is never seen beaten.
+
+### What the port does
+
+The decomp's `KF_PORT_HOOK(void_hall_loaded, &hall, &knight_scene, &lizard_beaten)` ends `map_restore_progress`,
+and `KF_PORT_HOOK(void_hall_back, &hall)` follows the hall's forward move in `map_update_events` (retail expands
+both to nothing; `include/kf/lib/port_hook.h`). `game/st_void_hall.c`:
+
+1. `void_hall_loaded`, with the player in the hall (z 264192..288768 within 8192 of the arrival's x 284672 and
+   y 260544; the way to the square runs beside it at x 262144): with the knight and the lizard both GONE, sets
+   their words to 0xff and the hall word to 1; otherwise moves the player onto the square (x and z of table B
+   entry 9), which `map_update_events` takes on the next frame. Elsewhere it does nothing, so entering the area
+   as the PS1 does is unchanged.
+2. `void_hall_back`: a hall word below 0 becomes 0.
+
+An exact quick state (same build) restores the overlay's words with the rest of memory and needs neither.
+
+### Tests
+
+`ctest -R void_hall` (`cmake/void_hall_check.cmake`, with the disc): a new game warped (`--auto-key-test`, the
+game's own `player_warp`, which loads the area as the image's load does) into the hall. With the knight and lizard
+counted killed first (`V:gone:30:0`, `V:gone:30:3`), the hall is rebuilt (hall word 1), and walking back over the
+hall's end twice holds the word at 0. With neither killed the player ends on the square. Headless with a quick save
+made in the hall after the lizard (the image path, `--quick-image-only`), walking forward brought the king at the
+second hall length; walking back first, the word stayed at 0, and three lengths forward brought him.
