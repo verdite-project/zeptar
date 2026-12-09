@@ -320,6 +320,13 @@ const Row gameplay_rows[] = {
      "ARRANGE ITEMS, CREATURE BOOK and EQUIP INFO open and close at once, with no loading picture and no wait "
      "(the game still runs every frame of the load). Off: the loading picture and the wait, as on the PS1.",
      RowKind::toggle},
+    {nullptr, "Shield", "", RowKind::heading},
+    {"shield_size", "Shield Size",
+     "How big your shield looks when raised, in percent of the PS1's. Smaller covers less of the screen.",
+     RowKind::slider, nullptr, 0, 60, 100, 5, "%d%%", NEEDS_NATIVE | NEEDS_MODERN, true},
+    {"shield_ghost", "Transparent Shield",
+     "Draws your shield see-through (65% opaque) when raised.", RowKind::toggle, nullptr, 0, 0, 0,
+     1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
     {nullptr, "Extended Stats", "", RowKind::heading},
     {"stats_overlay", "Stats Panels",
      "Panels beside the item screens with what the game works out but never shows: what an item would change if "
@@ -997,13 +1004,17 @@ void draw_menu(int w, int h) {
     size.x = size.x < (float)w - em ? size.x : (float)w - em;
     size.y = size.y < (float)h - em ? size.y : (float)h - em;
     ImGui::SetNextWindowSize(size, ImGuiCond_Always);
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Always,
-                            ImVec2(0.5f, 0.5f));
+    // centred the first time and whenever the display's size changes (so it cannot be left off screen), then
+    // wherever the player dragged it by its title bar
+    static ImVec2 last_display(0.0f, 0.0f);
+    bool display_changed = last_display.x != io.DisplaySize.x || last_display.y != io.DisplaySize.y;
+    last_display = io.DisplaySize;
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
+                            display_changed ? ImGuiCond_Always : ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
     if (focus_request) {
         ImGui::SetNextWindowFocus();
     }
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                             ImGuiWindowFlags_NoSavedSettings;
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings;
     bool keep = true;
     if (!ImGui::Begin("Shadow Tower  -  Settings (F1)", &keep, flags)) {
         ImGui::End();

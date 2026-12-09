@@ -73,6 +73,8 @@ typedef struct {
     /* texture sharpness (docs/M2_TEXTURES.md); the PS1 look turns it off */
     int texture_aa;       /* the 3D's textures: at most N filtered samples over a pixel's footprint where it
                              covers more than a texel (distant and oblique faces; 1: off) */
+    int shield_size;      /* the shield in the first-person view, in percent of its size (100: the PS1's; native, modern) */
+    int shield_ghost;     /* the first-person shield drawn see-through, 65% opaque and unlit (0, default; native, modern) */
     int sharpness;        /* filter sharp: 100 texels blend across one pixel (crispest) .. 0 (bilinear) */
     /* lighting (docs/M2_LIGHTING.md); the PS1 look turns every one of them off */
     int smooth_shading;   /* the world's flat-lit faces lit per corner from their neighbours' normals where the

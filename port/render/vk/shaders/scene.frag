@@ -235,7 +235,8 @@ void main() {
     if (u_pass == 1 && stp && semi) discard;
     if (u_pass == 2 && !stp) discard;
     float alpha = 1.0;
-    if (semi && stp) {
+    if ((flags & 4096u) != 0u) alpha = 0.65; // a ghost (the transparent shield): 65% opaque whatever STP says
+    else if (semi && stp) {
         if (abr == 0) alpha = 0.5;
         else if (abr == 1 || abr == 3) alpha = 0.0;
     }
