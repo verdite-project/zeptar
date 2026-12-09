@@ -397,6 +397,7 @@ add_library(st_sdk STATIC
     game/st_controls.c
     game/st_menu_mouse.c
     game/st_auto_key.c
+    game/st_void_hall.c
     game/st_stats.c
     port/stats/stats_model.c
     game/render/st_render_world.c
@@ -1426,6 +1427,12 @@ st_disc_test(kbm_headless
 st_disc_test(auto_key
     COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDISC=${ST_TEST_DISC}
         -DDIR=${CMAKE_BINARY_DIR}/test_auto_key -DSRC=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/auto_key_check.cmake)
+# the Void's hall (docs/GAMEPLAY.md): area 30's last hall loaded with the player in it (a new game, the game's warp):
+# rebuilt from the killed list with the knight and lizard beaten (hall word 1), the hall word held at 0 walking back;
+# started over from its square with the knight alive
+st_disc_test(void_hall
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDISC=${ST_TEST_DISC}
+        -DDIR=${CMAKE_BINARY_DIR}/test_void_hall -DSRC=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/void_hall_check.cmake)
 # the extended stats (docs/STATS.md): the model (port/stats/stats_model.c) against the game's own
 # player_sum_equipment_bonuses + player_compute_derived_stats on 3000 random equipment sets, every figure, the game's
 # memory put back after each; an item's duration (Evil Eye: its timer runs twice its peak, 600 ticks)

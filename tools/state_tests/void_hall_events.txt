@@ -1,0 +1,4 @@
+# The Void hall's test (cmake/void_hall_check.cmake, docs/GAMEPLAY.md): after --auto-key-test's warp into the hall
+# facing back (-z), the forward key held long enough to walk back over the hall's end twice.
+600 key down W
+1500 key up W
