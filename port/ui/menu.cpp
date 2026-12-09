@@ -320,6 +320,13 @@ const Row gameplay_rows[] = {
      "ARRANGE ITEMS, CREATURE BOOK and EQUIP INFO open and close at once, with no loading picture and no wait "
      "(the game still runs every frame of the load). Off: the loading picture and the wait, as on the PS1.",
      RowKind::toggle},
+    {nullptr, "Shield", "", RowKind::heading},
+    {"shield_size", "Shield Size",
+     "How big your shield looks when raised, in percent of the PS1's. Smaller covers less of the screen.",
+     RowKind::slider, nullptr, 0, 60, 100, 5, "%d%%", NEEDS_NATIVE | NEEDS_MODERN, true},
+    {"shield_ghost", "Transparent Shield",
+     "Draws your shield see-through (65% opaque) when raised.", RowKind::toggle, nullptr, 0, 0, 0,
+     1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
     {nullptr, "Extended Stats", "", RowKind::heading},
     {"stats_overlay", "Stats Panels",
      "Panels beside the item screens with what the game works out but never shows: what an item would change if "

@@ -1251,6 +1251,9 @@ static int part_vertices_jumped(const Part *o, const RWorldVec *pv, const RPose 
     return 0;
 }
 
+/* set by render_model_draw around modern_part: the part is the first-person shield and drawn transparent */
+static int m_ghost;
+
 static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, double s, RDrawList *out) {
     const RModelPart *m = o->m;
     int n = m->n_vertices, k, j, semi = part_semi(m), div = m->drawer == R_MODEL_DIV;
@@ -1362,6 +1365,7 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
         surfaces_near(m_verts, n);
     }
     memset(&f, 0, sizeof f);
+    f.ghost = m_ghost;
     f.out = out;
     f.path = m->path;
     f.layer = m->layer;
@@ -1488,6 +1492,20 @@ void render_model_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *p
         double s = part_interp(ctx, chunk, pm, &cam, &world, &world_ok);
 
         ground_camera(ctx);
+        if (o.kind == R_KIND_HANDS && R_ID_SLOT(chunk->id) == 1 && ctx->settings->shield_size < 100) {
+            /* the left hand's model is the shield (viewer slot 1): scaled about its grip, so a raised shield covers
+             * less of the screen. The vertices go through `cam` (the pose's rotation), the position stays */
+            double k = ctx->settings->shield_size / 100.0;
+            int a, b;
+
+            for (a = 0; a < 3; a++) {
+                for (b = 0; b < 3; b++) {
+                    cam.m[a][b] *= k;
+                }
+            }
+        }
+        m_ghost = o.kind == R_KIND_HANDS && R_ID_SLOT(chunk->id) == 1 && ctx->settings->shield_ghost;
         modern_part(&o, &cam, s < 1.0 ? pm : NULL, s, out);
+        m_ghost = 0;
     }
 }

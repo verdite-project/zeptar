@@ -356,6 +356,9 @@ void render_build(const RDrawCtx *ctx, RDrawList *list, RDrawOut *out) {
                 flags |= RGV_RAW;
             }
         }
+        if (p->flags & R_PRIM_GHOST) {
+            flags |= RGV_GHOST;
+        }
         if (p->flags & R_PRIM_SEMI) {
             flags |= RGV_SEMI | (r_u16)((p->abr & 3) << RGV_ABR_SHIFT);
         }

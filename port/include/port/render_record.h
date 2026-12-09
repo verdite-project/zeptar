@@ -123,6 +123,7 @@ enum {
                                    camera z, then its tint: the colours are the lit ones, before the cue */
     R_PRIM_NO_DITHER = 1 << 8,  /* the PS1 look does not dither it (E1h's dither bit off, or a rectangle) */
     R_PRIM_2D = 1 << 9,         /* sampled with the 2D filter (RenderSettings.filter_2d), not the 3D one */
+    R_PRIM_GHOST = 1 << 10,     /* (modern) semi-transparent whatever the texel's STP bit, unlit (the first-person shield) */
 };
 
 /* M2g: where a screen-space primitive sits in a picture wider than 4:3 (Hor+: the 3D widens, the 4:3

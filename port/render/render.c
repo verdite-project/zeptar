@@ -68,6 +68,8 @@ extern int port_program_current; /* game/st_overlay.c: the running program (3 = 
 #define VIGNETTE_DEFAULT_NAME "0"
 #define FILM_GRAIN_DEFAULT 0
 #define FILM_GRAIN_DEFAULT_NAME "0"
+#define SHIELD_SIZE_DEFAULT 100
+#define SHIELD_SIZE_DEFAULT_NAME "100"
 /* the settings file's format (settings_version; docs/M2_FEATURES.md, "The settings file"): 1 (no key) the files
  * builds before 2026-12-06 wrote, whose template said renderer = oracle while the oracle was the default; 2 the
  * native renderer the default, a renderer = oracle line meant */
@@ -106,6 +108,8 @@ RenderSettings render_settings = {
     0,             /* show_fps */
     100,           /* ui_scale: percent */
     TEXTURE_AA_DEFAULT, /* texture_aa */
+    SHIELD_SIZE_DEFAULT, /* shield_size */
+    0,             /* shield_ghost: opaque */
     SHARPNESS_DEFAULT, /* sharpness */
     SMOOTH_SHADING_DEFAULT, /* smooth_shading */
     TEXTURE_DEBAND_DEFAULT, /* texture_deband */
@@ -347,6 +351,16 @@ static int set_option(const char *key, const char *value) {
             return -1; /* (1: off; 2, 4, 8, 16 samples at most) */
         }
         render_settings.texture_aa = n;
+    } else if (strcmp(key, "shield_ghost") == 0) {
+        return on_off(value, &render_settings.shield_ghost);
+    } else if (strcmp(key, "shield_size") == 0) {
+        char *end;
+        long n = strtol(value, &end, 10);
+
+        if (end == value || n > 100) {
+            return -1;
+        }
+        render_settings.shield_size = n < 60 ? 60 : (int)n; /* (60 is the lowest: a value below it is raised to it) */
     } else if (strcmp(key, "sharpness") == 0) {
         char *end;
         long n = strtol(value, &end, 10);
@@ -443,7 +457,7 @@ static int set_option(const char *key, const char *value) {
 static const char *const option_names[] = {
     "renderer", "ps1_look", "window", "fullscreen", "aspect", "scale", "msaa", "supersample", "filter", "filter_2d",
     "filter_picture", "draw_distance", "debug", "interpolate", "vsync", "frame_cap", "extrapolate_camera",
-    "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "sharpness",
+    "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "shield_size", "shield_ghost", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "fov", "message_dim", "auto_key", "fast_menu_loads", "skip_area_blackout", "status_display", "tick_rate", "gpu",
     "smooth_texture_anim",
@@ -575,6 +589,10 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->ui_scale);
     } else if (strcmp(key, "texture_aa") == 0) {
         snprintf(out, (size_t)size, "%d", s->texture_aa);
+    } else if (strcmp(key, "shield_ghost") == 0) {
+        snprintf(out, (size_t)size, "%d", s->shield_ghost);
+    } else if (strcmp(key, "shield_size") == 0) {
+        snprintf(out, (size_t)size, "%d", s->shield_size);
     } else if (strcmp(key, "sharpness") == 0) {
         snprintf(out, (size_t)size, "%d", s->sharpness);
     } else if (strcmp(key, "smooth_shading") == 0) {
@@ -650,7 +668,7 @@ static const struct {
     { "--interpolate", "interpolate" }, { "--vsync", "vsync" }, { "--frame-cap", "frame_cap" },
     { "--extrapolate-camera", "extrapolate_camera" }, { "--display-hz", "display_hz" },
     { "--smooth-texture-anim", "smooth_texture_anim" },
-    { "--texture-aa", "texture_aa" }, { "--sharpness", "sharpness" },
+    { "--texture-aa", "texture_aa" }, { "--shield-size", "shield_size" }, { "--shield-ghost", "shield_ghost" }, { "--sharpness", "sharpness" },
     { "--smooth-shading", "smooth_shading" }, { "--texture-deband", "texture_deband" }, { "--dither", "dither" },
     { "--fog-shape", "fog_shape" }, { "--darkness", "darkness" }, { "--ssao", "ssao" }, { "--vignette", "vignette" },
     { "--film-grain", "film_grain" }, { "--fov", "fov" }, { "--message-dim", "message_dim" },
@@ -775,6 +793,8 @@ const char *render_usage(void) {
            "  --ps1-look        native: the PS1's picture (1x, snapped, affine, OT order, 15-bit, dither)\n"
            "  --render-filter nearest|bilinear|3point|sharp|bicubic  native: 3D texture filtering (default\n"
            "                    " FILTER_3D_DEFAULT_NAME "; sharp: crisp texels with smooth edges; bicubic: Catmull-Rom)\n"
+           "  --shield-size N   native, modern: the first-person shield's size, 60..100 percent (default " SHIELD_SIZE_DEFAULT_NAME ")\n"
+           "  --shield-ghost 0|1  native, modern: the first-person shield see-through, 65% opaque (default 0)\n"
            "  --sharpness N     native, filter sharp: 100 texels meet across one pixel (crispest) .. 0 (bilinear)\n"
            "                    (default " SHARPNESS_DEFAULT_NAME ")\n"
            "  --texture-aa N    native: 3D textures averaged over a pixel's footprint where it covers several\n"
@@ -876,6 +896,10 @@ static const char settings_template[] =
     "# 3D textures averaged over a pixel's footprint on distant and oblique faces (no shimmer):\n"
     "# 1 (off), 2, 4, 8, 16 samples at most\n"
     "texture_aa = " TEXTURE_AA_DEFAULT_NAME "\n"
+    "# the shield in the first-person view, 60 .. 100 percent of its size (modern only; 100 is the PS1's)\n"
+    "shield_size = " SHIELD_SIZE_DEFAULT_NAME "\n"
+    "# the first-person shield drawn see-through, 65% opaque (modern only): 0, 1\n"
+    "shield_ghost = 0\n"
     "# filter = sharp: 100 texels meet across one pixel (crispest) .. 0 (as bilinear)\n"
     "sharpness = " SHARPNESS_DEFAULT_NAME "\n"
     "# lighting (docs/M2_LIGHTING.md), modern only:\n"
