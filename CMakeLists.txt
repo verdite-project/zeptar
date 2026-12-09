@@ -399,6 +399,7 @@ add_library(st_sdk STATIC
     game/st_auto_key.c
     game/st_void_hall.c
     game/st_stats.c
+    game/st_menu_sounds.c
     port/stats/stats_model.c
     game/render/st_render_world.c
     game/render/st_render_model.c
@@ -541,6 +542,8 @@ if(ST_VULKAN)
 endif()
 
 add_library(st_platform STATIC
+    port/platform/menu_sound.c
+    port/platform/menu_sound_finish.c
     port/automap/automap.c
     port/automap/automap_fog.c
     port/automap/automap_guide.c
@@ -598,6 +601,17 @@ if(ST_SDL3)
         PROPERTIES
         COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
     target_link_libraries(st_platform PUBLIC st_imgui)
+    # The player menu (port/ui/player_menu.h): RmlUi drawn through Dear ImGui, in the game's own art and font
+    include(cmake/rmlui.cmake)
+    st_ui_files(${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
+    set(ST_PLAYER_MENU_SOURCES port/ui/player_menu.cpp port/ui/player_rows.cpp port/ui/menu_model.cpp
+        port/ui/game_art.cpp port/ui/game_font.cpp port/ui/rml_imgui.cpp ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
+    target_sources(st_platform PRIVATE port/ui/menu_tables.cpp ${ST_PLAYER_MENU_SOURCES})
+    set_source_files_properties(port/ui/menu_tables.cpp PROPERTIES COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
+    set_source_files_properties(${ST_PLAYER_MENU_SOURCES} PROPERTIES
+        COMPILE_OPTIONS "-std=c++20;-Wall;-Wextra"
+        INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/port/ui")
+    target_link_libraries(st_platform PUBLIC st_rmlui)
     if(ST_VULKAN)
         # gpu = vulkan (docs/VULKAN.md): the window on Vulkan, and the menu through Dear ImGui's Vulkan backend
         target_sources(st_imgui PRIVATE third_party/imgui/backends/imgui_impl_vulkan.cpp)
@@ -705,6 +719,17 @@ target_compile_options(st_names_test PRIVATE -Wall -Wextra)
 add_test(NAME st_names_test COMMAND st_names_test)
 # the extended stats' model (port/stats, docs/STATS.md): hand-worked figures for each formula, the slot rules, the
 # retail quirks; the equivalence with the game's own functions is the disc test stats_equiv below
+# The player menu's parts that need no window (port/ui/tests/test_player_menu.cpp): its rows' navigation and the
+# disc's art read from a made-up image stream
+if(ST_SDL3)
+    add_executable(st_player_menu_test port/ui/tests/test_player_menu.cpp port/ui/menu_model.cpp port/ui/game_art.cpp
+        port/platform/disc.c port/platform/menu_sound_finish.c)
+    target_include_directories(st_player_menu_test PRIVATE port/include port/ui)
+    set_target_properties(st_player_menu_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_compile_options(st_player_menu_test PRIVATE -Wall -Wextra)
+    add_test(NAME st_player_menu_test COMMAND st_player_menu_test)
+endif()
+
 add_executable(st_stats_test port/stats/tests/test_stats_model.c port/stats/stats_model.c)
 target_include_directories(st_stats_test PRIVATE port/include port/stats)
 target_compile_options(st_stats_test PRIVATE -Wall -Wextra)
@@ -1003,6 +1028,21 @@ if(ST_SDL3)
         "1280x720, [^
 ]*ui_display_000500.png.*1280x720, [^
 ]*ui_tools_000560.png")
+    # the player menu (F1, port/ui/player_menu.h): its pages in the game's art, the developers' menu beside it
+    # (dev-TAB), and its keys and mouse (tools/kbm/player_menu_events.txt)
+    st_disc_test(player_menu_shot COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 760 --renderer native --window 1280x720
+        --ui-shot hint@440,display@500,controls@560,controls:end@620,dev-display@680
+        --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
+    set_tests_properties(player_menu_shot PROPERTIES PASS_REGULAR_EXPRESSION
+        "ui_hint_000440.png.*ui_display_000500.png.*ui_controls_000560.png.*ui_controls_end_000620.png.*ui_dev-display_000680.png"
+        FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art")
+    st_disc_test(player_menu_input COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 720 --renderer native --window 1280x720 --render-settings none --ui-open display
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_events.txt)
+    set_tests_properties(player_menu_input PROPERTIES PASS_REGULAR_EXPRESSION
+        "display, row 2 .*graphics, row 1 .*framerate, row 1 .*framerate, row 3 .Frame Cap., its list open.*framerate, row 3 .Frame Cap.\n.*display, row 1 .*display, row 6 .Aspect Ratio., its list open.*display, row 6 .Aspect Ratio.\n.*closed\n"
+        FAIL_REGULAR_EXPRESSION "RmlUi:|\\[menu\\] [a-z_]+ = ")
     st_disc_test(menu_shot_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --max-vblanks 700 --window 800x600 --ui-shot graphics@500 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(menu_shot_oracle PROPERTIES PASS_REGULAR_EXPRESSION "800x600, [^
@@ -1390,6 +1430,11 @@ if(ST_SDL3)
         "--skip-frontend;--renderer;native")
     st_state_test(menu_oracle 1000 2000 "--skip-frontend;--ui-shot;graphics@1100;--ui-shot-dir;${state_dir}" start
         "--skip-frontend")
+    # the player menu's sounds (port/include/port/menu_sounds.h) are made on a copy of the sound state: all four,
+    # between the states, change nothing
+    st_state_test(player_menu_sounds 1000 2000
+        "--skip-frontend;--renderer;native;--ui-open;audio;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_sounds.txt"
+        start "--skip-frontend;--renderer;native")
 endif()
 # the automap open (its full map and minimap, with every cheat shown: host reads only) changes nothing in the game:
 # the run that loads the first state without it reaches the same second state

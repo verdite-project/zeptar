@@ -1,6 +1,14 @@
 # The F1 menu
 
-An overlay over the game with every setting of the settings file, changed live and saved at once, and a Tools tab
+Two menus share the settings below:
+
+- **The player menu** (F1): the game's own look, its window frame, OPTIONS plate, pause-menu lenses, sound bar and
+  font read off the disc, laid out with RmlUi. Every setting a player needs, the key bindings and the Guide; no
+  developers' tools. Section 2a.
+- **The developers' menu** (Shift+F1): the Dear ImGui overlay this page describes from section 1 on, with every row
+  and the Tools tab.
+
+The developers' menu is an overlay over the game with every setting of the settings file, changed live and saved at once, and a Tools tab
 for playtesting (save states, quick saves, the teleport, the frame time). Dear ImGui with its SDL3 and OpenGL 3
 (or, with `gpu = vulkan`, Vulkan: port/ui/menu_gpu.h) backends (`third_party/imgui`, release 1.92.9b, as KF4 holyland vendors it), drawn into the window after the game's
 picture in both renderers.
@@ -9,7 +17,8 @@ picture in both renderers.
 
 | Input | Does |
 | --- | --- |
-| F1, or a controller's L3 + R3 together | open / close |
+| F1, or a controller's L3 + R3 together | the player menu: open / close (section 2a) |
+| Shift+F1 | the developers' menu: open / close (F1 closes it too) |
 | Escape, Start, or B (with no list open) | close |
 | mouse | click, scroll; the cursor is shown while the menu is open |
 | arrows / d-pad, Enter / A, Escape / B | move, change, back (Dear ImGui's navigation) |
@@ -89,12 +98,88 @@ its own line where the file has it (its comment after the value kept), the other
 layout is [M2_FEATURES.md](M2_FEATURES.md)'s "The settings file's layout". The footer says "Saved to ...". Headless runs have no settings file unless `--render-settings FILE` names one,
 so a change there is applied and not saved.
 
+## 2a. The player menu
+
+The same settings tables as the developers' menu (`port/ui/menu_tables.cpp`), less the rows marked `DEV_ONLY` (the
+renderer, the automap cheats' ids) and the Tools tab, in sections: Display, Graphics, Frame Rate, Sound, Gameplay,
+Controls (the mouse settings, each action's two key slots, Reset to Defaults), Map, Guide (the extended stats'
+guide, `stats_guide()`), This Menu (Pause While Open, Menu Size). A change applies and saves exactly as in the
+developers' menu (`menu_apply`); the status ("Saved", or why not) shows right of the page's title.
+
+| Input | Does |
+| --- | --- |
+| Up / Down, W / S, d-pad, left stick | the row before / after (headings and notes are skipped, as are greyed rows) |
+| Left / Right, A / D | a choice's previous / next, On / Off, a number's step, a binding's slot |
+| Enter, Space, F / A (cross) | a choice: opens its list; On / Off: turns it over; an action: does it; a binding: waits for its key (Escape gives up) |
+| Delete / X (square), a right click on a slot | empties a binding's slot |
+| Q / E, Page Up / Down, Tab / Shift+Tab, L1 / R1 | the previous / next section |
+| Escape, Backspace / B (circle), a right click | closes the open list, else the menu; Start closes it |
+| the mouse | hover moves the focus, a click confirms (on a row's arrow: steps), the wheel scrolls |
+
+The prompts at the bottom show the keys, or the pad's own button pictures once a controller was used. Its look:
+
+| Part | From the game (FDAT.T member 481, the 4-bit page at VRAM 576,256: `port/ui/game_art.h`) |
+| --- | --- |
+| The window | `ui_draw_window`'s 16x16 tiles (CLUT 544,504), corners, edges and middle, flipped as the game flips them, half see-through over a darkening wash |
+| The title | the option page's OPTIONS plate (CLUT 544,511, added light) |
+| The sections | the pause menu's lenses (`menu_main_draw`'s gouraud trapezoids, orange lit, blue not), text centred |
+| Numbers | the option page's sound bar and knob |
+| Prompts | the BUTTON configuration's pad buttons (each with its CLUT) |
+| Text | the game's font (STAT.T member 0, `st_names_font_glyph`), scaled by whole pixels; capitals only, as the game's |
+
+A dp is one game pixel at the menu's size: 2 screen pixels at 720 lines, 3 at 1080, times Menu Size. The window is
+at most 448 x 304 dp, in whole 16-dp tiles, centred.
+
+How it is drawn: RmlUi (`third_party/rmlui`, 6.3, without its FreeType font engine) lays out `port/ui/res/menu.rml`
+and `menu.rcss` (carried in the program: `cmake/rmlui.cmake` writes them into `ui_files.cpp`) and draws through
+`port/ui/rml_imgui.h` into Dear ImGui's foreground draw list, so the menu needs no renderer of its own and works on
+GL, GLES and Vulkan alike. Its textures are ImGui user textures; when the graphics API switches, ImGui's context is
+made again and `player_menu::context_lost` / `context_ready` move them over (the menu stays open on its row).
+
+When the disc's font cannot be read, the player menu does not start and F1 opens the developers' menu.
+
+### Its sounds
+
+Each input makes the sound the game's own menus make for it (`MenuModel::take_cue`): the cursor sound for a move, a
+value stepped or a section changed; the confirm sound for a list opened, a choice made, an action, a key slot chosen;
+the cancel sound for a list or the menu closed and a slot emptied; the refuse sound for Confirm on what cannot be
+done (a number, a greyed row). They are the game's sounds 11..14 (`play_cursor_sound`, `play_confirm_sound`,
+`play_cancel_sound`, `play_refuse_sound`), at its sound effects volume, and sound as the game's: the menu's cursor
+sound measured against the game's own in its pause menu correlates 0.98, at the same level.
+
+The game's sound only plays while the game runs, and the menu holds it still. So each sound is made on a copy:
+`port/platform/menu_sound.c` saves the sound library's and the SPU's state (the save states' `port_snd_state` and
+`port_spu_state`) into memory, silences every voice, the reverb and the CD input, keys the tone on
+(`port_snd_key_on_flushed`), renders until its voice ends, and loads the state back. The samples play on a sound
+stream of the menu's own (`audio_play_menu_sound`), never paused, at the Volume setting. Nothing plays before the
+game has loaded its sounds, at a sound effects volume of 0, or with no audio device; each sound logs
+`[menu] sound NAME: N samples, peak P`. `state_player_menu_sounds` makes all four between two save states and checks
+the game comes out the same.
+
+### The hint
+
+Until the player opens a menu, a plate low in the middle of the picture names the keys: "F1 or L3 + R3 Options", over
+the pause menu's lit lens. It fades in a second into play (the area's frame hook running) for 8 seconds, and again
+for 5 when a controller is connected; once any menu has been opened it is not shown again that run. Counted in the
+game's vblanks. Never shown headless or with `--kbm-events` (the tests' pictures stay as they were), except as
+`--ui-shot hint@VBLANK`.
+
 ## 3. Files
 
 | File | What |
 | --- | --- |
-| `port/ui/menu.cpp` | The menu: opening and closing, input, the pause decision, the tables of rows and tabs, the Tools tab, `--ui-*` |
-| `port/ui/menu_rows.h` | `Row`, `Choice`, `Tab`, `menu_draw_rows`, `menu_apply`: how a tab is described |
+| `port/ui/menu.cpp` | Both menus' opening and closing, which has the input, the pause decision, the developers' menu's drawing, the Tools tab, `--ui-*` |
+| `port/ui/menu_tables.cpp` | The tables of rows and tabs both menus show; `row_blocked` (why a row cannot apply now) |
+| `port/ui/menu_rows.h` | `Row`, `Choice`, `Tab`, `menu_draw_rows`, `menu_apply`, `settings_tabs`: how a tab is described |
+| `port/ui/player_menu.h`, `.cpp` | The player menu: RmlUi's set-up, the page written as RML from the rows, keys, pad and mouse |
+| `port/ui/player_rows.h`, `.cpp` | Its sections and rows over the shared tables, the controls and the guide |
+| `port/ui/menu_model.h`, `.cpp` | Moving about the rows (focus, lists, slots), without RmlUi or settings (from KF4 holyland) |
+| `port/ui/game_art.h`, `.cpp` | The disc's menu art: the image stream into a VRAM, the pieces cut from it |
+| `port/ui/game_font.h`, `.cpp` | The game's font as RmlUi's font engine |
+| `port/ui/rml_imgui.h`, `.cpp` | RmlUi's drawing through a Dear ImGui draw list |
+| `port/ui/res/menu.rml`, `menu.rcss` | The player menu's page and look, and the hint's |
+| `port/include/port/menu_sounds.h` | The player menu's sounds: `port/platform/menu_sound.c` (made on a copy of the sound state), `game/st_menu_sounds.c` (the game's tone for each), `port/sdk/snd.c` (`port_snd_key_on_flushed`), `port/audio/audio.c` (the menu's stream) |
+| `third_party/rmlui` | RmlUi 6.3 (`UPSTREAM.md`) |
 | `port/ui/menu_controls.cpp` | The Controls tab (a place for the keyboard and mouse controls' bindings and mouse settings) |
 | `port/include/port/menu.h` | The platform's side: `menu_init`, `menu_event`, `menu_pad_filter`, `menu_paused`, `menu_draw`, ... |
 | `port/render/render.c` | `render_set_option`, `render_get_option`, `render_settings_save`; the new keys `volume`, `menu_pause`, `show_fps`, `ui_scale` |
@@ -110,10 +195,10 @@ context too (`#version 300 es`). It is built only with SDL3 (`platform_none.c` h
 ## 4. Adding a setting
 
 1. In `render.c`: the key in `set_option`, `render_get_option` and `option_names` (and the settings template).
-2. In `menu.cpp`: one `Row` line in the tab's table: key, label, help, kind (toggle, choice with a `Choice` list,
+2. In `menu_tables.cpp`: one `Row` line in the tab's table: key, label, help, kind (toggle, choice with a `Choice` list,
    slider with min / max / step / format) and what it needs (`NEEDS_NATIVE`, `NEEDS_MODERN`, `NEEDS_WINDOW`,
-   `NEEDS_HIGH_RATE`, `NEEDS_RESTART` for one that applies at the next start). Nothing else: drawing, applying,
-   greying and saving follow from the row.
+   `NEEDS_HIGH_RATE`, `NEEDS_RESTART` for one that applies at the next start, `DEV_ONLY` for one the player menu
+   leaves out). Nothing else: both menus' drawing, applying, greying and saving follow from the row.
 3. A tab of its own: a `Tab` line with a draw function (see `controls_tab`).
 
 The **Controls tab** is `port/ui/menu_controls.cpp`: its `controls_rows` table and `controls_tab()` are the place for
@@ -126,8 +211,8 @@ shows the cursor while open (hiding it again on close if it was hidden).
 
 | Option | Does |
 | --- | --- |
-| `--ui-open TAB` | the menu open at the start on TAB (display, graphics, framerate, audio, controls, tools) |
-| `--ui-shot TAB@VBLANK[,...]` | the menu opened on TAB at that vblank; the window's picture (the menu over the game, at the window's resolution) written 4 pictures later as `DIR/ui_TAB_VBLANK.png`; closed after the last. `TAB:end@VBLANK`: the tab scrolled to its end (`DIR/ui_TAB_end_VBLANK.png`) |
+| `--ui-open TAB` | a menu open at the start on TAB: a player menu section (display, graphics, framerate, audio, gameplay, controls, map, guide, menu), else a developers' menu tab (`tools`, or `dev-TAB` for one both have: `dev-display`) |
+| `--ui-shot TAB@VBLANK[,...]` | (`hint@VBLANK`: the player menu's hint shown, its picture once it has faded in) the menu opened on TAB at that vblank; the window's picture (the menu over the game, at the window's resolution) written 4 pictures later as `DIR/ui_TAB_VBLANK.png`; closed after the last. `TAB:end@VBLANK`: the tab scrolled to its end (`DIR/ui_TAB_end_VBLANK.png`) |
 | `--ui-shot-dir DIR` | where (default `.`) |
 | `--automap-shot full@VBLANK\|mini@VBLANK[,...]` | the automap's full map or minimap, written as `DIR/amap_KIND_VBLANK.png` ([AUTOMAP.md](AUTOMAP.md)) |
 | `--ui-set VBLANK:KEY=VALUE[,...]` | a setting changed at that vblank exactly as the menu changes it (applied, the window, saved) |
@@ -136,7 +221,13 @@ Headless, the menu starts only for `--ui-open` / `--ui-shot` / `--automap-shot`:
 into the presented framebuffer only, after `render_present` / `present_gl_draw`: `--dump-frames`, `--dump-pictures` and
 `--render-compare` read the renderer's own targets or VRAM and never contain it.
 
-ctest: `menu_shot_native` (two tabs over play at 1280x720, native), `menu_shot_oracle` (800x600, the oracle),
+ctest: `st_player_menu_test` (`port/ui/tests/test_player_menu.cpp`: the rows' navigation on made-up rows, each input's
+sound, the made sound trimmed and faded, an image stream and the cut pieces on a made-up VRAM), `player_menu_shot` (the hint, three player menu pages and `dev-display`
+over play; fails on any RmlUi warning or missing art), `state_player_menu_sounds` (the menu's four sounds between two
+save states change nothing in the game), `player_menu_input` (`tools/kbm/player_menu_events.txt`: keys and
+the mouse move the focus, change section, open and close a list and close the menu, changing nothing; each press logs
+`[menu] player menu: SECTION, row N (LABEL)`), `vulkan_gpu_switch` (the player menu open across API switches),
+`menu_shot_native` (two tabs over play at 1280x720, native), `menu_shot_oracle` (800x600, the oracle),
 `menu_settings` (`cmake/menu_settings.cmake`: a copy of `tools/state_tests/menu_settings.ini`, which has general keys
 after its `[controls]` section as earlier builds wrote them, read as it is (`--print-settings 1`), then `--ui-set` over it
 (each family of general keys, then `controls.forward` and `controls.mouse_sensitivity` as the Controls tab sets them):
@@ -152,6 +243,4 @@ shadowtower --disc ... --headless --no-audio --start st --teleport 0:1 --rendere
 
 ## 6. Not done
 
-- Key bindings and mouse settings (the keyboard and mouse controls' work fills the Controls tab).
-- A first-start hint naming F1 (KF4 shows one until the menu is first opened).
-- Menu sounds (KF4 plays the game's own).
+- The player menu's text is the game's font, so capitals only; a translation needing other letters would need another font.

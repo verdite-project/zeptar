@@ -1,0 +1,128 @@
+// The player menu's moving about (port/ui/player_menu.h): which section and row have the focus, the list of a row's
+// choices when it is open, and what each key, button or click does to them. No RmlUi and no settings here: the rows
+// are asked through MenuRows (the player's sections, port/ui/player_rows.h; the test's stand-ins,
+// port/ui/tests/test_player_menu.cpp). Taken from KF4 holyland's port/ui/menu_model.hpp, without its sounds.
+//
+//   Up / Down       the row before / after that can be used (not past the ends); in an open list, its choice
+//   Left / Right    a choice: the one before / after (not past the ends); on / off: off / on; a number: a step;
+//                   a binding: the slot before / after
+//   Confirm         a choice: opens its list; on / off: turns it over; an action: does it; in a list: chooses;
+//                   a binding: listens for a new key in its chosen slot
+//   Clear           (a binding) empties its chosen slot
+//   Back            closes the open list, else asks to close the menu
+//   Next / previous section   the one after / before (round), on its first row that can be used
+// The pointer: over a row gives it the focus, a click on it is Confirm, a click on a row's arrow is Left or Right,
+// a click on a list's choice chooses it, a click on a section shows it, a click on a binding's slot listens there.
+//
+// Each input leaves a cue, the sound the game's own menus would make for it (take_cue): a move for the focus, a
+// value or a section that changed; a confirm for a choice made, a list opened, an action; a back for a list or the
+// menu closed, a slot emptied; refused for Confirm on what cannot be done (a number, a dim row).
+#ifndef PORT_UI_MENU_MODEL_H
+#define PORT_UI_MENU_MODEL_H
+
+namespace player_menu {
+
+enum class RowKind {
+    heading, // a part's title: never has the focus
+    note,    // words under a heading: never has the focus
+    toggle,  // on or off
+    choice,  // one of a list of choices
+    number,  // a value in steps
+    action,  // a button: does something
+    binding, // an action's keys and buttons, in slots: one chosen at a time, listened for or cleared
+};
+
+// What the model knows of a row, asked again before each move (a change can disable rows)
+struct RowShape {
+    RowKind kind = RowKind::heading;
+    bool enabled = false; // false: shown dimmed, never has the focus
+    int choice_count = 0; // choice: how many; binding: its slots
+    int current = -1;     // choice: the chosen one (-1: none of them, a value set in the settings file); toggle: 0 / 1
+};
+
+class MenuRows {
+public:
+    virtual ~MenuRows() = default;
+    virtual int section_count() const = 0;
+    virtual int row_count(int section) const = 0;
+    virtual RowShape shape(int section, int row) const = 0;
+    // a choice's choice, or a toggle's 0 / 1
+    virtual void choose(int section, int row, int choice) = 0;
+    // a number: delta steps up (or down)
+    virtual void step(int section, int row, int delta) = 0;
+    virtual void activate(int section, int row) = 0;
+    // a binding: the next key or button pressed goes into the slot
+    virtual void listen(int section, int row, int slot) = 0;
+    virtual void clear(int section, int row, int slot) = 0;
+};
+
+enum class MenuInput { up, down, left, right, confirm, back, next_section, previous_section, clear };
+
+// What the menu is to do after an input
+enum class MenuResult { stay, close };
+
+// The sound an input makes (port/include/port/menu_sounds.h plays the game's own)
+enum class MenuCue { none, move, confirm, back, refused };
+
+class MenuModel {
+public:
+    explicit MenuModel(MenuRows &rows) : rows_(rows) {
+    }
+
+    // The menu opens on that section, on its first row that can be used, with no list open
+    void open_at(int section);
+    MenuResult press(MenuInput input);
+    // The rows changed without an input (a row went dim): the focus kept to a usable row
+    void rows_changed() {
+        settle();
+    }
+
+    void point_at_row(int row);
+    void click_row(int row);
+    void click_step(int row, int delta);
+    void click_choice(int choice);
+    void click_section(int section);
+    void click_slot(int row, int slot);
+
+    int section() const {
+        return section_;
+    }
+    // the row with the focus, or -1 (the section has no row that can be used)
+    int row() const {
+        return row_;
+    }
+    bool list_open() const {
+        return list_open_;
+    }
+    // the open list's highlighted choice
+    int list_choice() const {
+        return list_choice_;
+    }
+    // a binding row's chosen slot (kept from row to row, as a column)
+    int slot() const {
+        return slot_;
+    }
+    // the cue of the last input that made one since the last take, and none from then on
+    MenuCue take_cue();
+
+private:
+    bool usable(int row) const;
+    int first_usable() const;
+    int usable_from(int row, int direction) const;
+    void settle(); // the focus and the list kept to what the rows are now
+    bool step_row(int delta);    // false: nothing changed
+    bool confirm_row();          // false: nothing to do (refused)
+    void cue(MenuCue cue);
+
+    MenuRows &rows_;
+    int section_ = 0;
+    int row_ = -1;
+    bool list_open_ = false;
+    int list_choice_ = 0;
+    int slot_ = 0;
+    MenuCue cue_ = MenuCue::none;
+};
+
+} // namespace player_menu
+
+#endif

@@ -525,6 +525,18 @@ short SsUtKeyOn(short vab, short prog, short tone, short note, short fine, short
     return v;
 }
 
+/* The player menu's sounds (port/include/port/menu_sounds.h, port/platform/menu_sound.c): SsUtKeyOn's key-on with
+ * the flush the next vblank would run, so the voice plays at once. Only ever run between a save and a load of this
+ * file's and the SPU's state: the game never sees it. */
+short port_snd_key_on_flushed(short vab, short prog, short tone, short note, short voll, short volr) {
+    short v = key_on(vab, prog, tone, note, 0, voll, volr);
+
+    if (v >= 0) {
+        vm_flush();
+    }
+    return v;
+}
+
 short SsUtKeyOff(short voice, short vab, short prog, short tone, short note) {
     TRACE("f %d %d %d %d %d\n", voice, vab, prog, tone, note);
     if ((u16)voice >= VOICES) {

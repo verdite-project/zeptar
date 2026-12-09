@@ -1,0 +1,358 @@
+// The game's menu art from the disc (port/ui/game_art.h)
+#include "game_art.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <utility>
+
+extern "C" {
+#include <port/disc.h>
+void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
+}
+
+namespace player_menu {
+
+namespace {
+
+// ---- The image stream -------------------------------------------------------------------------------------------
+constexpr size_t stream_buffer = 0x8000; // image_stream_update's 32 KiB, sixteen sectors
+constexpr size_t header_bytes = 16;
+
+uint16_t le16(std::span<const uint8_t> bytes, size_t at) {
+    return uint16_t(bytes[at] | bytes[at + 1] << 8);
+}
+
+// A block still to be written: its rectangle, the rows already written
+struct Block {
+    int x = 0, y = 0, w = 0, h = 0;
+    int rows_done = 0;
+};
+
+// Writes rows of `block` from `bytes` (whole rows only); how many bytes it took
+size_t write_rows(Vram &vram, Block &block, std::span<const uint8_t> bytes) {
+    size_t row_bytes = size_t(block.w) * 2;
+    size_t rows = std::min(bytes.size() / row_bytes, size_t(block.h - block.rows_done));
+    for (size_t r = 0; r < rows; r++) {
+        int y = block.y + block.rows_done + int(r);
+        for (int x = 0; x < block.w; x++) {
+            int vx = block.x + x;
+            if (vx < Vram::width && y < Vram::height) {
+                vram.words[size_t(y) * Vram::width + size_t(vx)] = le16(bytes, r * row_bytes + size_t(x) * 2);
+            }
+        }
+    }
+    block.rows_done += int(rows);
+    return rows * row_bytes;
+}
+
+// ---- Cutting the pieces -----------------------------------------------------------------------------------------
+// The menus' page (ui_draw_image's tpage for VRAM x 576..639, y 256..511), 4 bits a texel
+constexpr int page_x = 576, page_y = 256;
+constexpr int clut_x = 544;
+constexpr int clut_window = 504, clut_plates = 511, clut_grey = 506;
+// the pad's colours: clut 510 - level (menu_button_config_draw), the PlayStation's own for each button
+constexpr int clut_blue = 507, clut_pink = 508, clut_orange = 509, clut_green = 510;
+
+// How the game blends a piece
+enum class Blend {
+    opaque, // ui_draw_image mode 0
+    half,   // semi-transparent, abr 0: half the texel over half the screen
+    add,    // semi-transparent, abr 1: the texel added
+};
+
+// texel (u, v) of the page through a CLUT: 0 is see-through (the PS1's transparent black)
+uint16_t texel(const Vram &vram, int u, int v, int clut_y) {
+    uint16_t word = vram.at(page_x + u / 4, page_y + v);
+    int index = (word >> ((u % 4) * 4)) & 15;
+    return vram.at(clut_x + index, clut_y);
+}
+
+// A colour as straight RGBA, as the game would blend it (additive: alpha from the brightest channel, which over a
+// dark window gives what adding does)
+void put(uint8_t *out, uint16_t colour, Blend blend) {
+    if (colour == 0) {
+        std::memset(out, 0, 4);
+        return;
+    }
+    int rgb[3] = {(colour & 31) << 3, (colour >> 5 & 31) << 3, (colour >> 10 & 31) << 3};
+    bool semi = (colour & 0x8000) != 0;
+    if (blend == Blend::add && semi) {
+        int top = std::max({rgb[0], rgb[1], rgb[2], 1});
+        for (int c = 0; c < 3; c++) {
+            out[c] = uint8_t(rgb[c] * 255 / top);
+        }
+        out[3] = uint8_t(top);
+        return;
+    }
+    for (int c = 0; c < 3; c++) {
+        out[c] = uint8_t(rgb[c]);
+    }
+    out[3] = blend == Blend::half && semi ? 128 : 255;
+}
+
+enum Flip { no_flip = 0, flip_h = 1, flip_v = 2 };
+
+// The w x h texels at (u, v) through a CLUT into image at (x, y), flipped as the game flips them
+void blit(ArtImage &image, int x, int y, const Vram &vram, int u, int v, int w, int h, int clut_y, Blend blend,
+          int flip = no_flip) {
+    for (int ty = 0; ty < h; ty++) {
+        for (int tx = 0; tx < w; tx++) {
+            int su = u + ((flip & flip_h) ? w - 1 - tx : tx);
+            int sv = v + ((flip & flip_v) ? h - 1 - ty : ty);
+            uint8_t *out = &image.rgba[(size_t(y + ty) * size_t(image.width) + size_t(x + tx)) * 4];
+            put(out, texel(vram, su, sv, clut_y), blend);
+        }
+    }
+}
+
+ArtImage blank(int w, int h) {
+    ArtImage image;
+    image.width = w;
+    image.height = h;
+    image.rgba.assign(size_t(w) * size_t(h) * 4, 0);
+    return image;
+}
+
+ArtImage piece(const Vram &vram, int u, int v, int w, int h, int clut_y, Blend blend) {
+    ArtImage image = blank(w, h);
+    blit(image, 0, 0, vram, u, v, w, h, clut_y, blend);
+    return image;
+}
+
+// ui_draw_window (decomp src/game/ui/ui_draw.c) for a w x h window: its tiles' VRAM x (u = (x - 576) * 4, v 144)
+// where it puts them, in its order
+ArtImage window(const Vram &vram, int w, int h) {
+    const int tile = 16, v = 144;
+    auto u = [](int vram_x) { return (vram_x - page_x) * 4; };
+    ArtImage image = blank(w, h);
+    auto put_tile = [&](int x, int y, int vram_x, int flip) {
+        blit(image, x, y, vram, u(vram_x), v, tile, tile, clut_window, Blend::half, flip);
+    };
+    put_tile(0, 0, 612, no_flip); // the corners, and the bevel's ends under and over them
+    put_tile(0, h - tile, 612, flip_v);
+    put_tile(w - tile, 0, 620, no_flip);
+    put_tile(w - tile, h - tile, 620, flip_v);
+    put_tile(0, tile, 604, no_flip);
+    put_tile(0, h - 2 * tile, 604, flip_v);
+    put_tile(w - tile, tile, 596, no_flip);
+    put_tile(w - tile, h - 2 * tile, 596, flip_v);
+    // (the last row and column at the far edge, over the one before when the size is no multiple of 16)
+    auto row_y = [&](int y) { return std::min(y, h - 3 * tile); };
+    auto column_x = [&](int x) { return std::min(x, w - 2 * tile); };
+    for (int y = 2 * tile; y < h - 2 * tile; y += tile) { // the sides
+        put_tile(0, row_y(y), 624, flip_h);
+        put_tile(w - tile, row_y(y), 624, no_flip);
+    }
+    for (int x = tile; x < w - tile; x += tile) { // the top and bottom, the bevel
+        put_tile(column_x(x), 0, 616, no_flip);
+        put_tile(column_x(x), h - tile, 616, flip_v);
+        put_tile(column_x(x), tile, 608, no_flip);
+        put_tile(column_x(x), h - 2 * tile, 608, flip_v);
+    }
+    for (int y = 2 * tile; y < h - 2 * tile; y += tile) { // the middle
+        for (int x = tile; x < w - tile; x += tile) {
+            put_tile(column_x(x), row_y(y), 600, no_flip);
+        }
+    }
+    return image;
+}
+
+// "window:WxH": its size, when in range
+std::optional<std::pair<int, int>> window_size(std::string_view name) {
+    const std::string_view prefix = "window:";
+    if (name.substr(0, prefix.size()) != prefix) {
+        return std::nullopt;
+    }
+    int w = 0, h = 0;
+    size_t i = prefix.size();
+    for (; i < name.size() && name[i] >= '0' && name[i] <= '9' && w < 10000; i++) {
+        w = w * 10 + (name[i] - '0');
+    }
+    if (i >= name.size() || name[i] != 'x') {
+        return std::nullopt;
+    }
+    for (i++; i < name.size() && name[i] >= '0' && name[i] <= '9' && h < 10000; i++) {
+        h = h * 10 + (name[i] - '0');
+    }
+    if (i != name.size() || w < 32 || w > 640 || h < 64 || h > 480) {
+        return std::nullopt;
+    }
+    return std::pair{w, h};
+}
+
+// menu_main_draw's lens: a trapezoid 78 wide at the top and 126 at the bottom, 10 high, black at the top to `to` at
+// the bottom, added light (straight alpha: the colour at its full strength, the alpha its brightness; an untextured
+// polygon's 128 is half of full light)
+ArtImage lens(const uint8_t to[3]) {
+    const int w = 126, h = 10, top_inset = 24; // (196 - 172 = 24 on either side)
+    ArtImage image = blank(w, h);
+    int top = std::max({int(to[0]), int(to[1]), int(to[2]), 1});
+    for (int y = 0; y < h; y++) {
+        float t = float(y) / float(h - 1);
+        float inset = float(top_inset) * (1.0f - t);
+        for (int x = 0; x < w; x++) {
+            // the edges' coverage, for a smooth slope
+            float cover = std::clamp(std::min(float(x) + 0.5f - inset, float(w) - inset - (float(x) + 0.5f)) + 0.5f,
+                                     0.0f, 1.0f);
+            uint8_t *out = &image.rgba[(size_t(y) * w + size_t(x)) * 4];
+            for (int c = 0; c < 3; c++) {
+                out[c] = uint8_t(to[c] * 255 / top);
+            }
+            out[3] = uint8_t(std::lround(float(top) * t * cover));
+        }
+    }
+    return image;
+}
+
+struct Named {
+    const char *name;
+    ArtImage (*cut)(const Vram &);
+};
+
+const Named pieces[] = {
+    {"plate-options", [](const Vram &v) { return piece(v, 80, 192, 70, 16, clut_plates, Blend::add); }},
+    {"plate-menu", [](const Vram &v) { return piece(v, 184, 160, 72, 24, clut_plates, Blend::half); }},
+    {"slider", [](const Vram &v) { return piece(v, 0, 160, 96, 14, clut_plates, Blend::half); }},
+    {"knob", [](const Vram &v) { return piece(v, 96, 160, 5, 5, clut_plates, Blend::opaque); }},
+    {"pad-triangle", [](const Vram &v) { return piece(v, 0, 128, 16, 16, clut_green, Blend::opaque); }},
+    {"pad-circle", [](const Vram &v) { return piece(v, 16, 128, 16, 16, clut_orange, Blend::opaque); }},
+    {"pad-square", [](const Vram &v) { return piece(v, 32, 128, 16, 16, clut_pink, Blend::opaque); }},
+    {"pad-cross", [](const Vram &v) { return piece(v, 48, 128, 16, 16, clut_blue, Blend::opaque); }},
+    {"pad-l1", [](const Vram &v) { return piece(v, 128, 128, 32, 16, clut_grey, Blend::opaque); }},
+    {"pad-l2", [](const Vram &v) { return piece(v, 160, 128, 32, 16, clut_grey, Blend::opaque); }},
+    {"pad-r1", [](const Vram &v) { return piece(v, 192, 128, 32, 16, clut_grey, Blend::opaque); }},
+    {"pad-r2", [](const Vram &v) { return piece(v, 224, 128, 32, 16, clut_grey, Blend::opaque); }},
+    {"row-lit",
+     [](const Vram &) {
+         const uint8_t orange[3] = {128, 64, 0};
+         return lens(orange);
+     }},
+    {"row-dim",
+     [](const Vram &) {
+         const uint8_t blue[3] = {0, 64, 128};
+         return lens(blue);
+     }},
+};
+
+// ---- The disc ---------------------------------------------------------------------------------------------------
+constexpr int art_member = 481; // area_reload_images' image_stream_queue(ARCHIVE_FDAT, 481)
+constexpr unsigned sector_bytes = 2048;
+constexpr unsigned raw_data_at = 12; // port_disc_read_raw's header and subheader before the data
+
+bool read_sectors(unsigned lba, unsigned count, std::vector<uint8_t> &out) {
+    unsigned char raw[2340];
+    out.resize(size_t(count) * sector_bytes);
+    for (unsigned i = 0; i < count; i++) {
+        if (port_disc_read_raw(lba + i, raw) != 0) {
+            return false;
+        }
+        std::memcpy(out.data() + size_t(i) * sector_bytes, raw + raw_data_at, sector_bytes);
+    }
+    return true;
+}
+
+// FDAT.T's member: the archive's first sector is a u16 count and count + 1 u16 start sectors (cd_archive_open)
+std::optional<std::vector<uint8_t>> read_member(int member) {
+    unsigned lba = 0, size = 0;
+    if (port_disc_find("\\ST\\COM\\FDAT.T", &lba, &size) != 0 || size == 0) {
+        port_log("[menu] no ST\\COM\\FDAT.T on the disc: the player menu has no game art\n");
+        return std::nullopt;
+    }
+    std::vector<uint8_t> head;
+    if (!read_sectors(lba, 1, head)) {
+        return std::nullopt;
+    }
+    unsigned count = le16(head, 0);
+    if (member >= int(count) || size_t(member + 2) * 2 + 2 > head.size()) {
+        port_log("[menu] FDAT.T has %u members, not %d\n", count, member + 1);
+        return std::nullopt;
+    }
+    unsigned first = le16(head, size_t(member) * 2 + 2), end = le16(head, size_t(member) * 2 + 4);
+    const unsigned most_sectors = 64; // (member 481 is 38; anything much larger is not the stream)
+    if (end <= first || end - first > most_sectors || (size_t(end) * sector_bytes) > size_t(size) + sector_bytes) {
+        port_log("[menu] FDAT.T member %d is sectors %u..%u: not the menu's images\n", member, first, end);
+        return std::nullopt;
+    }
+    std::vector<uint8_t> data;
+    if (!read_sectors(lba + first, end - first, data)) {
+        return std::nullopt;
+    }
+    return data;
+}
+
+const Vram *disc_vram() {
+    static bool tried;
+    static std::optional<Vram> vram;
+    if (!tried) {
+        tried = true;
+        if (std::optional<std::vector<uint8_t>> member = read_member(art_member)) {
+            vram = vram_from_image_stream(*member);
+            if (!vram) {
+                port_log("[menu] FDAT.T member %d is not an image stream: the player menu has no game art\n",
+                         art_member);
+            }
+        }
+    }
+    return vram ? &*vram : nullptr;
+}
+
+} // namespace
+
+std::optional<Vram> vram_from_image_stream(std::span<const uint8_t> stream) {
+    Vram vram;
+    Block block;
+    bool in_block = false;
+    for (size_t buffer = 0; buffer < stream.size(); buffer += stream_buffer) {
+        std::span<const uint8_t> left = stream.subspan(buffer, std::min(stream_buffer, stream.size() - buffer));
+        for (;;) {
+            if (in_block) {
+                left = left.subspan(write_rows(vram, block, left));
+                if (block.rows_done < block.h) {
+                    break; // (the rest of its rows start the next buffer)
+                }
+                in_block = false;
+                continue;
+            }
+            if (left.size() < header_bytes) {
+                break;
+            }
+            uint16_t h[8];
+            for (int i = 0; i < 8; i++) {
+                h[i] = le16(left, size_t(i) * 2);
+            }
+            if (h[0] == 0xffff) {
+                return vram;
+            }
+            if (h[0] != h[4] || h[1] != h[5] || h[2] != h[6] || h[3] != h[7] || h[2] == 0 || h[3] == 0) {
+                return std::nullopt;
+            }
+            block = Block{h[0], h[1], h[2], h[3], 0};
+            in_block = true;
+            left = left.subspan(header_bytes);
+        }
+    }
+    return std::nullopt; // (no end header)
+}
+
+std::optional<ArtImage> cut_game_art(const Vram &vram, std::string_view name) {
+    if (std::optional<std::pair<int, int>> size = window_size(name)) {
+        return window(vram, size->first, size->second);
+    }
+    for (const Named &named : pieces) {
+        if (name == named.name) {
+            return named.cut(vram);
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<ArtImage> game_art(std::string_view name) {
+    const Vram *vram = disc_vram();
+    if (vram == nullptr) {
+        return std::nullopt;
+    }
+    return cut_game_art(*vram, name);
+}
+
+} // namespace player_menu

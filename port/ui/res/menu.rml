@@ -1,0 +1,28 @@
+<rml>
+<head>
+	<title>Shadow Tower</title>
+	<link type="text/rcss" href="menu.rcss"/>
+</head>
+<!-- The player menu (port/ui/player_menu.cpp fills #sections, #heading, #rows, #help and #prompts, and sizes #window
+     and its art). Every picture is the game's own, read off the disc (port/ui/game_art.h). -->
+<body>
+	<!-- while the menu is closed: only the keys that open it, until the player has found it (show_hint) -->
+	<div id="hint"></div>
+	<div id="shade"></div>
+	<div id="window">
+		<!-- ui_draw_window's frame at the window's size (game-art:window:WxH) -->
+		<img id="window-art"/>
+		<div id="top">
+			<img id="plate" src="game-art:plate-options"/>
+			<div id="heading"></div>
+			<div id="status"></div>
+		</div>
+		<div id="main">
+			<div id="sections"></div>
+			<div id="rows"></div>
+		</div>
+		<div id="help"></div>
+		<div id="prompts"></div>
+	</div>
+</body>
+</rml>

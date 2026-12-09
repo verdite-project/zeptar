@@ -3,6 +3,7 @@
  * SPU's CD input, and the SPU event trace file (audio.h, README.md).
  */
 #include "audio.h"
+#include <port/menu_sounds.h>
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -70,6 +71,8 @@ static struct {
     SDL_AudioStream *device;
     AudioFeed feed;       /* the playback ratio, and the vblanks the game ran ahead of real time (rate.h) */
     int paused;           /* audio_device_pause: the device stopped (the F1 menu holds the game) */
+    SDL_AudioStream *menu; /* the player menu's sounds (port/include/port/menu_sounds.h): a device stream of its
+                              own, opened at the first sound, never paused */
 #endif
     float gain;           /* audio_set_volume, 0..1 (set before the device opens, applied when it does) */
     int gain_set;
@@ -443,6 +446,40 @@ void audio_set_volume(int percent) {
     if (au.device != NULL) {
         SDL_SetAudioStreamGain(au.device, au.gain);
     }
+    if (au.menu != NULL) {
+        SDL_SetAudioStreamGain(au.menu, au.gain);
+    }
+#endif
+}
+
+void audio_play_menu_sound(const short *frames, int count) {
+#ifdef ST_AUDIO_SDL
+    if (au.device == NULL || frames == NULL || count <= 0) {
+        return;
+    }
+    if (au.menu == NULL) {
+        SDL_AudioSpec src = { SDL_AUDIO_S16, 2, SPU_RATE };
+
+        au.menu = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &src, NULL, NULL);
+        if (au.menu == NULL || !SDL_ResumeAudioStreamDevice(au.menu)) {
+            port_log("[audio] no stream for the menu's sounds: %s\n", SDL_GetError());
+            if (au.menu != NULL) {
+                SDL_DestroyAudioStream(au.menu);
+                au.menu = NULL;
+            }
+            return;
+        }
+        if (au.gain_set) {
+            SDL_SetAudioStreamGain(au.menu, au.gain);
+        }
+    }
+    /* (a new sound cuts the one before, as the game's menus' sounds follow one another) */
+    if (!SDL_ClearAudioStream(au.menu) || !SDL_PutAudioStreamData(au.menu, frames, count * 4)) {
+        port_log("[audio] the menu's sound: %s\n", SDL_GetError());
+    }
+#else
+    (void)frames;
+    (void)count;
 #endif
 }
 
@@ -545,6 +582,10 @@ void audio_shutdown(void) {
         au.trace = NULL;
     }
 #ifdef ST_AUDIO_SDL
+    if (au.menu != NULL) {
+        SDL_DestroyAudioStream(au.menu);
+        au.menu = NULL;
+    }
     if (au.device != NULL) {
         SDL_DestroyAudioStream(au.device);
         au.device = NULL;

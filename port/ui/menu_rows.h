@@ -1,11 +1,13 @@
-// The F1 menu's rows and tabs (port/ui/menu.cpp; docs/F1_MENU.md). A settings key is one Row: its key (as the
-// settings file and render_set_option spell it), a label, a help line, and how it is changed. menu.cpp draws a
-// tab's rows, applies a change at once (render_set_option, then platform_apply_settings for the window, vsync and
-// the title) and writes the changed keys into settings.ini.
+// The settings menus' rows and tabs (docs/F1_MENU.md): the developers' menu (port/ui/menu.cpp, Shift+F1) and the
+// player menu (port/ui/player_menu.h, F1) both show them. A settings key is one Row: its key (as the settings file
+// and render_set_option spell it), a label, a help line, and how it is changed. A change applies at once
+// (render_set_option, then platform_apply_settings for the window, vsync and the title) and the changed keys are
+// written into settings.ini (menu_apply).
 //
 // To add a setting: add its key to render.c's set_option and render_get_option (and option_names), then one Row
-// line to the tab's table in menu.cpp. To add a tab with its own drawing (the Controls tab), give the Tab a draw
-// function; it can draw Rows of its own with menu_draw_rows.
+// line to the tab's table in menu_tables.cpp (both menus then have it; DEV_ONLY keeps it from the player menu). To
+// add a tab with its own drawing in the developers' menu (the Controls tab), give the Tab a draw function; it can
+// draw Rows of its own with menu_draw_rows.
 #ifndef PORT_UI_MENU_ROWS_H
 #define PORT_UI_MENU_ROWS_H
 
@@ -26,6 +28,7 @@ enum : unsigned {
     NEEDS_WINDOW = 1u << 2,  // only with a window (not headless)
     NEEDS_RESTART = 1u << 3, // saved now, takes effect at the next start
     NEEDS_HIGH_RATE = 1u << 4, // only with interpolation on (the high frame rate's display loop)
+    DEV_ONLY = 1u << 5,        // the developers' menu's alone (Shift+F1): the player menu leaves it out
 };
 
 struct Choice {
@@ -54,12 +57,25 @@ struct Tab {
     void (*draw)(); // drawn after the rows (or instead of them)
 };
 
+// The settings' tabs (port/ui/menu_tables.cpp), shared by the developers' menu (this file's ImGui drawing) and the
+// player menu (port/ui/player_rows.cpp); their count into *count
+const Tab *settings_tabs(int *count);
+// This Menu's rows (Pause While Open, Menu Size): the developers' menu draws them in its Tools tab
+const Row *menu_option_rows(int *count);
+// why a row cannot apply now ("Needs Interpolate on."), or nullptr: it can
+const char *row_blocked(const Row &row, bool headless);
+// the last change's line ("Saved to ...", or why not) while it shows (a few seconds), else nullptr
+const char *menu_status_now();
+
 // draws rows (a tab's, or a custom tab's own) and applies what is changed
 void menu_draw_rows(const Row *rows, int count);
 // applies key = value as the menu does (the setting, the window, the settings file); 0: taken
 int menu_apply(const char *key, const char *value);
 // the help line under the tabs: the row hovered or focused sets it each frame
 void menu_set_help(const char *text);
+
+// The Tools tab (port/ui/menu.cpp): the save states, the teleport, the frame times, the debug view
+void tools_tab();
 
 // The Controls tab (port/ui/menu_controls.cpp): key bindings and mouse settings, filled in by the keyboard and
 // mouse controls' work
