@@ -20,7 +20,6 @@
 #include <game/item/item_ids.h>
 #include <port/automap.h>
 #include <port/host.h>
-#include <string.h>
 
 extern int port_program_current;            /* game/st_overlay.c */
 extern unsigned int port_frame_hook_vblank; /* game/st_overlay.c */
