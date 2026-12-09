@@ -294,6 +294,12 @@ void platform_pump(void) {
                 render_settings.fullscreen = !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
                 SDL_SetWindowFullscreen(window, render_settings.fullscreen);
             }
+            if (!e.key.repeat && e.key.scancode == SDL_SCANCODE_F12) {
+                /* F12: the oracle and the native renderer, back and forth (not saved to settings.ini). TEMPORARY, for debugging */
+                render_set_option("renderer", render_settings.mode == RENDER_NATIVE ? "oracle" : "native");
+                platform_apply_settings();
+                port_log("[render] F12: the %s renderer\n", render_settings.mode == RENDER_NATIVE ? "native" : "oracle");
+            }
             if (!e.key.repeat) {
                 state_key(e.key.scancode, (e.key.mod & SDL_KMOD_SHIFT) != 0);
             }
