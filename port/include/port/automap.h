@@ -51,6 +51,15 @@ typedef struct {
     unsigned short block; /* the map block (vis_records index) the floor belongs to */
 } PortAutomapLayer;
 
+/* a floor of the plan whose fog bit is also kept under another block (amap_plan_doors): the block the floor belongs to
+ * while the doors are shut, where the fog saved before the plan was built with the doors open has it */
+typedef struct {
+    unsigned int cell;    /* the plan's cell */
+    unsigned char layer;  /* its layer there */
+    unsigned char rank;   /* the floor's rank among that block's in the cell (its fog bit) */
+    unsigned short block; /* that block */
+} PortAutomapAlt;
+
 typedef struct {
     int area;               /* the area (-1: none) */
     float x0, z0;           /* the corner of cell (0, 0): cell (i, j) covers x0 + i * CELL ... */
@@ -63,6 +72,13 @@ typedef struct {
     int blocks;             /* valid map blocks */
     int min_y, max_y;       /* the floors' heights */
     int dropped;            /* floors not kept: a cell already held PORT_AUTOMAP_LAYERS higher ones (the budget; logged) */
+    /* the doors (docs/AUTOMAP.md "Doors keep the map's shape"): the plan is built with every door open, so a room
+     * keeps its shape whichever way its door stands. shut: width * height, a bit per layer that is not there now (a
+     * shut door's doorway: the fog's rays and the lit level stop there, a door's span sees no floor); NULL none. alt:
+     * the floors kept under another block while the doors are shut (amap_fog_apply reads either) */
+    unsigned char *shut;
+    PortAutomapAlt *alt;
+    int alt_count;
 } PortAutomapPlan;
 
 /* ---- What the game's side reads (game/st_automap.c) ------------------------------------------------------ */
@@ -158,6 +174,14 @@ int st_automap_area_state(int area, PortAutomapAreaState *out);
  * part swaps as the game makes them on entering it: every door's (objects_load), then again the ones the player left
  * open (area_restore_snapshot). The member's size, or -1 */
 int st_automap_disc_records(int area, unsigned char *buf, int max);
+/* the records with every door's swap run (kinds 0 and 1: params.door block_a, block_b, n_blocks) put the way it
+ * stands open (open 1: as the disc has them) or shut (open 0: as objects_load leaves them); the rest, and the doors
+ * whose block_a is set in except (512 bytes, or NULL), as in `now`. 0, or -1 when the area's records are not on the
+ * disc (out is then a copy of now) */
+int st_automap_door_records(int area, const unsigned char *now, unsigned char *out, int open,
+    const unsigned char *except);
+/* the door whose swap run holds record `block` (either of its two runs): its block_a, or -1 none */
+int st_automap_door_run_of(int area, int block);
 /* (game side) the marked objects of `area` as the player would find them (removed ones left out, doors unlocked and
  * open as he left them) and its ground items (ones he has picked up left out); their count, or -1 */
 int st_automap_browse_things(int area, PortAutomapThing *out, int max);

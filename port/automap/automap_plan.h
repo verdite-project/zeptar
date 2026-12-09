@@ -34,6 +34,15 @@ void amap_plan_changed(PortAutomapPlan *plan);
 #define AMAP_COVER_GAP 2400 /* the views' level band (automap_view.cpp SLICE_BAND): a floor this near is on its level */
 void amap_cover_hazards(PortAutomapPlan *p);
 
+/* the doors (docs/AUTOMAP.md "Doors keep the map's shape"): p is built from the records with every door open
+ * (st_automap_door_records); now from them as they are, shut from them with every door shut (either may be NULL, or
+ * the same as p: nothing then). Marks p's layers that now has no floor at (p->shut: a shut door's doorway), and lists
+ * p's floors that shut keeps under another block or bit (p->alt: the fog saved with the doors shut). 0, or -1 when
+ * out of memory */
+int amap_plan_doors(PortAutomapPlan *p, const PortAutomapPlan *now, const PortAutomapPlan *shut);
+/* layer n of the cell is not there now: a shut door's doorway (p->shut) */
+int amap_plan_shut(const PortAutomapPlan *p, long cell, int n);
+
 /* the layout hash of the records (their parts and turns: a door's part swap changes it) */
 unsigned int amap_layout_hash(int area, const unsigned char *records);
 

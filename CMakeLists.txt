@@ -1140,6 +1140,20 @@ if(ST_SDL3)
         add_test(NAME automap_door_open COMMAND ${CMAKE_COMMAND} -E echo "SKIP: needs ST_TEST_DOOR_SAVE")
         set_tests_properties(automap_door_open PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: needs ST_TEST_DOOR_SAVE")
     endif()
+    # a door keeps the map's shape (cmake/automap_door_shape.cmake): from a quick save in front of area 6's shut cell
+    # door (object 11; a save of one's own, its .stamap beside it, ST_TEST_SHAPE_SAVE or ST_SHAPE_SAVE in the
+    # environment: no save ships), the door is opened: the plan's shape is the same, the minimap draws the same cells,
+    # fewer greyed, and the fog keeps its floors
+    set(ST_TEST_SHAPE_SAVE "$ENV{ST_SHAPE_SAVE}" CACHE FILEPATH
+        "a quick save (.stquick) facing area 6's shut cell door (object 11), for automap_door_shape")
+    if(ST_TEST_SHAPE_SAVE AND EXISTS "${ST_TEST_SHAPE_SAVE}")
+        st_disc_test(automap_door_shape COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower>
+            -DDIR=${CMAKE_BINARY_DIR}/test_automap/door_shape -DDISC=${ST_TEST_DISC} -DSAVE=${ST_TEST_SHAPE_SAVE}
+            -P ${CMAKE_SOURCE_DIR}/cmake/automap_door_shape.cmake)
+    else()
+        add_test(NAME automap_door_shape COMMAND ${CMAKE_COMMAND} -E echo "SKIP: needs ST_TEST_SHAPE_SAVE")
+        set_tests_properties(automap_door_shape PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: needs ST_TEST_SHAPE_SAVE")
+    endif()
     # the markers and their hover labels (M4) in area 12, every marker shown (the reveal cheat): the markers counted
     # as on the disc, and the mouse put on the first way out labels it with the area it leads to, the game's own
     # name (not the "Area N" of an area with none)

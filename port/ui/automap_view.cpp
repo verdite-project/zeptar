@@ -205,7 +205,8 @@ bool passable(const PortAutomapLayer &l) {
 }
 
 // the slice grown from the layers in (todo: their indices) without climbing more than CLIMB from cell to cell or
-// leaving lo .. hi; a wall is reached, not crossed
+// leaving lo .. hi; a wall is reached, not crossed, a shut door's doorway not reached (amap_plan_shut: the plan has
+// every door open, so the room behind a shut one keeps its shape and is drawn as another level's, greyed)
 void slice_grow(const PortAutomapPlan *p, std::vector<uint8_t> &in, std::vector<uint32_t> &todo, int lo, int hi) {
     const int di[4] = {1, -1, 0, 0}, dj[4] = {0, 0, 1, -1};
     while (!todo.empty()) {
@@ -227,7 +228,7 @@ void slice_grow(const PortAutomapPlan *p, std::vector<uint8_t> &in, std::vector<
             for (int n = 0; n < PORT_AUTOMAP_LAYERS && m[n].y != NO_Y; n++) {
                 size_t to = o * PORT_AUTOMAP_LAYERS + n;
                 if (in[to] || (m[n].flags & PORT_AUTOMAP_FAR) || std::abs(m[n].y - l.y) > CLIMB || m[n].y < lo ||
-                    m[n].y > hi) {
+                    m[n].y > hi || amap_plan_shut(p, (long)o, n)) {
                     continue;
                 }
                 in[to] = 1;
@@ -247,7 +248,8 @@ std::vector<uint8_t> slice_of(const PortAutomapPlan *p, long long seed_cell, int
     auto seed = [&](size_t cell) {
         const PortAutomapLayer *l = layers_of(p, cell);
         for (int n = 0; n < PORT_AUTOMAP_LAYERS && l[n].y != NO_Y; n++) {
-            if (!(l[n].flags & PORT_AUTOMAP_FAR) && passable(l[n]) && std::abs(l[n].y - y) <= CLIMB) {
+            if (!(l[n].flags & PORT_AUTOMAP_FAR) && passable(l[n]) && std::abs(l[n].y - y) <= CLIMB &&
+                !amap_plan_shut(p, (long)cell, n)) {
                 in[cell * PORT_AUTOMAP_LAYERS + n] = 1;
                 todo.push_back((uint32_t)(cell * PORT_AUTOMAP_LAYERS + n));
             }
@@ -2358,6 +2360,16 @@ void automap_view_shot_opened(bool tower) {
     full_opened();
     tower_shown = tower;
     test_browse_steps();
+}
+
+void automap_view_shot_log() {
+    int lit = 0, greyed = 0;
+    for (size_t cell = 0; cell < cache.colours.size(); cell++) {
+        if (cache.colours[cell] != 0) {
+            (cache.level[cell] ? lit : greyed)++;
+        }
+    }
+    port_log("[automap] view: %d cells drawn, %d lit, %d greyed (area %d)\n", lit + greyed, lit, greyed, cache.area);
 }
 
 bool automap_view_set_test_browse(const char *steps) {
