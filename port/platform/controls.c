@@ -814,6 +814,24 @@ static unsigned int code_bits(int code, int play, int casts) {
     return bits;
 }
 
+/* a movement key: bound to walking, strafing, turning or looking and to nothing else (such a key held as play
+ * starts, say through the pick-up view, should carry on into play and move the player) */
+static int code_is_movement(int code) {
+    int a, s, found = 0;
+
+    for (a = 0; a < PORT_ACT_COUNT; a++) {
+        for (s = 0; s < PORT_CONTROLS_MAX_BINDS; s++) {
+            if (binds[a][s] == code) {
+                if (a > PORT_ACT_LOOK_DOWN) {
+                    return 0;
+                }
+                found = 1;
+            }
+        }
+    }
+    return found;
+}
+
 static int action_held(int action) {
     int s;
 
@@ -1170,7 +1188,8 @@ unsigned int port_controls_pad_buttons(void) {
          * menu that opened. W held across a load or a door keeps walking (UP either way). */
         if (was_in_play != -1) {
             for (c = 0; c < CODE_COUNT; c++) {
-                if (held[c] && code_bits(c, play, 1) != code_bits(c, !play, 1)) {
+                if (held[c] && !(play && code_is_movement(c)) &&
+                    code_bits(c, play, 1) != code_bits(c, !play, 1)) {
                     swallowed[c] = 1;
                 }
             }
