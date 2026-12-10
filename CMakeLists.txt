@@ -820,6 +820,19 @@ if(ST_STATE_COMPARE)
 else()
     set_tests_properties(render_compare_none PROPERTIES PASS_REGULAR_EXPRESSION "compare: [1-9][0-9]* pictures")
 endif()
+# the Berserker's flame (effect 89, docs/FX_COMPARE.md): --fx-test makes the BERZERKER in area 18 cast
+# it in front of the player; its fire starts under the floor, drawn over it on the PS1 by its OT
+# slots. Vblanks 781-830 hold the fire's rise: the native renderer drew 3 effect pixels there before
+# effect-bias and effect-floor (port/render/render_model.c, docs/M2_MODELS.md), 954 with effect-bias
+# alone, 1,420 with both
+st_disc_test(fx_berserker_flame COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    --teleport 18 --fx-test 300:heal,300:still,700:cast:89:5000 --max-vblanks 830
+    --render-compare ${CMAKE_BINARY_DIR}/test_render/fx_berserker_flame --render-compare-look modern
+    --render-compare-effects 1 --render-compare-from 781)
+if(ST_HAVE_DISC)
+    set_tests_properties(fx_berserker_flame PROPERTIES PASS_REGULAR_EXPRESSION
+        "native effect pixels [1-9][0-9][0-9][0-9]+ in [3-9] pictures")
+endif()
 if(ST_STATE_COMPARE)
     # M2c, the world alone (docs/M2_WORLD.md "Comparison"): the native world in the PS1 look against
     # the oracle's world primitives. Area 0 idle; then area 0's first arrival point with the tour's
