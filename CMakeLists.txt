@@ -397,6 +397,7 @@ add_library(st_sdk STATIC
     game/st_controls.c
     game/st_menu_mouse.c
     game/st_auto_key.c
+    game/st_fx_test.c
     game/st_void_hall.c
     game/st_stats.c
     port/stats/stats_model.c
@@ -561,6 +562,7 @@ add_library(st_platform STATIC
     port/platform/keys.c
     port/platform/quicksave.c
     port/platform/gameplay.c
+    port/platform/fx_test.c
     port/stats/stats_options.c
     port/stats/stats_creatures.c
     port/platform/savestate.c
