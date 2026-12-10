@@ -13,7 +13,6 @@
  * The player's magics are kinds 0..17: `magic` loads one into the right hand's magic (player_load_magic, as the
  * equip screen does) and casts it (player_cast_magic, as a full gauge's cast does).
  */
-#include <stdio.h>
 #include <kf/lib/types.h>
 #include <kf/lib/null.h>
 #include <sys/types.h>
@@ -81,7 +80,7 @@ static void list(void) {
 
             if (s->command == ATTACK_COMMAND && k > 0 && k < 256 && !seen[k] && n < (int)sizeof kinds - 8) {
                 seen[k] = 1;
-                n += snprintf(kinds + n, sizeof kinds - (size_t)n, " %d", k);
+                n += __builtin_snprintf(kinds + n, sizeof kinds - (unsigned)n, " %d", k); /* (no stdio.h: -Dlong=int) */
             }
         }
         {
