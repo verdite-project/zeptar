@@ -747,9 +747,96 @@ static int face_on_surface(const MVertex *const *v, int n) {
     return 0;
 }
 
+/* ---- effect-bias: an effect drawn its OT slots nearer ------------------------------------------------------ */
+
+/* Retail draws an effect 7 OT slots nearer than its faces' depth: world_draw_effects_placements sets sp->ot to
+ * world_state.ot_cur - 7, and a slot is 32 units of camera z, so an effect's face (its mean depth) sorts as if it were
+ * 224 units nearer and comes after the world faces it reaches up to 224 units into (their key: the farthest corner).
+ * Some effects rely on it. The Berserker's flame (kind 89; 85 and 151 run the same update, effect_update) starts
+ * with its vertical scale at -4096 and turns it over to +4096 as it grows, so for its first frames the flames point
+ * down into the floor the effect stands on: retail (and the oracle, and the PS1 look) shows them over the floor,
+ * and the depth buffer hid them until they turned up (reported by Fatalis).
+ *
+ * So the faces of an effect (R_KIND_EFFECT, in the scene, not camera space) are drawn as the OT sorts them: each
+ * face pulled toward the eye along its view rays by its part's OT bias (32 x -ot_base units of its mean depth), the
+ * whole face by one factor, so its picture and its texturing do not move (as pull_to_eye). The depth test then lets
+ * it through what retail lets it through: a floor or wall it reaches less than 224 units into, never a wall it
+ * stands well behind. (Placements, -20 slots, are left as they were: nothing of theirs was seen hidden.) */
+static double m_fx_bias;         /* modern_part: the part's pull (camera z), 0 for none */
+static double m_fx_need;         /* effect-floor: the face's own pull (camera z) past the floors retail draws first */
+
+/* the factor (0..1] an effect face is scaled toward the eye by: its mean depth less the larger of m_fx_bias and
+ * m_fx_need, to a quarter at most */
+static double effect_bias_scale(int n, const MVertex *const *v) {
+    double z = 0.0, s;
+    int j;
+
+    for (j = 0; j < n; j++) {
+        z += v[j]->z;
+    }
+    z /= n;
+    if (!(z > 64.0)) {
+        return 1.0;
+    }
+    s = (z - (m_fx_need > m_fx_bias ? m_fx_need : m_fx_bias)) / z;
+    return s < 0.25 ? 0.25 : s;
+}
+
+/* effect-near: retail's near cut of an effect face (keep_z's near side on the face's OT depth, from camera z
+ * clamped as the GTE's SZ is); 1: retail drops it */
+static int effect_near_cut(const RModelPart *m, int n, const MVertex *const *v, int depth_bias) {
+    int k, sum = 0;
+
+    for (k = 0; k < n; k++) {
+        const double z = v[k]->z;
+
+        sum += z <= 0.0 ? 0 : z >= 65535.0 ? 65535 : (int)z;
+    }
+    return (short)((n == 3 ? (sum >> 5) / 3 : sum >> 7) + depth_bias) <= m->near_z;
+}
+
+/* effect-size: the GPU skips a triangle whose box is 1024 or more pixels wide or 512 or more high (ps_emit); for an
+ * effect face, from its recorded screen corners: bit 0 the triangle (0, 1, 2) is skipped, bit 1 (1, 2, 3) */
+static int effect_too_large(const PsVertex *const *sv, int n) {
+    int mask = 0, h, k;
+
+    for (h = 0; h < (n == 4 ? 2 : 1); h++) {
+        int x0 = sv[h]->sx, x1 = x0, y0 = sv[h]->sy, y1 = y0;
+
+        for (k = h + 1; k < h + 3; k++) {
+            x0 = sv[k]->sx < x0 ? sv[k]->sx : x0;
+            x1 = sv[k]->sx > x1 ? sv[k]->sx : x1;
+            y0 = sv[k]->sy < y0 ? sv[k]->sy : y0;
+            y1 = sv[k]->sy > y1 ? sv[k]->sy : y1;
+        }
+        mask |= (x1 - x0 >= 1024 || y1 - y0 >= 512) << h;
+    }
+    return mask;
+}
+
 /* m_emit, a face lying in a world face pulled toward the eye first */
 static void m_emit_part(const MFace *f, int n, const MVertex *const *v, const uint8_t (*uv)[2], const uint8_t (*c)[3],
     int gouraud) {
+    if (m_fx_bias > 0.0) {
+        double sc = effect_bias_scale(n, v);
+
+        if (sc < 1.0) {
+            MVertex q[4];
+            const MVertex *qv[4];
+            int k;
+
+            for (k = 0; k < n; k++) {
+                q[k].x = (float)(v[k]->x * sc);
+                q[k].y = (float)(v[k]->y * sc);
+                q[k].z = (float)(v[k]->z * sc);
+                qv[k] = &q[k];
+            }
+            m_emit(f, n, qv, uv, c, gouraud);
+            return;
+        }
+        m_emit(f, n, v, uv, c, gouraud);
+        return;
+    }
     if (face_on_surface(v, n)) {
         MVertex q[4];
         const MVertex *qv[4];
@@ -768,6 +855,21 @@ static void m_emit_part(const MFace *f, int n, const MVertex *const *v, const ui
         return;
     }
     m_emit(f, n, v, uv, c, gouraud);
+}
+
+/* a quad with the half the GPU skips left out (effect-size: bit 0 the triangle (0, 1, 2), bit 1 (1, 2, 3)) */
+static void m_emit_quad(const MFace *f, int skip, const MVertex *const *v, const uint8_t (*uv)[2],
+    const uint8_t (*c)[3], int gouraud) {
+    if (skip == 0) {
+        m_emit_part(f, 4, v, uv, c, gouraud);
+    } else if (skip != 3) {
+        const int o = skip == 1; /* the half drawn starts at corner 1 when the first one is skipped */
+        const MVertex *tv[3] = { v[o], v[o + 1], v[o + 2] };
+        const uint8_t tuv[3][2] = { { uv[o][0], uv[o][1] }, { uv[o + 1][0], uv[o + 1][1] },
+            { uv[o + 2][0], uv[o + 2][1] } };
+
+        m_emit_part(f, 3, tv, tuv, gouraud ? c + o : c, gouraud);
+    }
 }
 
 /* ---- decal-embed: a decal set into the wall it is drawn on, lifted by its OT depth bias ---------------- */
@@ -1228,6 +1330,93 @@ static double ground_embed_depth(const Part *o, const MVertex *v, int n, int pie
     return need > 0.0 ? need : 0.0;
 }
 
+/* effect-floor: how far (camera z) an effect face must come toward the eye to be over the floor faces retail draws
+ * before it. Retail orders an effect face by its own key (its mean depth, 7 slots nearer) against a world face's
+ * key (its farthest corner), so a face of the Berserker's flame reaching hundreds of units down into the floor in
+ * front of the caster is drawn over the floor tile it lies under whenever that tile's far corner is behind it; the
+ * 224 units of effect-bias only let the top of it through. Each effect face is pulled in front of the level world
+ * faces (floors, within 60 degrees of the world's up) it overlaps on the screen with a corner under their plane,
+ * reaching behind its nearest corner (the floor it stands in, not one wholly in front of it that a depth bias
+ * sorts late: retail cuts those near faces into pieces with their own keys) and whose key is above the face's
+ * (drawn before it); never up to a wall or other non-level face covering one of its corners (the pull stops a unit
+ * short), so an effect still never shows through a wall. A floor retail draws after the face neither pulls nor
+ * stops it. */
+static double effect_floor_need(const MVertex *const *v, int n, int key) {
+    double need = 0.0, limit = 1e30;
+    float slo[2] = { 1e30f, 1e30f }, shi[2] = { -1e30f, -1e30f };
+    double zmax = 0.0, zmin = 1e30;
+    int k, j, c;
+
+    if (!m_up_ok || surf_list == NULL) {
+        return 0.0;
+    }
+    for (j = 0; j < n; j++) {
+        if (!(v[j]->z > 16.0f)) {
+            return 0.0;
+        }
+        for (c = 0; c < 2; c++) {
+            float x = (&v[j]->x)[c] / v[j]->z;
+
+            slo[c] = x < slo[c] ? x : slo[c];
+            shi[c] = x > shi[c] ? x : shi[c];
+        }
+        zmax = v[j]->z > zmax ? v[j]->z : zmax;
+        zmin = v[j]->z < zmin ? v[j]->z : zmin;
+    }
+    for (k = 0; k < surf_n; k++) {
+        const Surface *s = &surf[k];
+        const RPrim *p = &surf_list->prims[s->prim];
+        int nv = (p->flags & R_PRIM_QUAD) ? 4 : 3, hidden = 0, under = 0;
+        double pn[3], pd, deepest = 0.0, shallowest = 1e30, level;
+
+        if (s->lo[2] >= zmax || (!s->near_eye && (s->slo[0] > shi[0] || s->shi[0] < slo[0] || s->slo[1] > shi[1] ||
+                                                     s->shi[1] < slo[1]))) {
+            continue;
+        }
+        for (c = 0; c < 3; c++) {
+            pn[c] = s->d > 0.0 ? -s->n[c] : s->n[c];
+        }
+        pd = s->d > 0.0 ? -s->d : s->d;
+        if (pd > -1.0) {
+            continue;
+        }
+        level = pn[0] * m_up[0] + pn[1] * m_up[1] + pn[2] * m_up[2];
+        for (j = 0; j < n; j++) {
+            double nv3 = pn[0] * v[j]->x + pn[1] * v[j]->y + pn[2] * v[j]->z, e = nv3 - pd, t, q[3];
+
+            if (e >= -0.5 || nv3 > -1e-9) {
+                continue;
+            }
+            t = pd / nv3;
+            if (!(t > 0.0 && t < 1.0)) {
+                continue;
+            }
+            q[0] = v[j]->x * t;
+            q[1] = v[j]->y * t;
+            q[2] = v[j]->z * t;
+            /* (a floor: any corner under its plane; the face can cross the floor face with no corner under it on
+             * the screen, a long flame does) */
+            under++;
+            deepest = v[j]->z - q[2] > deepest ? v[j]->z - q[2] : deepest;
+            if (level < GROUND_EMBED_LEVEL && prim_contains(p, nv, pn, q)) {
+                hidden++;
+                shallowest = v[j]->z - q[2] < shallowest ? v[j]->z - q[2] : shallowest;
+            }
+        }
+        if (level >= GROUND_EMBED_LEVEL) {
+            if (under > 0 && p->ot_key > key && s->hi[2] > zmin) {
+                need = deepest > need ? deepest : need;
+            }
+        } else if (hidden > 0) {
+            limit = shallowest < limit ? shallowest : limit;
+        }
+    }
+    if (need > limit - 1.0) {
+        need = limit - 1.0;
+    }
+    return need > 0.0 ? need + 4.0 : 0.0;
+}
+
 /* M2h: a vertex-animated part's vertices jumped between the ticks (a vertex moved more than R_SNAP_PART_DIST,
  * measured through the pose: world units): the animation restarted, or set the mesh somewhere else. Area 6's falling
  * corpses (objects 24 and 25) drop by their posed vertices, about 800 units a tick, then go back up to the ceiling
@@ -1259,7 +1448,7 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
     int n = m->n_vertices, k, j, semi = part_semi(m), div = m->drawer == R_MODEL_DIV;
     r_u32 abr = part_abr(m);
     double part_pull = 0.0, part_embed;
-    int decal_lift, ground, pieces = 0, sunk_any = 0;
+    int decal_lift, ground, pieces = 0, sunk_any = 0, inside, near_cut;
     /* M2h: vertex-animated parts (the posed vertices change) lerp their vertices when the counts match */
     const RWorldVec *pv = pm != NULL && s < 1.0 && pm->n_vertices == m->n_vertices
                               ? (const RWorldVec *)(const void *)((const unsigned char *)pm + pm->vertices)
@@ -1364,12 +1553,51 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
         surfaces_collect(out);
         surfaces_near(m_verts, n);
     }
+    /* effect-bias: an effect's faces as near as its OT slots put them */
+    m_fx_bias = o->kind == R_KIND_EFFECT && m->layer == R_LAYER_SCENE && !m->camera && m->ot_base < 0
+                    ? 32.0 * -m->ot_base
+                    : 0.0;
+    if (m_fx_bias > 0.0) {
+        surfaces_collect(out);
+    }
+    /* effect-inside: the eye inside an effect (the Hallow Mage's and the Necron's clouds grow around the player):
+     * retail's GTE still projected the faces beside and behind the eye (near_z 11 drops only those with a short
+     * z of 11 or less) into polygons over much of the screen, so the cloud tints the view; with back faces culled
+     * the inside of the cloud showed nothing. Both sides of its faces are drawn, so the far wall of the cloud is
+     * seen from within; effect-floor is off for it (pulled over the floor, the cloud's lower half tinted the floor,
+     * which retail's cut pieces keep clear) */
+    inside = 0;
+    if (o->kind == R_KIND_EFFECT && m->layer == R_LAYER_SCENE && !m->camera && n > 0) {
+        float lo[3] = { m_verts[0].x, m_verts[0].y, m_verts[0].z }, hi[3] = { lo[0], lo[1], lo[2] };
+
+        for (k = 1; k < n; k++) {
+            const float p3[3] = { m_verts[k].x, m_verts[k].y, m_verts[k].z };
+
+            for (j = 0; j < 3; j++) {
+                lo[j] = p3[j] < lo[j] ? p3[j] : lo[j];
+                hi[j] = p3[j] > hi[j] ? p3[j] : hi[j];
+            }
+        }
+        inside = lo[0] < 0.0f && hi[0] > 0.0f && lo[1] < 0.0f && hi[1] > 0.0f && lo[2] < 0.0f && hi[2] > 0.0f;
+    }
+    /* effect-near: an effect keeps retail's near cut. world_draw_effects_placements draws effects with near_z 11:
+     * a face whose OT depth is 11 or less (a mean camera z under about 380) is not drawn. The areas' ambient
+     * particles (area 13's, model 118: additive billboards drifting about the player) pass within that of the
+     * eye all the time; drawn there, a few of them filled the screen and washed the whole view out to yellow.
+     * effect-size: those billboards are large (about 1,300 units); within a couple of thousand units they project
+     * to 512 or more pixels high on the PS1's 320x240 screen, and its GPU skips such a triangle, so retail shows
+     * the haze only at a distance. An effect face, or the half of a quad, the GPU skips is not drawn either */
+    near_cut = o->kind == R_KIND_EFFECT && m->layer == R_LAYER_SCENE && !m->camera;
     memset(&f, 0, sizeof f);
     f.ghost = m_ghost;
     f.out = out;
     f.path = m->path;
     f.layer = m->layer;
-    f.fog = 1;
+    /* effect-glow: an effect (effects.slots) is only ever drawn by mesh_draw_part_nccs (world_draw_effects_placements'
+     * draw flags have neither 0x80 nor 0x40, model_draw): no depth cue, no tint, at any distance. Fogged per pixel as
+     * the other models are, the player's magics came out in the area's fog colour (ICE SABRE's blue crystal brown in
+     * the fire world, grey in area 6) and their additive glows, fogged toward black, all but vanished */
+    f.fog = !(o->kind == R_KIND_EFFECT && m->drawer == R_MODEL_NCCS);
 #define MVV(index) (((unsigned)(index) + 8u > (unsigned)n * 8u) ? &m_verts[0] : &m_verts[(index) / 8u])
 #define SV(index) part_screen(o, (index))
 #define NV(index) part_normal(o, (index))
@@ -1378,14 +1606,19 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
 
         for (k = 0; k < m->n_ft3; k++, fc++) {
             const MVertex *v[3] = { MVV(fc->i0), MVV(fc->i1), MVV(fc->i2) };
+            const PsVertex *sv[3] = { SV(fc->i0), SV(fc->i1), SV(fc->i2) };
             uint8_t uv[4][2], c[1][3];
 
-            if (!(m_det(v[0], v[1], v[2]) > 0.0)) {
+            if (!inside && !(m_det(v[0], v[1], v[2]) > 0.0)) {
+                continue;
+            }
+            if (near_cut && (effect_near_cut(m, 3, v, fc->depth_bias) || effect_too_large(sv, 3))) {
                 continue;
             }
             m_material(&f, fc->uv0_clut, fc->uv1_tpage | abr, fc->code | semi);
             f.clut = m_clut(o, fc->uv0_clut, div && ps_nclip(SV(fc->i0), SV(fc->i1), SV(fc->i2)) > 16384);
             f.ot_key = m_key(m, v, 3, fc->depth_bias);
+            m_fx_need = m_fx_bias > 0.0 && !inside ? effect_floor_need(v, 3, f.ot_key) : 0.0;
             uv_words(uv, fc->uv0_clut, fc->uv1_tpage, fc->uv2, 0);
             rg_nccs(&o->light, NV(fc->normal), m->rgb, c[0]);
             m_emit_part(&f, 3, v, (const uint8_t(*)[2])uv, (const uint8_t(*)[3])c, 0);
@@ -1396,9 +1629,15 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
 
         for (k = 0; k < m->n_ft4; k++, fc++) {
             const MVertex *v[4] = { MVV(fc->i0), MVV(fc->i1), MVV(fc->i2), MVV(fc->i3) };
+            const PsVertex *sv[4] = { SV(fc->i0), SV(fc->i1), SV(fc->i2), SV(fc->i3) };
+            int half;
             uint8_t uv[4][2], c[1][3];
 
-            if (!(m_det(v[0], v[1], v[2]) > 0.0) && !(m_det(v[3], v[1], v[2]) < 0.0)) {
+            if (!inside && !(m_det(v[0], v[1], v[2]) > 0.0) && !(m_det(v[3], v[1], v[2]) < 0.0)) {
+                continue;
+            }
+            half = near_cut ? effect_too_large(sv, 4) : 0;
+            if (near_cut && (effect_near_cut(m, 4, v, fc->depth_bias) || half == 3)) {
                 continue;
             }
             m_material(&f, fc->uv0_clut, fc->uv1_tpage | abr, fc->code | semi);
@@ -1406,9 +1645,10 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
                 div && (ps_nclip(SV(fc->i0), SV(fc->i1), SV(fc->i2)) > 16384 ||
                            ps_nclip(SV(fc->i3), SV(fc->i1), SV(fc->i2)) < -16384));
             f.ot_key = m_key(m, v, 4, fc->depth_bias);
+            m_fx_need = m_fx_bias > 0.0 && !inside ? effect_floor_need(v, 4, f.ot_key) : 0.0;
             uv_words(uv, fc->uv0_clut, fc->uv1_tpage, fc->uv2, fc->uv3);
             rg_nccs(&o->light, NV(fc->normal), m->rgb, c[0]);
-            m_emit_part(&f, 4, v, (const uint8_t(*)[2])uv, (const uint8_t(*)[3])c, 0);
+            m_emit_quad(&f, half, v, (const uint8_t(*)[2])uv, (const uint8_t(*)[3])c, 0);
         }
     }
     {
@@ -1416,15 +1656,20 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
 
         for (k = 0; k < m->n_gt3; k++, fc++) {
             const MVertex *v[3] = { MVV(fc->i0), MVV(fc->i1), MVV(fc->i2) };
+            const PsVertex *sv[3] = { SV(fc->i0), SV(fc->i1), SV(fc->i2) };
             const RWorldVec *nv[3] = { NV(fc->n0), NV(fc->n1), NV(fc->n2) };
             uint8_t uv[4][2], c[3][3];
 
-            if (!(m_det(v[0], v[1], v[2]) > 0.0)) {
+            if (!inside && !(m_det(v[0], v[1], v[2]) > 0.0)) {
+                continue;
+            }
+            if (near_cut && (effect_near_cut(m, 3, v, fc->depth_bias) || effect_too_large(sv, 3))) {
                 continue;
             }
             m_material(&f, fc->uv0_clut, fc->uv1_tpage | abr, fc->code | semi);
             f.clut = m_clut(o, fc->uv0_clut, div && ps_nclip(SV(fc->i0), SV(fc->i1), SV(fc->i2)) > 16384);
             f.ot_key = m_key(m, v, 3, fc->depth_bias);
+            m_fx_need = m_fx_bias > 0.0 && !inside ? effect_floor_need(v, 3, f.ot_key) : 0.0;
             uv_words(uv, fc->uv0_clut, fc->uv1_tpage, fc->uv2, 0);
             for (j = 0; j < 3; j++) {
                 rg_nccs(&o->light, nv[j], m->rgb, c[j]);
@@ -1437,10 +1682,16 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
 
         for (k = 0; k < m->n_gt4; k++, fc++) {
             const MVertex *v[4] = { MVV(fc->i0), MVV(fc->i1), MVV(fc->i2), MVV(fc->i3) };
+            const PsVertex *sv[4] = { SV(fc->i0), SV(fc->i1), SV(fc->i2), SV(fc->i3) };
+            int half;
             const RWorldVec *nv[4] = { NV(fc->n0), NV(fc->n1), NV(fc->n2), NV(fc->n3) };
             uint8_t uv[4][2], c[4][3];
 
-            if (!(m_det(v[0], v[1], v[2]) > 0.0) && !(m_det(v[3], v[1], v[2]) < 0.0)) {
+            if (!inside && !(m_det(v[0], v[1], v[2]) > 0.0) && !(m_det(v[3], v[1], v[2]) < 0.0)) {
+                continue;
+            }
+            half = near_cut ? effect_too_large(sv, 4) : 0;
+            if (near_cut && (effect_near_cut(m, 4, v, fc->depth_bias) || half == 3)) {
                 continue;
             }
             m_material(&f, fc->uv0_clut, fc->uv1_tpage | abr, fc->code | semi);
@@ -1448,16 +1699,19 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
                 div && (ps_nclip(SV(fc->i0), SV(fc->i1), SV(fc->i2)) > 16384 ||
                            ps_nclip(SV(fc->i3), SV(fc->i1), SV(fc->i2)) < -16384));
             f.ot_key = m_key(m, v, 4, fc->depth_bias);
+            m_fx_need = m_fx_bias > 0.0 && !inside ? effect_floor_need(v, 4, f.ot_key) : 0.0;
             uv_words(uv, fc->uv0_clut, fc->uv1_tpage, fc->uv2, fc->uv3);
             for (j = 0; j < 4; j++) {
                 rg_nccs(&o->light, nv[j], m->rgb, c[j]);
             }
-            m_emit_part(&f, 4, v, (const uint8_t(*)[2])uv, (const uint8_t(*)[3])c, 1);
+            m_emit_quad(&f, half, v, (const uint8_t(*)[2])uv, (const uint8_t(*)[3])c, 1);
         }
     }
 #undef MVV
 #undef SV
 #undef NV
+    m_fx_bias = 0.0;
+    m_fx_need = 0.0;
 }
 
 void render_model_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RDrawList *out) {

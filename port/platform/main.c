@@ -11,6 +11,7 @@
 #include <port/controls.h>
 #include <port/disc.h>
 #include <port/gameplay.h>
+#include <port/fx_test.h>
 #include <port/stats.h>
 #include <port/host.h>
 #include <port/images.h>
@@ -83,6 +84,7 @@ static void usage(void) {
     fputs(port_quick_usage(), stderr);
     fputs(port_auto_key_usage(), stderr);
     fputs(port_stats_usage(), stderr);
+    fputs(port_fx_usage(), stderr);
     fputs(port_keys_usage(), stderr);
     fputs(port_controls_usage(), stderr);
     fputs(render_usage(), stderr);
@@ -230,6 +232,8 @@ int main(int argc, char **argv) {
             /* port/platform/quicksave.c: --quick-save-at, --quick-load, --teleport */
         } else if (port_auto_key_parse_option(argc, argv, &i)) {
             /* port/platform/gameplay.c: --auto-key-test */
+        } else if (port_fx_parse_option(argc, argv, &i)) {
+            /* port/platform/fx_test.c: --fx-test */
         } else if (port_stats_parse_option(argc, argv, &i)) {
             /* port/stats/stats_options.c: --stats-test, --stats-log */
         } else if (port_state_parse_option(argc, argv, &i)) {

@@ -148,8 +148,14 @@ static struct {
     unsigned int fe_pictures, fe_over; /* front-end programs' pictures (M2f) */
     double worst;
     unsigned int worst_frame;
+    unsigned long fx_pixels, fx_pictures; /* --render-compare-effects */
     FILE *log;
 } cmp;
+/* --render-compare-look modern: native drawn in the modern look (else the PS1 look); --render-compare-scale N: at
+ * N times the oracle's size, box-filtered down to it; --render-compare-all 1: every compared picture written
+ * (tools/fx-compare) */
+static int compare_modern, compare_scale = 1, compare_all, compare_effects;
+static unsigned int compare_from; /* --render-compare-from V: pictures before vblank V are not compared */
 
 /* ---- options ------------------------------------------------------------------------------------ */
 
@@ -757,6 +763,21 @@ int render_parse_option(int argc, char **argv, int *i) {
         render_settings.compare_every = atoi(next);
     } else if (strcmp(arg, "--render-compare-limit") == 0) {
         render_settings.compare_limit = atof(next);
+    } else if (strcmp(arg, "--render-compare-look") == 0) {
+        if (strcmp(next, "modern") != 0 && strcmp(next, "ps1") != 0) {
+            fprintf(stderr, "[render] --render-compare-look %s: ps1 or modern\n", next);
+            exit(1);
+        }
+        compare_modern = strcmp(next, "modern") == 0;
+    } else if (strcmp(arg, "--render-compare-scale") == 0) {
+        compare_scale = atoi(next);
+        compare_scale = compare_scale < 1 ? 1 : compare_scale > 4 ? 4 : compare_scale;
+    } else if (strcmp(arg, "--render-compare-all") == 0) {
+        compare_all = atoi(next) != 0;
+    } else if (strcmp(arg, "--render-compare-effects") == 0) {
+        compare_effects = atoi(next) != 0;
+    } else if (strcmp(arg, "--render-compare-from") == 0) {
+        compare_from = (unsigned int)strtoul(next, NULL, 0);
     } else if (strcmp(arg, "--draw-only") == 0) {
         if (parse_paths(next, &render_settings.draw_only) != 0) {
             fprintf(stderr, "[render] --draw-only %s: paths are world, model, effect, 2d, frontend, other, all, none\n",
@@ -854,6 +875,12 @@ const char *render_usage(void) {
            "                    each picture (DIR/compare.txt, PNGs of pictures over the limit)\n"
            "  --render-compare-every N, --render-compare-limit F  every Nth picture; the share of\n"
            "                    pixels allowed off by more than a 5-bit step (default 0.03)\n"
+           "  --render-compare-look ps1|modern  native's look in the comparison (default ps1; modern: as\n"
+           "                    played, 4:3); --render-compare-scale N: drawn at N x the oracle's size and\n"
+           "                    filtered down (1..4, default 1); --render-compare-all 1: write every\n"
+           "                    compared picture pair and index.txt (picture, vblank; tools/fx-compare);\n"
+           "                    --render-compare-from V: only the pictures from vblank V;\n"
+           "                    --render-compare-effects 1: count the pixels the effects change in native\n"
            "  --draw-only PATHS world,model,effect,2d,frontend,other,all,none: draw only these paths\n"
            "                    (the oracle too in --render-compare, in the comparison build)\n";
 }
@@ -2279,6 +2306,42 @@ void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_n
 
 /* ---- native frame dumps and the comparison ------------------------------------------------------ */
 
+/* native drawn for the comparison at the oracle's size (at compare_scale times it, box-filtered down) into buf */
+static int compare_native(int ow, int oh, unsigned int draw_only, unsigned char *buf, int *nw, int *nh) {
+    int q = compare_scale;
+
+    if (draw_picture(1, ow * q, oh * q, !compare_modern, draw_only, 0, render_displayed(), 1.0f) != 0 ||
+            backend->read_rgba(1, buf, PIXELS_MAX, nw, nh) != 0) {
+        return -1;
+    }
+    if (q > 1 && *nw == ow * q && *nh == oh * q) {
+        /* in place (each output pixel lies before the block it reads) */
+        int x, y, dx, dy, c;
+
+        for (y = 0; y < oh; y++) {
+            for (x = 0; x < ow; x++) {
+                unsigned int sum[4] = { 0, 0, 0, 0 };
+
+                for (dy = 0; dy < q; dy++) {
+                    for (dx = 0; dx < q; dx++) {
+                        const unsigned char *p = buf + (((size_t)(y * q + dy) * (size_t)*nw) + (size_t)(x * q + dx)) * 4;
+
+                        for (c = 0; c < 4; c++) {
+                            sum[c] += p[c];
+                        }
+                    }
+                }
+                for (c = 0; c < 4; c++) {
+                    buf[((size_t)y * (size_t)ow + (size_t)x) * 4 + (size_t)c] = (unsigned char)(sum[c] / (unsigned int)(q * q));
+                }
+            }
+        }
+        *nw = ow;
+        *nh = oh;
+    }
+    return 0;
+}
+
 static void compare_picture(unsigned int n) {
     int ow, oh, nw = 0, nh = 0, fe;
     RCompareStats s;
@@ -2286,13 +2349,40 @@ static void compare_picture(unsigned int n) {
 
     /* (M2e: the pictures the oracle was given no primitive for, the loading screen's, are frame
      * operations native draws too: compared like the rest) */
-    if (!render_latest() || !gpu_display_rgba(pixels2, &ow, &oh)) {
+    /* (the read-backs first grown to hold any display area at the scale: growing them drops what they hold) */
+    if ((compare_scale > 1 && ensure_pixels(1024 * compare_scale, 512 * compare_scale) != 0) || !render_latest() ||
+            !gpu_display_rgba(pixels2, &ow, &oh)) {
         cmp.skipped++;
         return;
     }
-    if (draw_picture(1, ow, oh, 1, render_settings.draw_only, 0, render_displayed(), 1.0f) != 0 || backend->read_rgba(1, pixels, PIXELS_MAX, &nw, &nh) != 0) {
+    /* --render-compare-effects: native drawn first without the effect path (into heat), then with it: the pixels the
+     * effects and placements change in native (more than 24 in a channel), logged and counted */
+    if (compare_effects && (render_settings.draw_only & R_PATH_BIT(R_PATH_EFFECT))) {
+        if (compare_native(ow, oh, render_settings.draw_only & ~R_PATH_BIT(R_PATH_EFFECT), heat, &nw, &nh) != 0) {
+            cmp.skipped++;
+            return;
+        }
+    }
+    if (compare_native(ow, oh, render_settings.draw_only, pixels, &nw, &nh) != 0) {
         cmp.skipped++;
         return;
+    }
+    if (compare_effects && (render_settings.draw_only & R_PATH_BIT(R_PATH_EFFECT))) {
+        long fx = 0, i;
+
+        for (i = 0; i < (long)nw * nh; i++) {
+            int c, d = 0;
+
+            for (c = 0; c < 3; c++) {
+                int e = abs((int)pixels[i * 4 + c] - (int)heat[i * 4 + c]);
+
+                d = e > d ? e : d;
+            }
+            fx += d > 24;
+        }
+        cmp.fx_pixels += (unsigned long)fx;
+        cmp.fx_pictures += fx > 0;
+        port_log("[render] compare: picture %u vblank %u native effect pixels %ld\n", n, port_vblank_count, fx);
     }
     render_compare_rgba(pixels2, pixels, nw, nh, &s, heat);
     /* (M2f: the front-end programs' pictures are native too: counted with the rest, and also apart) */
@@ -2318,9 +2408,25 @@ static void compare_picture(unsigned int n) {
         fprintf(cmp.log, "%u %d %d %ld %ld %ld %ld %.5f %d\n", n, nw, nh, s.same, s.one_step, s.off, s.off_edge, s.off_share,
             fe);
     }
+    if (compare_all) {
+        static FILE *index;
+
+        if (index == NULL) {
+            snprintf(path, sizeof path, "%s/index.txt", render_settings.compare_dir);
+            index = fopen(path, "w");
+        }
+        if (index != NULL) {
+            fprintf(index, "%u %u\n", n, port_vblank_count); /* the picture's number and its vblank */
+            fflush(index);
+        }
+        snprintf(path, sizeof path, "%s/frame_%06u_oracle.png", render_settings.compare_dir, n);
+        render_write_png(path, pixels2, nw, nh);
+        snprintf(path, sizeof path, "%s/frame_%06u_native.png", render_settings.compare_dir, n);
+        render_write_png(path, pixels, nw, nh);
+    }
     if (s.off_share > render_settings.compare_limit) {
         cmp.over++;
-        if (cmp.written < 50) {
+        if (!compare_all && cmp.written < 50) {
             cmp.written++;
             snprintf(path, sizeof path, "%s/frame_%06u_oracle.png", render_settings.compare_dir, n);
             render_write_png(path, pixels2, nw, nh);
@@ -2344,6 +2450,9 @@ static void compare_report(void) {
              "front end: %u pictures, %u over\n",
         cmp.pictures, cmp.over, render_settings.compare_limit, cmp.skipped, cmp.worst, cmp.worst_frame, cmp.fe_pictures,
         cmp.fe_over);
+    if (compare_effects) {
+        port_log("[render] compare: native effect pixels %lu in %lu pictures\n", cmp.fx_pixels, cmp.fx_pictures);
+    }
 }
 
 static void stats_report(void) {
@@ -2400,7 +2509,8 @@ void render_frame_shown(unsigned int n) {
     if (backend == NULL) {
         return;
     }
-    if (render_settings.compare_dir != NULL && n % (unsigned int)render_settings.compare_every == 0) {
+    if (render_settings.compare_dir != NULL && n % (unsigned int)render_settings.compare_every == 0 &&
+            port_vblank_count >= compare_from) {
         compare_picture(n);
     } else if (render_settings.compare_dir != NULL) {
         /* the pictures between the compared ones are drawn too (not read back): a picture drawn over

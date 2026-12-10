@@ -99,7 +99,7 @@ model-space vertices. The GPU projects them with perspective-correct texturing a
 buffer (no wobble, no snapping, no subdivision, no near/far OT cut). Back faces are culled in 3D
 (`m_det`; a quad stays if either half faces the camera). The light is retail's integer NCCS per
 face (FT) or corner (GT); the depth cue and the tints are applied per pixel (`R_PRIM_FOG`) to every
-part, as for the world, so a creature fogs exactly like the floor it stands on and no longer steps
+part but the effects' (below), as for the world, so a creature fogs exactly like the floor it stands on and no longer steps
 between drawers with distance. Semi-transparent faces are sorted by an OT key from camera z.
 Faces retail would split get `clut_base` (the plan's decision 5: some models swap palettes on
 large faces). Shadows (`R_KIND_SHADOW`) lie on the floor: they are pulled toward the eye along the
@@ -315,6 +315,50 @@ there); every other spot still passes.
 
 Camera-space parts (`camera` set: effects with no view matrix) always use the PS1-look replay; they
 only appear when effects are drawn.
+
+**Effects (effect-bias, effect-floor, effect-glow, effect-inside, effect-near, effect-size, 2026-12-09).**
+Rules for effect parts (`R_KIND_EFFECT`, the scene, not camera space), found with `tools/fx-compare`
+([FX_COMPARE.md](FX_COMPARE.md)), which casts every creature spell and player magic and compares the
+effect's pixels in modern with the oracle's:
+
+- *effect-bias.* Fatalis saw the Berserker's flame (effect 89; also the Jinn Lord's 85 and effect
+  151) start as fire under the floor around the caster's circle: shown by the oracle, missing in
+  modern until it rose above the floor. The update scales the flame by `rcos((32 - life) << 6)`, so
+  it starts pointing down into the floor. Retail draws every effect at `ot_cur - 7`
+  (`world_draw_effects_placements`): seven OT slots, 224 units of camera z, in front of where its
+  depth puts it, so the floor (keyed by its farthest corner) is drawn first and the flame over it.
+  Modern pulls each effect face toward the eye by that much, as a uniform scale toward the eye
+  about the face's mean z (the picture does not move). Placements (`ot_cur - 20`) are left as
+  they were: none showed a difference.
+- *effect-floor.* 224 units only let the top of the flame through: the flame reaches hundreds of
+  units under the floor tile it stands on, whose key (its farthest corner) is still behind the
+  flame's faces, so retail draws the whole cup over it. Each effect face is also pulled in front
+  of the level world faces (within 60 degrees of up) it overlaps on the screen with a corner under
+  their plane, that reach behind its nearest corner (the floor it stands in; a floor wholly in
+  front of it, sorted late only by a depth bias, is one retail cuts into pieces with their own
+  keys) and whose OT key is above the face's (drawn before it on the PS1); never up to a wall or
+  other non-level face covering one of its corners (the pull stops a unit short), so an effect does
+  not show through a wall. A floor retail draws after the face neither pulls nor stops it, and a
+  part the eye is inside (effect-inside) is not pulled. The `fx_berserker_flame` ctest counts the
+  flame's pixels in the frames of its rise: 3 before, 954 with effect-bias alone, 1,420 with
+  effect-floor too (it asks for 1,000).
+- *effect-glow.* Effects are only ever drawn by `mesh_draw_part_nccs` (their draw flags have
+  neither 0x80 nor 0x40): lit, no depth cue, no tint. Modern applied the per-pixel fog to them
+  like any part, so ICE SABRE's blue shards came out brown-grey and the glows of UNHOLY SPIRITS
+  and other spells faded into the fog. The fog is now off for NCCS effect parts.
+- *effect-inside.* The Hallow Mage's and the Necron's clouds grow around the player. Retail's GTE
+  still projects the faces beside and behind the eye, so the cloud tints the whole view; modern
+  culled the back faces and the view inside the cloud was clear. When the eye is inside an effect
+  part's camera-space box, its faces are drawn on both sides, so the far wall of the cloud is seen
+  from within.
+- *effect-near* and *effect-size.* Many areas keep ambient haze about the player: large additive
+  billboards (area 13's, model 118, about 1,300 units across). Retail drops an effect face whose
+  OT depth is `near_z` (11) or less, a mean z under about 380, and the PS1's GPU skips a triangle
+  1024 or more pixels wide or 512 or more high on its 320x240 screen, so the haze shows only at a
+  distance and never fills the view. Modern drew every billboard, at the lens too, and the view of
+  area 13 (and of areas 3, 5, 10, 12, 24, 25, 32, 37 at times) washed out to yellow or white.
+  Effect faces now keep both cuts: the near one on the face's camera z as retail computes the key,
+  the size one on the face's recorded screen corners (a quad loses only the half the GPU skips).
 
 ## 5. Draw distance
 
