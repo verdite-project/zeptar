@@ -399,6 +399,7 @@ add_library(st_sdk STATIC
     game/st_auto_key.c
     game/st_fx_test.c
     game/st_void_hall.c
+    game/st_ledge_guard.c
     game/st_stats.c
     port/stats/stats_model.c
     game/render/st_render_world.c

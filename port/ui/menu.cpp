@@ -316,6 +316,9 @@ const Row gameplay_rows[] = {
      "Examining a locked door or gate whose key is in your bag unlocks and opens it, as using the key from the "
      "item menu would (a key the menu uses up is used up). Off: use the key from the menu, as on the PS1.",
      RowKind::toggle},
+    {"ledge_guard", "Stairwell Ledge Guard",
+     "In the Tower's stairwell you can't walk off a ledge and potentially skip floors. This makes first playthroughs a lot more intuitive and less confusing. Disable if you know what you're doing. Off: as on the PS1.",
+     RowKind::toggle},
     {"fast_menu_loads", "No Loading Screens In Menus",
      "ARRANGE ITEMS, CREATURE BOOK and EQUIP INFO open and close at once, with no loading picture and no wait "
      "(the game still runs every frame of the load). Off: the loading picture and the wait, as on the PS1.",

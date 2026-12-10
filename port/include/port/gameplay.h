@@ -53,6 +53,10 @@ const char *port_auto_key_usage(void);
 int port_auto_key_test_take(unsigned int vblank, PortAutoKeyStep *out);
 /* game/st_auto_key.c, from the area's frame hook (game/st_overlay.c): takes the steps due */
 void st_auto_key_frame(void);
+/* player_move's end, `from` (a VECTOR) the viewer's position before the step: the stairwell ledge guard
+ * (game/st_ledge_guard.c) */
+void port_hook_player_move(const void *from);
+int port_ledge_guard_enabled(void); /* render_settings.ledge_guard (render.c) */
 
 #ifdef __cplusplus
 }

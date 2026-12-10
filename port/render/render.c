@@ -128,6 +128,7 @@ RenderSettings render_settings = {
     0,             /* tick_rate: 15 with a window, 20 headless (render_options_done) */
     RENDER_GPU_GL, /* gpu */
     1,             /* smooth_texture_anim: on */
+    1,             /* ledge_guard: on */
 };
 
 static const RenderBackend *backend;
@@ -407,6 +408,8 @@ static int set_option(const char *key, const char *value) {
         render_settings.fov = (int)n;
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         return on_off(value, &render_settings.skip_area_blackout);
+    } else if (strcmp(key, "ledge_guard") == 0) {
+        return on_off(value, &render_settings.ledge_guard);
     } else if (strcmp(key, "status_display") == 0) {
         return on_off(value, &render_settings.status_display);
     } else if (strcmp(key, "smooth_texture_anim") == 0) {
@@ -466,7 +469,7 @@ static const char *const option_names[] = {
     "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "shield_size", "shield_ghost", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "fov", "message_dim", "auto_key", "fast_menu_loads", "skip_area_blackout", "status_display", "tick_rate", "gpu",
-    "smooth_texture_anim",
+    "smooth_texture_anim", "ledge_guard",
     /* the save states' and quick saves' slot (port/platform/savestate.c keeps it; not in the template: written
      * only while a player's slot differs from the default, settings_write) */
     "save_slot",
@@ -520,6 +523,11 @@ int render_set_option(const char *key, const char *value) {
     apply_fov();
     apply_tick_rate();
     return 0;
+}
+
+/* the stairwell ledge guard's switch (game/st_ledge_guard.c) */
+int port_ledge_guard_enabled(void) {
+    return render_settings.ledge_guard;
 }
 
 /* the auto key's switch (game/st_auto_key.c); the PS1 look leaves it alone: it is gameplay, not the picture */
@@ -621,6 +629,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->fov);
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         snprintf(out, (size_t)size, "%d", s->skip_area_blackout);
+    } else if (strcmp(key, "ledge_guard") == 0) {
+        snprintf(out, (size_t)size, "%d", s->ledge_guard);
     } else if (strcmp(key, "status_display") == 0) {
         snprintf(out, (size_t)size, "%d", s->status_display);
     } else if (strcmp(key, "save_slot") == 0) {
@@ -683,7 +693,7 @@ static const struct {
     { "--automap-area-name", "automap_minimap_area_name" },
     { "--auto-key", "auto_key" }, { "--fast-menu-loads", "fast_menu_loads" },
     { "--skip-area-blackout", "skip_area_blackout" }, { "--tick-rate", "tick_rate" },
-    { "--status-display", "status_display" },
+    { "--status-display", "status_display" }, { "--ledge-guard", "ledge_guard" },
     { "--gpu", "gpu" },
 };
 
@@ -971,6 +981,8 @@ static const char settings_template[] =
     "# gameplay (docs/GAMEPLAY.md): examining a door locked with a key you carry unlocks it, as using the key from\n"
     "# the item menu would (1); 0: use the key from the menu, as on the PS1\n"
     "auto_key = 1\n"
+    "# gameplay: no walking off a ledge in the Tower's stairwell (1); 0: as on the PS1\n"
+    "ledge_guard = 1\n"
     "# gameplay (docs/GAMEPLAY.md): pause-menu pages (arrange items, creature book, equip info) switch at once:\n"
     "# the load's pictures are hidden and its vblanks not paced (1); 0: the loading picture and the wait, as on the\n"
     "# PS1. The game runs every vblank either way\n"
@@ -1553,6 +1565,7 @@ int render_options_done(void) {
     }
     if (port_options.input != NULL || port_options.timing != NULL) {
         render_settings.fast_menu_loads = 0; /* a replay of retail: retail's loading screens */
+        render_settings.ledge_guard = 0;     /* and its falls */
     }
     apply_fov();
     apply_tick_rate();
