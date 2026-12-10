@@ -109,6 +109,8 @@ typedef struct {
     int gpu;              /* RENDER_GPU_*: read once, when the window opens */
     int smooth_texture_anim; /* native, modern, interpolating: the game's scrolling textures (the lava) move between the
                              ticks (1, default; display only); 0: in the ticks' steps */
+    int potions_first;    /* the item use page lists the healing and magic potions first (1, default; gameplay;
+                             game/st_use_item.c); 0: retail's item id order */
 } RenderSettings;
 
 extern RenderSettings render_settings;

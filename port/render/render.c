@@ -128,6 +128,7 @@ RenderSettings render_settings = {
     0,             /* tick_rate: 15 with a window, 20 headless (render_options_done) */
     RENDER_GPU_GL, /* gpu */
     1,             /* smooth_texture_anim: on */
+    1,             /* potions_first: on */
 };
 
 static const RenderBackend *backend;
@@ -407,6 +408,8 @@ static int set_option(const char *key, const char *value) {
         render_settings.fov = (int)n;
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         return on_off(value, &render_settings.skip_area_blackout);
+    } else if (strcmp(key, "potions_first") == 0) {
+        return on_off(value, &render_settings.potions_first);
     } else if (strcmp(key, "status_display") == 0) {
         return on_off(value, &render_settings.status_display);
     } else if (strcmp(key, "smooth_texture_anim") == 0) {
@@ -466,7 +469,7 @@ static const char *const option_names[] = {
     "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "shield_size", "shield_ghost", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "fov", "message_dim", "auto_key", "fast_menu_loads", "skip_area_blackout", "status_display", "tick_rate", "gpu",
-    "smooth_texture_anim",
+    "smooth_texture_anim", "potions_first",
     /* the save states' and quick saves' slot (port/platform/savestate.c keeps it; not in the template: written
      * only while a player's slot differs from the default, settings_write) */
     "save_slot",
@@ -520,6 +523,11 @@ int render_set_option(const char *key, const char *value) {
     apply_fov();
     apply_tick_rate();
     return 0;
+}
+
+/* the potions' place on the item use page (game/st_use_item.c) */
+int port_potions_first_enabled(void) {
+    return render_settings.potions_first;
 }
 
 /* the auto key's switch (game/st_auto_key.c); the PS1 look leaves it alone: it is gameplay, not the picture */
@@ -621,6 +629,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->fov);
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         snprintf(out, (size_t)size, "%d", s->skip_area_blackout);
+    } else if (strcmp(key, "potions_first") == 0) {
+        snprintf(out, (size_t)size, "%d", s->potions_first);
     } else if (strcmp(key, "status_display") == 0) {
         snprintf(out, (size_t)size, "%d", s->status_display);
     } else if (strcmp(key, "save_slot") == 0) {
@@ -684,6 +694,7 @@ static const struct {
     { "--auto-key", "auto_key" }, { "--fast-menu-loads", "fast_menu_loads" },
     { "--skip-area-blackout", "skip_area_blackout" }, { "--tick-rate", "tick_rate" },
     { "--status-display", "status_display" },
+    { "--potions-first", "potions_first" },
     { "--gpu", "gpu" },
 };
 
@@ -971,6 +982,9 @@ static const char settings_template[] =
     "# gameplay (docs/GAMEPLAY.md): examining a door locked with a key you carry unlocks it, as using the key from\n"
     "# the item menu would (1); 0: use the key from the menu, as on the PS1\n"
     "auto_key = 1\n"
+    "# gameplay: the item use page lists the healing and magic potions first (1); 0: in the\n"
+    "# PS1's order\n"
+    "potions_first = 1\n"
     "# gameplay (docs/GAMEPLAY.md): pause-menu pages (arrange items, creature book, equip info) switch at once:\n"
     "# the load's pictures are hidden and its vblanks not paced (1); 0: the loading picture and the wait, as on the\n"
     "# PS1. The game runs every vblank either way\n"

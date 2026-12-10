@@ -13,6 +13,11 @@ extern "C" {
 
 /* KF_PORT_HOOK(examine_object, b) (src/game/item/item.c, player_examine): b is the AreaObject reached */
 void port_hook_examine_object(void *object);
+/* KF_PORT_HOOK(use_item_listed, entries, count) (src/game/menu/use_item.c, menu_use_item_run): the item use page's
+ * list is made (item ids), its icons not loaded yet. Moves the potions to the top (game/st_use_item.c). */
+void port_hook_use_item_listed(short *entries, int count);
+/* render_settings.potions_first (render.c) */
+int port_potions_first_enabled(void);
 /* KF_PORT_HOOK(menu_load): a pause-menu page's load starts (menu_show_loading_screen, menu_reload_assets,
  * menu_equip_info_run, menu_equip_close's reload of changed equipment). Hides the load's pictures until the next menu screen draws (port/sdk/menu_load.c). */
 void port_hook_menu_load(void);
