@@ -66,6 +66,7 @@ live; none needs a restart.
 | Gameplay | No Blackout Between Areas | `skip_area_blackout` (new) | 0, 1 | yes (native, modern; display only; [GAMEPLAY.md](GAMEPLAY.md)) |
 | Gameplay | Unlock With Keys You Carry | `auto_key` | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | Gameplay | Potion Items First | `potions_first` | 0, 1 | yes, either renderer, not part of the PS1 look |
+| Gameplay | Two-Handed Weapon Note | `two_handed_note` | 0, 1 | yes, either renderer, not part of the PS1 look ([STATS.md](STATS.md)) |
 | Gameplay | No Loading Screens In Menus | `fast_menu_loads` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md) "No loading screens in the pause menu") |
 | Gameplay | Shield Size | `shield_size` (new) | 60..100 % | yes: while dragging (native, modern; display only; [M2_FEATURES.md](M2_FEATURES.md)) |
 | Gameplay | Transparent Shield | `shield_ghost` (new) | 0, 1 | yes (native, modern; display only) |

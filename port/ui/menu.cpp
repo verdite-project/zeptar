@@ -319,6 +319,9 @@ const Row gameplay_rows[] = {
     {"potions_first", "Potion Items First",
      "The item use list begins with your potions. Off: the PS1's order.",
      RowKind::toggle},
+    {"two_handed_note", "Two-Handed Weapon Note",
+     "The equip screen says when a weapon takes both hands, leaving none for a shield. Off: the PS1's screen.",
+     RowKind::toggle},
     {"fast_menu_loads", "No Loading Screens In Menus",
      "ARRANGE ITEMS, CREATURE BOOK and EQUIP INFO open and close at once, with no loading picture and no wait "
      "(the game still runs every frame of the load). Off: the loading picture and the wait, as on the PS1.",

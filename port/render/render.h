@@ -111,6 +111,8 @@ typedef struct {
                              ticks (1, default; display only); 0: in the ticks' steps */
     int potions_first;    /* the item use page lists the healing and magic potions first (1, default; gameplay;
                              game/st_use_item.c); 0: retail's item id order */
+    int two_handed_note;  /* the equip screen says when a weapon is two-handed (1, default; gameplay;
+                             port/ui/stats_view.cpp); 0: retail's screen */
 } RenderSettings;
 
 extern RenderSettings render_settings;

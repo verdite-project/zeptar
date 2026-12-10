@@ -18,6 +18,8 @@ void port_hook_examine_object(void *object);
 void port_hook_use_item_listed(short *entries, int count);
 /* render_settings.potions_first (render.c) */
 int port_potions_first_enabled(void);
+/* render_settings.two_handed_note (render.c; port/ui/stats_view.cpp) */
+int port_two_handed_note_enabled(void);
 /* KF_PORT_HOOK(menu_load): a pause-menu page's load starts (menu_show_loading_screen, menu_reload_assets,
  * menu_equip_info_run, menu_equip_close's reload of changed equipment). Hides the load's pictures until the next menu screen draws (port/sdk/menu_load.c). */
 void port_hook_menu_load(void);
