@@ -1058,11 +1058,19 @@ if(ST_SDL3)
     # the player menu (F1, port/ui/player_menu.h): its pages in the game's art, the developers' menu beside it
     # (dev-TAB), and its keys and mouse (tools/kbm/player_menu_events.txt)
     st_disc_test(player_menu_shot COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
-        --max-vblanks 760 --renderer native --window 1280x720
-        --ui-shot hint@440,display@500,controls@560,controls:end@620,dev-display@680
+        --max-vblanks 820 --renderer native --window 1280x720
+        --ui-shot hint@440,display@500,controls@560,bindings@620,bindings:end@680,guide@720,dev-display@760
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(player_menu_shot PROPERTIES PASS_REGULAR_EXPRESSION
-        "ui_hint_000440.png.*ui_display_000500.png.*ui_controls_000560.png.*ui_controls_end_000620.png.*ui_dev-display_000680.png"
+        "ui_hint_000440.png.*ui_display_000500.png.*ui_controls_000560.png.*ui_bindings_000620.png.*ui_bindings_end_000680.png.*ui_guide_000720.png.*ui_dev-display_000760.png"
+        FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art")
+    # the same at 4:3 (the help as a band under the rows), and an old section id (menu: now in Gameplay)
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_render/4x3)
+    st_disc_test(player_menu_shot_4x3 COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 640 --renderer native --window 960x720 --ui-shot graphics@500,bindings@540,menu@580
+        --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/4x3)
+    set_tests_properties(player_menu_shot_4x3 PROPERTIES PASS_REGULAR_EXPRESSION
+        "960x720, [^\n]*ui_graphics_000500.png.*ui_bindings_000540.png.*ui_menu_000580.png"
         FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art")
     st_disc_test(player_menu_input COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 720 --renderer native --window 1280x720 --render-settings none --ui-open display

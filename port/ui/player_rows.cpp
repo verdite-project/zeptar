@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 #include "menu_rows.h"
 #include "stats_view.h"
@@ -22,9 +23,10 @@ namespace {
 // ---- The sections -------------------------------------------------------------------------------------------------
 enum class Source {
     tab,      // the shared table's tab of the same id
-    controls, // the keyboard and mouse controls
+    gameplay, // the shared Gameplay tab, then This Menu's rows under their heading
+    controls, // the mouse and the controller
+    bindings, // the keys and buttons of each action
     guide,    // the extended stats' guide
-    options,  // This Menu's rows
 };
 
 struct SectionSpec {
@@ -32,13 +34,29 @@ struct SectionSpec {
     Source source;
 };
 
+// (the order the other ports keep: the picture, the sound, the controls, then play; the Guide, a reference page,
+// last)
 const SectionSpec section_specs[] = {
-    {"display", "Display", Source::tab},       {"graphics", "Graphics", Source::tab},
-    {"framerate", "Frame Rate", Source::tab},  {"audio", "Sound", Source::tab},
-    {"gameplay", "Gameplay", Source::tab},     {"controls", "Controls", Source::controls},
-    {"map", "Map", Source::tab},               {"guide", "Guide", Source::guide},
-    {"menu", "This Menu", Source::options},
+    {"display", "Display", Source::tab},         {"graphics", "Graphics", Source::tab},
+    {"framerate", "Frame Rate", Source::tab},    {"audio", "Sound", Source::tab},
+    {"controls", "Controls", Source::controls},  {"bindings", "Key Bindings", Source::bindings},
+    {"gameplay", "Gameplay", Source::gameplay},  {"map", "Map", Source::tab},
+    {"guide", "Guide", Source::guide},
 };
+
+// older ids (--ui-open, --ui-shot) and where their rows are now
+const struct {
+    const char *id, *now;
+} section_aliases[] = {{"menu", "gameplay"}, {"keys", "bindings"}};
+
+const char *section_id_now(const char *id) {
+    for (const auto &alias : section_aliases) {
+        if (std::strcmp(alias.id, id) == 0) {
+            return alias.now;
+        }
+    }
+    return id;
+}
 
 // The player menu's help: one short sentence per setting (its font has capitals only, so long help reads badly).
 // A row not named here shows its shared help's first sentence.
@@ -136,6 +154,58 @@ std::string brief_of(const menu::Row &row) {
     }
     return first_sentence(row.help);
 }
+
+// the actions' names in Key Bindings, shorter than the developers' menu's (port_controls_action_label)
+const struct {
+    int action;
+    const char *label;
+} action_labels[] = {
+    {PORT_ACT_FORWARD, "Walk Forward"},
+    {PORT_ACT_BACK, "Walk Back"},
+    {PORT_ACT_STRAFE_LEFT, "Step Left"},
+    {PORT_ACT_STRAFE_RIGHT, "Step Right"},
+    {PORT_ACT_TURN_LEFT, "Turn Left"},
+    {PORT_ACT_TURN_RIGHT, "Turn Right"},
+    {PORT_ACT_LOOK_UP, "Look Up"},
+    {PORT_ACT_LOOK_DOWN, "Look Down"},
+    {PORT_ACT_LOOK_CENTER, "Level the View"},
+    {PORT_ACT_RIGHT_HAND, "Right Hand (Attack)"},
+    {PORT_ACT_LEFT_HAND, "Left Hand"},
+    {PORT_ACT_CAST_RIGHT, "Right Hand's Magic"},
+    {PORT_ACT_CAST_LEFT, "Left Hand's Magic"},
+    {PORT_ACT_SWAP_RIGHT, "Swap Right Hand"},
+    {PORT_ACT_SWAP_LEFT, "Swap Left Hand"},
+    {PORT_ACT_INTERACT, "Examine / Confirm"},
+    {PORT_ACT_QUICK_ITEMS, "Quick Items / Cancel"},
+    {PORT_ACT_MENU, "Menu / Back"},
+    {PORT_ACT_PAUSE, "Pause"},
+    {PORT_ACT_PAD_L1, "Previous Page (L1)"},
+    {PORT_ACT_PAD_R1, "Next Page (R1)"},
+    {PORT_ACT_CANCEL, "Cancel (Circle)"},
+    {PORT_ACT_RELEASE_MOUSE, "Free the Mouse"},
+    {PORT_ACT_STATS, "Stats Panels"},
+    {PORT_ACT_MAP, "Map"},
+};
+
+const char *action_label(int action) {
+    for (const auto &a : action_labels) {
+        if (a.action == action) {
+            return a.label;
+        }
+    }
+    return port_controls_action_label(action);
+}
+
+// the Key Bindings' groups: the first action of each and its heading
+const struct {
+    int first;
+    const char *heading;
+} binding_groups[] = {
+    {PORT_ACT_FORWARD, "Moving and Looking"},
+    {PORT_ACT_RIGHT_HAND, "Hands and Magic"},
+    {PORT_ACT_INTERACT, "Using and Menus"},
+    {PORT_ACT_RELEASE_MOUSE, "The Port's Own"},
+};
 
 const menu::Tab *shared_tab(const char *id) {
     int count = 0;
@@ -270,7 +340,10 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
                 add_setting_rows(tab->rows, tab->row_count);
             }
             break;
-        case Source::options: {
+        case Source::gameplay: {
+            if (const menu::Tab *tab = shared_tab(spec.id)) {
+                add_setting_rows(tab->rows, tab->row_count);
+            }
             int count = 0;
             const menu::Row *rows = menu::menu_option_rows(&count);
             add_setting_rows(rows, count);
@@ -283,19 +356,27 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
                 own(*row);
             }
             words(RowKind::note, "F8 lets the mouse go; a click in the window takes it back.");
-            words(RowKind::heading, "Keys and Buttons");
+            words(RowKind::heading, "Controller");
+            words(RowKind::note, "A controller works as the PS1's pad; the left stick is the d-pad.");
+            words(RowKind::note, "The game's own option page sets what its buttons do.");
+            words(RowKind::heading, "Fixed Keys");
+            words(RowKind::note, "Hold Tab to fast forward.");
+            words(RowKind::note, "In the game's menus, W, S, A, D and the arrows move, F or a click confirms, Escape "
+                                 "goes back and Space is TRIANGLE.");
+            break;
+        case Source::bindings: {
             words(RowKind::note, "Choose a slot, then press the key, mouse button or controller button for it "
                                  "(Escape gives up). Delete or a right click empties it.");
-            for (int a = 0; a < port_controls_action_count(); a++) {
-                section.lines.push_back(Line{RowKind::binding, port_controls_action_label(a), "", nullptr, nullptr, a});
-            }
             own(reset_controls);
-            words(RowKind::heading, "Not Rebindable");
-            words(RowKind::note, "A controller works as the PS1's pad (the left stick is the d-pad).");
-            words(RowKind::note, "Tab (held): fast forward, the game as fast as it runs.");
-            words(RowKind::note, "In the game's menus: W, S, A, D and the arrows are the d-pad, F or a click confirms, "
-                                 "Escape goes back, Space is TRIANGLE.");
+            size_t group = 0;
+            for (int a = 0; a < port_controls_action_count(); a++) {
+                if (group < std::size(binding_groups) && binding_groups[group].first == a) {
+                    words(RowKind::heading, binding_groups[group++].heading);
+                }
+                section.lines.push_back(Line{RowKind::binding, action_label(a), "", nullptr, nullptr, a});
+            }
             break;
+        }
         case Source::guide:
             for (const StatsGuideTopic &topic : stats_guide()) {
                 words(RowKind::heading, topic.title);
@@ -424,6 +505,7 @@ const char *PlayerRows::section_title(int section) const {
 }
 
 int PlayerRows::section_of(const char *id) const {
+    id = section_id_now(id);
     for (int i = 0; i < section_count(); i++) {
         if (std::strcmp(sections_[size_t(i)].id, id) == 0) {
             return i;
@@ -567,10 +649,11 @@ bool PlayerRows::listening(int section, int row, int slot) const {
 }
 
 const char *player_section_ids() {
-    return "display, graphics, framerate, audio, gameplay, controls, map, guide, menu";
+    return "display, graphics, framerate, audio, controls, bindings, gameplay, map, guide";
 }
 
 bool player_section_exists(const char *id) {
+    id = section_id_now(id);
     for (const SectionSpec &spec : section_specs) {
         if (std::strcmp(spec.id, id) == 0) {
             return true;
