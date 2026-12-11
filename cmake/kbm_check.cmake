@@ -4,7 +4,7 @@
 # (deterministic); and with the native renderer at a simulated 240 Hz display the mouse lead turns the picture at
 # the vblank the mouse moved, before the game's tick takes the turn, and lands on the tick's camera.
 #
-#   cmake -DEXE=shadowtower -DDISC=... -DDIR=out -DEVENTS=tools/kbm/kbm_events.txt -P kbm_check.cmake
+#   cmake -DEXE=zeptar -DDISC=... -DDIR=out -DEVENTS=tools/kbm/kbm_events.txt -P kbm_check.cmake
 foreach(v EXE DISC DIR EVENTS)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "kbm_check: ${v} is not set")

@@ -56,7 +56,7 @@ up): for each, the first area (0..41) with a live creature whose attack script s
 `list` in every area. 420 vblanks a case, two runs; all 134 take some tens of minutes with 6 jobs.
 
 ```sh
-python tools/fx-compare/fx_compare.py --exe out/windows-clang-compare/shadowtower.exe \
+python tools/fx-compare/fx_compare.py --exe out/windows-clang-compare/zeptar.exe \
     --disc "Shadow Tower (USA).cue" --out out/fx-compare [--kinds 89,4] [--jobs 6] [--keep]
 ```
 

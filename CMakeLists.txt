@@ -638,42 +638,42 @@ find_package(Threads REQUIRED)
 target_link_libraries(st_platform PUBLIC Threads::Threads)
 target_compile_options(st_platform PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
-add_executable(shadowtower port/platform/main.c ${ST_LINK_OBJECTS})
-target_link_libraries(shadowtower PRIVATE st_sdk st_gte st_mdec st_movie st_platform st_audio st_spu st_sdk)
+add_executable(zeptar port/platform/main.c ${ST_LINK_OBJECTS})
+target_link_libraries(zeptar PRIVATE st_sdk st_gte st_mdec st_movie st_platform st_audio st_spu st_sdk)
 # Two ST.EXE objects each define a variable retail's linker merged as COMMON (cmake/check_duplicates.cmake):
 # the first definition takes every reference. The st_duplicates test allows only those.
 set(ST_ALLOWED_DUPLICATES game_exit_request overlay_area_hooks)
-target_link_options(shadowtower PRIVATE -Wl,--allow-multiple-definition)
+target_link_options(zeptar PRIVATE -Wl,--allow-multiple-definition)
 # The ASan build wraps the game's block heap (game/st_asan_heap.c): each call keeps the shadow in step
 if(ST_ASAN)
     foreach(fn heap_init heap_alloc heap_free heap_compact heap_find_free heap_block_release heap_merge_free
             heap_wait_loading heap_set_state heap_get_state heap_set_tag heap_get_tag heap_set_slot heap_get_slot)
-        target_link_options(shadowtower PRIVATE -Wl,--wrap=${fn})
+        target_link_options(zeptar PRIVATE -Wl,--wrap=${fn})
     endforeach()
 endif()
 # Linked at a fixed address (no ASLR): a save state holds pointers to the program's globals and
 # functions and return addresses into its code, so the same build must load at the same place each
 # run (port/platform/savestate.c, docs/SAVE_STATES.md).
 if(NOT WIN32)
-    target_link_libraries(shadowtower PRIVATE m)
+    target_link_libraries(zeptar PRIVATE m)
     # -z now: every library symbol bound at start, not at its first call, whose resolver would run
     # on the game's stack and leave there what only that run left (docs/SAVE_STATES.md)
-    target_link_options(shadowtower PRIVATE -no-pie -Wl,-z,now)
+    target_link_options(zeptar PRIVATE -no-pie -Wl,-z,now)
 else()
     # Save states need the program at the same address every run: no ASLR (docs/SAVE_STATES.md).
     # The game's correctness does not depend on the base (StVabSlot.buf once did, decomp
     # PR #24); ST_IMAGE_BASE=<hex> or ASLR builds a test program elsewhere, whose states still
     # work but only at that base.
     set(ST_IMAGE_BASE "0x7ff600000000" CACHE STRING
-        "Windows image base of shadowtower.exe (hex), or ASLR for a relocatable test build")
+        "Windows image base of zeptar.exe (hex), or ASLR for a relocatable test build")
     if(ST_IMAGE_BASE STREQUAL "ASLR")
-        target_link_options(shadowtower PRIVATE -Wl,--dynamicbase -Wl,--high-entropy-va)
+        target_link_options(zeptar PRIVATE -Wl,--dynamicbase -Wl,--high-entropy-va)
     else()
-        target_link_options(shadowtower PRIVATE -Wl,--disable-dynamicbase -Wl,--image-base=${ST_IMAGE_BASE})
+        target_link_options(zeptar PRIVATE -Wl,--disable-dynamicbase -Wl,--image-base=${ST_IMAGE_BASE})
     endif()
 endif()
 if(ST_SDL3 AND WIN32)
-    # the MinGW package's SDL3.dll beside the programs, copied by one rule: shadowtower and
+    # the MinGW package's SDL3.dll beside the programs, copied by one rule: zeptar and
     # st_render_test share the build folder, and two POST_BUILD copies of it in a parallel build
     # can collide on the file ("Permission denied" on Windows CI)
     add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/SDL3.dll
@@ -681,7 +681,7 @@ if(ST_SDL3 AND WIN32)
         DEPENDS $<TARGET_FILE:SDL3::SDL3>
         COMMENT "Copying SDL3.dll")
     add_custom_target(st_sdl3_dll ALL DEPENDS ${CMAKE_BINARY_DIR}/SDL3.dll)
-    add_dependencies(shadowtower st_sdl3_dll)
+    add_dependencies(zeptar st_sdl3_dll)
 endif()
 
 # st_state_tool: looks into save state files (tools/state_tool.c, docs/SAVE_STATES.md)
@@ -732,7 +732,7 @@ if(ST_SDL3)
         target_link_libraries(st_render_test PRIVATE Vulkan::Headers)
     endif()
     if(WIN32)
-        add_dependencies(st_render_test st_sdl3_dll) # (the copy rule beside shadowtower's)
+        add_dependencies(st_render_test st_sdl3_dll) # (the copy rule beside zeptar's)
     endif()
 endif()
 if(NOT WIN32)
@@ -768,7 +768,7 @@ add_test(NAME st_gpu_test COMMAND st_gpu_test)
 add_test(NAME st_libgpu_test COMMAND st_libgpu_test)
 # every overlay's and ST's .data/.bss symbols lie between their image's markers
 add_test(NAME image_layout
-    COMMAND ${CMAKE_COMMAND} -DNM=${ST_NM} -DEXE=$<TARGET_FILE:shadowtower> "-DIMAGES=${ST_IMAGES}"
+    COMMAND ${CMAKE_COMMAND} -DNM=${ST_NM} -DEXE=$<TARGET_FILE:zeptar> "-DIMAGES=${ST_IMAGES}"
         -P ${CMAKE_SOURCE_DIR}/cmake/check_image_layout.cmake)
 add_test(NAME st_duplicates
     COMMAND ${CMAKE_COMMAND} -DNM=${ST_NM} "-DOBJECTS=$<TARGET_OBJECTS:st_game>"
@@ -796,9 +796,9 @@ endfunction()
 # tables line up with the disc's fonts; the list in test_names/names.txt
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_names)
 st_disc_test(st_names_disc COMMAND st_names_test --disc ${ST_TEST_DISC} --dump ${CMAKE_BINARY_DIR}/test_names/names.txt)
-st_disc_test(dump_names COMMAND shadowtower --disc ${ST_TEST_DISC} --dump-names ${CMAKE_BINARY_DIR}/test_names/names_cli.txt)
+st_disc_test(dump_names COMMAND zeptar --disc ${ST_TEST_DISC} --dump-names ${CMAKE_BINARY_DIR}/test_names/names_cli.txt)
 # (no --renderer: the default, the native renderer; every other test names its renderer)
-st_disc_test(boot_headless COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --frames 300
+st_disc_test(boot_headless COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --frames 300
     --max-vblanks 20000)
 if(ST_HAVE_DISC AND ST_SDL3)
     set_tests_properties(boot_headless PROPERTIES PASS_REGULAR_EXPRESSION "\\[render\\] native: modern")
@@ -806,16 +806,16 @@ endif()
 # the renderers (docs/M2_CORE.md): the oracle and the native renderer each boot and draw; the native
 # one also through its frame dumps and VRAM view; the comparison harness runs and reports
 foreach(r oracle native)
-    st_disc_test(boot_headless_${r} COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(boot_headless_${r} COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --frames 300 --max-vblanks 20000 --renderer ${r})
 endforeach()
-st_disc_test(render_native_dump COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(render_native_dump COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --frames 200 --max-vblanks 20000 --renderer native --render-debug vram --dump-frames ${CMAKE_BINARY_DIR}/test_render/dump
     --dump-every 100)
 # in the comparison build the oracle draws only the paths asked for (the census classifies its
 # primitives): with none, both pictures are black and every picture matches. Later phases add
 # their paths here (M2c: world on s_idle, s_walk, ...; docs/M2_CORE.md "Comparison")
-st_disc_test(render_compare_none COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(render_compare_none COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --frames 200 --max-vblanks 20000 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_none --draw-only none
     --render-compare-every 10)
 if(ST_STATE_COMPARE)
@@ -829,7 +829,7 @@ endif()
 # slots. Vblanks 781-830 hold the fire's rise: the native renderer drew 3 effect pixels there before
 # effect-bias and effect-floor (port/render/render_model.c, docs/M2_MODELS.md), 954 with effect-bias
 # alone, 1,420 with both
-st_disc_test(fx_berserker_flame COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(fx_berserker_flame COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --teleport 18 --fx-test 300:heal,300:still,700:cast:89:5000 --max-vblanks 830
     --render-compare ${CMAKE_BINARY_DIR}/test_render/fx_berserker_flame --render-compare-look modern
     --render-compare-effects 1 --render-compare-from 781)
@@ -842,11 +842,11 @@ if(ST_STATE_COMPARE)
     # the oracle's world primitives. Area 0 idle; then area 0's first arrival point with the tour's
     # walk, turn, attack and look, down the stairwell where vis_lists holds more than 128 blocks
     # (the "Now Loading" picture is an M2e frame operation: it matches too)
-    st_disc_test(render_compare_world COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(render_compare_world COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --frames 600 --max-vblanks 20000 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_world --draw-only world)
     set_tests_properties(render_compare_world PROPERTIES PASS_REGULAR_EXPRESSION
         "compare: [1-9][0-9]* pictures, 0 over the limit")
-    st_disc_test(render_compare_world_stairs COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_compare_world_stairs COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start st --teleport 0:1 --input ${CMAKE_SOURCE_DIR}/tools/state_tests/world_walk.txt --input-sync 300000
         --frames 450 --max-vblanks 5000 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_world_stairs
         --draw-only world)
@@ -857,17 +857,17 @@ if(ST_STATE_COMPARE)
     # doors); area 0 with the tour's walk and attack (the swing), world and models together; the
     # snake lady's shop in area 44 (an NPC; with M2e's frame operations the loading picture and the
     # shop's entry, drawn with the VRAM as it was, match too)
-    st_disc_test(render_compare_model COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(render_compare_model COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --frames 600 --max-vblanks 20000 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_model --draw-only model)
     set_tests_properties(render_compare_model PROPERTIES PASS_REGULAR_EXPRESSION
         "compare: [1-9][0-9]* pictures, 0 over the limit")
-    st_disc_test(render_compare_model_walk COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_compare_model_walk COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start st --teleport 0:1 --input ${CMAKE_SOURCE_DIR}/tools/state_tests/world_walk.txt --input-sync 300000
         --frames 450 --max-vblanks 5000 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_model_walk
         --draw-only world,model)
     set_tests_properties(render_compare_model_walk PROPERTIES PASS_REGULAR_EXPRESSION
         "compare: [1-9][0-9]* pictures, 0 over the limit")
-    st_disc_test(render_compare_model_npc COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_compare_model_npc COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start st --teleport 44:1 --frames 300 --max-vblanks 5000
         --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_model_npc --draw-only model)
     set_tests_properties(render_compare_model_npc PROPERTIES PASS_REGULAR_EXPRESSION
@@ -877,18 +877,18 @@ if(ST_STATE_COMPARE)
     # from the loading screen on; area 0 with the tour's walk and attack; the snake lady's shop
     # (area 44: her dialogue, the shop's entry drawn with the VRAM as it was); area 47's arrival,
     # a shop over the saved screen; the pause menu (SELECT) over its saved screen, then its pages
-    st_disc_test(render_compare_all COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(render_compare_all COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --frames 600 --max-vblanks 20000 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_all)
-    st_disc_test(render_compare_all_walk COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_compare_all_walk COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start st --teleport 0:1 --input ${CMAKE_SOURCE_DIR}/tools/state_tests/world_walk.txt --input-sync 300000
         --frames 450 --max-vblanks 5000 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_all_walk)
-    st_disc_test(render_compare_all_npc COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_compare_all_npc COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start st --teleport 44:1 --frames 300 --max-vblanks 5000
         --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_all_npc)
-    st_disc_test(render_compare_all_shop COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_compare_all_shop COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start st --teleport 47:1 --frames 300 --max-vblanks 3000
         --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_all_shop)
-    st_disc_test(render_compare_all_menu COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_compare_all_menu COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start st --input ${CMAKE_SOURCE_DIR}/tools/state_tests/menu_select.txt --input-sync 1528
         --frames 900 --max-vblanks 8000 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_all_menu)
     set_tests_properties(render_compare_all render_compare_all_walk render_compare_all_npc render_compare_all_shop
@@ -897,80 +897,80 @@ if(ST_STATE_COMPARE)
     # the FROM SOFTWARE logo's fades, OPEN.STR: 24-bit movies); TITLE.EXE (the title, its timeout's fade,
     # DEMO.STR with the title blended over it); OPTXT.EXE (the text pages, the picture of part 2); END.EXE
     # (END.STR 24-bit, then STAFF.STR 16-bit under the staff roll). They end at the vblank limit (exit 2)
-    st_disc_test(render_compare_fe_boot COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_compare_fe_boot COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --max-vblanks 1500 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_fe_boot)
-    st_disc_test(render_compare_fe_title COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_compare_fe_title COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start title --max-vblanks 1700 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_fe_title)
-    st_disc_test(render_compare_fe_optxt COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_compare_fe_optxt COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start optxt --max-vblanks 1700 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_fe_optxt)
-    st_disc_test(render_compare_fe_end COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_compare_fe_end COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start end --max-vblanks 5600 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_fe_end)
     set_tests_properties(render_compare_fe_boot render_compare_fe_title render_compare_fe_optxt render_compare_fe_end
         PROPERTIES PASS_REGULAR_EXPRESSION
         "compare: [1-9][0-9]* pictures, 0 over the limit.*front end: [1-9][0-9]* pictures, 0 over")
     # M2g: the comparison is the PS1 look at 1x whatever the picture features say: with widescreen, MSAA
     # and supersampling asked for, the pause menu's run still matches (every feature off in the PS1 look)
-    st_disc_test(render_compare_features_menu COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_compare_features_menu COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start st --input ${CMAKE_SOURCE_DIR}/tools/state_tests/menu_select.txt --input-sync 1528
         --frames 900 --max-vblanks 8000 --window 1280x720 --msaa 8 --supersample 2 --render-filter 3point
         --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_features_menu)
     set_tests_properties(render_compare_features_menu PROPERTIES PASS_REGULAR_EXPRESSION
         "compare: [1-9][0-9]* pictures, 0 over the limit")
     # M2g: the pause menu and its pages shown natively at 16:9 (widescreen over the saved screen of play)
-    st_disc_test(render_native_dump_wide_menu COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(render_native_dump_wide_menu COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start st --input ${CMAKE_SOURCE_DIR}/tools/state_tests/menu_select.txt --input-sync 1528
         --frames 900 --max-vblanks 8000 --renderer native --window 1280x720
         --dump-frames ${CMAKE_BINARY_DIR}/test_render/dump_wide_menu --dump-every 100)
     # the pause menu at 16:9 keeps the widescreen world behind it, darkened as retail darkens its saved screen
     # (cmake/menu_wide_check.cmake: the columns beside the 4:3 box against the play picture before SELECT)
     st_disc_test(render_native_wide_menu_backdrop
-        COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${CMAKE_BINARY_DIR}/test_render/wide_menu_backdrop
+        COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_render/wide_menu_backdrop
             -DDISC=${ST_TEST_DISC} -DINPUT=${CMAKE_SOURCE_DIR}/tools/state_tests/menu_select.txt
             -P ${CMAKE_SOURCE_DIR}/cmake/menu_wide_check.cmake)
 endif()
 # M2f: the front end shown natively (movies 24-bit, the logo, the title), in modern at 3x
-st_disc_test(render_native_dump_fe COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(render_native_dump_fe COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
     --max-vblanks 900 --renderer native --render-scale 3 --dump-frames ${CMAKE_BINARY_DIR}/test_render/dump_fe
     --dump-every 100)
 set_tests_properties(render_native_dump_fe PROPERTIES PASS_REGULAR_EXPRESSION "vblank limit reached")
 # M2g, the picture features (docs/M2_FEATURES.md): play at 16:9 with 4x MSAA (the HUD at the edges);
 # the front end at 21:9 (pillarboxed) with 2x supersampling, the 3-point filter and sharp pictures; a
 # settings file read headless, with the command line over it (and a key it does not know, ignored)
-st_disc_test(render_native_dump_wide COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(render_native_dump_wide COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --frames 300 --max-vblanks 20000 --renderer native --window 1280x720 --msaa 4
     --dump-frames ${CMAKE_BINARY_DIR}/test_render/dump_wide --dump-every 100)
 set_tests_properties(render_native_dump_wide PROPERTIES PASS_REGULAR_EXPRESSION
     "native: modern; msaa 4, supersample 1, aspect auto")
-st_disc_test(render_native_dump_features COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(render_native_dump_features COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
     --max-vblanks 900 --renderer native --window 640x360 --aspect 21:9 --supersample 2 --render-filter 3point
     --render-filter-picture sharp --dump-frames ${CMAKE_BINARY_DIR}/test_render/dump_features --dump-every 100)
 set_tests_properties(render_native_dump_features PROPERTIES PASS_REGULAR_EXPRESSION "vblank limit reached")
 # M2h, the high frame rate (docs/M2_HIGHFPS.md): play at a simulated 240 Hz display, the pictures between the
 # 20 Hz ticks interpolated (the camera walking in; a creature in area 20) and none in the PS1 look (20 fps)
-st_disc_test(render_highfps COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(render_highfps COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --frames 300 --max-vblanks 20000 --renderer native --display-hz 240)
 set_tests_properties(render_highfps PROPERTIES PASS_REGULAR_EXPRESSION
     "pictures: [0-9]+ presented, [1-9][0-9][0-9]+ interpolated, [0-9]+ snapped .interpolate 1.")
-st_disc_test(render_highfps_extrapolate COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(render_highfps_extrapolate COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
     --start st --teleport 20 --frames 60 --max-vblanks 20000 --renderer native --display-hz 144
     --extrapolate-camera 1 --window 1280x720)
 set_tests_properties(render_highfps_extrapolate PROPERTIES PASS_REGULAR_EXPRESSION
     "pictures: [0-9]+ presented, [1-9][0-9]+ interpolated")
-st_disc_test(render_highfps_ps1 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(render_highfps_ps1 COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --frames 300 --max-vblanks 20000 --renderer native --display-hz 240 --ps1-look)
 set_tests_properties(render_highfps_ps1 PROPERTIES PASS_REGULAR_EXPRESSION
     "pictures: [0-9]+ presented, 0 interpolated, 0 snapped .interpolate 0, the PS1 look.")
 # smooth texture animation (docs/M2_HIGHFPS.md section 9): area 3's lava page placed between the ticks at a
 # simulated 240 Hz display; none with the switch off
-st_disc_test(render_texanim COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --start st --teleport 3
+st_disc_test(render_texanim COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --start st --teleport 3
     --frames 120 --max-vblanks 20000 --renderer native --display-hz 240)
 set_tests_properties(render_texanim PROPERTIES PASS_REGULAR_EXPRESSION
     "smooth texture animation: [1-9][0-9][0-9]+ pictures .smooth_texture_anim 1.")
-st_disc_test(render_texanim_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --start st --teleport 3
+st_disc_test(render_texanim_off COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --start st --teleport 3
     --frames 120 --max-vblanks 20000 --renderer native --display-hz 240 --smooth-texture-anim 0)
 set_tests_properties(render_texanim_off PROPERTIES PASS_REGULAR_EXPRESSION
     "smooth texture animation: 0 pictures .smooth_texture_anim 0.")
-st_disc_test(render_settings_file COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(render_settings_file COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --frames 60 --max-vblanks 20000 --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/render_settings.ini
     --msaa 2)
 set_tests_properties(render_settings_file PROPERTIES PASS_REGULAR_EXPRESSION
@@ -980,21 +980,21 @@ set_tests_properties(render_settings_file PROPERTIES PASS_REGULAR_EXPRESSION
 # display; the oracle shown through the Vulkan window picture; the F1 menu's pictures through Dear ImGui's Vulkan backend
 if(ST_VULKAN)
     set(vk_env ST_VK_VALIDATION=1 VK_LOADER_LAYERS_DISABLE=~implicit~)
-    st_disc_test(vulkan_render_compare_all COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+    st_disc_test(vulkan_render_compare_all COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --skip-frontend --frames 600 --max-vblanks 20000 --gpu vulkan
         --render-compare ${CMAKE_BINARY_DIR}/test_render/vulkan_compare_all)
-    st_disc_test(vulkan_play_features COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(vulkan_play_features COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --frames 300 --max-vblanks 20000 --gpu vulkan --renderer native --window 1280x720 --msaa 4 --ssao 60
         --darkness 40 --vignette 30 --film-grain 20 --display-hz 240
         --dump-frames ${CMAKE_BINARY_DIR}/test_render/vulkan_dump --dump-every 100)
-    st_disc_test(vulkan_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(vulkan_oracle COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --frames 120 --max-vblanks 20000 --gpu vulkan --renderer oracle)
-    st_disc_test(vulkan_menu_shot COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(vulkan_menu_shot COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 700 --gpu vulkan --renderer native --window 1280x720 --ui-shot display@500,tools@560
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/vulkan)
     # the F1 menu's Graphics API switched live (docs/VULKAN.md "Use"): GL -> Vulkan -> GL -> Vulkan with the menu
     # open, and once more while the oracle's picture is shown; each switch reopens the window on the other GPU
-    st_disc_test(vulkan_gpu_switch COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(vulkan_gpu_switch COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 700 --gpu gl --renderer native --window 1280x720 --ui-shot display@400,graphics@480
         --ui-set 405:gpu=vulkan,485:gpu=gl,540:gpu=vulkan,580:renderer=oracle,620:gpu=gl
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/vulkan_switch)
@@ -1015,36 +1015,36 @@ endif()
 # the F1 menu (docs/F1_MENU.md): its pictures headless over play in both renderers, at the window's resolution;
 # its settings written into the settings file as the menu writes them
 if(ST_SDL3)
-    st_disc_test(menu_shot_native COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(menu_shot_native COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 700 --renderer native --window 1280x720 --ui-shot display@500,tools@560
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(menu_shot_native PROPERTIES PASS_REGULAR_EXPRESSION
         "1280x720, [^
 ]*ui_display_000500.png.*1280x720, [^
 ]*ui_tools_000560.png")
-    st_disc_test(menu_shot_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    st_disc_test(menu_shot_oracle COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --max-vblanks 700 --window 800x600 --ui-shot graphics@500 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(menu_shot_oracle PROPERTIES PASS_REGULAR_EXPRESSION "800x600, [^
 ]*ui_graphics_000500.png")
     st_disc_test(menu_settings
-        COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${CMAKE_BINARY_DIR}/test_render
+        COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_render
             -DDISC=${ST_TEST_DISC} -DSRC=${CMAKE_SOURCE_DIR}/tools/state_tests/menu_settings.ini
             -P ${CMAKE_SOURCE_DIR}/cmake/menu_settings.cmake)
     # the settings file's format version: an older file's renderer = oracle (its template's) reads as native, a
     # current file's is kept; the menu's save moves an old file to the current format (docs/M2_FEATURES.md)
     st_disc_test(settings_migration
-        COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${CMAKE_BINARY_DIR}/test_settings
+        COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_settings
             -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/settings_migration.cmake)
 endif()
 # the automap's floor plans (docs/AUTOMAP.md, "Tests"): every area's plan from the disc, the player's from memory
 st_disc_test(automap_dump
-    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${CMAKE_BINARY_DIR}/test_automap/dump
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_automap/dump
         -DDISC=${ST_TEST_DISC} -DEXPECTED=${CMAKE_SOURCE_DIR}/tools/automap/expected_counts.tsv
         -P ${CMAKE_SOURCE_DIR}/cmake/automap_dump.cmake)
 # the automap's pictures (docs/AUTOMAP.md, "Tests"): the full map and the minimap in area 12, over either renderer
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/oracle)
 if(ST_SDL3)
-    st_disc_test(automap_shot_native COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_shot_native COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 12:1 --max-vblanks 1200 --renderer native --window 1280x720 --automap
         --automap-shot full@900,mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap)
     set_tests_properties(automap_shot_native PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1056,14 +1056,14 @@ if(ST_SDL3)
     # minimap in the bottom right corner; the timers by it, and with status_display 0 the game's icons
     configure_file(tools/state_tests/status_hud_settings.ini ${CMAKE_BINARY_DIR}/test_automap/status_hud_settings.ini
         COPYONLY)
-    st_disc_test(status_hud_shot COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(status_hud_shot COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 12:1 --max-vblanks 1100 --renderer native --window 1280x720 --automap
         --render-settings ${CMAKE_BINARY_DIR}/test_automap/status_hud_settings.ini --status-test 900:all
         --automap-shot mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/status_on)
     set_tests_properties(status_hud_shot PROPERTIES PASS_REGULAR_EXPRESSION
         "status. test: durability on.*1280x720, [^
 ]*amap_mini_001000.png")
-    st_disc_test(status_hud_shot_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(status_hud_shot_off COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 12:1 --max-vblanks 1100 --renderer native --window 1280x720 --automap --status-display 0
         --render-settings ${CMAKE_BINARY_DIR}/test_automap/status_hud_settings.ini --status-test 900:all
         --automap-shot mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/status_off)
@@ -1076,32 +1076,32 @@ if(ST_SDL3)
     # corner, at 1280x720 and at 3840x2160; hidden until the area's title card is gone; none with the switch off
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/area_name ${CMAKE_BINARY_DIR}/test_automap/area_name_4k
         ${CMAKE_BINARY_DIR}/test_automap/area_name_entry ${CMAKE_BINARY_DIR}/test_automap/area_name_off)
-    st_disc_test(automap_area_name COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_area_name COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 32:1 --max-vblanks 1100 --renderer native --window 1280x720 --automap
         --render-settings ${CMAKE_BINARY_DIR}/test_automap/status_hud_settings.ini --status-test 900:all
         --automap-shot mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area_name)
     set_tests_properties(automap_area_name PROPERTIES PASS_REGULAR_EXPRESSION
         "minimap name: .WATERY LABYRINTH AREA. for .WATERY LABYRINTH AREA. .whole., 0.90 px a texel, 113 of 159 px wide, at 1138,[0-9]+ in 1280x720.*status. test: durability on.*1280x720, [^
 ]*amap_mini_001000.png")
-    st_disc_test(automap_area_name_4k COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_area_name_4k COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 32:1 --max-vblanks 1100 --renderer native --window 3840x2160 --automap
         --automap-shot mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area_name_4k)
     set_tests_properties(automap_area_name_4k PROPERTIES PASS_REGULAR_EXPRESSION
         "minimap name: .WATERY LABYRINTH AREA. for .WATERY LABYRINTH AREA. .whole., 3.00 px a texel, 378 of 480 px wide, [^
 ]* in 3840x2160.*3840x2160, [^
 ]*amap_mini_001000.png")
-    st_disc_test(automap_area_name_entry COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_area_name_entry COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 12:1 --max-vblanks 800 --renderer native --window 1280x720 --automap
         --automap-shot mini@330,mini@700 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area_name_entry)
     set_tests_properties(automap_area_name_entry PROPERTIES PASS_REGULAR_EXPRESSION
         "amap_mini_000330.png.*minimap name: .QUAKING CAVERN. for .QUAKING CAVERN. .whole., 0.90 px a texel.*amap_mini_000700.png"
         FAIL_REGULAR_EXPRESSION "minimap name.*amap_mini_000330")
-    st_disc_test(automap_area_name_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_area_name_off COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 12:1 --max-vblanks 800 --renderer native --window 1280x720 --automap --automap-area-name 0
         --automap-shot mini@700 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area_name_off)
     set_tests_properties(automap_area_name_off PROPERTIES PASS_REGULAR_EXPRESSION "amap_mini_000700.png"
         FAIL_REGULAR_EXPRESSION "minimap name")
-    st_disc_test(automap_shot_oracle COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    st_disc_test(automap_shot_oracle COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1200 --window 800x600 --automap --automap-level 1
         --automap-shot full@900,mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/oracle)
     set_tests_properties(automap_shot_oracle PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1109,7 +1109,7 @@ if(ST_SDL3)
 ]*amap_full_000900.png.*800x600, [^
 ]*amap_mini_001000.png")
     # off by default: no plan is built, the map never opens
-    st_disc_test(automap_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    st_disc_test(automap_off COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap)
     set_tests_properties(automap_off PROPERTIES PASS_REGULAR_EXPRESSION "Teleported: area 12"
         FAIL_REGULAR_EXPRESSION "automap. area|amap_full")
@@ -1117,7 +1117,7 @@ if(ST_SDL3)
     # the full map; Escape, B and F5 close it; W while it is open does not walk (the player stays where he arrived,
     # 768 in front of area 12's save point: game/st_teleport.c)
     configure_file(tools/kbm/automap_settings.ini ${CMAKE_BINARY_DIR}/test_automap/automap_settings.ini COPYONLY)
-    st_disc_test(automap_keys COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    st_disc_test(automap_keys COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --render-settings ${CMAKE_BINARY_DIR}/test_automap/automap_settings.ini
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/automap_events.txt --kbm-log --max-vblanks 950
         --automap-shot mini@450 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap)
@@ -1128,16 +1128,16 @@ if(ST_SDL3)
     # the fog of war and where it is kept (cmake/automap_fog.cmake): a walk, a quick save and its load in a new game,
     # a save state, a card save at a save point and its load from the pause menu
     # the trail's modes (cmake/automap_trail.cmake): off, recent and full over the same walk, their pictures
-    st_disc_test(automap_trail COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower>
+    st_disc_test(automap_trail COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar>
         -DDIR=${CMAKE_BINARY_DIR}/test_automap/trail -DDISC=${ST_TEST_DISC} -DKBM=${CMAKE_SOURCE_DIR}/tools/kbm
         -P ${CMAKE_SOURCE_DIR}/cmake/automap_trail.cmake)
-    st_disc_test(automap_fog COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower>
+    st_disc_test(automap_fog COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar>
         -DDIR=${CMAKE_BINARY_DIR}/test_automap/fog -DDISC=${ST_TEST_DISC} -DKBM=${CMAKE_SOURCE_DIR}/tools/kbm
         -P ${CMAKE_SOURCE_DIR}/cmake/automap_fog.cmake)
     # area 4 (SOLITARY REGION): its arrival points are off the doors it is entered by (game/st_teleport.c), so a
     # teleport there lands on a floor and the map opens
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/area4)
-    st_disc_test(automap_area4 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    st_disc_test(automap_area4 COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 4:1 --max-vblanks 1000 --automap --automap-shot full@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area4)
     set_tests_properties(automap_area4 PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1149,7 +1149,7 @@ if(ST_SDL3)
     set(ST_TEST_DOOR_SAVE "" CACHE FILEPATH "a quick save facing area 5's side door (object 14), for automap_door_open")
     if(ST_TEST_DOOR_SAVE AND EXISTS "${ST_TEST_DOOR_SAVE}")
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/door_open)
-        st_disc_test(automap_door_open COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+        st_disc_test(automap_door_open COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
             --render-settings none --skip-frontend --quick-load ${ST_TEST_DOOR_SAVE} --max-vblanks 1000 --automap
             --automap-cheat ids --automap-markers-log --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/automap_door_open.txt)
         set_tests_properties(automap_door_open PROPERTIES ENVIRONMENT
@@ -1166,7 +1166,7 @@ if(ST_SDL3)
     set(ST_TEST_SHAPE_SAVE "$ENV{ST_SHAPE_SAVE}" CACHE FILEPATH
         "a quick save (.stquick) facing area 6's shut cell door (object 11), for automap_door_shape")
     if(ST_TEST_SHAPE_SAVE AND EXISTS "${ST_TEST_SHAPE_SAVE}")
-        st_disc_test(automap_door_shape COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower>
+        st_disc_test(automap_door_shape COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar>
             -DDIR=${CMAKE_BINARY_DIR}/test_automap/door_shape -DDISC=${ST_TEST_DISC} -DSAVE=${ST_TEST_SHAPE_SAVE}
             -P ${CMAKE_SOURCE_DIR}/cmake/automap_door_shape.cmake)
     else()
@@ -1177,7 +1177,7 @@ if(ST_SDL3)
     # as on the disc, and the mouse put on the first way out labels it with the area it leads to, the game's own
     # name (not the "Area N" of an area with none)
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/hover)
-    st_disc_test(automap_hover COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_hover COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --renderer native --window 1280x720 --automap --automap-cheat reveal
         --automap-hover exit --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/hover)
     set_tests_properties(automap_hover PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1185,7 +1185,7 @@ if(ST_SDL3)
         FAIL_REGULAR_EXPRESSION "hover: To Area ")
     # with every cheat, over the oracle: the creatures, and a creature's label (not in the creature book of a new game:
     # no name, its HP)
-    st_disc_test(automap_hover_creature COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+    st_disc_test(automap_hover_creature COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-cheats
         --automap-hover creature --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/oracle)
     set_tests_properties(automap_hover_creature PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1193,7 +1193,7 @@ if(ST_SDL3)
         FAIL_REGULAR_EXPRESSION "hover: Creature[|]")
     # the cheats (M6): the ids cheat (with reveal) shows the door's table entry and nothing else
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/cheats)
-    st_disc_test(automap_hover_ids COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_hover_ids COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --renderer native --window 1280x720 --automap --automap-cheat reveal,ids
         --automap-hover door --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/cheats)
     set_tests_properties(automap_hover_ids PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1202,7 +1202,7 @@ if(ST_SDL3)
     # cheat from the settings file, the hints cheat off there and on from the command line (it wins)
     configure_file(tools/automap/cheat_settings.ini ${CMAKE_BINARY_DIR}/test_automap/cheat_settings.ini COPYONLY)
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/cheats/oracle)
-    st_disc_test(automap_hover_hint COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    st_disc_test(automap_hover_hint COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --window 800x600
         --render-settings ${CMAKE_BINARY_DIR}/test_automap/cheat_settings.ini --automap-cheat reveal,hints
         --automap-hints ${CMAKE_SOURCE_DIR}/tools/automap/test_hints.txt --automap-hover door --automap-shot full@900
@@ -1210,7 +1210,7 @@ if(ST_SDL3)
     set_tests_properties(automap_hover_hint PROPERTIES PASS_REGULAR_EXPRESSION
         "1 hints from .*hover: Door[|]TEST HINT: THE FIXTURE'S[|]SECOND LINE[|][(]object #2 in area 12[)].*amap_full_000900.png")
     # the Map tab with its cheat rows
-    st_disc_test(automap_menu_cheats COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_menu_cheats COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 700 --renderer native --window 1280x960 --automap-cheat secrets,hints --ui-shot map@450,map:end@500
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_automap/cheats)
     set_tests_properties(automap_menu_cheats PROPERTIES PASS_REGULAR_EXPRESSION "ui_map_000450.png.*ui_map_end_000500.png")
@@ -1220,26 +1220,26 @@ if(ST_SDL3)
     foreach(d browse browse/shop browse/tower browse/tower_cheats)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/${d})
     endforeach()
-    st_disc_test(automap_browse COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_browse COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 12:1 --max-vblanks 1100 --renderer native --window 1280x720 --automap --automap-cheat reveal
         --automap-browse 27,self,27/back --automap-shot full@900,full@950,full@1000
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/browse)
     set_tests_properties(automap_browse PROPERTIES PASS_REGULAR_EXPRESSION
         "browse: area 27 .[A-Z][A-Z' ]+.: plan [1-9][0-9]* x [1-9][0-9]* cells .[1-9][0-9]* blocks., [1-9][0-9]* markers.*amap_full_000900.png.*browse self: area 12: [0-9]+ cells, 0 differ from the live plan; seen: 0 floors lost.*browse: home"
         FAIL_REGULAR_EXPRESSION "browse: area 27 .Area|cannot be read|cannot be shown|no way into")
-    st_disc_test(automap_browse_shop COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    st_disc_test(automap_browse_shop COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-browse 47 --automap-shot full@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/browse/shop)
     set_tests_properties(automap_browse_shop PROPERTIES PASS_REGULAR_EXPRESSION
         "browse: area 47 .SHOP [^)]*..: no map, the title only.*amap_full_000900.png")
     # the Tower view (M5): with no cheat, area 12's neighbours not visited yet are "???"; with the reveal cheat they
     # are named; the oracle and the native renderer
-    st_disc_test(automap_tower COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    st_disc_test(automap_tower COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-browse point:12
         --automap-shot tower@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/browse/tower)
     set_tests_properties(automap_tower PROPERTIES PASS_REGULAR_EXPRESSION
         "tower: [A-Z][A-Z' ]+: to [?][?][?], [?][?][?].*amap_tower_000900.png")
-    st_disc_test(automap_tower_cheats COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_tower_cheats COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 12:1 --max-vblanks 1000 --renderer native --window 1280x720 --automap --automap-cheats
         --automap-browse point:12,tower/27 --automap-shot tower@900,full@950
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/browse/tower_cheats)
@@ -1252,14 +1252,14 @@ if(ST_SDL3)
     foreach(d stairwell stairwell/tower hazard secret secret/cheat)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/${d})
     endforeach()
-    st_disc_test(automap_stairwell COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_stairwell COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 0:1 --max-vblanks 1100 --renderer native --window 1280x720 --automap --automap-cheat reveal
         --automap-level 9 --automap-browse 40/41/0/4 --automap-shot full@900,full@1000
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/stairwell)
     set_tests_properties(automap_stairwell PROPERTIES PASS_REGULAR_EXPRESSION
         "area 0: plan [1-9][0-9]* x [1-9][0-9]* cells.*browse: area 40 .SHADOW TOWER.: plan [1-9][0-9]* x [1-9][0-9]* cells.*browse: area 41 .SHADOW TOWER.: plan [1-9][0-9]* x [1-9][0-9]* cells.*browse: home.*browse: area 4 .[A-Z][A-Z' ]+.: plan.*amap_full_000900.png.*level 0: height [0-9]+ .the top..*amap_full_001000.png"
         FAIL_REGULAR_EXPRESSION "cannot be read|cannot be shown|no way into|no map, the title only")
-    st_disc_test(automap_stairwell_tower COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+    st_disc_test(automap_stairwell_tower COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport 12:1 --max-vblanks 1000 --window 800x600 --automap --automap-cheats
         --automap-browse tower/41 --automap-shot tower@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/stairwell/tower)
@@ -1268,7 +1268,7 @@ if(ST_SDL3)
         FAIL_REGULAR_EXPRESSION "no map, the title only")
     # area 6's death pit (block 68): a hazard marker labelled on hover; the body that falls over when examined
     # (object #14, the owner's notes: scenery) has no marker, even with every cheat
-    st_disc_test(automap_hazard COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(automap_hazard COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 6:1 --max-vblanks 1000 --renderer native --window 1280x720 --automap --automap-cheats
         --automap-markers-log --automap-hover hazard --automap-shot full@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/hazard)
@@ -1277,13 +1277,13 @@ if(ST_SDL3)
         FAIL_REGULAR_EXPRESSION "[(]object #14 in area 6[)]")
     # area 11's secret doors (the owner's notes, objects #0..#2): no marker without the secrets cheat, even with the
     # reveal cheat; a faint one with it
-    st_disc_test(automap_secret_door COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+    st_disc_test(automap_secret_door COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport 11:1 --max-vblanks 1000 --window 800x600 --automap --automap-cheat reveal,ids
         --automap-markers-log --automap-shot full@900 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/secret)
     set_tests_properties(automap_secret_door PROPERTIES PASS_REGULAR_EXPRESSION
         "area 11 markers: .*[(]object #[0-9]+ in area 11[)].*amap_full_000900.png"
         FAIL_REGULAR_EXPRESSION "[(]object #[012] in area 11[)]|Secret door")
-    st_disc_test(automap_secret_door_cheat COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+    st_disc_test(automap_secret_door_cheat COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport 11:1 --max-vblanks 1000 --window 800x600 --automap
         --automap-cheat reveal,ids,secrets --automap-markers-log --automap-shot full@900
         --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/secret/cheat)
@@ -1292,36 +1292,36 @@ if(ST_SDL3)
 endif()
 # texture sharpness (docs/M2_TEXTURES.md): play with the sharp filter and 16 texture AA samples; the defaults'
 # line (bicubic, texture AA 4)
-st_disc_test(render_native_dump_texture COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(render_native_dump_texture COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
     --start st --teleport 30:1 --frames 200 --max-vblanks 20000 --renderer native --window 1280x720
     --render-filter sharp --sharpness 75 --texture-aa 16
     --dump-frames ${CMAKE_BINARY_DIR}/test_render/dump_texture --dump-every 100)
 set_tests_properties(render_native_dump_texture PROPERTIES PASS_REGULAR_EXPRESSION
     "filter sharp / 2d nearest / picture bilinear, sharpness 75, texture aa 16.*main-loop frames")
-st_disc_test(render_native_texture_defaults COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(render_native_texture_defaults COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
     --skip-frontend --frames 30 --max-vblanks 20000 --renderer native)
 set_tests_properties(render_native_texture_defaults PROPERTIES PASS_REGULAR_EXPRESSION
     "filter bicubic / 2d nearest / picture bilinear, sharpness 100, texture aa 4")
 # lighting (docs/M2_LIGHTING.md): every lighting feature on in the area 4-like dark cave of area 12 (sharp texels for
 # the deband, 4x MSAA under the look pass and the occlusion), and the defaults' line
-st_disc_test(render_native_dump_lighting COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(render_native_dump_lighting COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
     --start st --teleport 12:1 --frames 200 --max-vblanks 20000 --renderer native --window 1280x720 --msaa 4
     --render-filter sharp --ssao 60 --darkness 40 --fog-shape radial --vignette 30 --film-grain 20
     --dump-frames ${CMAKE_BINARY_DIR}/test_render/dump_lighting --dump-every 100)
 set_tests_properties(render_native_dump_lighting PROPERTIES PASS_REGULAR_EXPRESSION
     "lighting: smooth shading 1, texture deband 1, dither 1, fog radial, darkness 40, ssao 60, vignette 30, film grain 20.*main-loop frames")
-st_disc_test(render_native_lighting_defaults COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio
+st_disc_test(render_native_lighting_defaults COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
     --skip-frontend --frames 30 --max-vblanks 20000 --renderer native)
 set_tests_properties(render_native_lighting_defaults PROPERTIES PASS_REGULAR_EXPRESSION
     "lighting: smooth shading 1, texture deband 1, dither 1, fog planar, darkness 0, ssao 0, vignette 0, film grain 0")
 # the front-end programs, each on its way to the next: STR's boot movies to TITLE, TITLE's timeout
 # back to STR, the opening text to ST, the ending's two movies to TITLE (docs/FRONTEND_AND_MOVIES.md)
-st_disc_test(frontend_str COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --until-program title --max-vblanks 12000)
-st_disc_test(frontend_title COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start title --until-program str
+st_disc_test(frontend_str COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --until-program title --max-vblanks 12000)
+st_disc_test(frontend_title COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start title --until-program str
     --max-vblanks 3000)
-st_disc_test(frontend_optxt COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start optxt --until-program st
+st_disc_test(frontend_optxt COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start optxt --until-program st
     --max-vblanks 4000)
-st_disc_test(frontend_end COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start end --until-program title
+st_disc_test(frontend_end COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start end --until-program title
     --max-vblanks 12000)
 # their sound (docs/AUDIO.md, "Clocks"): the boot movies are heard (CdInit's CD_initvol; PCSX-Redux
 # plays them with either BIOS), at the CD volume CD_initvol sets, and the movies, the title music
@@ -1329,13 +1329,13 @@ st_disc_test(frontend_end COMMAND shadowtower --disc ${ST_TEST_DISC} --headless 
 # that st_wav_check reads; the times are in the dump's own (simulated) seconds.
 set(audio_dir ${CMAKE_BINARY_DIR}/test_audio)
 file(MAKE_DIRECTORY ${audio_dir})
-st_disc_test(frontend_str_audio_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+st_disc_test(frontend_str_audio_run COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --until-program title --max-vblanks 12000 --dump-audio ${audio_dir}/str.wav)
 st_disc_test(frontend_str_audio COMMAND st_wav_check ${audio_dir}/str.wav 12 80 2000 6000)
-st_disc_test(frontend_title_audio_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+st_disc_test(frontend_title_audio_run COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --start title --until-program str --max-vblanks 3000 --dump-audio ${audio_dir}/title.wav)
 st_disc_test(frontend_title_audio COMMAND st_wav_check ${audio_dir}/title.wav 0.1 12 1500 6000)
-st_disc_test(frontend_optxt_audio_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+st_disc_test(frontend_optxt_audio_run COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --start optxt --until-program st --max-vblanks 4000 --dump-audio ${audio_dir}/optxt.wav)
 st_disc_test(frontend_optxt_audio COMMAND st_wav_check ${audio_dir}/optxt.wav 0.1 40 1500 6000)
 foreach(t str title optxt)
@@ -1362,7 +1362,7 @@ function(st_state_test name save_at check_at args)
         endif()
     endif()
     add_test(NAME state_${name}
-        COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DTOOL=$<TARGET_FILE:st_state_tool>
+        COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DTOOL=$<TARGET_FILE:st_state_tool>
             -DDIR=${state_dir} -DNAME=${name} -DDISC=${ST_TEST_DISC} "-DARGS=${args}"
             -DSAVE_AT=${save_at} -DCHECK_AT=${check_at} ${extra}
             -P ${CMAKE_SOURCE_DIR}/cmake/state_round_trip.cmake)
@@ -1427,9 +1427,9 @@ st_state_test(from_boot 1000 2000 "--skip-frontend" 5 "")
 st_state_test(from_movie 1000 2000 "--skip-frontend" 1500 "")
 st_state_test(from_title 1000 2000 "--skip-frontend" 300 "--start;title")
 # no click where a state loads in the title music (the output cross-fades from its last sample)
-st_disc_test(state_audio_save COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start title
+st_disc_test(state_audio_save COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start title
     --max-vblanks 402 --save-state-at 400:${state_dir}/title400.ststate)
-st_disc_test(state_audio_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start title
+st_disc_test(state_audio_run COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start title
     --max-vblanks 1000 --load-state 650:${state_dir}/title400.ststate --dump-audio ${state_dir}/title_load.wav)
 st_disc_test(state_audio COMMAND st_wav_check ${state_dir}/title_load.wav 9 12 1500 6000)
 # (they end at the vblank limit, exit 2)
@@ -1439,9 +1439,9 @@ set_tests_properties(state_audio_run PROPERTIES FIXTURES_REQUIRED state_audio_1 
     PASS_REGULAR_EXPRESSION "State loaded")
 set_tests_properties(state_audio PROPERTIES FIXTURES_REQUIRED state_audio_2)
 # nor where an in-game state loads in the opening movie's XA (25 s in), the game's sound after it
-st_disc_test(state_audio_movie_save COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+st_disc_test(state_audio_movie_save COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --skip-frontend --max-vblanks 1002 --save-state-at 1000:${state_dir}/game1000.ststate)
-st_disc_test(state_audio_movie_run COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+st_disc_test(state_audio_movie_run COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --max-vblanks 1900 --load-state 1500:${state_dir}/game1000.ststate --dump-audio ${state_dir}/movie_load.wav)
 st_disc_test(state_audio_movie COMMAND st_wav_check ${state_dir}/movie_load.wav 21 31 1000 20000)
 set_tests_properties(state_audio_movie_save PROPERTIES FIXTURES_SETUP state_audio_movie_1
@@ -1452,28 +1452,28 @@ set_tests_properties(state_audio_movie PROPERTIES FIXTURES_REQUIRED state_audio_
 # the keyboard and mouse (docs/CONTROLS.md): synthetic events headless, the view, the position and the buttons
 # exactly as expected, twice the same, and the mouse lead's picture at a simulated 240 Hz display
 st_disc_test(kbm_headless
-    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDISC=${ST_TEST_DISC} -DDIR=${CMAKE_BINARY_DIR}/test_kbm
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC} -DDIR=${CMAKE_BINARY_DIR}/test_kbm
         -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/kbm_events.txt -P ${CMAKE_SOURCE_DIR}/cmake/kbm_check.cmake)
 # unlock with keys you carry (docs/GAMEPLAY.md): area 6's BRASS KEY door built from the disc (a new game, the game's
 # warp, the key given), interacted with: unlocked and opened exactly as after the item menu's use of the key, also
 # with the PS1 look; nothing with auto_key 0 or without the key
 st_disc_test(auto_key
-    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDISC=${ST_TEST_DISC}
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
         -DDIR=${CMAKE_BINARY_DIR}/test_auto_key -DSRC=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/auto_key_check.cmake)
 # the Void's hall (docs/GAMEPLAY.md): area 30's last hall loaded with the player in it (a new game, the game's warp):
 # rebuilt from the killed list with the knight and lizard beaten (hall word 1), the hall word held at 0 walking back;
 # started over from its square with the knight alive
 st_disc_test(void_hall
-    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDISC=${ST_TEST_DISC}
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
         -DDIR=${CMAKE_BINARY_DIR}/test_void_hall -DSRC=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/void_hall_check.cmake)
 # the extended stats (docs/STATS.md): the model (port/stats/stats_model.c) against the game's own
 # player_sum_equipment_bonuses + player_compute_derived_stats on 3000 random equipment sets, every figure, the game's
 # memory put back after each; an item's duration (Evil Eye: its timer runs twice its peak, 600 ticks)
-st_disc_test(stats_equiv COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(stats_equiv COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --max-vblanks 500 --stats-test 400:equiv:3000:7)
 set_tests_properties(stats_equiv PROPERTIES PASS_REGULAR_EXPRESSION "equiv: 3000 sets [^\n]*: 0 differ"
     ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
-st_disc_test(stats_duration COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+st_disc_test(stats_duration COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --max-vblanks 2400 --stats-test 300:give:290,310:use:290)
 set_tests_properties(stats_duration PROPERTIES PASS_REGULAR_EXPRESSION
     "timer 6 started \\(peak 300\\).*timer 6 ran out after 600 ticks, 1800 vblanks"
@@ -1482,7 +1482,7 @@ set_tests_properties(stats_duration PROPERTIES PASS_REGULAR_EXPRESSION
 # paged): the compare and the hidden effects of each candidate as logged, and their pictures in test_stats
 if(ST_SDL3)
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats)
-    st_disc_test(stats_panel COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(stats_panel COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 1000 --renderer native --window 1280x720 --stats-test 300:give:23,301:give:7,302:give:8
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_equip_events.txt --stats-log --stats-shot 820,980
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats)
@@ -1498,7 +1498,7 @@ if(ST_SDL3)
             soul_pod book book_here book_hover guide)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
     endforeach()
-    st_disc_test(stats_shop COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
+    st_disc_test(stats_shop COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
         --stats-test 300:give:266,301:give:7 --teleport 400:44:1
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_shop_events.txt --stats-shot 1440)
     set_tests_properties(stats_shop PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1506,57 +1506,57 @@ if(ST_SDL3)
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # the same shop's consumables: the game's own description (USE ITEM's line, off the disc) under the name, the
     # first one's measured duration after it; the second one in the list and then in the confirm box (F)
-    st_disc_test(stats_shop_item COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop_item
+    st_disc_test(stats_shop_item COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop_item
         --max-vblanks 1220 --stats-test 300:give:266,301:give:7 --teleport 400:44:1
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_shop_item_events.txt --stats-shot 1130,1190)
     set_tests_properties(stats_shop_item PROPERTIES PASS_REGULAR_EXPRESSION
         "panel shop_buy 268: [^|\n]+ \\| [A-Z][^|\n]+ \\| Lasts 300 s[^|\n]*\n.*panel shop_buy 270: [^|\n]+ \\| [A-Z][^|\n]+\n.*panel shop_confirm 270: [^|\n]+ \\| [A-Z][^|\n]+\n.*stats_001190.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
-    st_disc_test(stats_trade COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/trade --max-vblanks 1180
+    st_disc_test(stats_trade COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/trade --max-vblanks 1180
         --stats-test 300:give:266,301:give:23,302:give:7 --teleport 400:45:1 --stats-shot 1140)
     set_tests_properties(stats_trade PROPERTIES PASS_REGULAR_EXPRESSION
         "panel shop_trade 7: [^|]+ \\| Not worn [^|]+ \\| against [^|]+ \\| Max HP 754 \\+2 .*stats_001140.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # an item worn and one more of it carried (V:give twice, V:equip): the TRADE list leaves it out (its rows: 0 and
     # 23); the REPAIR list holds it once, marked EQUIPPED, its panel and confirm box saying where it is worn
-    st_disc_test(stats_trade_worn COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/trade_worn
+    st_disc_test(stats_trade_worn COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/trade_worn
         --max-vblanks 1180 --stats-test 300:give:266,301:give:7,302:give:7,303:equip:3:7,304:give:23 --teleport 400:45:1
         --stats-shot 1140)
     set_tests_properties(stats_trade_worn PROPERTIES PASS_REGULAR_EXPRESSION
         "marks shop_trade: 0 23, cursor 0\n.*panel shop_trade 0: SHORT SWORD \\| Not worn \\(this list leaves out all you wear\\)\\. \\| against FIERY LONG SWORD .*stats_001140.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
-    st_disc_test(stats_repair_worn COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/repair_worn
+    st_disc_test(stats_repair_worn COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/repair_worn
         --max-vblanks 1140 --stats-test 300:give:23,301:give:7,302:give:7,303:equip:3:7 --teleport 400:47:1
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_repair_worn_events.txt --stats-shot 1000,1060,1110)
     set_tests_properties(stats_repair_worn PROPERTIES PASS_REGULAR_EXPRESSION
         "marks shop_repair: 0 7\\* 23, cursor 0\n.*panel shop_repair 0: SHORT SWORD \\| Not worn\\. \\| against FIERY LONG SWORD .*stats_001000.png.*marks shop_repair: 0 7\\* 23, cursor 1\n.*panel shop_repair 7: FIERY LONG SWORD \\| Equipped \\(R HAND\\) \\| 1 of the 2 you carry; the copies share this row and one durability\\. \\| Max HP 754 .*stats_001060.png.*panel shop_confirm 7: FIERY LONG SWORD \\| Equipped \\(R HAND\\) \\| 1 of the 2 .*stats_001110.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
-    st_disc_test(stats_repair COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/repair --max-vblanks 1100
+    st_disc_test(stats_repair COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/repair --max-vblanks 1100
         --stats-test 300:give:23,301:give:7 --teleport 400:47:1
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_repair_events.txt --stats-shot 1060)
     set_tests_properties(stats_repair PROPERTIES PASS_REGULAR_EXPRESSION
         "panel shop_repair 7: .*Durability 2 / 15 \\| Repair: 507 HP.*stats_001060.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
-    st_disc_test(stats_equip_info COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/equip_info --max-vblanks 1120
+    st_disc_test(stats_equip_info COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/equip_info --max-vblanks 1120
         --stats-test 300:own:23,301:own:7,302:own:8,303:own:77
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_equip_info_events.txt --stats-shot 700,1060)
     set_tests_properties(stats_equip_info PROPERTIES PASS_REGULAR_EXPRESSION
         "panel status -1: More figures \\| [A-Z]+ atk 33 .*stats_000700.png.*panel equip_info_item 7: [^|]+ \\| against [^|]+ \\| Max HP 754 \\+2 .*stats_001060.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
-    st_disc_test(stats_arrange COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/arrange --max-vblanks 840
+    st_disc_test(stats_arrange COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/arrange --max-vblanks 840
         --stats-test 300:give:23,301:give:7,302:give:77,304:give:284
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_arrange_events.txt --stats-shot 800)
     set_tests_properties(stats_arrange PROPERTIES PASS_REGULAR_EXPRESSION
         "panel arrange 77: [^|]+ \\| against nothing worn \\| Max HP 811 \\+59 .*stats_000800.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
-    st_disc_test(stats_pickup COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup --max-vblanks 820
+    st_disc_test(stats_pickup COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup --max-vblanks 820
         --auto-key-test 400:warp:1:287744:261044:260300:2048
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
     set_tests_properties(stats_pickup PROPERTIES PASS_REGULAR_EXPRESSION
         "holding item 77 .*panel pick-up 77: [^|]+ \\| [^|]+ [+][0-9]+ \\|.*Weight [0-9.]+ \\| Durability [0-9]+/[0-9]+.*stats_000780.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # a consumable picked up (a HEALING POTION on area 1's floor): its card gives the game's own description
-    st_disc_test(stats_pickup_potion COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup_potion
+    st_disc_test(stats_pickup_potion COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup_potion
         --max-vblanks 820 --auto-key-test 400:warp:1:287232:261044:264000:0
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
     set_tests_properties(stats_pickup_potion PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1564,20 +1564,20 @@ if(ST_SDL3)
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # the spell card: the equip screen's magic list (a fire ring worn) and the equip info's ring grid (a spell the
     # ring cannot cast)
-    st_disc_test(stats_spell COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/spell
+    st_disc_test(stats_spell COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/spell
         --max-vblanks 960 --stats-test 300:give:196,301:equip:0:196
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_spell_events.txt --stats-shot 920)
     set_tests_properties(stats_spell PROPERTIES PASS_REGULAR_EXPRESSION
         "panel equip_magic -1: [^|]+ \\| [A-Z]+, 30 MP, 1 shot \\| Level 69, x3 on a hit \\| .*Ring wear 1 a cast \\(18 / 18\\) \\| Recast 2.5 s.*stats_000920.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # the Soul Pod's attribute screen: the attribute's blurb, the next point, the points placed so far
-    st_disc_test(stats_soul_pod COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/soul_pod
+    st_disc_test(stats_soul_pod COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/soul_pod
         --max-vblanks 940 --stats-test 300:give:310
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_soul_pod_events.txt --stats-shot 900)
     set_tests_properties(stats_soul_pod PROPERTIES PASS_REGULAR_EXPRESSION
         "panel soul pod -1: [^|]+ \| [^|]+ \| Next point: Max HP \+1\. \| 3 placed, 2 left \| Max HP 763 \+11 .*stats_000900.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
-    st_disc_test(stats_ring_magic COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/ring_magic
+    st_disc_test(stats_ring_magic COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/ring_magic
         --max-vblanks 1020 --stats-test 300:give:196,301:equip:0:196
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_ring_magic_events.txt --stats-shot 980)
     set_tests_properties(stats_ring_magic PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1587,7 +1587,7 @@ if(ST_SDL3)
     # its item list), then a 1-spell fire ring further on in the list
     # one magic in the log: its name, then the spell card's figures
     set(spell " \\| [^|]+ \\| [A-Z]+, [0-9]+ MP, [0-9] shots?, level [0-9]+")
-    st_disc_test(stats_ring_spells COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/ring_spells
+    st_disc_test(stats_ring_spells COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/ring_spells
         --max-vblanks 1120 --stats-test 300:give:196,301:give:223,302:equip:0:223
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_ring_spells_events.txt --stats-shot 840,920,1080)
     set_tests_properties(stats_ring_spells PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1596,38 +1596,38 @@ if(ST_SDL3)
     # the optional fixes: a fire sword and a cold spell worn, the element attacks and the stats page's magic attack
     # as the game has them, then with fix_weapon_element and fix_magic_attack_display on
     set(stats_fix_steps 300:give:7,301:equip:3:7,302:give:196,303:equip:0:196,304:equip:6:3,400:report)
-    st_disc_test(stats_fix_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(stats_fix_off COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 420 --stats-test ${stats_fix_steps})
     set_tests_properties(stats_fix_off PROPERTIES PASS_REGULAR_EXPRESSION
         "element attack 0 0 0 0 0 0 magic attack shown 25 0"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
-    st_disc_test(stats_fix_on COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(stats_fix_on COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 420 --stats-test ${stats_fix_steps}
         --ui-set 10:fix_weapon_element=1,10:fix_magic_attack_display=1)
     set_tests_properties(stats_fix_on PROPERTIES PASS_REGULAR_EXPRESSION
         "element attack 44 0 0 0 0 0 magic attack shown 120 0"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data_fix")
     # the F1 Guide tab drawn (its text takes the attribute and element names off the disc)
-    st_disc_test(stats_guide COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(stats_guide COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --renderer native --window 1280x720 --max-vblanks 600 --ui-shot guide@500
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/guide)
     set_tests_properties(stats_guide PROPERTIES PASS_REGULAR_EXPRESSION "ui_guide_000500.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # the creature book: a kind met (killed) and seen only, the second where its record differs from the book's
-    st_disc_test(stats_book COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book
+    st_disc_test(stats_book COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book
         --max-vblanks 940 --stats-test 300:killed:2
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_events.txt --stats-shot 900)
     set_tests_properties(stats_book PROPERTIES PASS_REGULAR_EXPRESSION
         "panel book -1: [^|]+ \| Weak: [A-Z]+ 38 \| Strong: [A-Z]+ 72, [A-Z]+ 81 \| Full swing [0-9]+: [0-9]+ hits? to kill .*stats_000900.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
-    st_disc_test(stats_book_here COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_here
+    st_disc_test(stats_book_here COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_here
         --max-vblanks 1240 --stats-test 300:seen:4 --teleport 250:26:1
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_here_events.txt --stats-shot 1200)
     set_tests_properties(stats_book_here PROPERTIES PASS_REGULAR_EXPRESSION
         "panel book -1: [^|]+ \| HP 2100 here \(book 384\) \| Kill one to see more.*stats_001200.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # a kind killed: its weak and strong kinds, a weight shown on hover (the pointer over the first weak one)
-    st_disc_test(stats_book_hover COMMAND shadowtower ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_hover
+    st_disc_test(stats_book_hover COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_hover
         --max-vblanks 1240 --stats-test 300:killed:4 --teleport 250:26:1
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_hover_events.txt --stats-shot 1200)
     set_tests_properties(stats_book_hover PROPERTIES PASS_REGULAR_EXPRESSION
@@ -1641,7 +1641,7 @@ st_state_test(kbm_highfps 280 700
 # the keys in the menus (tools/kbm/menu_events.txt): the main menu's d-pad, and on its area list page (a two-page
 # screen, menu_page_flip) D and A flip the pages (R1, L1) and S scrolls; D is RIGHT again back in the main menu,
 # and W walks once it is closed. Then a save state round trip with the area list open.
-st_disc_test(kbm_menus COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+st_disc_test(kbm_menus COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_events.txt --kbm-log --max-vblanks 960)
 set_tests_properties(kbm_menus PROPERTIES PASS_REGULAR_EXPRESSION
     "vblank 401 pad 1000 menu.*vblank 501 pad 0800 menu.*vblank 541 pad 0040 menu.*vblank 621 pad 0400 menu.*vblank 661 pad 2000 menu.*vblank 701 pad 0020 menu.*vblank 741 pad 0040 menu.*vblank 786 pad 0000 play.*look yaw 3072 pitch 0 pos 262192 267712 258048 held 0010")
@@ -1649,30 +1649,30 @@ st_state_test(kbm_menus 450 900 "--skip-frontend;--kbm-events;${CMAKE_SOURCE_DIR
 # the swap keys (tools/kbm/swap_events.txt): G and the wheel up swap the right hand with its reserve, T and the
 # wheel down the left, through the game's own combination; G just after an attack waits for it; nothing in a menu
 st_disc_test(kbm_swap
-    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDISC=${ST_TEST_DISC} -DDIR=${CMAKE_BINARY_DIR}/test_kbm_swap
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC} -DDIR=${CMAKE_BINARY_DIR}/test_kbm_swap
         -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/swap_events.txt -P ${CMAKE_SOURCE_DIR}/cmake/kbm_swap_check.cmake)
 # the mouse in menus (tools/kbm/menu_mouse_events.txt; docs/CONTROLS.md, "Mouse in menus"), the pointer in a 16:9
 # window: hover moves the main menu's cursor (down, then up), a click beside the rows does nothing, a click opens
 # EQUIP, hover and the wheel move and scroll its slot list, right-click goes back, a click on OPTIONS from another
 # row goes there first, hover in the options, EQUIP INFO's 640-wide slot grid in one jump, the area list's
 # arrows (R1, L1) and wheel; play again after Escape. With menu_mouse 0 a click is CROSS wherever it is (retail)
-st_disc_test(kbm_menu_mouse COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+st_disc_test(kbm_menu_mouse COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-window 1280x720 --kbm-log --max-vblanks 2700)
 set_tests_properties(kbm_menu_mouse PROPERTIES
     PASS_REGULAR_EXPRESSION "vblank 40[12] screen main cursor 4 scroll 0 target 4 .*screen main cursor 1 scroll 0 target 1 .*screen main cursor 1 scroll 0 target -1 kind 0 at 166 200.*press 4000 confirm.*screen equip cursor 0 .*screen equip cursor 2 scroll 0 target 2 .*screen equip cursor 4 scroll 1 .*screen equip cursor 4 scroll 7 .*pad 2000 menu.*screen main cursor 1 scroll 0 target 5 .*screen main cursor 5 scroll 0 target 5 .*press 4000 confirm.*screen options cursor 2 scroll 0 target 2 .*vblank 180[12] screen equip_info cursor 8 scroll 0 target 8 .*screen area_info cursor 0 .*press 0800 button.*screen area_info cursor 1 scroll 6 .*press 0400 button.*screen area_info cursor 0 scroll 6 .*pad 0000 play"
     FAIL_REGULAR_EXPRESSION "vblank 6[0-5][0-9] press")
-st_disc_test(kbm_menu_mouse_off COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+st_disc_test(kbm_menu_mouse_off COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-log --menu-mouse 0 --max-vblanks 700)
 set_tests_properties(kbm_menu_mouse_off PROPERTIES PASS_REGULAR_EXPRESSION "vblank 611 pad 4000 menu"
     FAIL_REGULAR_EXPRESSION "press [0-9a-f]+ (step|confirm|wheel|button)|screen main cursor")
 # the tick rate (docs/GAMEPLAY.md): at 15 a second the game's frames in play come 4 vblanks apart
-st_disc_test(tick_rate_15 COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend --kbm-log
+st_disc_test(tick_rate_15 COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend --kbm-log
     --tick-rate 15 --max-vblanks 260)
 set_tests_properties(tick_rate_15 PROPERTIES PASS_REGULAR_EXPRESSION "vblank 245 look.*vblank 249 look.*vblank 253 look"
     FAIL_REGULAR_EXPRESSION "vblank (24[678]|25[012]) look")
 # the click as Verdite1's: pressed on EQUIP and let go on OPTIONS confirms nothing, a click far from the rows backs
 # out to play, clicks inside the 8-pixel margin press nothing
-st_disc_test(kbm_menu_mouse_back COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+st_disc_test(kbm_menu_mouse_back COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_back_events.txt --kbm-window 1280x720 --kbm-log
     --max-vblanks 1000)
 set_tests_properties(kbm_menu_mouse_back PROPERTIES
@@ -1681,7 +1681,7 @@ set_tests_properties(kbm_menu_mouse_back PROPERTIES
 # the speed: the cursor onto the row under the pointer by the next loop's draw (at most 3 vblanks), however far
 # (the main menu's 0 to 7, the equip slot list's 0 to 4, the arrange list's 0 to 10), with no rows between; the
 # arrange list's wheel pages; the options' volume slider takes its row and value in one go
-st_disc_test(kbm_menu_mouse_fast COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+st_disc_test(kbm_menu_mouse_fast COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_fast_events.txt --kbm-window 1280x720 --kbm-log
     --max-vblanks 2450)
 set_tests_properties(kbm_menu_mouse_fast PROPERTIES
@@ -1689,9 +1689,9 @@ set_tests_properties(kbm_menu_mouse_fast PROPERTIES
     FAIL_REGULAR_EXPRESSION "screen main cursor [1-6] scroll 0 target [07] |screen equip cursor [1-3] scroll 0 target [04] |screen arrange_list cursor [1-9] scroll 0 target 10 |vblank 12[5-9][0-9] screen arrange_list cursor [1-9] scroll 0 target 0 |press 00[1-8]0 step|press 00[1-8]0 slider")
 st_state_test(kbm_menu_mouse 450 900 "--skip-frontend;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt")
 # the keys themselves (--press): F5 in play into slot 1, then F7 in the boot movie's first frames
-st_disc_test(state_keys_save COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+st_disc_test(state_keys_save COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --skip-frontend --max-vblanks 1002 --press 1000:F5)
-st_disc_test(state_keys_load COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+st_disc_test(state_keys_load COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
     --max-vblanks 1100 --press 5:F7,1050:F2)
 set_tests_properties(state_keys_save PROPERTIES FIXTURES_SETUP state_keys
     ENVIRONMENT "ST_DATA_DIR=${state_dir}/keys" PASS_REGULAR_EXPRESSION "wrote [^ ]*slot1")
@@ -1699,19 +1699,19 @@ set_tests_properties(state_keys_load PROPERTIES FIXTURES_REQUIRED state_keys
     ENVIRONMENT "ST_DATA_DIR=${state_dir}/keys" PASS_REGULAR_EXPRESSION "State loaded: slot 1.*Quick saved: slot 1")
 # quick saves: the save image loaded (not the exact state beside it) puts back the area and place
 st_disc_test(quick_image
-    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${state_dir} -DDISC=${ST_TEST_DISC}
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${state_dir} -DDISC=${ST_TEST_DISC}
         -P ${CMAKE_SOURCE_DIR}/cmake/quick_round_trip.cmake)
 # the slot remembered (docs/SAVE_STATES.md): F6 writes save_slot into the settings file, a new run starts in it and
 # quick saves there; at the default it stays out of the file; out of range clamps
 st_disc_test(quick_slot_settings
-    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDIR=${CMAKE_BINARY_DIR}/test_quick_slot
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_quick_slot
         -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/quick_slot_settings.cmake)
 # a shop's warp back (player_warp_back): a new character has no Cunes, so the buy shop's keeper
 # sends it away after her XA line, the potion shops after theirs. The XA leaves the drive in
 # whole-sector mode (xa_stop_stream) and the area load back reads through the request ring:
 # it hung there (a black screen) while the port's CdGetSector did not read the drive's FIFO.
 foreach(area 44 45 46)
-    st_disc_test(shop_warp_back_${area} COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+    st_disc_test(shop_warp_back_${area} COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --teleport ${area} --frames 300 --max-vblanks 4000)
     set_tests_properties(shop_warp_back_${area} PROPERTIES PASS_REGULAR_EXPRESSION
         "Teleported: area ${area}.*FDAT_002\\.BIN \\(area 0\\).*reached 300 main-loop frames")
@@ -1719,7 +1719,7 @@ endforeach()
 if(ST_STATE_COMPARE)
     # the reported way in: the tablet in area 5 (Hidden Region) to area 44 and back, by the
     # schedule s_tablet (tools/state-compare; its pokes in the port's layout: poke_map.py)
-    st_disc_test(tablet_warp COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start st
+    st_disc_test(tablet_warp COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start st
         --input ${CMAKE_SOURCE_DIR}/tools/state-compare/scripts/s_tablet.txt --input-sync 1528
         --poke "1700:viewer:0:628:5,1700:viewer:0:629:67,1700:viewer:0:630:63,1700:viewer:0:631:62,1700:viewer:0:632:167,1700:viewer:0:633:6,1700:viewer:0:634:192,1700:viewer:0:635:9,1700:viewer:0:636:67,1700:viewer:0:637:0,1700:viewer:0:638:0,1700:viewer:0:639:12,1701:viewer:0:43:1"
         --frames 400 --max-vblanks 8000)
@@ -1732,18 +1732,18 @@ if(ST_STATE_COMPARE)
         --input ${CMAKE_SOURCE_DIR}/tools/state_tests/message_dim.txt --input-sync 1528
         --poke "1700:viewer:0:628:4,1700:viewer:0:629:61,1700:viewer:0:630:63,1700:viewer:0:631:75,1700:viewer:0:632:60,1700:viewer:0:633:3,1700:viewer:0:634:192,1700:viewer:0:635:9,1700:viewer:0:636:60,1700:viewer:0:637:15,1700:viewer:0:638:178,1700:viewer:0:639:3,1701:viewer:0:43:1"
         --max-vblanks 3600)
-    st_disc_test(message_dim_modern COMMAND shadowtower ${message_dim_run})
+    st_disc_test(message_dim_modern COMMAND zeptar ${message_dim_run})
     set_tests_properties(message_dim_modern PROPERTIES PASS_REGULAR_EXPRESSION
         "FDAT_042\\.BIN \\(area 4\\).*message dim: 1[0-9][0-9] pictures")
-    st_disc_test(message_dim_retail COMMAND shadowtower ${message_dim_run} --message-dim 0)
-    st_disc_test(message_dim_ps1_look COMMAND shadowtower ${message_dim_run} --ps1-look)
+    st_disc_test(message_dim_retail COMMAND zeptar ${message_dim_run} --message-dim 0)
+    st_disc_test(message_dim_ps1_look COMMAND zeptar ${message_dim_run} --ps1-look)
     set_tests_properties(message_dim_retail message_dim_ps1_look PROPERTIES
         PASS_REGULAR_EXPRESSION "FDAT_042\\.BIN \\(area 4\\).*pictures: [0-9]+ presented"
         FAIL_REGULAR_EXPRESSION "message dim:")
     # no blackout between areas (docs/GAMEPLAY.md): the walk of s_area over the seamless boundary into area 4; with
     # skip_area_blackout on the world shows through the entry fade's 2 seconds of black once the load is done, with it
     # off the pictures stay black until the area's title (cmake/area_blackout_check.cmake)
-    st_disc_test(area_blackout COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:shadowtower> -DDISC=${ST_TEST_DISC}
+    st_disc_test(area_blackout COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
         -DDIR=${CMAKE_BINARY_DIR}/test_area_blackout -DINPUT=${CMAKE_SOURCE_DIR}/tools/state-compare/scripts/s_area.txt
         -P ${CMAKE_SOURCE_DIR}/cmake/area_blackout_check.cmake)
     # with the input replay (its state is in the comparison build's states): the menu open
@@ -1758,7 +1758,7 @@ if(ST_STATE_COMPARE)
     st_state_test(from_card 2000 2500 "--start;st" 1700 "--start;st;${card_input}")
     st_state_test(card 1700 2200 "--start;st;${card_input}")
     # mouse look in a replay: an --input script's `look` lines (docs/CONTROLS.md)
-    st_disc_test(kbm_input_look COMMAND shadowtower --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    st_disc_test(kbm_input_look COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --input ${CMAKE_SOURCE_DIR}/tools/kbm/look_input.txt --input-sync 300000 --kbm-log --frames 150
         --max-vblanks 20000)
     set_tests_properties(kbm_input_look PROPERTIES PASS_REGULAR_EXPRESSION

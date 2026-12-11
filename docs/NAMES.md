@@ -46,7 +46,7 @@ Use `st_names_message(0, 618)` for the stats page's "???" (MSG_AREA_UNKNOWN).
 
 ## The list
 
-`shadowtower --disc <image> --dump-names FILE` writes every name to FILE and exits without running
+`zeptar --disc <image> --dump-names FILE` writes every name to FILE and exits without running
 the game. The file also records the glyph check below.
 
 ## How the text is stored

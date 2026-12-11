@@ -6,7 +6,7 @@ found and what was done about it: [docs/FX_COMPARE.md](../../docs/FX_COMPARE.md)
 
 ```sh
 cmake --preset windows-clang-compare && cmake --build out/windows-clang-compare
-python tools/fx-compare/fx_compare.py --exe out/windows-clang-compare/shadowtower.exe \
+python tools/fx-compare/fx_compare.py --exe out/windows-clang-compare/zeptar.exe \
     --disc "Shadow Tower (USA).cue" --out out/fx-compare [--kinds 89,4] [--jobs 6] [--keep]
 ```
 

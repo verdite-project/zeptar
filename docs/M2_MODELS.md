@@ -458,7 +458,7 @@ area banner over black at 100), dies, and the title shows from 125. Both are in
   retail draws under the floor stay hidden; an item 120 under the floor's plane but past its far edge (a ledge)
   shows exactly the pixels a creature there does.
 - Local, not in ctest (the quick saves are a player's): `tools/zspots/zspot_test.py --exe
-  out/windows-clang-compare/shadowtower.exe --disc ... --saves <folder holding zfight-decal-1205/ and
+  out/windows-clang-compare/zeptar.exe --disc ... --saves <folder holding zfight-decal-1205/ and
   zfight-door-1205/, walltext-invisible-1205/, cune-underfloor-1206/, plates-zfight-1206/ and
   cune-under-ground-1207/>` (section 4): area 4's writing, and the two doors, each
   with the owner's view turning a little (`door_look.txt`) and with the player turning on the spot

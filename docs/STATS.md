@@ -271,7 +271,7 @@ sword and a cold spell worn: element attacks 0 0 0 0 0 0 and magic attack 25 as 
 slot and 120 with the two switches on).
 
 State comparison: with the switches off (the default) every schedule matches. The comparison's port reads the
-settings file like any run (`%APPDATA%\shadowtower` or `ST_DATA_DIR`), so keep the switches off there or point
+settings file like any run (`%APPDATA%\zeptar` or `ST_DATA_DIR`), so keep the switches off there or point
 `ST_DATA_DIR` at a clean folder. With one on, expect these differences against retail: `fix_magic_attack_display`
 the viewer's two magic attack figures (`compare.py --ignore viewer`); `fix_weapon_element` those plus the element
 attacks, and creature HP after any hit with an elemental weapon (`--ignore viewer creature`), and from there on

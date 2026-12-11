@@ -243,7 +243,7 @@ The `render_compare_none` ctest is the template (in the comparison build: both b
 **Each phase adds its own tests** next to it, for its paths and schedules, for example for M2c:
 
 ```sh
-shadowtower --disc ... --headless --skip-frontend --frames 600 --render-compare out/cmp_world --draw-only world
+zeptar --disc ... --headless --skip-frontend --frames 600 --render-compare out/cmp_world --draw-only world
 ```
 
 or with a schedule's inputs (`--input`, as `tablet_warp` does) and a pass regex on "0 over the

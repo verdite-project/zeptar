@@ -43,7 +43,7 @@ int port_timing_load(const char *path);
 
 static void usage(void) {
     fprintf(stderr,
-        "usage: shadowtower --disc <Shadow Tower (USA).cue|.bin|.iso> [options]\n"
+        "usage: zeptar --disc <Shadow Tower (USA).cue|.bin|.iso> [options]\n"
         "  --frames N        stop after N main-loop frames (default 0: run on)\n"
         "  --max-vblanks N   stop with exit code 2 if N vblanks pass first (default 0: never)\n"
         "  -v, --verbose     log each SDK stub's first call and the images\n"

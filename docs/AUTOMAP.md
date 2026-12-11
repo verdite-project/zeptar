@@ -1039,7 +1039,7 @@ The walked floor ("Walked" above) is the trail the player leaves. The owner's ca
   - Only while ST.EXE runs.
 - **Headless runs** (the tests and the state comparison) keep `live.stamap` and the card sidecars only when
   `ST_DATA_DIR` names a folder of their own. So a test never reads or writes the player's
-  `%APPDATA%\shadowtower`. A quick save's sidecar always goes beside the quick save.
+  `%APPDATA%\zeptar`. A quick save's sidecar always goes beside the quick save.
 - **Not done:** pruning old card sidecars (plan section 4.2: past 64 files, those no card holds). They are small
   (about 1-10 KB each).
 

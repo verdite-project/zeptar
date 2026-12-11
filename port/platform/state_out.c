@@ -62,7 +62,7 @@ void port_state_header(int groups, const char *const *names, const int *counts, 
     if (port_options.state_full_to >= port_options.state_full_from && port_options.state_full_to > 0) {
         full = fopen(path, "w");
     }
-    fprintf(out, "# shadowtower state capture: %u values per frame\n# groups", values);
+    fprintf(out, "# zeptar state capture: %u values per frame\n# groups", values);
     for (i = 0; i < groups; i++) {
         fprintf(out, " %s:%d", names[i], counts[i]);
     }

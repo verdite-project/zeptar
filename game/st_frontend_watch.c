@@ -73,7 +73,7 @@ void port_frontend_start(int program, int run) {
         port_log("[state] cannot write %s\n", path);
         port_exit(1, "front-end state output");
     }
-    fprintf(out, "# shadowtower front-end capture\n# groups");
+    fprintf(out, "# zeptar front-end capture\n# groups");
     for (i = 0; i < FIELD_COUNT; i++) {
         if (frontend_fields[i].program == program && frontend_fields[i].group != g) {
             g = frontend_fields[i].group;

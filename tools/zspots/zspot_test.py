@@ -22,7 +22,7 @@ is dumped. Three tests:
   plates whose inner discs dip under the floor, in one part with a vase standing beside them; cune-under-ground: a
   Cune under the floor face right over it, which retail's OT hides too).
 
-    python tools/zspots/zspot_test.py --exe out/windows-clang-compare/shadowtower.exe \
+    python tools/zspots/zspot_test.py --exe out/windows-clang-compare/zeptar.exe \
         --disc "Shadow Tower (USA).cue" --saves E:/code/st-builds/bugs [--keep DIR] [spot...]
 
 The PS1 look and the oracle are not tested: they keep retail's OT order, where the door's frame and its

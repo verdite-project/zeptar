@@ -37,13 +37,13 @@ void port_data_folder(char *out, size_t size, const char *sub, int create) {
 #ifdef _WIN32
         const char *base = nonempty("APPDATA");
 
-        snprintf(out, size, "%s/shadowtower", base != NULL ? base : ".");
+        snprintf(out, size, "%s/zeptar", base != NULL ? base : ".");
 #else
         const char *base = nonempty("XDG_DATA_HOME");
         const char *home = nonempty("HOME");
 
         if (base != NULL) {
-            snprintf(out, size, "%s/shadowtower", base);
+            snprintf(out, size, "%s/zeptar", base);
         } else {
             char folder[1024];
 
@@ -55,7 +55,7 @@ void port_data_folder(char *out, size_t size, const char *sub, int create) {
             if (create) {
                 make_folder(folder);
             }
-            snprintf(out, size, "%s/shadowtower", folder);
+            snprintf(out, size, "%s/zeptar", folder);
         }
 #endif
         if (create) {

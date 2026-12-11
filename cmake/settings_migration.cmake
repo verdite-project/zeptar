@@ -6,7 +6,7 @@
 #      [controls]) and its renderer line says native; the keys it lacked and that changed are added; read back
 #   4. an old file where the menu chooses the oracle: kept as the oracle once the file is current
 #
-#   cmake -DEXE=shadowtower -DDIR=out -DDISC=... -P settings_migration.cmake
+#   cmake -DEXE=zeptar -DDIR=out -DDISC=... -P settings_migration.cmake
 foreach(v EXE DIR DISC)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "settings_migration: ${v} is not set")

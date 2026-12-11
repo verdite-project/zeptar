@@ -185,8 +185,8 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
 | `menu_pause`, `show_fps`, `ui_scale` | (the F1 menu) | 0/1, 0/1, 50..300 | 1, 0, 100 |
 
 - **The file:** `settings.ini` in the port's data folder (the save states' folder): Windows
-  `%APPDATA%\shadowtower\settings.ini`, Linux `$XDG_DATA_HOME/shadowtower/settings.ini` (else
-  `~/.local/share/shadowtower/settings.ini`); `ST_DATA_DIR` moves it. A session with a window reads
+  `%APPDATA%\zeptar\settings.ini`, Linux `$XDG_DATA_HOME/zeptar/settings.ini` (else
+  `~/.local/share/zeptar/settings.ini`); `ST_DATA_DIR` moves it. A session with a window reads
   it, and writes it with every key at its default (commented) when it is missing. `key = value`
   lines; `#` starts a comment, also after a value; unknown keys and bad values are logged and
   ignored.

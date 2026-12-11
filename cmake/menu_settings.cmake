@@ -9,7 +9,7 @@
 #      ones too) before its one [controls] section
 #   3. a new run reads it back: every value round-trips
 #
-#   cmake -DEXE=shadowtower -DDIR=out -DDISC=... -DSRC=tools/state_tests/menu_settings.ini -P menu_settings.cmake
+#   cmake -DEXE=zeptar -DDIR=out -DDISC=... -DSRC=tools/state_tests/menu_settings.ini -P menu_settings.cmake
 foreach(v EXE DIR DISC SRC)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "menu_settings: ${v} is not set")

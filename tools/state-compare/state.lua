@@ -98,7 +98,7 @@ local function header()
     for l = g.first + 1, g.first + g.n do per = per + LR[l] end
     n = n + per * g.count
   end
-  state:write(string.format('# shadowtower state capture: %d values per frame\n# groups %s\n', n, table.concat(t, ' ')))
+  state:write(string.format('# zeptar state capture: %d values per frame\n# groups %s\n', n, table.concat(t, ' ')))
 end
 
 local st0 -- the frame ST.EXE's main was entered at (the timing trace's clock)
@@ -465,7 +465,7 @@ for prog, addr in pairs(fe_main) do
     fe_out = io.open(string.format('%s/fe_%d_%s.txt', out, fe_run, FE[prog].name), 'w')
     local t = {}
     for _, g in ipairs(FE[prog].groups) do t[#t + 1] = g.name .. ':1' end
-    fe_out:write('# shadowtower front-end capture\n# groups ' .. table.concat(t, ' ') .. '\n')
+    fe_out:write('# zeptar front-end capture\n# groups ' .. table.concat(t, ' ') .. '\n')
     L(string.format('f=%d front-end run %d: %s main', frame, fe_run, FE[prog].name))
     return true
   end)

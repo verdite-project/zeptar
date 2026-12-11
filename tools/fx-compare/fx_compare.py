@@ -15,7 +15,7 @@ own pixels: its mask. The masks are compared, not the pictures (native never mat
 The report ranks the effects by their missing share; the evidence pictures show the worst frames.
 
 Usage:
-  fx_compare.py --exe out/windows-clang-compare/shadowtower.exe --disc "Shadow Tower (USA).cue" --out DIR
+  fx_compare.py --exe out/windows-clang-compare/zeptar.exe --disc "Shadow Tower (USA).cue" --out DIR
                 [--kinds 89,0,1] [--jobs 6] [--keep]
 Needs Python 3 with numpy and Pillow. Writes DIR/report.txt, DIR/report.json, DIR/sheet.png and
 DIR/evidence/<case>.png; the raw pictures are deleted unless --keep. Nothing written holds more than pictures of
@@ -211,7 +211,7 @@ def sheet(results, path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--exe", required=True, help="the comparison build's shadowtower (ST_STATE_COMPARE)")
+    ap.add_argument("--exe", required=True, help="the comparison build's zeptar (ST_STATE_COMPARE)")
     ap.add_argument("--disc", default=os.environ.get("ST_DISC"), help="the disc's .cue (or ST_DISC)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--kinds", help="only these effect kinds (comma separated; 0..17 are the magics)")
