@@ -2,9 +2,9 @@
 
 Two menus share the settings below:
 
-- **The player menu** (F1): the game's own look, its window frame, OPTIONS plate, pause-menu lenses, sound bar and
-  font read off the disc, laid out with RmlUi. Every setting a player needs, the key bindings and the Guide; no
-  developers' tools. Section 2a.
+- **The player menu** (F1): the other ports' layout (sections left, rows, help right, keys along the bottom) in the
+  game's own look, its window frame, OPTIONS plate, pause-menu lenses, sound bar and font read off the disc, laid out
+  with RmlUi. Every setting a player needs, the key bindings and the Guide; no developers' tools. Section 2a.
 - **The developers' menu** (Shift+F1): the Dear ImGui overlay this page describes from section 1 on, with every row
   and the Tools tab.
 
@@ -104,35 +104,75 @@ so a change there is applied and not saved.
 
 ## 2a. The player menu
 
-The same settings tables as the developers' menu (`port/ui/menu_tables.cpp`), less the rows marked `DEV_ONLY` (the
-renderer, the automap cheats' ids) and the Tools tab, in sections: Display, Graphics, Frame Rate, Sound, Gameplay,
-Controls (the mouse settings, each action's two key slots, Reset to Defaults), Map, Guide (the extended stats'
-guide, `stats_guide()`), This Menu (Pause While Open, Menu Size). A change applies and saves exactly as in the
-developers' menu (`menu_apply`); the status ("Saved", or why not) shows right of the page's title.
+Laid out as the other ports' player menus are (KF4 holyland, citadel, verdite1: the shared standard), in Shadow
+Tower's own look. One window over a dark shade, centred:
+
+- **Left**: the port's name (ZEPTAR, over the pause menu's lit lens), the sections as the pause menu's lenses, and the
+  build at the foot (`ZEPTAR <git describe>`, set when CMake configures: `ZEPTAR_BUILD`).
+- **Middle**: the option page's OPTIONS plate and the section's name, then its rows. The focused row is lit by a glow
+  that fades out to the right (the pause menu's lit lens, `row-glow`); a choice or number shows `<` value `>` arrows.
+- **Right**: the help column: the row's label, one short sentence, and a note (why the row is dimmed now, a key
+  another action shares). A dimmed row is skipped by the cursor; the pointer over it shows its help and why.
+  Key Bindings and the Guide have no help column (their notes are over the rows).
+- **Bottom**: the keys for what can be done now, as pictures (below).
+
+The window is at most 576 x 336 dp, in whole 16-dp tiles. Below 528 dp wide (a 4:3 picture: 448 dp) the help is a band
+under the rows instead of a column. Changes apply and save at once (`menu_apply`, `port_controls_save`); nothing is
+said when a change is saved, only when it could not be (right of the section's name, in the warning colour).
+
+The sections: **Display, Graphics, Frame Rate, Sound, Controls, Key Bindings, Gameplay, Map, Guide**. They are the
+same settings tables as the developers' menu (`port/ui/menu_tables.cpp`), less the rows marked `DEV_ONLY` (the
+renderer, the automap cheats' ids) and the Tools tab: Controls has the mouse settings and notes on the controller and
+the fixed keys; Gameplay ends with This Menu's rows (Pause While Open, on by default; Menu Size); the Guide is the
+extended stats' guide (`stats_guide()`). The section ids for `--ui-open` / `--ui-shot` are `display, graphics,
+framerate, audio, controls, bindings, gameplay, map, guide`; the older `menu` opens Gameplay.
+
+The help is one short sentence per setting (`briefs` in `port/ui/player_rows.cpp`; a row not named there shows its
+shared help's first sentence), since the game's font has capitals only and long help reads badly in it.
 
 | Input | Does |
 | --- | --- |
-| Up / Down, W / S, d-pad, left stick | the row before / after (headings and notes are skipped, as are greyed rows) |
+| Up / Down, W / S, d-pad, left stick | the row before / after (headings and notes are skipped, as are dimmed rows); held: again after 350 ms, then every 85 ms |
 | Left / Right, A / D | a choice's previous / next, On / Off, a number's step, a binding's slot |
-| Enter, Space, F / A (cross) | a choice: opens its list; On / Off: turns it over; an action: does it; a binding: waits for its key (Escape gives up) |
+| Enter, keypad Enter, Space, F / A (cross) | a choice: opens its list; On / Off: turns it over; an action: does it; a binding: waits for its key |
 | Delete / X (square), a right click on a slot | empties a binding's slot |
 | Q / E, Page Up / Down, Tab / Shift+Tab, L1 / R1 | the previous / next section |
 | Escape, Backspace / B (circle), a right click | closes the open list, else the menu; Start closes it |
 | the mouse | hover moves the focus, a click confirms (on a row's arrow: steps), the wheel scrolls |
 
-The prompts at the bottom show the keys, or the pad's own button pictures once a controller was used. Its look:
+The keys along the bottom say what can be done now (MOVE, CHANGE, CONFIRM, CLEAR, SECTIONS, CLOSE; in an open list
+CHOOSE, PICK, CANCEL; while a binding waits PRESS A KEY / PRESS A BUTTON, CLEAR, CANCEL), as the keyboard's keys or,
+once a controller was used, its buttons.
 
-| Part | From the game (FDAT.T member 481, the 4-bit page at VRAM 576,256: `port/ui/game_art.h`) |
+### Key Bindings
+
+Each action has four slots: two keys or mouse buttons, then two controller buttons (the settings file's
+`PORT_CONTROLS_MAX_BINDS` slots, in that order). Left / Right choose the slot; Enter (or a click) waits 5 seconds
+for the press, the slot counting down (`port_controls_listen_kind`): a key slot takes a key, a mouse button or the
+wheel, a controller slot a controller button, and a press of the other kind does nothing (a controller's B / Circle
+gives up a key slot's wait). F1 or Escape gives up, Delete empties the slot, and the wait ends by itself after
+5 s (`PORT_CONTROLS_LISTEN_MS`; in `--kbm-events` runs 300 vblanks). Delete (Square) on a slot empties it; Reset to
+Defaults puts every binding and mouse setting back. A key that another action also has is drawn red, and its row's
+note says which. A controller button bound here keeps its own PS1 button too (`platform_sdl.c`'s pad map), except for
+an action of the port's own (the map, the stats, letting the mouse go), as in the developers' menu; the game's own
+option page moves the PS1 buttons.
+
+### Its look
+
+| Part | From |
 | --- | --- |
-| The window | `ui_draw_window`'s 16x16 tiles (CLUT 544,504), corners, edges and middle, flipped as the game flips them, half see-through over a darkening wash |
+| The window | `ui_draw_window`'s 16x16 tiles (CLUT 544,504), corners, edges and middle, flipped as the game flips them, half see-through over a near-opaque wash |
 | The title | the option page's OPTIONS plate (CLUT 544,511, added light) |
-| The sections | the pause menu's lenses (`menu_main_draw`'s gouraud trapezoids, orange lit, blue not), text centred |
+| The sections, the name | the pause menu's lenses (`menu_main_draw`'s gouraud trapezoids, orange lit, blue not), text centred |
+| The focused row | `row-glow`: the lit lens's colours, fading out to the right |
 | Numbers | the option page's sound bar and knob |
-| Prompts | the BUTTON configuration's pad buttons (each with its CLUT) |
-| Text | the game's font (STAT.T member 0, `st_names_font_glyph`), scaled by whole pixels; capitals only, as the game's |
+| Controller buttons | the BUTTON configuration's pad buttons (each with its CLUT); L3 / R3, the d-pad, Start and Select drawn |
+| Keys, mouse buttons | drawn (`port/ui/key_caps.h`, `game_art.h`'s `keycap:W`, `keycap-arrow:DIR`, `mouse:BUTTON`): a dark key as wide as on a keyboard (Enter 2.25 keys, Space 3), its label on it in the game's font (smaller when longer than two letters); a mouse with the button lit |
+| Text | the game's font (STAT.T member 0, `st_names_font_glyph`), scaled by whole pixels; capitals only, as the game's. Chosen in one place (`font-family` in `menu.rcss`, `GameFont` in `player_menu.cpp`) |
+| Colours | the option page's tints: orange `#f88000` (titles, headings, arrows), labels `#c48460`, values `#909090`, dimmed `#484848`, warning `#c06048` |
 
-A dp is one game pixel at the menu's size: 2 screen pixels at 720 lines, 3 at 1080, times Menu Size. The window is
-at most 448 x 304 dp, in whole 16-dp tiles, centred.
+The disc's pieces are FDAT.T member 481, the 4-bit page at VRAM 576,256 (`port/ui/game_art.h`). A dp is one game
+pixel at the menu's size: 2 screen pixels at 720 lines, 3 at 1080, times Menu Size.
 
 How it is drawn: RmlUi (`third_party/rmlui`, 6.3, without its FreeType font engine) lays out `port/ui/res/menu.rml`
 and `menu.rcss` (carried in the program: `cmake/rmlui.cmake` writes them into `ui_files.cpp`) and draws through
@@ -162,10 +202,11 @@ the game comes out the same.
 
 ### The hint
 
-Until the player opens a menu, a plate low in the middle of the picture names the keys: "F1 or L3 + R3 Options", over
-the pause menu's lit lens. It fades in a second into play (the area's frame hook running) for 8 seconds, and again
-for 5 when a controller is connected; once any menu has been opened it is not shown again that run. Counted in the
-game's vblanks. Never shown headless or with `--kbm-events` (the tests' pictures stay as they were), except as
+Until the player opens a menu, a small plate in the top right corner (under the game's MP gauge) names the keys:
+F1 and "OPTIONS", or L3 + R3 as pictures once a controller is in use (connected at the start, or its button pressed
+last: `player_menu::note_device`). It fades in two seconds into play (the area's frame hook running) for 8 seconds,
+and again for 5 when a controller is connected; once any menu has been opened it is not shown again that run. Counted
+in the game's vblanks. Never shown headless or with `--kbm-events` (the tests' pictures stay as they were), except as
 `--ui-shot hint@VBLANK`.
 
 ## 3. Files
@@ -176,12 +217,13 @@ game's vblanks. Never shown headless or with `--kbm-events` (the tests' pictures
 | `port/ui/menu_tables.cpp` | The tables of rows and tabs both menus show; `row_blocked` (why a row cannot apply now) |
 | `port/ui/menu_rows.h` | `Row`, `Choice`, `Tab`, `menu_draw_rows`, `menu_apply`, `settings_tabs`: how a tab is described |
 | `port/ui/player_menu.h`, `.cpp` | The player menu: RmlUi's set-up, the page written as RML from the rows, keys, pad and mouse |
-| `port/ui/player_rows.h`, `.cpp` | Its sections and rows over the shared tables, the controls and the guide |
+| `port/ui/player_rows.h`, `.cpp` | Its sections and rows over the shared tables, the controls, the key bindings and the guide; its one-sentence help |
+| `port/ui/key_caps.h`, `.cpp` | How a key, mouse button or controller button is drawn: which picture, its label, its width |
 | `port/ui/menu_model.h`, `.cpp` | Moving about the rows (focus, lists, slots), without RmlUi or settings (from KF4 holyland) |
-| `port/ui/game_art.h`, `.cpp` | The disc's menu art: the image stream into a VRAM, the pieces cut from it |
+| `port/ui/game_art.h`, `.cpp` | The disc's menu art: the image stream into a VRAM, the pieces cut from it; the drawn keys, mouse, stick, d-pad and glow |
 | `port/ui/game_font.h`, `.cpp` | The game's font as RmlUi's font engine |
 | `port/ui/rml_imgui.h`, `.cpp` | RmlUi's drawing through a Dear ImGui draw list |
-| `port/ui/res/menu.rml`, `menu.rcss` | The player menu's page and look, and the hint's |
+| `port/ui/res/menu.rml`, `menu.rcss` | The player menu's page and look (the sidebar, the rows, the help column, the keys), and the hint's |
 | `port/include/port/menu_sounds.h` | The player menu's sounds: `port/platform/menu_sound.c` (made on a copy of the sound state), `game/st_menu_sounds.c` (the game's tone for each), `port/sdk/snd.c` (`port_snd_key_on_flushed`), `port/audio/audio.c` (the menu's stream) |
 | `third_party/rmlui` | RmlUi 6.3 (`UPSTREAM.md`) |
 | `port/ui/menu_controls.cpp` | The Controls tab (a place for the keyboard and mouse controls' bindings and mouse settings) |
@@ -215,7 +257,7 @@ shows the cursor while open (hiding it again on close if it was hidden).
 
 | Option | Does |
 | --- | --- |
-| `--ui-open TAB` | a menu open at the start on TAB: a player menu section (display, graphics, framerate, audio, gameplay, controls, map, guide, menu), else a developers' menu tab (`tools`, or `dev-TAB` for one both have: `dev-display`) |
+| `--ui-open TAB` | a menu open at the start on TAB: a player menu section (display, graphics, framerate, audio, controls, bindings, gameplay, map, guide; menu opens gameplay), else a developers' menu tab (`tools`, or `dev-TAB` for one both have: `dev-display`) |
 | `--ui-shot TAB@VBLANK[,...]` | (`hint@VBLANK`: the player menu's hint shown, its picture once it has faded in) the menu opened on TAB at that vblank; the window's picture (the menu over the game, at the window's resolution) written 4 pictures later as `DIR/ui_TAB_VBLANK.png`; closed after the last. `TAB:end@VBLANK`: the tab scrolled to its end (`DIR/ui_TAB_end_VBLANK.png`) |
 | `--ui-shot-dir DIR` | where (default `.`) |
 | `--automap-shot full@VBLANK\|mini@VBLANK[,...]` | the automap's full map or minimap, written as `DIR/amap_KIND_VBLANK.png` ([AUTOMAP.md](AUTOMAP.md)) |
@@ -225,9 +267,14 @@ Headless, the menu starts only for `--ui-open` / `--ui-shot` / `--automap-shot`:
 into the presented framebuffer only, after `render_present` / `present_gl_draw`: `--dump-frames`, `--dump-pictures` and
 `--render-compare` read the renderer's own targets or VRAM and never contain it.
 
-ctest: `st_player_menu_test` (`port/ui/tests/test_player_menu.cpp`: the rows' navigation on made-up rows, each input's
-sound, the made sound trimmed and faded, an image stream and the cut pieces on a made-up VRAM), `player_menu_shot` (the hint, three player menu pages and `dev-display`
-over play; fails on any RmlUi warning or missing art), `state_player_menu_sounds` (the menu's four sounds between two
+ctest: `st_player_menu_test` (`port/ui/tests/test_player_menu.cpp`: the rows' navigation on made-up rows, a binding's
+four slots, each input's sound, the made sound trimmed and faded, an image stream and the cut pieces on a made-up
+VRAM, each binding's picture and the drawn keys, arrows and glow), `player_menu_shot` (the hint, Display, Controls,
+Key Bindings at its start and end, the Guide and `dev-display` over play at 16:9; fails on any RmlUi warning or missing
+art), `player_menu_shot_4x3` (Graphics, Key Bindings and the old id `menu` at 960x720: the help as a band),
+`player_menu_bindings` (`tools/kbm/player_menu_bindings.txt`: a key slot takes a key, a controller slot ignores a key
+and takes a button, Delete while waiting empties, F1 gives up and leaves the menu open, Delete empties a slot, a wait
+with no press gives up after its 300 vblanks; nothing saved), `state_player_menu_sounds` (the menu's four sounds between two
 save states change nothing in the game), `player_menu_input` (`tools/kbm/player_menu_events.txt`: keys and
 the mouse move the focus, change section, open and close a list and close the menu, changing nothing; each press logs
 `[menu] player menu: SECTION, row N (LABEL)`), `vulkan_gpu_switch` (the player menu open across API switches),
@@ -248,3 +295,7 @@ zeptar --disc ... --headless --no-audio --start st --teleport 0:1 --renderer nat
 ## 6. Not done
 
 - The player menu's text is the game's font, so capitals only; a translation needing other letters would need another font.
+  The font is chosen in one place (`font-family: st` in `menu.rcss`, `GameFont` set as RmlUi's font engine in
+  `player_menu.cpp`), so a clearer face for the help is a small change if the capitals read badly.
+- The first-start setup the other ports have (Original / Balanced / Modern) is a later change.
+- No "changed from the default" note: the shared rows do not carry their defaults.
