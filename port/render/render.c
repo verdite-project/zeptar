@@ -129,6 +129,7 @@ RenderSettings render_settings = {
     RENDER_GPU_GL, /* gpu */
     1,             /* smooth_texture_anim: on */
     1,             /* potions_first: on */
+    1,             /* two_handed_note: on */
 };
 
 static const RenderBackend *backend;
@@ -410,6 +411,8 @@ static int set_option(const char *key, const char *value) {
         return on_off(value, &render_settings.skip_area_blackout);
     } else if (strcmp(key, "potions_first") == 0) {
         return on_off(value, &render_settings.potions_first);
+    } else if (strcmp(key, "two_handed_note") == 0) {
+        return on_off(value, &render_settings.two_handed_note);
     } else if (strcmp(key, "status_display") == 0) {
         return on_off(value, &render_settings.status_display);
     } else if (strcmp(key, "smooth_texture_anim") == 0) {
@@ -470,6 +473,7 @@ static const char *const option_names[] = {
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "fov", "message_dim", "auto_key", "fast_menu_loads", "skip_area_blackout", "status_display", "tick_rate", "gpu",
     "smooth_texture_anim", "potions_first",
+    "smooth_texture_anim", "two_handed_note",
     /* the save states' and quick saves' slot (port/platform/savestate.c keeps it; not in the template: written
      * only while a player's slot differs from the default, settings_write) */
     "save_slot",
@@ -528,6 +532,11 @@ int render_set_option(const char *key, const char *value) {
 /* the potions' place on the item use page (game/st_use_item.c) */
 int port_potions_first_enabled(void) {
     return render_settings.potions_first;
+}
+
+/* the equip screen's two-handed note (port/ui/stats_view.cpp) */
+int port_two_handed_note_enabled(void) {
+    return render_settings.two_handed_note;
 }
 
 /* the auto key's switch (game/st_auto_key.c); the PS1 look leaves it alone: it is gameplay, not the picture */
@@ -631,6 +640,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->skip_area_blackout);
     } else if (strcmp(key, "potions_first") == 0) {
         snprintf(out, (size_t)size, "%d", s->potions_first);
+    } else if (strcmp(key, "two_handed_note") == 0) {
+        snprintf(out, (size_t)size, "%d", s->two_handed_note);
     } else if (strcmp(key, "status_display") == 0) {
         snprintf(out, (size_t)size, "%d", s->status_display);
     } else if (strcmp(key, "save_slot") == 0) {
@@ -695,6 +706,7 @@ static const struct {
     { "--skip-area-blackout", "skip_area_blackout" }, { "--tick-rate", "tick_rate" },
     { "--status-display", "status_display" },
     { "--potions-first", "potions_first" },
+    { "--two-handed-note", "two_handed_note" },
     { "--gpu", "gpu" },
 };
 
@@ -985,6 +997,8 @@ static const char settings_template[] =
     "# gameplay: the item use page lists the healing and magic potions first (1); 0: in the\n"
     "# PS1's order\n"
     "potions_first = 1\n"
+    "# gameplay: the equip screen says when a weapon is two-handed (1); 0: the PS1's screen\n"
+    "two_handed_note = 1\n"
     "# gameplay (docs/GAMEPLAY.md): pause-menu pages (arrange items, creature book, equip info) switch at once:\n"
     "# the load's pictures are hidden and its vblanks not paced (1); 0: the loading picture and the wait, as on the\n"
     "# PS1. The game runs every vblank either way\n"

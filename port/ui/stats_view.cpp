@@ -40,6 +40,7 @@ extern "C" {
 #include "../stats/stats_model.h"
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 extern unsigned int port_vblank_count;
+int port_two_handed_note_enabled(void);
 extern unsigned short vram_store[1024 * 512]; // (port/render/vram_store.h: the game's VRAM as it stands)
 void render_window_picture(int win_w, int win_h, double *left, double *top, double *width, double *height);
 }
@@ -1711,6 +1712,19 @@ void status_panel(const Panel &p, float fs, const StatsDerived &now) {
     end_panel();
 }
 
+// the equip screen's item panel shows a two-handed weapon now (reads the game)
+bool two_handed_shown() {
+    if (!port_two_handed_note_enabled()) {
+        return false;
+    }
+    st_stats_read(&game);
+    if (!game.ready || game.screen != PORT_FOCUS_EQUIP_ITEM || game.id < 0 || game.id >= STATS_ITEMS) {
+        return false;
+    }
+    load_items();
+    return items[game.id].category == STATS_CAT_TWO_HANDED;
+}
+
 } // namespace
 
 void stats_look_box(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha, int wash) {
@@ -1743,7 +1757,7 @@ ImFont *stats_look_font(bool shadow) {
 
 bool stats_view_wanted() {
     look_setup();
-    bool wanted = want_now(nullptr) || (!shot_vblanks.empty() && shot_next < shot_vblanks.size());
+    bool wanted = want_now(nullptr) || two_handed_shown() || (!shot_vblanks.empty() && shot_next < shot_vblanks.size());
     if (!wanted) {
         drawn_last = false;
     }
@@ -1807,9 +1821,41 @@ void shop_marks(int w, int h) {
     }
 }
 
+// the equip screen's item panel (menu_equip_draw_item_panel) says nothing of a weapon taking both hands: it is written
+// in the panel's empty lower right corner (x 189 .. 294, y 174 .. 214 of the 320 x 240 screen), in the game's font at
+// the game's own scale
+// the equip screen's item panel says nothing of a weapon taking both hands: it is written in the panel's empty lower
+// right corner (x 189 .. 294, y 174 .. 214 of the 320 x 240 screen), in the game's font at the game's own scale
+void two_handed_note(int w, int h) {
+    if (!two_handed_shown()) {
+        return;
+    }
+    double pl, pt, pw, ph;
+    render_window_picture(w, h, &pl, &pt, &pw, &ph);
+    float k = (float)ph / 240.0f, x0 = (float)pl + ((float)pw - 320.0f * k) * 0.5f, y0 = (float)pt;
+    ImFont *font = look.on ? look.font[I_TEXT] : ImGui::GetFont();
+    float size = (look.on ? line_px : 12.0f) * k;
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    ImGuiPlatformIO &pio = ImGui::GetPlatformIO();
+    if (look.on && pio.DrawCallback_SetSamplerNearest != nullptr) {
+        dl->AddCallback(pio.DrawCallback_SetSamplerNearest, nullptr);
+    }
+    const char *lines[] = {"TWO-HANDED", "NO SHIELD"};
+    for (int i = 0; i < 2; i++) {
+        float tw = font->CalcTextSizeA(size, FLT_MAX, 0.0f, lines[i]).x;
+        ImVec2 at(std::floor(x0 + 241.5f * k - tw * 0.5f + 0.5f), std::floor(y0 + (180.0f + 16.0f * (float)i) * k + 0.5f));
+        dl->AddText(font, size, at, look.on ? IM_COL32_WHITE : ImGui::ColorConvertFloat4ToU32(c_text), lines[i]);
+    }
+    if (look.on && pio.DrawCallback_SetSamplerLinear != nullptr) {
+        dl->AddCallback(pio.DrawCallback_SetSamplerLinear, nullptr);
+    }
+}
+
 void stats_view_draw(int w, int h, float ui_scale) {
     Focus f;
     drawn_last = false;
+    look.on = look.font[I_TEXT] != nullptr;
+    two_handed_note(w, h); // (its own setting: with the panels off too)
     if (!want_now(&f)) {
         return;
     }
