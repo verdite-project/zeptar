@@ -12,6 +12,7 @@
 extern "C" {
 #include <port/controls.h>
 int render_get_option(const char *key, char *out, int size);
+void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 }
 
 namespace player_menu {
@@ -38,6 +39,103 @@ const SectionSpec section_specs[] = {
     {"map", "Map", Source::tab},               {"guide", "Guide", Source::guide},
     {"menu", "This Menu", Source::options},
 };
+
+// The player menu's help: one short sentence per setting (its font has capitals only, so long help reads badly).
+// A row not named here shows its shared help's first sentence.
+const struct {
+    const char *key, *help;
+} briefs[] = {
+    {"gpu", "OpenGL or Vulkan; the picture is the same on both."},
+    {"ps1_look", "The PS1's own picture: low resolution, wobble and 20 frames a second."},
+    {"fullscreen", "Fills the screen; F11 also switches it."},
+    {"window", "The window's size, kept for the next start."},
+    {"aspect", "Auto fills a wide window and shows more at the sides."},
+    {"scale", "How sharp the 3D is drawn: the window's size, or a multiple of the PS1's."},
+    {"msaa", "Smooths the jagged edges of the 3D."},
+    {"supersample", "Draws larger and scales down: smoother, but much slower."},
+    {"filter", "How textures are smoothed; Nearest keeps the PS1's blocky look."},
+    {"sharpness", "How crisp the Sharp filter is; 0 is the same as Bilinear."},
+    {"texture_aa", "Smooths far floors and walls that shimmer; 4 is plenty."},
+    {"filter_2d", "Smoothing for text, the HUD and menus; Nearest keeps them sharp."},
+    {"filter_picture", "Smoothing for movies and full-screen pictures."},
+    {"draw_distance", "How far the world is drawn before the fog; 1x is the PS1's."},
+    {"fov", "How wide you see, in degrees; 56 is the PS1's."},
+    {"smooth_shading", "Lights round walls and pillars smoothly, not in flat facets."},
+    {"texture_deband", "Smooths the shadows painted into textures, with Sharp or Nearest."},
+    {"dither", "Removes the banding in dark gradients and fog."},
+    {"ssao", "Soft shadows in corners and at the foot of walls; 0 is off."},
+    {"darkness", "Makes the shadows deeper; 0 is the PS1's."},
+    {"fog_shape", "Planar darkens by depth as the PS1 does; Radial by distance from you."},
+    {"vignette", "Darkens the corners of the picture; 0 is off."},
+    {"film_grain", "Moving grain over the 3D; 0 is off."},
+    {"status_display", "Lists poison and timed effects by the minimap, with the seconds left."},
+    {"message_dim", "Keeps the screen dim while you read an inscription."},
+    {"interpolate", "Smooth motion above the game's 20 frames a second."},
+    {"vsync", "One picture per screen refresh, with no tearing."},
+    {"frame_cap", "The most pictures drawn each second."},
+    {"extrapolate_camera", "Turns feel quicker, but the view can overshoot a little."},
+    {"smooth_texture_anim", "Flowing lava moves smoothly too, not in the game's steps."},
+    {"show_fps", "Shows the frame rate in the top right corner."},
+    {"volume", "The volume of music, effects, voices and movies."},
+    {"tick_rate", "How fast the whole game runs; 15 is a typical PS1's speed."},
+    {"skip_area_blackout", "Keeps the world in view when you enter an area, with no black screen."},
+    {"auto_key", "A locked door opens when you carry its key."},
+    {"potions_first", "Puts your potions first in the item list."},
+    {"two_handed_note", "The equip screen tells you when a weapon needs both hands."},
+    {"fast_menu_loads", "ARRANGE ITEMS, CREATURE BOOK and EQUIP INFO open with no loading wait."},
+    {"shield_size", "How big your raised shield looks."},
+    {"shield_ghost", "Lets you see through your raised shield."},
+    {"stats_overlay", "Panels beside the item screens with figures the game keeps hidden."},
+    {"stats_compare", "Compares an item with what you wear in its slot."},
+    {"stats_special", "Shows an item's hidden effects, durability and repair price."},
+    {"stats_spoilers", "How much the panels tell, up to creatures you have not met."},
+    {"stats_side", "Which side of a wide picture the panels use."},
+    {"stats_scale", "The size of the panels' text."},
+    {"fix_weapon_element", "Changes play: weapons hit with their own element, not always the first one."},
+    {"fix_focus_speed", "Changes play: FOCUS speeds up the magic gauge and SPEED the weapon gauge."},
+    {"fix_magic_attack_display", "EQUIP INFO shows the magic attack a spell really hits with."},
+    {"menu_pause", "The game holds still while this menu is open."},
+    {"ui_scale", "The size of this menu."},
+    {"automap", "A map that fills in as you explore, with a minimap in a corner."},
+    {"automap_pause", "The game holds still while the full map is open."},
+    {"automap_full_opacity", "How solid the full map is; 100 hides the game behind it."},
+    {"automap_fog_reach", "How far around you the map uncovers as you walk."},
+    {"automap_trail", "Marks where you have walked: all of it, or only your last steps."},
+    {"automap_trail_steps", "How many steps the Recent trail keeps; 60 is about 30 seconds."},
+    {"automap_minimap", "A small map around you in a corner while you play."},
+    {"automap_minimap_corner", "Which corner the minimap sits in."},
+    {"automap_minimap_size", "The minimap's size."},
+    {"automap_minimap_zoom", "How far the minimap reaches around you."},
+    {"automap_minimap_opacity", "How solid the minimap is."},
+    {"automap_minimap_area_name", "Shows the area's name around the minimap."},
+    {"automap_cheat_reveal", "Shows every area's whole map, explored or not."},
+    {"automap_cheat_items", "Shows hidden items and what creatures may drop."},
+    {"automap_cheat_creatures", "Shows the creatures in the area, even ones you have not met."},
+    {"automap_cheat_secrets", "Shows what the areas' scripts change, such as doors and switches."},
+    {"automap_cheat_hints", "Shows hand-written hints for puzzles and locks on the map."},
+};
+
+// the first sentence of a longer help
+std::string first_sentence(const char *help) {
+    std::string text = help != nullptr ? help : "";
+    for (size_t i = 0; i + 1 < text.size(); i++) {
+        if (text[i] == '.' && text[i + 1] == ' ') {
+            return text.substr(0, i + 1);
+        }
+    }
+    return text;
+}
+
+std::string brief_of(const menu::Row &row) {
+    if (row.key != nullptr) {
+        for (const auto &b : briefs) {
+            if (std::strcmp(b.key, row.key) == 0) {
+                return b.help;
+            }
+        }
+    }
+    return first_sentence(row.help);
+}
 
 const menu::Tab *shared_tab(const char *id) {
     int count = 0;
@@ -114,7 +212,7 @@ void saved() {
 
 // the sensitivity in hundredths (1.00: 0.15 degrees a mouse count)
 const OwnRow sensitivity = {
-    "Mouse Sensitivity", "How far the view turns for a move of the mouse. 1.00 is 0.15 degrees a count.",
+    "Mouse Sensitivity", "How far the view turns when you move the mouse.",
     RowKind::number,
     [] { return int(std::lround(port_controls_mouse_sensitivity() * 100.0)); },
     [](int v) { port_controls_set_mouse_sensitivity(v / 100.0); saved(); },
@@ -122,7 +220,7 @@ const OwnRow sensitivity = {
     [](int v, char *out, size_t size) { std::snprintf(out, size, "%d.%02d", v / 100, v % 100); },
 };
 const OwnRow mouse_look = {
-    "Mouse Look", "The mouse turns you and looks up and down while you play.", RowKind::toggle,
+    "Mouse Look", "The mouse turns you and looks up and down.", RowKind::toggle,
     [] { return port_controls_mouse_look(); }, [](int v) { port_controls_set_mouse_look(v); saved(); },
 };
 const OwnRow invert_y = {
@@ -130,19 +228,18 @@ const OwnRow invert_y = {
     [] { return port_controls_mouse_invert_y(); }, [](int v) { port_controls_set_mouse_invert_y(v); saved(); },
 };
 const OwnRow mouse_lead = {
-    "Mouse Lead", "The picture turns with the mouse at once, before the game's next tick takes the turn.",
+    "Mouse Lead", "The view follows the mouse at once, without waiting for the game.",
     RowKind::toggle, [] { return port_controls_mouse_lead(); },
     [](int v) { port_controls_set_mouse_lead(v); saved(); },
 };
 const OwnRow menu_mouse = {
     "Mouse in Menus",
-    "In the game's menus the pointer is free: hovering moves the cursor, a click confirms what is under it, the "
-    "wheel scrolls, a right click goes back.",
+    "Point and click in the game's own menus.",
     RowKind::toggle, [] { return port_controls_menu_mouse(); },
     [](int v) { port_controls_set_menu_mouse(v); saved(); },
 };
 const OwnRow reset_controls = {
-    "Reset to Defaults", "Every key, button and mouse setting back to how the game came.", RowKind::action,
+    "Reset to Defaults", "Puts every key, button and mouse setting back to the default.", RowKind::action,
     nullptr, nullptr, 0, 1, 1, nullptr, [] { port_controls_reset_defaults(); saved(); },
 };
 
@@ -314,7 +411,7 @@ void PlayerRows::clear(int section, int row, int slot) {
 void PlayerRows::tick() {
     if (listen_action_ >= 0 && !port_controls_listening()) {
         listen_action_ = listen_slot_ = -1;
-        saved(); // (the press came, or Escape gave up)
+        saved(); // (the press came, or it was given up)
     }
 }
 
@@ -378,16 +475,29 @@ std::string PlayerRows::choice_label(int section, int row, int choice) const {
 
 std::string PlayerRows::help(int section, int row) const {
     const Line &l = line(section, row);
-    std::string text;
     if (l.setting != nullptr) {
-        text = l.setting->help;
+        return brief_of(*l.setting);
+    }
+    if (l.own != nullptr) {
+        return l.own->help;
+    }
+    if (l.kind == RowKind::binding) {
+        return "Enter or a click, then the new key or button for the slot.";
+    }
+    return "";
+}
+
+std::string PlayerRows::help_note(int section, int row) const {
+    const Line &l = line(section, row);
+    if (l.setting != nullptr) {
         if (const char *why = menu::row_blocked(*l.setting, headless_)) {
-            text += text.empty() ? "" : " ";
-            text += why;
+            return std::string("Off now: ") + why;
         }
-    } else if (l.own != nullptr) {
-        text = l.own->help;
-    } else if (l.kind == RowKind::binding) {
+        if (l.setting->needs & menu::NEEDS_RESTART) {
+            return "Takes effect at the next start.";
+        }
+    }
+    if (l.kind == RowKind::binding) {
         std::string also;
         for (int slot = 0; slot < binding_slots; slot++) {
             if (slot_shared(section, row, slot)) {
@@ -395,12 +505,16 @@ std::string PlayerRows::help(int section, int row) const {
                 also += port_controls_binding(l.action, slot);
             }
         }
-        text = "Enter or a click: press the new key or button for the slot. Delete empties it.";
         if (!also.empty()) {
-            text += " " + also + " also does another action: both act at each press.";
+            return also + " also does another action.";
         }
     }
-    return text;
+    return "";
+}
+
+bool PlayerRows::has_help(int section) const {
+    const char *id = section_id(section);
+    return std::strcmp(id, "bindings") != 0 && std::strcmp(id, "guide") != 0;
 }
 
 float PlayerRows::number_fraction(int section, int row) const {

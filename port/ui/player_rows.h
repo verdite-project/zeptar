@@ -45,15 +45,20 @@ public:
     // the value as shown: "On", "4x", "75%", a choice's label; empty for headings, notes, actions and bindings
     std::string value_text(int section, int row) const;
     std::string choice_label(int section, int row, int choice) const;
-    // the row's help, then why it is dimmed now
+    // the row's help: one short sentence
     std::string help(int section, int row) const;
+    // what the help column adds under it: why the row is dimmed now, a binding's key that another action shares;
+    // empty for none
+    std::string help_note(int section, int row) const;
+    // the section shows the help column (Key Bindings has its notes over the rows instead)
+    bool has_help(int section) const;
     // a number's place in its range, 0 to 1 (its bar)
     float number_fraction(int section, int row) const;
     // a binding's slot as shown ("W", "Mouse Left", "-", "Press a key")
     std::string slot_text(int section, int row, int slot) const;
     // a binding's key or button is also another action's (both act at each press)
     bool slot_shared(int section, int row, int slot) const;
-    // a binding's slot waits for its key (listen): the next press fills it, Escape gives up
+    // a binding's slot waits for its key (listen): the next press fills it, Escape or F1 gives up, 5 s run out
     bool listening(int section, int row, int slot) const;
     // each picture: a binding that waited and got its key (or was given up) is saved
     void tick();

@@ -205,6 +205,248 @@ ArtImage lens(const uint8_t to[3]) {
     return image;
 }
 
+// ---- Pictures the menu draws itself (no disc): keys, the mouse, a stick, the d-pad, the row's glow -------------
+void set_px(ArtImage &image, int x, int y, uint8_t r, uint8_t g, uint8_t b, uint8_t a = 255) {
+    if (x < 0 || y < 0 || x >= image.width || y >= image.height) {
+        return;
+    }
+    uint8_t *out = &image.rgba[(size_t(y) * size_t(image.width) + size_t(x)) * 4];
+    out[0] = r;
+    out[1] = g;
+    out[2] = b;
+    out[3] = a;
+}
+
+// an 8 x 8 arrow pointing up, '#' drawn
+const char *const arrow_up[8] = {"...##...", "..####..", ".######.", "########",
+                                 "...##...", "...##...", "...##...", "........"};
+
+// the arrow turned to `dir` (up, down, left, right), its pixel (x, y) drawn?
+bool arrow_at(std::string_view dir, int x, int y) {
+    if (dir == "down") {
+        y = 7 - y;
+    } else if (dir == "left") {
+        std::swap(x, y);
+    } else if (dir == "right") {
+        std::swap(x, y);
+        y = 7 - y; // (left's mirror: the point on the right)
+    }
+    return arrow_up[y][x] == '#';
+}
+
+// A key seen a little from above, w x 16: a dark rim, its top face lighter at the top, the front below it
+ArtImage keycap(int w) {
+    const int h = 16;
+    ArtImage image = blank(w, h);
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            bool corner = (x == 0 || x == w - 1) && (y == 0 || y == h - 1);
+            if (corner) {
+                continue;
+            }
+            bool rim = x == 0 || x == w - 1 || y == 0 || y == h - 1;
+            if (rim) {
+                set_px(image, x, y, 10, 10, 12);
+            } else if (y <= 12) {
+                int shade = 66 - (y - 1) * 18 / 11; // the face: 66 at the top to 48
+                if (y == 1) {
+                    shade = 92; // (its lit top edge)
+                }
+                set_px(image, x, y, uint8_t(shade), uint8_t(shade), uint8_t(shade + 4));
+            } else {
+                set_px(image, x, y, 28, 28, 31); // the front
+            }
+        }
+    }
+    return image;
+}
+
+ArtImage keycap_arrow(std::string_view dir) {
+    ArtImage image = keycap(16);
+    for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < 8; x++) {
+            if (arrow_at(dir, x, y)) {
+                set_px(image, 4 + x, 3 + y, 224, 224, 224);
+            }
+        }
+    }
+    return image;
+}
+
+// A mouse, 12 x 16, the button named lit in the menu's orange (left, right, middle, x1, x2, wheelup, wheeldown)
+ArtImage mouse(std::string_view button) {
+    const int w = 12, h = 16;
+    ArtImage image = blank(w, h);
+    auto inside = [&](int x, int y) {
+        // a rounded body: the corners cut by two pixels at the bottom, one at the top
+        if ((y == 0 || y == h - 1) && (x == 0 || x == w - 1)) {
+            return false;
+        }
+        if (y >= h - 2 && (x == 0 || x == w - 1)) {
+            return false;
+        }
+        if (y == h - 1 && (x == 1 || x == w - 2)) {
+            return false;
+        }
+        return true;
+    };
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            if (!inside(x, y)) {
+                continue;
+            }
+            bool edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1) ||
+                        x == 0 || x == w - 1 || y == 0 || y == h - 1;
+            if (edge || y == 6 || (x == 5 && y < 6) || (x == 6 && y < 6)) {
+                set_px(image, x, y, 150, 150, 156);
+            } else {
+                set_px(image, x, y, 40, 40, 44);
+            }
+        }
+    }
+    auto lit = [&](int x0, int y0, int x1, int y1) {
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                set_px(image, x, y, 248, 128, 0);
+            }
+        }
+    };
+    if (button == "left") {
+        lit(1, 1, 4, 5);
+    } else if (button == "right") {
+        lit(7, 1, 10, 5);
+    } else if (button == "middle" || button == "wheelup" || button == "wheeldown") {
+        lit(5, 1, 6, 4);
+        if (button != "middle") {
+            // a small arrow under the wheel, which way it turns
+            bool up = button == "wheelup";
+            for (int i = 0; i < 3; i++) {
+                int y = up ? 9 + i : 11 - i;
+                lit(5 - i, y, 6 + i, y);
+            }
+        }
+    } else if (button == "x1") {
+        lit(0, 10, 1, 12);
+    } else if (button == "x2") {
+        lit(0, 7, 1, 9);
+    }
+    return image;
+}
+
+// A stick seen from above (L3, R3: its name is written over it), 16 x 16
+ArtImage stick() {
+    const int n = 16;
+    ArtImage image = blank(n, n);
+    for (int y = 0; y < n; y++) {
+        for (int x = 0; x < n; x++) {
+            float dx = float(x) - 7.5f, dy = float(y) - 7.5f;
+            float d = std::sqrt(dx * dx + dy * dy);
+            if (d <= 6.6f) {
+                set_px(image, x, y, 44, 44, 48);
+            } else if (d <= 7.7f) {
+                set_px(image, x, y, 150, 150, 156);
+            }
+        }
+    }
+    return image;
+}
+
+// The d-pad, 16 x 16, one direction lit (up, down, left, right; anything else: none)
+ArtImage dpad(std::string_view dir) {
+    const int n = 16;
+    ArtImage image = blank(n, n);
+    for (int y = 0; y < n; y++) {
+        for (int x = 0; x < n; x++) {
+            bool arm_v = x >= 5 && x <= 10, arm_h = y >= 5 && y <= 10;
+            if (!arm_v && !arm_h) {
+                continue;
+            }
+            bool edge = (arm_v && !arm_h && (x == 5 || x == 10)) || (arm_h && !arm_v && (y == 5 || y == 10)) ||
+                        y == 0 || y == n - 1 || x == 0 || x == n - 1;
+            bool on = (dir == "up" && y < 5) || (dir == "down" && y > 10) || (dir == "left" && x < 5) ||
+                      (dir == "right" && x > 10);
+            if (edge) {
+                set_px(image, x, y, 16, 16, 18);
+            } else if (on) {
+                set_px(image, x, y, 248, 128, 0);
+            } else {
+                set_px(image, x, y, 96, 96, 102);
+            }
+        }
+    }
+    return image;
+}
+
+// The focused row's glow: the pause menu's lit lens (black at the top to orange at the bottom, added light), and
+// fading out from the left to the right, as the other ports' rows are lit
+ArtImage row_glow() {
+    const int w = 192, h = 16;
+    const uint8_t orange[3] = {128, 64, 0};
+    ArtImage image = blank(w, h);
+    for (int y = 0; y < h; y++) {
+        float t = 0.3f + 0.7f * float(y) / float(h - 1);
+        for (int x = 0; x < w; x++) {
+            float fade = 1.0f - float(x) / float(w - 1);
+            fade = fade * fade;
+            uint8_t *out = &image.rgba[(size_t(y) * w + size_t(x)) * 4];
+            for (int c = 0; c < 3; c++) {
+                out[c] = uint8_t(orange[c] * 255 / 128);
+            }
+            out[3] = uint8_t(std::lround(128.0f * t * fade));
+        }
+    }
+    return image;
+}
+
+// "keycap:W" (W 12..96) and the other drawn pictures; nullopt for a name that is none of them
+std::optional<ArtImage> drawn_art(std::string_view name) {
+    auto after = [&](std::string_view prefix) -> std::optional<std::string_view> {
+        if (name.substr(0, prefix.size()) == prefix) {
+            return name.substr(prefix.size());
+        }
+        return std::nullopt;
+    };
+    if (std::optional<std::string_view> width = after("keycap:")) {
+        int w = 0;
+        for (char c : *width) {
+            if (c < '0' || c > '9' || w > 1000) {
+                return std::nullopt;
+            }
+            w = w * 10 + (c - '0');
+        }
+        return w >= 12 && w <= 96 ? std::optional<ArtImage>(keycap(w)) : std::nullopt;
+    }
+    if (std::optional<std::string_view> dir = after("keycap-arrow:")) {
+        if (*dir == "up" || *dir == "down" || *dir == "left" || *dir == "right") {
+            return keycap_arrow(*dir);
+        }
+        return std::nullopt;
+    }
+    if (std::optional<std::string_view> button = after("mouse:")) {
+        for (std::string_view b : {"left", "right", "middle", "x1", "x2", "wheelup", "wheeldown"}) {
+            if (*button == b) {
+                return mouse(b);
+            }
+        }
+        return std::nullopt;
+    }
+    if (std::optional<std::string_view> dir = after("dpad:")) {
+        for (std::string_view d : {"up", "down", "left", "right", "none"}) {
+            if (*dir == d) {
+                return dpad(d);
+            }
+        }
+        return std::nullopt;
+    }
+    if (name == "stick") {
+        return stick();
+    }
+    if (name == "row-glow") {
+        return row_glow();
+    }
+    return std::nullopt;
+}
+
 struct Named {
     const char *name;
     ArtImage (*cut)(const Vram &);
@@ -336,6 +578,9 @@ std::optional<Vram> vram_from_image_stream(std::span<const uint8_t> stream) {
 }
 
 std::optional<ArtImage> cut_game_art(const Vram &vram, std::string_view name) {
+    if (std::optional<ArtImage> drawn = drawn_art(name)) {
+        return drawn;
+    }
     if (std::optional<std::pair<int, int>> size = window_size(name)) {
         return window(vram, size->first, size->second);
     }

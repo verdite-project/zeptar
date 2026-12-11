@@ -18,6 +18,7 @@
 
 #include "game_art.h"
 #include "game_font.h"
+#include "key_caps.h"
 #include "menu_model.h"
 #include "menu_rows.h"
 #include "player_rows.h"
@@ -25,6 +26,13 @@
 #include "ui_files.h"
 
 #include <port/menu_sounds.h>
+
+// the build this is (CMakeLists.txt: git describe), for the sidebar's foot
+#ifndef ZEPTAR_BUILD
+#define ZEPTAR_BUILD unknown
+#endif
+#define ZEPTAR_STRING2(x) #x
+#define ZEPTAR_STRING(x) ZEPTAR_STRING2(x)
 
 extern "C" {
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
@@ -118,9 +126,10 @@ public:
 // The input last used, for the prompts' keys or the pad's pictures
 enum class Device { keyboard, pad };
 
-constexpr int window_dp_w = 448, window_dp_h = 304; // (at most; less on a narrow or short window)
+// at most (less on a narrow or short window); below narrow_dp_w the help is a band under the rows, not a column
+constexpr int window_dp_w = 576, window_dp_h = 336, narrow_dp_w = 528;
 constexpr float dp_per_height = 1.0f / 360.0f;    // a dp of 3 pixels at 1080 lines, 2 at 720, at Menu Size 100%
-constexpr uint64_t pad_delay_ms = 380, pad_repeat_ms = 90;
+constexpr uint64_t pad_delay_ms = 350, pad_repeat_ms = 85;
 
 struct Menu {
     bool started = false;
@@ -136,8 +145,10 @@ struct Menu {
     Rml::Context *context = nullptr;
     Rml::ElementDocument *document = nullptr;
     // what each part was last given, so RmlUi lays out again only what changed
-    std::string sections_rml, heading_rml, rows_rml, help_rml, status_rml, prompts_rml, window_art;
+    std::string sections_rml, heading_rml, rows_rml, help_rml, status_rml, prompts_rml, version_rml, window_art;
     int window_w = 0, window_h = 0;
+    bool narrow = false, no_help = false;
+    int hover_row = -1; // a dimmed row under the pointer: its help shows (why it is dimmed)
     bool scroll_wanted = false; // the focus moved by a key: the focused row into view
     bool end_wanted = false;    // (show_end) the rows scrolled to their end
     Device device = Device::keyboard;
@@ -177,6 +188,7 @@ void play_cue() {
 }
 
 void press(MenuInput input) {
+    menu.hover_row = -1;
     if (menu.model->press(input) == MenuResult::close) {
         close();
     }
@@ -209,8 +221,10 @@ void PointerEvents::ProcessEvent(Rml::Event &event) {
     int value = 0, row = 0;
     menu.device = Device::keyboard; // (the mouse's prompts are the keyboard's)
     if (event.GetId() == Rml::EventId::Mouseover) {
+        menu.hover_row = -1;
         if (find_attribute(target, "data-row", value)) {
             menu.model->point_at_row(value);
+            menu.hover_row = value;
         }
         return;
     }
@@ -219,6 +233,7 @@ void PointerEvents::ProcessEvent(Rml::Event &event) {
         return;
     }
     if (find_attribute(target, "data-section", value)) {
+        menu.hover_row = -1;
         menu.model->click_section(value);
     } else if (find_attribute(target, "data-slot", value) && find_attribute(target, "data-row", row)) {
         menu.model->click_slot(row, value);
@@ -400,6 +415,21 @@ std::string attr(const char *name, int value) {
     return std::string(" ") + name + "=\"" + std::to_string(value) + "\"";
 }
 
+// A key, mouse button or controller button as its picture (key_caps.h); the binding's name as the settings file
+// has it ("Return", "Mouse Left", "Pad a")
+std::string key_rml(std::string_view name) {
+    KeyCap cap = key_cap(name);
+    if (cap.width <= 0) {
+        return "";
+    }
+    char style[160];
+    std::snprintf(style, sizeof style, "width: %ddp; height: %ddp; decorator: image(game-art:%s);", cap.width,
+                  cap.height, cap.picture.c_str());
+    std::string out = std::string("<kc style=\"") + style + "\">" + (cap.small_label ? "<t>" : "");
+    escaped(out, cap.label);
+    return out + (cap.small_label ? "</t>" : "") + "</kc>";
+}
+
 std::string sections_rml() {
     std::string out;
     const PlayerRows &rows = *menu.rows;
@@ -482,9 +512,10 @@ std::string rows_rml() {
         out += focused ? "focused " : "";
         out += shape.enabled ? "" : "dim ";
         out += shape.kind == RowKind::action ? "action" : "";
+        out += shape.kind == RowKind::binding ? "binding" : "";
         out += "\">";
         if (focused) {
-            out += "<lens/>";
+            out += "<glow/>";
         }
         out += "<label>";
         escaped(out, rows.label(s, r));
@@ -510,61 +541,84 @@ std::string rows_rml() {
     return out;
 }
 
+// The help column: the row's label, its sentence, a note (why it is dimmed). The row under the pointer when it is
+// a dimmed one (the cursor never stops there), else the focused row
 std::string help_rml() {
     std::string out;
     int s = menu.model->section(), r = menu.model->row();
-    if (r >= 0) {
-        escaped(out, menu.rows->help(s, r));
+    if (menu.hover_row >= 0 && menu.hover_row < menu.rows->row_count(s)) {
+        RowShape hovered = menu.rows->shape(s, menu.hover_row);
+        if (!hovered.enabled && hovered.kind != RowKind::heading && hovered.kind != RowKind::note) {
+            r = menu.hover_row;
+        }
+    }
+    if (r < 0) {
+        return out;
+    }
+    out += "<h>";
+    escaped(out, menu.rows->label(s, r));
+    out += "</h><p>";
+    escaped(out, menu.rows->help(s, r));
+    out += "</p>";
+    std::string note = menu.rows->help_note(s, r);
+    if (!note.empty()) {
+        out += "<n>";
+        escaped(out, note);
+        out += "</n>";
     }
     return out;
 }
 
-// what the last change did (saved, applied, refused), beside the page's title
+// a change that could not be saved, beside the page's title (a saved one says nothing, as in the other ports)
 std::string status_rml() {
     std::string out;
     if (const char *status = menu::menu_status_now()) {
         bool good = std::strncmp(status, "Saved", 5) == 0 || std::strncmp(status, "Applied (", 9) == 0;
-        out += good ? "<status>" : "<status class=\"bad\">";
-        escaped(out, status);
-        out += "</status>";
+        if (!good) {
+            out += "<status>";
+            escaped(out, status);
+            out += "</status>";
+        }
     }
     return out;
 }
 
-std::string prompt_rml(const char *key, const char *pad, bool wide, const char *what) {
+// A prompt: the keyboard's keys (binding names, key_caps.h) or the controller's pictures (binding names too:
+// "Pad a"), whichever was used last, then what they do
+std::string prompt_rml(std::initializer_list<const char *> keys, std::initializer_list<const char *> pad,
+                       const char *what) {
     std::string out = "<prompt>";
-    if (menu.device == Device::pad) {
-        out += std::string("<img class=\"pad") + (wide ? " wide" : "") + "\" src=\"game-art:" + pad + "\"/>";
-    } else {
-        out += "<key>";
-        escaped(out, key);
-        out += "</key>";
+    for (const char *name : menu.device == Device::pad ? pad : keys) {
+        out += key_rml(name);
     }
     return out + what + "</prompt>";
 }
 
 std::string prompts_rml() {
     std::string out;
+    const PlayerRows &rows = *menu.rows;
+    int s = menu.model->section(), r = menu.model->row();
     if (menu.model->list_open()) {
-        out += prompt_rml("Enter", "pad-cross", false, "Choose");
-        out += prompt_rml("Esc", "pad-circle", false, "Back");
+        out += prompt_rml({"Up", "Down"}, {"Pad dpup"}, "CHOOSE");
+        out += prompt_rml({"Return"}, {"Pad a"}, "PICK");
+        out += prompt_rml({"Escape"}, {"Pad b"}, "CANCEL");
         return out;
     }
-    int s = menu.model->section(), r = menu.model->row();
-    RowShape shape = r >= 0 ? menu.rows->shape(s, r) : RowShape{};
+    RowShape shape = r >= 0 ? rows.shape(s, r) : RowShape{};
+    out += prompt_rml({"Up", "Down"}, {"Pad dpup"}, "MOVE");
     if (shape.kind == RowKind::binding) {
-        out += prompt_rml("Enter", "pad-cross", false, "Set");
-        out += prompt_rml("Del", "pad-square", false, "Empty");
+        out += prompt_rml({"Return"}, {"Pad a"}, "CONFIRM");
+        out += prompt_rml({"Delete"}, {"Pad x"}, "CLEAR");
     } else if (shape.kind == RowKind::choice || shape.kind == RowKind::number || shape.kind == RowKind::toggle) {
-        out += prompt_rml("< >", "pad-cross", false, "Change");
+        out += prompt_rml({"Left", "Right"}, {"Pad dpright"}, "CHANGE");
+        if (shape.kind == RowKind::choice) {
+            out += prompt_rml({"Return"}, {"Pad a"}, "CONFIRM");
+        }
     } else if (shape.kind == RowKind::action) {
-        out += prompt_rml("Enter", "pad-cross", false, "Do");
+        out += prompt_rml({"Return"}, {"Pad a"}, "CONFIRM");
     }
-    out += menu.device == Device::pad
-               ? "<prompt><img class=\"pad wide\" src=\"game-art:pad-l1\"/><img class=\"pad wide\" "
-                 "src=\"game-art:pad-r1\"/>Section</prompt>"
-               : prompt_rml("Q E", "", false, "Section");
-    out += prompt_rml("Esc", "pad-circle", false, "Close");
+    out += prompt_rml({"Q", "E"}, {"Pad leftshoulder", "Pad rightshoulder"}, "SECTIONS");
+    out += prompt_rml({"Escape"}, {"Pad b"}, "CLOSE");
     return out;
 }
 
@@ -588,7 +642,13 @@ void write_page() {
         return out;
     }());
     set_part("rows", menu.rows_rml, rows_rml());
-    set_part("help", menu.help_rml, help_rml());
+    bool no_help = !menu.rows->has_help(menu.model->section());
+    if (no_help != menu.no_help) {
+        menu.no_help = no_help;
+        menu.document->SetClass("no-help", no_help);
+    }
+    set_part("help", menu.help_rml, no_help ? std::string() : help_rml());
+    set_part("version", menu.version_rml, "ZEPTAR " ZEPTAR_STRING(ZEPTAR_BUILD));
     set_part("status", menu.status_rml, status_rml());
     set_part("prompts", menu.prompts_rml, prompts_rml());
 }
@@ -628,6 +688,8 @@ void size_window(float w, float h) {
     }
     menu.window_w = ww;
     menu.window_h = wh;
+    menu.narrow = ww < narrow_dp_w;
+    menu.document->SetClass("narrow", menu.narrow);
     if (Rml::Element *window = menu.document->GetElementById("window")) {
         char style[160];
         std::snprintf(style, sizeof style, "width: %ddp; height: %ddp; left: 50%%; top: 50%%; margin-left: %ddp; "

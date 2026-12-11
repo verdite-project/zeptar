@@ -3,9 +3,11 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 #include "game_art.h"
+#include "key_caps.h"
 #include "menu_model.h"
 
 #include <port/menu_sounds.h>
@@ -36,6 +38,7 @@ class TestRows final : public MenuRows {
 public:
     int toggle = 0, choice = 0, number = 0, activated = 0, listened_row = -1, listened_slot = -1, cleared_slot = -1;
     bool number_enabled = false;
+    int binding_slots = 2;
 
     int section_count() const override {
         return 2;
@@ -48,7 +51,7 @@ public:
         if (section == 1) {
             s.kind = row == 0 ? RowKind::note : RowKind::binding;
             s.enabled = row == 1;
-            s.choice_count = 2;
+            s.choice_count = binding_slots;
             return s;
         }
         switch (row) {
@@ -161,6 +164,70 @@ void test_sections_and_bindings() {
     CHECK(model.section() == 0); // (round)
     model.press(MenuInput::previous_section);
     CHECK(model.section() == 1);
+}
+
+// How a binding is drawn (key_caps.h)
+void test_key_caps() {
+    KeyCap w = key_cap("W");
+    CHECK(w.picture == "keycap:16" && w.label == "W" && w.width == 16 && !w.small_label);
+    KeyCap enter = key_cap("Return");
+    CHECK(enter.label == "ENTER" && enter.width == 36 && enter.picture == "keycap:36" && enter.small_label);
+    KeyCap space = key_cap("Space");
+    CHECK(space.label == "SPACE" && space.width == 48);
+    KeyCap ctrl = key_cap("Left Ctrl");
+    CHECK(ctrl.label == "CTRL" && ctrl.width >= 24);
+    CHECK(key_cap("F1").label == "F1" && !key_cap("F1").small_label && key_cap("F1").width == 16);
+    CHECK(key_cap("Up").picture == "keycap-arrow:up" && key_cap("Up").label.empty());
+    CHECK(key_cap("Mouse Left").picture == "mouse:left" && key_cap("Mouse Left").width == 12);
+    CHECK(key_cap("Wheel Down").picture == "mouse:wheeldown");
+    CHECK(key_cap("Pad a").picture == "pad-cross" && key_cap("Pad b").picture == "pad-circle");
+    CHECK(key_cap("Pad x").picture == "pad-square" && key_cap("Pad y").picture == "pad-triangle");
+    CHECK(key_cap("Pad leftshoulder").picture == "pad-l1" && key_cap("Pad leftshoulder").width == 32);
+    CHECK(key_cap("Pad leftstick").picture == "stick" && key_cap("Pad leftstick").label == "L3");
+    CHECK(key_cap("Pad dpleft").picture == "dpad:left");
+    KeyCap start = key_cap("Pad start");
+    CHECK(start.label == "START" && start.picture == "keycap:" + std::to_string(start.width));
+    CHECK(key_cap("Keypad 5").label == "KP5");
+    CHECK(key_cap("").width == 0);
+    // every key picture a name asks for is one the art draws
+    Vram vram;
+    for (const char *name : {"W", "Return", "Space", "Left Shift", "Up", "Down", "Left", "Right", "Mouse Left",
+                             "Mouse Right", "Mouse Middle", "Mouse X1", "Mouse X2", "Wheel Up", "Wheel Down",
+                             "Pad leftstick", "Pad dpup", "Pad start", "PrintScreen"}) {
+        KeyCap cap = key_cap(name);
+        std::optional<ArtImage> art = cut_game_art(vram, cap.picture);
+        CHECK(art && art->width == cap.width && art->height == cap.height);
+    }
+}
+
+// The drawn pictures (game_art.h): a key's corners see-through, its arrow lit, the glow fading to the right
+void test_drawn_art() {
+    Vram vram;
+    std::optional<ArtImage> key = cut_game_art(vram, "keycap:24");
+    CHECK(key && key->width == 24 && key->height == 16);
+    if (key) {
+        CHECK(key->rgba[3] == 0);                       // (a rounded corner)
+        CHECK(key->rgba[(5 * 24 + 5) * 4 + 3] == 255); // (the face)
+    }
+    CHECK(!cut_game_art(vram, "keycap:4") && !cut_game_art(vram, "keycap:2x") && !cut_game_art(vram, "mouse:x9"));
+    std::optional<ArtImage> up = cut_game_art(vram, "keycap-arrow:up");
+    std::optional<ArtImage> right = cut_game_art(vram, "keycap-arrow:right");
+    if (up && right) {
+        auto bright = [](const ArtImage &image, int x, int y) {
+            return image.rgba[(size_t(y) * size_t(image.width) + size_t(x)) * 4] > 200;
+        };
+        CHECK(bright(*up, 7, 3) && !bright(*up, 4, 3));        // (its point at the top middle)
+        CHECK(bright(*right, 11, 7) && !bright(*right, 4, 4)); // (its point at the right)
+    } else {
+        CHECK(false);
+    }
+    std::optional<ArtImage> glow = cut_game_art(vram, "row-glow");
+    CHECK(glow && glow->height == 16);
+    if (glow) {
+        size_t row = size_t(glow->height - 1) * size_t(glow->width) * 4;
+        CHECK(glow->rgba[row + 3] > glow->rgba[row + size_t(glow->width / 2) * 4 + 3]);
+        CHECK(glow->rgba[row + size_t(glow->width - 1) * 4 + 3] == 0);
+    }
 }
 
 void test_pointer() {
@@ -327,6 +394,8 @@ int main() {
     test_navigation();
     test_toggle_and_choice();
     test_sections_and_bindings();
+    test_key_caps();
+    test_drawn_art();
     test_pointer();
     test_cues();
     test_sound_finish();

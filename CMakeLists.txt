@@ -611,7 +611,15 @@ if(ST_SDL3)
     include(cmake/rmlui.cmake)
     st_ui_files(${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     set(ST_PLAYER_MENU_SOURCES port/ui/player_menu.cpp port/ui/player_rows.cpp port/ui/menu_model.cpp
-        port/ui/game_art.cpp port/ui/game_font.cpp port/ui/rml_imgui.cpp ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
+        port/ui/game_art.cpp port/ui/game_font.cpp port/ui/key_caps.cpp port/ui/rml_imgui.cpp
+        ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
+    # the build, as the sidebar's foot shows it (git describe at configure time: the commit, -dirty with changes)
+    execute_process(COMMAND git describe --always --dirty --abbrev=7 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        OUTPUT_VARIABLE ST_BUILD_ID OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(NOT ST_BUILD_ID MATCHES "^[0-9A-Za-z._-]+$")
+        set(ST_BUILD_ID unknown)
+    endif()
+    set_property(SOURCE port/ui/player_menu.cpp APPEND PROPERTY COMPILE_DEFINITIONS ZEPTAR_BUILD=${ST_BUILD_ID})
     target_sources(st_platform PRIVATE port/ui/menu_tables.cpp ${ST_PLAYER_MENU_SOURCES})
     set_source_files_properties(port/ui/menu_tables.cpp PROPERTIES COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
     set_source_files_properties(${ST_PLAYER_MENU_SOURCES} PROPERTIES
@@ -725,11 +733,11 @@ target_compile_options(st_names_test PRIVATE -Wall -Wextra)
 add_test(NAME st_names_test COMMAND st_names_test)
 # the extended stats' model (port/stats, docs/STATS.md): hand-worked figures for each formula, the slot rules, the
 # retail quirks; the equivalence with the game's own functions is the disc test stats_equiv below
-# The player menu's parts that need no window (port/ui/tests/test_player_menu.cpp): its rows' navigation and the
-# disc's art read from a made-up image stream
+# The player menu's parts that need no window (port/ui/tests/test_player_menu.cpp): its rows' navigation, the
+# disc's art read from a made-up image stream, the drawn key pictures and how each binding is drawn
 if(ST_SDL3)
     add_executable(st_player_menu_test port/ui/tests/test_player_menu.cpp port/ui/menu_model.cpp port/ui/game_art.cpp
-        port/platform/disc.c port/platform/menu_sound_finish.c)
+        port/ui/key_caps.cpp port/platform/disc.c port/platform/menu_sound_finish.c)
     target_include_directories(st_player_menu_test PRIVATE port/include port/ui)
     set_target_properties(st_player_menu_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_player_menu_test PRIVATE -Wall -Wextra)

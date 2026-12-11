@@ -18,6 +18,9 @@
 //   knob         its knob (5x5)
 //   pad-triangle, pad-circle, pad-cross, pad-square, pad-l1, pad-r1, pad-l2, pad-r2  the button pictures the
 //                BUTTON configuration shows (16x16; the shoulders 32x16)
+//   (drawn here, not read from the disc: keycap:W (a key W x 16), keycap-arrow:up|down|left|right, mouse:left|right|
+//                middle|x1|x2|wheelup|wheeldown, stick (L3, R3), dpad:up|down|left|right|none, row-glow (the
+//                focused row's lit lens, fading out to the right): port/ui/key_caps.h names them)
 //   row-lit, row-dim  the pause menu's lens under an entry (126x10): ui_draw_gouraud_quad's trapezoid, black at
 //                the top to orange (lit) or blue (dim) at the bottom, added light. Made from the game's recipe
 //                (menu_main_draw's points and colours), not read from the disc.

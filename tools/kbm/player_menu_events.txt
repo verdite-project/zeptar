@@ -14,10 +14,10 @@
 522 key up S
 560 key down Escape
 562 key up Escape
-600 move 290 143
+600 move 185 155
 610 button down Mouse Left
 612 button up Mouse Left
-630 move 480 335
+630 move 400 315
 640 button down Mouse Left
 642 button up Mouse Left
 660 button down Mouse Right

@@ -3,8 +3,9 @@
 	<title>Shadow Tower</title>
 	<link type="text/rcss" href="menu.rcss"/>
 </head>
-<!-- The player menu (port/ui/player_menu.cpp fills #sections, #heading, #rows, #help and #prompts, and sizes #window
-     and its art). Every picture is the game's own, read off the disc (port/ui/game_art.h). -->
+<!-- The player menu (port/ui/player_menu.cpp fills #sections, #version, #heading, #status, #rows, #help and #prompts,
+     sizes #window and its art, and sets the body's classes: closed, narrow, no-help). The game's own pictures are
+     read off the disc (port/ui/game_art.h); the keys, the mouse and the glow are drawn (port/ui/key_caps.h). -->
 <body>
 	<!-- while the menu is closed: only the keys that open it, until the player has found it (show_hint) -->
 	<div id="hint"></div>
@@ -12,15 +13,20 @@
 	<div id="window">
 		<!-- ui_draw_window's frame at the window's size (game-art:window:WxH) -->
 		<img id="window-art"/>
+		<!-- the sidebar: the port's name, the sections, the version -->
+		<div id="side">
+			<div id="name"><lens/>ZEPTAR</div>
+			<div id="subtitle">SHADOW TOWER</div>
+			<div id="sections"></div>
+			<div id="version"></div>
+		</div>
 		<div id="top">
 			<img id="plate" src="game-art:plate-options"/>
 			<div id="heading"></div>
 			<div id="status"></div>
 		</div>
-		<div id="main">
-			<div id="sections"></div>
-			<div id="rows"></div>
-		</div>
+		<div id="rows"></div>
+		<!-- the focused row's help: its label, a sentence, a note -->
 		<div id="help"></div>
 		<div id="prompts"></div>
 	</div>
