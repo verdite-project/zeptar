@@ -662,8 +662,6 @@ void port_state_safe_point(void) {
     port_fiber_to_host();
 }
 
-static void (*game_entry)(void);
-
 /* The machine as it boots (the game's fiber not yet started, every image as built), kept in memory:
  * a quick load or a teleport asked for outside play (the front end, a menu, an area load) puts it
  * back and starts ST.EXE at once, and the request is then taken at the first frame in play. */
@@ -690,7 +688,6 @@ int port_state_boot_into_game(void) {
 }
 
 _Noreturn void port_state_run_game(void (*entry)(void)) {
-    game_entry = entry;
     port_fiber_create(entry);
     if (unavailable() == NULL) {
         memset(&boot, 0, sizeof(boot));

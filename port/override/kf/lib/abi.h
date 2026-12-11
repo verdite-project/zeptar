@@ -83,4 +83,15 @@ extern unsigned char port_unread_record[64];
         (p) = &kf_unset_sink_;                                                                  \
     } while (0)
 
+/* a pointer retail turns into a 32-bit integer (an OT link's low 24 bits, a seed, an ignored argument, an
+ * offset kept in a pointer field): narrowed through an address-sized integer */
+#define KF_PTR_INT(type, p) ((type)(KF_ADDR)(p))
+
+/* the end of a non-void function retail leaves without a return (the value v0 held, which no caller uses): 0 */
+#define KF_END_WITHOUT_RETURN() return 0
+
+/* va_start only to give `last` a home slot retail reads back (player_fire_magic_shot's kind): the address taken,
+ * nothing read from the arguments after it */
+#define KF_HOME_SLOT(ap, last) ((void)&(ap), (void)&(last))
+
 #endif

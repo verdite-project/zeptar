@@ -144,7 +144,7 @@ int int_of(const char *key) {
 }
 
 void set_status(const char *text) {
-    std::snprintf(status, sizeof status, "%s", text);
+    std::snprintf(status, sizeof status, "%.*s", (int)sizeof status - 1, text);
     status_until = now_s() + 4.0;
 }
 

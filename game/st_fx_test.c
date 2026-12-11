@@ -264,11 +264,11 @@ static void cast_pending(void) {
         pending.kind, sc->arg.hit.reach, sc->arg.hit.bearing_limit, sc->arg.hit.frame[0], sc->arg.hit.frame[1],
         sc->arg.hit.frame[2], sc->arg.hit.vertex[0], sc->arg.hit.vertex[1], sc->arg.hit.vertex[2],
         sc->arg.hit.offset[0], sc->arg.hit.offset[1], sc->arg.hit.offset[2], sc->anim_step);
-    port_log("[fx] cast %d: vblank %u entry %d type %d (kind %d \"%s\") script %d at %d %d %d, %ld in front, reach %d, "
+    port_log("[fx] cast %d: vblank %u entry %d type %d (kind %d \"%s\") script %d at %d %d %d, %d in front, reach %d, "
              "ready after %d frames\n",
         pending.kind, port_vblank_count, pending.entry, e->type, (int)vis_table_a.types[e->type].kind,
         st_names_creature(vis_table_a.types[e->type].kind) ? st_names_creature(vis_table_a.types[e->type].kind) : "",
-        pending.script, (int)e->position.vx, (int)e->position.vy, (int)e->position.vz, dist, (int)sc->arg.hit.reach,
+        pending.script, (int)e->position.vx, (int)e->position.vy, (int)e->position.vz, (int)dist, (int)sc->arg.hit.reach,
         pending.frames);
     pending.entry = -1;
 }
