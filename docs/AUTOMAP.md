@@ -1030,8 +1030,8 @@ The walked floor ("Walked" above) is the trail the player leaves. The owner's ca
 | A new game | none | ST.EXE starts (the program changes to 3) and the player is in play with no save loaded since: the fog is cleared |
 
 - **The card, option B** (the owner's choice: no decomp change).
-  - `port/sdk/card.c` notes which file's save data was last read or written (`card_transfer`: two stores on the
-    game's stack, no call).
+  - `port/sdk/card.c` notes which card and file's save data was last read or written (`card_transfer`: a few stores on
+    the game's stack, no call).
   - The poll takes it once no card file is open (`port_card_take_save_event`), hashes the data on the host's
     stack, and writes or reads the sidecar.
   - The game reads frames back to check a save, so a file whose data was written counts as a save.
