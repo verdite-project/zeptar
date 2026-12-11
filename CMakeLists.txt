@@ -1072,6 +1072,15 @@ if(ST_SDL3)
     set_tests_properties(player_menu_shot_4x3 PROPERTIES PASS_REGULAR_EXPRESSION
         "960x720, [^\n]*ui_graphics_000500.png.*ui_bindings_000540.png.*ui_menu_000580.png"
         FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art")
+    # Key Bindings (tools/kbm/player_menu_bindings.txt): a key slot takes a key, a controller slot ignores a key and
+    # takes a button, Delete while waiting empties, F1 gives up (the menu stays open), Delete empties a slot, the
+    # wait gives up after 5 s; nothing saved
+    st_disc_test(player_menu_bindings COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 1040 --renderer native --window 1280x720 --render-settings none --ui-open bindings
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_bindings.txt)
+    set_tests_properties(player_menu_bindings PROPERTIES PASS_REGULAR_EXPRESSION
+        "bindings, row 5 .Walk Forward.*forward slot 0 = K\n.*forward slot 2 = Pad a\n.*forward slot 2 emptied\n.*rebinding cancelled\n.*bindings, row 5 .Walk Forward.\n.*forward slot 0 emptied\n.*rebinding gave up.*Walk Forward., closed"
+        FAIL_REGULAR_EXPRESSION "RmlUi:|slot [0-9] = J")
     st_disc_test(player_menu_input COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 720 --renderer native --window 1280x720 --render-settings none --ui-open display
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_events.txt)

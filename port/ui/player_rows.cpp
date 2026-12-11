@@ -313,7 +313,8 @@ const OwnRow reset_controls = {
     nullptr, nullptr, 0, 1, 1, nullptr, [] { port_controls_reset_defaults(); saved(); },
 };
 
-constexpr int binding_slots = 2; // (the settings file holds up to PORT_CONTROLS_MAX_BINDS; the menus show two)
+constexpr int binding_slots = PORT_CONTROLS_MAX_BINDS; // (two keys or mouse buttons, then two controller buttons)
+constexpr int key_slots = 2;
 
 } // namespace
 
@@ -365,8 +366,10 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
                                  "goes back and Space is TRIANGLE.");
             break;
         case Source::bindings: {
-            words(RowKind::note, "Choose a slot, then press the key, mouse button or controller button for it "
-                                 "(Escape gives up). Delete or a right click empties it.");
+            words(RowKind::note, "Each action has two keys, then two controller buttons.");
+            words(RowKind::note, "Enter waits 5 seconds for the press. Delete clears a slot. F1 or Escape stops "
+                                 "the wait.");
+            words(RowKind::note, "A red key also does another action. A controller button keeps its own job too.");
             own(reset_controls);
             size_t group = 0;
             for (int a = 0; a < port_controls_action_count(); a++) {
@@ -478,13 +481,14 @@ void PlayerRows::listen(int section, int row, int slot) {
     }
     listen_action_ = l.action;
     listen_slot_ = slot;
-    port_controls_listen(l.action, slot);
+    port_controls_listen_kind(l.action, slot, slot_is_pad(slot) ? PORT_LISTEN_PAD : PORT_LISTEN_KEYS);
 }
 
 void PlayerRows::clear(int section, int row, int slot) {
     const Line &l = line(section, row);
     if (l.kind == RowKind::binding && slot >= 0 && slot < binding_slots && port_controls_binding(l.action, slot)[0]) {
         port_controls_set_binding(l.action, slot, nullptr);
+        port_log("[controls] %s slot %d emptied\n", port_controls_action_id(l.action), slot);
         saved();
     }
 }
@@ -564,7 +568,7 @@ std::string PlayerRows::help(int section, int row) const {
         return l.own->help;
     }
     if (l.kind == RowKind::binding) {
-        return "Enter or a click, then the new key or button for the slot.";
+        return "Two keys or mouse buttons, then two controller buttons.";
     }
     return "";
 }
@@ -611,16 +615,20 @@ float PlayerRows::number_fraction(int section, int row) const {
     return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
 }
 
-std::string PlayerRows::slot_text(int section, int row, int slot) const {
+std::string PlayerRows::slot_name(int section, int row, int slot) const {
     const Line &l = line(section, row);
-    if (l.kind != RowKind::binding) {
+    if (l.kind != RowKind::binding || slot < 0 || slot >= binding_slots) {
         return "";
     }
-    if (listening(section, row, slot)) {
-        return "Press a key";
-    }
-    const char *name = port_controls_binding(l.action, slot);
-    return name[0] ? name : "-";
+    return port_controls_binding(l.action, slot);
+}
+
+bool PlayerRows::slot_is_pad(int slot) {
+    return slot >= key_slots;
+}
+
+int PlayerRows::listen_left_ms() const {
+    return listen_action_ >= 0 ? port_controls_listen_left_ms() : 0;
 }
 
 bool PlayerRows::slot_shared(int section, int row, int slot) const {

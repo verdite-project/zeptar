@@ -163,7 +163,7 @@ right_hand = Space, Mouse Left
 | --- | --- |
 | `port_controls_action_count()`, `_action_id(a)`, `_action_label(a)` | The actions (`PORT_ACT_*`), their settings keys and labels |
 | `port_controls_binding(a, slot)`, `_set_binding(a, slot, name)` | Get or set a slot (0..3) by name. `""` or NULL clears it. Returns -1 for an unknown name |
-| `port_controls_listen(a, slot)`, `_listening()` | Rebind: the next key, mouse button or wheel notch goes into the slot (Escape cancels). The game sees nothing of that press |
+| `port_controls_listen(a, slot)`, `_listen_kind(a, slot, kind)`, `_listening()`, `_listen_left_ms()` | Rebind: the next key, mouse button, wheel notch or controller button goes into the slot (`_listen_kind`: only keys and the mouse, `PORT_LISTEN_KEYS`, or only controller buttons, `PORT_LISTEN_PAD`; the other kind does nothing). Escape or F1 gives up, Delete empties the slot, and the wait ends by itself after 5 s (`PORT_CONTROLS_LISTEN_MS`; 300 vblanks with `--kbm-events`). The game sees nothing of that press |
 | `port_controls_mouse_sensitivity()` / `_set_...`, `_mouse_invert_y`, `_mouse_look`, `_mouse_lead`, `_menu_mouse` | The mouse settings |
 | `port_controls_reset_defaults()` | Section 1's defaults |
 | `port_controls_save()` | Rewrite the file's `[controls]` section and keep the rest of the file, in its layout (`render.c`'s one writer) |

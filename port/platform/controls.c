@@ -158,7 +158,9 @@ static int wants_capture = 1; /* the player has not let the mouse go (release_mo
 static int captured;          /* SDL's relative mouse mode is on */
 static int freed;             /* the pointer is free in a menu (it would be held otherwise) */
 static int blocked;           /* the F1 menu is open */
-static int listen_action = -1, listen_slot;
+static int listen_action = -1, listen_slot, listen_kind;
+static uint64_t listen_since_ms;
+static unsigned int listen_since_vblank;
 
 /* mouse look */
 static double pending_yaw, pending_pitch; /* units the game has not taken yet (the rest of a unit included) */
@@ -397,6 +399,12 @@ int port_controls_mouse_invert_y(void) {
     return invert_y;
 }
 
+int port_controls_name_is_pad(const char *name) {
+    int code = code_of(name);
+
+    return code >= CODE_PAD && code < CODE_COUNT;
+}
+
 void port_controls_set_mouse_invert_y(int invert) {
     invert_y = invert != 0;
 }
@@ -425,16 +433,47 @@ void port_controls_set_menu_mouse(int on) {
     menu_mouse = on != 0;
 }
 
-void port_controls_listen(int action, int slot) {
+/* the wait for a rebinding's press ends after PORT_CONTROLS_LISTEN_MS (in --kbm-events runs: that many vblanks' worth,
+ * so a test's timing is its own) */
+static int listen_vblanks(void) {
+    return PORT_CONTROLS_LISTEN_MS * 60 / 1000;
+}
+
+void port_controls_listen_kind(int action, int slot, int kind) {
     if (action >= 0 && action < PORT_ACT_COUNT && slot >= 0 && slot < PORT_CONTROLS_MAX_BINDS) {
         listen_action = action;
         listen_slot = slot;
+        listen_kind = kind;
+        listen_since_ms = SDL_GetTicks();
+        listen_since_vblank = port_vblank_count;
     } else {
         listen_action = -1;
     }
 }
 
+void port_controls_listen(int action, int slot) {
+    port_controls_listen_kind(action, slot, PORT_LISTEN_ANY);
+}
+
+int port_controls_listen_left_ms(void) {
+    int left;
+
+    if (listen_action < 0) {
+        return 0;
+    }
+    if (synth_path != NULL) {
+        left = (listen_vblanks() - (int)(port_vblank_count - listen_since_vblank)) * 1000 / 60;
+    } else {
+        left = PORT_CONTROLS_LISTEN_MS - (int)(SDL_GetTicks() - listen_since_ms);
+    }
+    return left > 0 ? left : 0;
+}
+
 int port_controls_listening(void) {
+    if (listen_action >= 0 && port_controls_listen_left_ms() <= 0) {
+        port_log("[controls] rebinding gave up: no press in %d s\n", PORT_CONTROLS_LISTEN_MS / 1000);
+        listen_action = -1;
+    }
     return listen_action >= 0;
 }
 
@@ -521,9 +560,22 @@ static int in_play(void) {
 
 /* ---- events -------------------------------------------------------------------------------------- */
 
+/* a press while rebinding: Escape or F1 gives up, Delete empties the slot, a press of the kind the slot takes fills
+ * it. A press of the other kind does nothing (a controller's B / Circle gives up a key's slot); every press is the
+ * controls' (the game and the menu see none of it) */
 static int listen_take(int code) {
-    if (code == SDL_SCANCODE_ESCAPE) {
+    int pad = code >= CODE_PAD && code < CODE_COUNT;
+
+    if (code == SDL_SCANCODE_ESCAPE || code == SDL_SCANCODE_F1 ||
+        (listen_kind == PORT_LISTEN_KEYS && code == CODE_PAD + SDL_GAMEPAD_BUTTON_EAST)) {
         port_log("[controls] rebinding cancelled\n");
+    } else if (code == SDL_SCANCODE_DELETE) {
+        binds[listen_action][listen_slot] = CODE_NONE;
+        port_log("[controls] %s slot %d emptied\n", actions[listen_action].id, listen_slot);
+    } else if ((listen_kind == PORT_LISTEN_KEYS && pad) || (listen_kind == PORT_LISTEN_PAD && !pad)) {
+        held[code] = 1;
+        swallowed[code] = 1;
+        return 1; /* (still waiting) */
     } else {
         binds[listen_action][listen_slot] = code;
         port_log("[controls] %s slot %d = %s\n", actions[listen_action].id, listen_slot, code_name(code));
@@ -1581,6 +1633,7 @@ int port_controls_synthetic(void) {
 }
 
 void port_controls_vblank(void) {
+    (void)port_controls_listening(); /* (a rebinding's wait ends on its own) */
     while (synth_next < synth_count && synth[synth_next].vblank <= port_vblank_count) {
         SDL_Event e = synth[synth_next++].e;
 

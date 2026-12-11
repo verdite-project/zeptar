@@ -476,14 +476,24 @@ void value_rml(std::string &out, const PlayerRows &rows, int s, int r, const Row
     }
     case RowKind::binding:
         for (int slot = 0; slot < shape.choice_count; slot++) {
-            std::string text = rows.slot_text(s, r, slot);
+            std::string name = rows.slot_name(s, r, slot);
+            bool listening = rows.listening(s, r, slot);
             out += "<slot" + attr("data-row", r) + attr("data-slot", slot) + " class=\"";
             out += slot == menu.model->slot() ? "chosen " : "";
-            out += rows.listening(s, r, slot) ? "listening " : "";
-            out += text == "-" ? "empty " : "";
+            out += listening ? "listening " : "";
+            out += PlayerRows::slot_is_pad(slot) ? "pad " : "";
             out += rows.slot_shared(s, r, slot) ? "shared" : "";
             out += "\">";
-            escaped(out, text);
+            if (listening) {
+                char wait[32];
+                std::snprintf(wait, sizeof wait, "%s %d", PlayerRows::slot_is_pad(slot) ? "BUTTON" : "KEY",
+                              (rows.listen_left_ms() + 999) / 1000);
+                out += wait;
+            } else if (name.empty()) {
+                out += "-";
+            } else {
+                out += key_rml(name);
+            }
             out += "</slot>";
         }
         break;
@@ -598,6 +608,17 @@ std::string prompts_rml() {
     std::string out;
     const PlayerRows &rows = *menu.rows;
     int s = menu.model->section(), r = menu.model->row();
+    if (int left = rows.listen_left_ms(); left > 0) {
+        // waiting for a binding's press: what ends the wait
+        bool pad_slot = PlayerRows::slot_is_pad(menu.model->slot());
+        out += std::string("<prompt class=\"wait\">") + (pad_slot ? "PRESS A BUTTON" : "PRESS A KEY") + "</prompt>";
+        out += "<prompt>" + key_rml("Delete") + "CLEAR</prompt>";
+        out += "<prompt>" + key_rml("F1") + key_rml("Escape") + "CANCEL</prompt>";
+        if (!pad_slot && menu.device == Device::pad) {
+            out += "<prompt>" + key_rml("Pad b") + "CANCEL</prompt>";
+        }
+        return out;
+    }
     if (menu.model->list_open()) {
         out += prompt_rml({"Up", "Down"}, {"Pad dpup"}, "CHOOSE");
         out += prompt_rml({"Return"}, {"Pad a"}, "PICK");

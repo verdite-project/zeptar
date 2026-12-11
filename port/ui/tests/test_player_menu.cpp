@@ -166,6 +166,26 @@ void test_sections_and_bindings() {
     CHECK(model.section() == 1);
 }
 
+// Key Bindings' four slots (two keys, two controller buttons): Left / Right across them, not past the ends
+void test_four_slots() {
+    TestRows rows;
+    rows.binding_slots = 4;
+    MenuModel model(rows);
+    model.open_at(1);
+    for (int i = 0; i < 5; i++) {
+        model.press(MenuInput::right);
+    }
+    CHECK(model.slot() == 3);
+    model.press(MenuInput::confirm);
+    CHECK(rows.listened_slot == 3);
+    CHECK(model.take_cue() == MenuCue::confirm);
+    model.press(MenuInput::left);
+    model.press(MenuInput::clear);
+    CHECK(rows.cleared_slot == 2);
+    model.click_slot(1, 0);
+    CHECK(model.slot() == 0 && rows.listened_slot == 0);
+}
+
 // How a binding is drawn (key_caps.h)
 void test_key_caps() {
     KeyCap w = key_cap("W");
@@ -394,6 +414,7 @@ int main() {
     test_navigation();
     test_toggle_and_choice();
     test_sections_and_bindings();
+    test_four_slots();
     test_key_caps();
     test_drawn_art();
     test_pointer();

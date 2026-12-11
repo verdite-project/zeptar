@@ -54,8 +54,12 @@ public:
     bool has_help(int section) const;
     // a number's place in its range, 0 to 1 (its bar)
     float number_fraction(int section, int row) const;
-    // a binding's slot as shown ("W", "Mouse Left", "-", "Press a key")
-    std::string slot_text(int section, int row, int slot) const;
+    // a binding's slot: the key or button's name as the settings file has it ("W", "Mouse Left", "Pad a"), or empty
+    std::string slot_name(int section, int row, int slot) const;
+    // a binding's slots 0 and 1 take keys and mouse buttons, 2 and 3 controller buttons
+    static bool slot_is_pad(int slot);
+    // the wait for a slot's press: how long it has left (0: not waiting)
+    int listen_left_ms() const;
     // a binding's key or button is also another action's (both act at each press)
     bool slot_shared(int section, int row, int slot) const;
     // a binding's slot waits for its key (listen): the next press fills it, Escape or F1 gives up, 5 s run out
