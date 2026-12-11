@@ -6,6 +6,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <limits.h>
+#include <libgen.h> /* dirname, basename */
+#endif
 
 #include <port/asan.h>
 #include <port/controls.h>
@@ -47,7 +51,9 @@ static void usage(void) {
         "  --card FILE|none  the memory card in slot 1: a raw 128 KiB image (PCSX-Redux .mcd),\n"
         "                    created formatted when missing, written as the game saves. Default\n"
         "                    with a window: card1.mcd in the data folder (beside settings.ini);\n"
-        "                    headless: none. none: no card in either slot\n"
+        "                    headless: none. none: no card in slot 1 (nor in slot 2 without --card2)\n"
+        "  --card2 FILE|none the memory card in slot 2, as --card. Default with a window: card2.mcd\n"
+        "                    in the data folder; headless: none. none: no card in slot 2\n"
         "  --start PROGRAM   the first program: str (default), title, optxt, st or end\n"
         "  --until-program P exit 0 when program P (str, title, optxt, st, end, vs) starts\n"
         "  --skip-frontend   skip STR, TITLE (as a new game), OPTXT and END, as M0 did\n"
@@ -92,10 +98,51 @@ static void usage(void) {
     fputs(port_automap_usage(), stderr);
 }
 
-/* The --card image (port/include/port/host.h). Each write opens, writes and closes the file, so it
+/* `path` made absolute, its links resolved (as far as it exists: a card image not made yet is its folder's
+ * resolved path and its name), in out; "" when it cannot be */
+static void card_full_path(const char *path, char *out, size_t size) {
+#ifdef _WIN32
+    if (_fullpath(out, path, size) == NULL) {
+        out[0] = '\0';
+    }
+#else
+    char buf[PATH_MAX], dir[PATH_MAX], name[PATH_MAX], resolved[PATH_MAX];
+
+    out[0] = '\0';
+    if (realpath(path, resolved) == NULL) {
+        snprintf(dir, sizeof dir, "%s", path);
+        snprintf(name, sizeof name, "%s", path);
+        if (realpath(dirname(dir), buf) == NULL) {
+            return;
+        }
+        snprintf(resolved, sizeof resolved, "%s/%s", buf, basename(name));
+    }
+    snprintf(out, size, "%s", resolved);
+#endif
+}
+
+/* 1 when the two card images are one file. Each slot keeps its own copy of its card and writes back only the
+ * frames it changes, so two slots on one file would write over each other's directory */
+static int card_same_file(const char *a, const char *b) {
+    char fa[4096], fb[4096];
+
+    if (strcmp(a, b) == 0) {
+        return 1;
+    }
+    card_full_path(a, fa, sizeof fa);
+    card_full_path(b, fb, sizeof fb);
+#ifdef _WIN32
+    return fa[0] != '\0' && _stricmp(fa, fb) == 0;
+#else
+    return fa[0] != '\0' && strcmp(fa, fb) == 0;
+#endif
+}
+
+/* The --card and --card2 images (port/include/port/host.h). Each write opens, writes and closes the file, so it
  * always holds the card as the game left it. */
-int port_card_file_read(unsigned char *image, unsigned int size) {
-    FILE *f = fopen(port_options.card_path, "rb");
+int port_card_file_read(int slot, unsigned char *image, unsigned int size) {
+    const char *path = port_options.card_paths[slot];
+    FILE *f = fopen(path, "rb");
     size_t n;
     int extra;
 
@@ -106,21 +153,22 @@ int port_card_file_read(unsigned char *image, unsigned int size) {
     extra = fgetc(f);
     fclose(f);
     if (n != size || extra != EOF) {
-        fprintf(stderr, "[card] %s: not a raw %u-byte memory card image\n", port_options.card_path, size);
+        fprintf(stderr, "[card] %s: not a raw %u-byte memory card image\n", path, size);
         return -1;
     }
     return 1;
 }
 
-int port_card_file_write(unsigned int offset, const unsigned char *data, unsigned int size) {
-    FILE *f = fopen(port_options.card_path, "r+b");
+int port_card_file_write(int slot, unsigned int offset, const unsigned char *data, unsigned int size) {
+    const char *path = port_options.card_paths[slot];
+    FILE *f = fopen(path, "r+b");
     int ok;
 
     if (f == NULL && offset == 0) {
-        f = fopen(port_options.card_path, "wb"); /* a new image: card.c writes all of it */
+        f = fopen(path, "wb"); /* a new image: card.c writes all of it */
     }
     if (f == NULL) {
-        fprintf(stderr, "[card] %s: cannot open for writing\n", port_options.card_path);
+        fprintf(stderr, "[card] %s: cannot open for writing\n", path);
         return -1;
     }
     ok = fseek(f, (long)offset, SEEK_SET) == 0 && fwrite(data, 1, size, f) == size && fflush(f) == 0;
@@ -128,7 +176,7 @@ int port_card_file_write(unsigned int offset, const unsigned char *data, unsigne
         ok = 0;
     }
     if (!ok) {
-        fprintf(stderr, "[card] %s: write failed\n", port_options.card_path);
+        fprintf(stderr, "[card] %s: write failed\n", path);
         return -1;
     }
     return 0;
@@ -142,7 +190,7 @@ static void port_programs_run_entry(void) {
 
 int main(int argc, char **argv) {
     const char *dump_names = NULL;
-    int card_given = 0; /* --card was given (a file, or none) */
+    int card_given[2] = {0, 0}; /* --card, --card2 was given (a file, or none) */
 
     audio_scan_args(argc, argv); /* --headless (port/platform) also means no audio device */
     for (int i = 1; i < argc; i++) {
@@ -215,8 +263,11 @@ int main(int argc, char **argv) {
         } else if (strcmp(arg, "--dump-names") == 0 && i + 1 < argc) {
             dump_names = argv[++i];
         } else if (strcmp(arg, "--card") == 0 && i + 1 < argc) {
-            port_options.card_path = argv[++i];
-            card_given = 1;
+            port_options.card_paths[0] = argv[++i];
+            card_given[0] = 1;
+        } else if (strcmp(arg, "--card2") == 0 && i + 1 < argc) {
+            port_options.card_paths[1] = argv[++i];
+            card_given[1] = 1;
         } else if (strcmp(arg, "--rand-seed") == 0 && i + 1 < argc) {
             port_options.has_rand_seed = 1;
             port_options.rand_seed = (unsigned int)strtoul(argv[++i], NULL, 0);
@@ -290,16 +341,29 @@ int main(int argc, char **argv) {
     if (port_options.input != NULL || port_options.timing != NULL || port_options.state_out != NULL) {
         port_options.headless = 1;
     }
-    if (card_given && strcmp(port_options.card_path, "none") == 0) {
-        port_options.card_path = NULL; /* --card none: both slots empty, as in a headless run */
-    } else if (!card_given && !port_options.headless) {
-        /* with a window the game has a memory card by default: card1.mcd in the data folder, created formatted on
-         * first use (port/sdk/card.c). Headless runs (the tests, the comparison) have none unless --card is given */
-        static char default_card[1100];
+    {
+        /* with a window the game has a memory card in each slot by default: card1.mcd and card2.mcd in the data
+         * folder, created formatted on first use (port/sdk/card.c). Headless runs (the tests, the comparison) have
+         * none unless --card or --card2 is given. --card none empties slot 1, and slot 2 too without --card2 */
+        static char default_card[2][1100];
+        int none1 = card_given[0] && strcmp(port_options.card_paths[0], "none") == 0;
 
-        port_data_folder(default_card, sizeof default_card - 16, NULL, 1);
-        strcat(default_card, "/card1.mcd");
-        port_options.card_path = default_card;
+        for (int slot = 0; slot < 2; slot++) {
+            if (card_given[slot] && strcmp(port_options.card_paths[slot], "none") == 0) {
+                port_options.card_paths[slot] = NULL;
+            } else if (!card_given[slot] && (port_options.headless || (slot == 1 && none1))) {
+                port_options.card_paths[slot] = NULL;
+            } else if (!card_given[slot]) {
+                port_data_folder(default_card[slot], sizeof default_card[slot] - 16, NULL, 1);
+                strcat(default_card[slot], slot == 0 ? "/card1.mcd" : "/card2.mcd");
+                port_options.card_paths[slot] = default_card[slot];
+            }
+        }
+        if (port_options.card_paths[0] != NULL && port_options.card_paths[1] != NULL &&
+            card_same_file(port_options.card_paths[0], port_options.card_paths[1])) {
+            fprintf(stderr, "[card] %s is slot 1's card: slot 2 stays empty\n", port_options.card_paths[1]);
+            port_options.card_paths[1] = NULL;
+        }
     }
     if (render_options_done() != 0) {
         return 1;

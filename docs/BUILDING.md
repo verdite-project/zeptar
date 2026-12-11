@@ -69,7 +69,8 @@ and the state comparison name.
 | `--dump-audio FILE` | write the sound as a 44,100 Hz stereo WAV, in step with the game's vblanks (docs/AUDIO.md) |
 | `--spu-trace FILE` | write the SPU event trace (docs/AUDIO.md) |
 | `--spu-oracle-clock` | render 735 SPU samples a vblank, PCSX-Redux's clock, instead of the PS1's 737.24 (tools/state-compare passes it; docs/AUDIO.md) |
-| `--card FILE\|none` | the memory card in slot 1, a raw 128 KiB image (PCSX-Redux `.mcd`), created formatted when missing and written as the game saves. With a window the default is `card1.mcd` in the data folder (beside `settings.ini`: `%APPDATA%\shadowtower`, `~/.local/share/shadowtower`, or `ST_DATA_DIR`); headless runs (the tests, the comparison) have no card unless given one. `none`: no card |
+| `--card FILE\|none` | the memory card in slot 1, a raw 128 KiB image (PCSX-Redux `.mcd`), created formatted when missing and written as the game saves. With a window the default is `card1.mcd` in the data folder (beside `settings.ini`: `%APPDATA%\shadowtower`, `~/.local/share/shadowtower`, or `ST_DATA_DIR`); headless runs (the tests, the comparison) have no card unless given one. `none`: no card (in slot 2 either, without `--card2`) |
+| `--card2 FILE\|none` | the memory card in slot 2, as `--card`. With a window the default is `card2.mcd` in the data folder; headless none. `none`: no card in slot 2 |
 | `--rand-seed N` | the BIOS `rand()` seed at start (default 1, Sony's BIOS; OpenBIOS, the comparison's reference BIOS, starts at 0) |
 | `--headless` | no window and no real-time pacing; a hidden offscreen GL context (or Vulkan device, `--gpu vulkan`) when there is one (tests, dumps; the comparison options imply it) |
 | `--dump-frames DIR` | write each frame the game shows (each `PutDispEnv`) as `DIR/frame_NNNNNN.png`: with the oracle the display area at 1x, with the native renderer its picture at its internal resolution |
