@@ -20,7 +20,7 @@ body {
 	height: 100%;
 }
 
-/* ---- While the menu is closed: only the hint, low in the middle (clear of the HP and MP gauges at the top) ------- */
+/* ---- While the menu is closed: only the hint, top right (under the game's MP gauge) -------------------------- */
 body.closed #shade, body.closed #window {
 	display: none;
 }
@@ -28,13 +28,13 @@ body.closed #shade, body.closed #window {
 #hint {
 	display: none;
 	position: absolute;
-	left: 50%;
-	width: 220dp;
-	margin-left: -110dp;
-	bottom: 34dp;
-	height: 18dp;
-	padding-top: 3dp;
-	text-align: center;
+	right: 10dp;
+	top: 58dp;
+	width: 76dp;
+	height: 20dp;
+	padding-top: 2dp;
+	padding-right: 8dp;
+	text-align: right;
 	white-space: nowrap;
 	background-color: rgba(0, 0, 0, 150);
 	color: #b0b0b8;
@@ -44,30 +44,32 @@ body.closed #hint {
 	display: block;
 }
 
+#hint.pad {
+	width: 104dp;
+}
+
 /* the pause menu's lit lens under the words, as under its chosen entry */
 #hint lens {
-	left: 16dp;
-	right: 16dp;
+	left: 8dp;
+	right: 0;
 	bottom: 0;
 	decorator: image(game-art:row-lit);
 }
 
-#hint key {
-	position: relative;
+#hint kc {
 	margin-right: 0;
 }
 
-#hint or {
+#hint plus {
 	display: inline-block;
 	position: relative;
-	margin: 0 5dp;
-	color: #a8a8a8;
+	margin: 0 3dp;
 }
 
 #hint what {
 	display: inline-block;
 	position: relative;
-	margin-left: 9dp;
+	margin-left: 6dp;
 	color: #f0a060;
 }
 
@@ -579,13 +581,4 @@ kc t {
 slot kc {
 	display: block;
 	margin: 0 auto;
-}
-
-/* (the hint's keys, as text) */
-key {
-	display: inline-block;
-	padding: 0 3dp;
-	margin-right: 3dp;
-	background-color: rgba(80, 88, 96, 140);
-	color: #e0e0e0;
 }

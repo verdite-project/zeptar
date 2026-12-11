@@ -38,10 +38,13 @@ bool has_section(const char *section_id);
 // the list of the sections' ids, for usage and errors ("display, graphics, ...")
 const char *section_ids();
 
-// The hint of the keys that open the menu ("F1 or L3 + R3: Options"), low in the middle of the picture while the
-// menu is closed: shown for that many seconds from now (fading in and out), until the player has found a menu this
-// run. menu.cpp shows it at the start of play and when a controller is connected.
+// The hint of the keys that open the menu (F1, or L3 + R3 as pictures, and "OPTIONS"), in the top right corner while
+// the menu is closed: shown for that many seconds from now (fading in and out), until the player has found a menu
+// this run. menu.cpp shows it at the start of play and when a controller is connected.
 void show_hint(int seconds);
+// the input used last, while the menu is closed (menu.cpp, from every key and controller press, and a controller
+// connected): the hint shows its keys, and the menu opens with its prompts
+void note_device(bool pad);
 // the player opened a menu: no more hint this run
 void hint_done();
 // how much of the hint shows now, 0..1 (counted in the game's vblanks, so a picture of it repeats)

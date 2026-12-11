@@ -284,7 +284,7 @@ void sync_input() {
 // ---- The player menu's hint (player_menu::show_hint) ----------------------------------------------------------------
 const int HINT_S = 8;            // at the start of play
 const int HINT_AGAIN_S = 5;      // when a controller is connected
-const unsigned HINT_AFTER = 20;  // main-loop frames into play first (a second: the area's first pictures settle)
+const unsigned HINT_AFTER = 40;  // main-loop frames into play first (two seconds: the area's first pictures settle)
 bool hint_started;               // the start of play's hint was shown
 
 // a player plays: not headless, not a test's synthetic input (the test pictures stay as they were)
@@ -299,6 +299,9 @@ void hint_at_start_of_play() {
     }
     hint_started = true;
     if (hint_wanted()) {
+        if (SDL_HasGamepad()) {
+            player_menu::note_device(true); // (a controller connected: its keys, as the other ports' hints)
+        }
         player_menu::show_hint(HINT_S);
     } else {
         port_log("[menu] play started (vblank %u): no hint (headless, or synthetic input)\n", port_vblank_count);
@@ -1187,9 +1190,17 @@ extern "C" int menu_event(const void *sdl_event) {
     if (e->type == SDL_EVENT_GAMEPAD_ADDED || e->type == SDL_EVENT_GAMEPAD_REMOVED) {
         ImGui_ImplSDL3_ProcessEvent(e);
         if (e->type == SDL_EVENT_GAMEPAD_ADDED && hint_wanted()) {
-            player_menu::show_hint(HINT_AGAIN_S); // (a controller: its keys are in the hint too)
+            player_menu::note_device(true);
+            player_menu::show_hint(HINT_AGAIN_S); // (a controller: the hint shows its keys)
         }
         return 0;
+    }
+    if (!player_menu::is_open() && player_menu::started()) {
+        if (e->type == SDL_EVENT_KEY_DOWN) {
+            player_menu::note_device(false); // (the hint and the menu's prompts follow the input in use)
+        } else if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+            player_menu::note_device(true);
+        }
     }
     // F1, or L3 + R3 together: the player menu opens or closes; Shift+F1 the developers' menu
     if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_F1) {

@@ -837,6 +837,10 @@ void show_hint(int seconds) {
     port_log("[menu] hint shown for %d s\n", seconds);
 }
 
+void note_device(bool pad) {
+    menu.device = pad ? Device::pad : Device::keyboard;
+}
+
 void hint_done() {
     menu.hint_done = true;
     menu.hint_until = 0;
@@ -948,7 +952,12 @@ void draw_hint(float opacity) {
     if (hint == nullptr) {
         return;
     }
-    set_part("hint", menu.hint_rml, "<lens/><key>F1</key><or>or</or><key>L3 + R3</key><what>Options</what>");
+    set_part("hint", menu.hint_rml,
+             menu.device == Device::pad
+                 ? "<lens/>" + key_rml("Pad leftstick") + "<plus>+</plus>" + key_rml("Pad rightstick") +
+                       "<what>OPTIONS</what>"
+                 : "<lens/>" + key_rml("F1") + "<what>OPTIONS</what>");
+    hint->SetClass("pad", menu.device == Device::pad);
     char value[16];
     std::snprintf(value, sizeof value, "%.3f", double(opacity));
     hint->SetProperty("opacity", value);
