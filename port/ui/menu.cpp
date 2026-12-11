@@ -316,6 +316,9 @@ const Row gameplay_rows[] = {
      "Examining a locked door or gate whose key is in your bag unlocks and opens it, as using the key from the "
      "item menu would (a key the menu uses up is used up). Off: use the key from the menu, as on the PS1.",
      RowKind::toggle},
+    {"potions_first", "Potion Items First",
+     "The item use list begins with your potions. Off: the PS1's order.",
+     RowKind::toggle},
     {"fast_menu_loads", "No Loading Screens In Menus",
      "ARRANGE ITEMS, CREATURE BOOK and EQUIP INFO open and close at once, with no loading picture and no wait "
      "(the game still runs every frame of the load). Off: the loading picture and the wait, as on the PS1.",
