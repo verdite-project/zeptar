@@ -4,7 +4,7 @@
 # the player's area's from memory, and every way out with a way back). Each area's floor cells must then be within 5% of
 # tools/automap/expected_counts.tsv (the plan builder changed: look at the pictures, then write the new counts).
 #
-#   cmake -DEXE=shadowtower -DDIR=out/test_automap -DDISC=... -DEXPECTED=tools/automap/expected_counts.tsv
+#   cmake -DEXE=zeptar -DDIR=out/test_automap -DDISC=... -DEXPECTED=tools/automap/expected_counts.tsv
 #         -P automap_dump.cmake
 foreach(v EXE DIR DISC EXPECTED)
     if(NOT DEFINED ${v})

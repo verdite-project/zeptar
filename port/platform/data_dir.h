@@ -5,7 +5,7 @@
 #include <stddef.h>
 
 /* <data>/<sub> into out (sub NULL or "": <data> itself), where <data> is $ST_DATA_DIR when set, else
- * %APPDATA%\shadowtower on Windows, $XDG_DATA_HOME/shadowtower (or ~/.local/share/shadowtower)
+ * %APPDATA%\zeptar on Windows, $XDG_DATA_HOME/zeptar (or ~/.local/share/zeptar)
  * elsewhere. create: make the folders that are missing. */
 void port_data_folder(char *out, size_t size, const char *sub, int create);
 

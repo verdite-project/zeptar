@@ -10,7 +10,7 @@
 #   - the fog's floors seen in area 6 do not drop across the swap.
 # The save is copied into the test's own folder (its .stamap beside it: the owner's fog); ST_DATA_DIR is its own.
 #
-#   cmake -DEXE=shadowtower -DDIR=out -DDISC=... -DSAVE=.../quick2.stquick -P automap_door_shape.cmake
+#   cmake -DEXE=zeptar -DDIR=out -DDISC=... -DSAVE=.../quick2.stquick -P automap_door_shape.cmake
 foreach(v EXE DIR DISC SAVE)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "automap_door_shape: ${v} is not set")

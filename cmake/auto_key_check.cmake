@@ -8,7 +8,7 @@
 #   off      auto_key off, no use: the door stays locked, nothing unlocked
 #   nokey    auto_key on without the key: the door stays locked
 #
-#   cmake -DEXE=shadowtower -DDISC=... -DDIR=out -DSRC=<source dir> -P auto_key_check.cmake
+#   cmake -DEXE=zeptar -DDISC=... -DDIR=out -DSRC=<source dir> -P auto_key_check.cmake
 foreach(v EXE DISC DIR SRC)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "auto_key_check: ${v} is not set")

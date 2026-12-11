@@ -4,7 +4,7 @@
 # The columns beside the 4:3 box (the left and right 10%) of a picture in the menu must not be black, and must be the
 # play picture before it darkened as retail's menu_draw_backdrop darkens its saved screen (a subtractive 32).
 #
-#   cmake -DEXE=shadowtower -DDIR=out -DDISC=... -DINPUT=menu_select.txt -P menu_wide_check.cmake
+#   cmake -DEXE=zeptar -DDIR=out -DDISC=... -DINPUT=menu_select.txt -P menu_wide_check.cmake
 foreach(v EXE DIR DISC INPUT)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "menu_wide_check: ${v} is not set")

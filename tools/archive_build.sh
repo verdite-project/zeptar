@@ -16,15 +16,15 @@ case "$(uname -s)" in
     *) exe=; default=out/linux-clang ;;
 esac
 build=${1:-$root/$default}
-[ -x "$build/shadowtower$exe" ] || { echo "no $build/shadowtower$exe: build it first" >&2; exit 1; }
+[ -x "$build/zeptar$exe" ] || { echo "no $build/zeptar$exe: build it first" >&2; exit 1; }
 builds=${ST_BUILDS:-$(cd "$root/.." && pwd)/st-builds}
-id=$("$build/shadowtower$exe" --build-id | tr -d '\r')
+id=$("$build/zeptar$exe" --build-id | tr -d '\r')
 sha=$(git -C "$root" rev-parse --short=12 HEAD)
 name=$sha
 [ -n "$(git -C "$root" status --porcelain --untracked-files=no)" ] && name=$sha-dirty-$id
 dest=$builds/$name
 mkdir -p "$dest" "$builds/bugs"
-cp "$build/shadowtower$exe" "$dest/"
+cp "$build/zeptar$exe" "$dest/"
 for f in "$build"/SDL3*.dll "$build"/libSDL3*.so* "$build/st_state_tool$exe"; do
     [ -e "$f" ] && cp "$f" "$dest/"
 done

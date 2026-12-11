@@ -16,7 +16,7 @@ report. These builds are for testing only and run about three times slower than 
 cmake --preset linux-clang-asan -DST_TEST_DISC="path/to/Shadow Tower (USA).cue"
 cmake --build out/linux-clang-asan
 ctest --test-dir out/linux-clang-asan --output-on-failure
-out/linux-clang-asan/shadowtower --disc "path/to/Shadow Tower (USA).cue" --headless --no-audio --start st
+out/linux-clang-asan/zeptar --disc "path/to/Shadow Tower (USA).cue" --headless --no-audio --start st
 ```
 
 The presets set `ST_STATE_COMPARE=ON` so that the tour can use `--input`, `--poke` and the schedules.
@@ -129,7 +129,7 @@ Fixed in the decomp pin of this branch:
 ## The tour
 
 ```sh
-python3 tools/sanitizers/tour.py --exe out/linux-clang-asan/shadowtower --disc "path/to/Shadow Tower (USA).cue" \
+python3 tools/sanitizers/tour.py --exe out/linux-clang-asan/zeptar --disc "path/to/Shadow Tower (USA).cue" \
     --runs tools/state-compare/runs --card path/to/blank.mcd --out tour-out -j 12
 ```
 

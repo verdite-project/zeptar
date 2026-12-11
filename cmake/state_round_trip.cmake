@@ -3,7 +3,7 @@
 # arguments LOAD_ARGS) and saves at CHECK_AT again. The two CHECK_AT states must hold the same game
 # (st_state_tool same: every part but the stack's unused garbage; the VRAM and the SPU included).
 #
-#   cmake -DEXE=shadowtower -DTOOL=st_state_tool -DDIR=out -DNAME=case -DDISC=... "-DARGS=a;b"
+#   cmake -DEXE=zeptar -DTOOL=st_state_tool -DDIR=out -DNAME=case -DDISC=... "-DARGS=a;b"
 #         -DSAVE_AT=N -DCHECK_AT=M [-DLOAD_AT=V "-DLOAD_ARGS=c;d"] -P state_round_trip.cmake
 foreach(v EXE TOOL DIR NAME DISC SAVE_AT CHECK_AT)
     if(NOT DEFINED ${v})

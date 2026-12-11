@@ -49,7 +49,7 @@ picked starts the game. Refused cases say why on the screen:
 
 A line at the top left of the picture says what happened ("State saved: slot 1", or why not; a path's backslashes drawn as '/', the game's font has none);
 the log gets the same line. The files are in the data folder: `ST_DATA_DIR` if set, else
-`%APPDATA%\shadowtower` on Windows, `$XDG_DATA_HOME/shadowtower` or `~/.local/share/shadowtower`
+`%APPDATA%\zeptar` on Windows, `$XDG_DATA_HOME/zeptar` or `~/.local/share/zeptar`
 on Linux:
 
 - `states/slotN.ststate`: the save states;

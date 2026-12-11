@@ -9,7 +9,7 @@
 #
 # Environment:
 #   ST_PORT        the port's program, built with ST_STATE_COMPARE (default: ../../out/windows-clang-compare/
-#                  shadowtower.exe, or out/linux-clang-compare/shadowtower)
+#                  zeptar.exe, or out/linux-clang-compare/zeptar)
 #   ST_DISC        the retail disc's .cue for the port (default E:/roms/psx/Shadow Tower (USA).cue)
 #   ST_WSL_DISTRO  the WSL distribution PCSX-Redux runs in, from Windows (default Decomp); empty: run
 #                  run_redux.sh directly (Linux)
@@ -38,7 +38,7 @@ name=$1; frames=$2; full=${3:-}; mode=${4:-}
 [ "$full" = "--port-only" ] && { mode=--port-only; full=; }
 schedule="$here/scripts/$name.txt"
 r="$here/runs/r_$name"; p="$here/runs/p_$name"
-: "${ST_PORT:=$( [ -x "$root/out/windows-clang-compare/shadowtower.exe" ] && echo "$root/out/windows-clang-compare/shadowtower.exe" || echo "$root/out/linux-clang-compare/shadowtower")}"
+: "${ST_PORT:=$( [ -x "$root/out/windows-clang-compare/zeptar.exe" ] && echo "$root/out/windows-clang-compare/zeptar.exe" || echo "$root/out/linux-clang-compare/zeptar")}"
 : "${ST_DISC:=E:/roms/psx/Shadow Tower (USA).cue}"
 : "${ST_WSL_DISTRO=Decomp}"
 : "${ST_RAND_SEED:=0}"

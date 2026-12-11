@@ -77,7 +77,7 @@ jobs:
       # is compiled only into that build
       - name: No comparison code in the normal build
         run: |
-          if nm out/${{ matrix.preset }}/shadowtower | grep -E '__cyg_profile|port_state_(capture|close|enabled|header|new_session|vblank|write)$'; then
+          if nm out/${{ matrix.preset }}/zeptar | grep -E '__cyg_profile|port_state_(capture|close|enabled|header|new_session|vblank|write)$'; then
             echo "the normal build holds comparison code"
             exit 1
           fi
@@ -186,6 +186,6 @@ jobs:
         run: ctest --test-dir out/linux-clang-compare --output-on-failure
       # the check above has teeth: the comparison build does hold that code
       - name: The comparison build holds its code
-        run: nm out/linux-clang-compare/shadowtower | grep -E '__cyg_profile_func_enter|port_state_capture$'
+        run: nm out/linux-clang-compare/zeptar | grep -E '__cyg_profile_func_enter|port_state_capture$'
 
   # TODO: an ASan job once the ASan preset (branch test/asan-tour) is on main.

@@ -6,7 +6,7 @@
 #   - the pictures: off and full differ (the trail is drawn), recent differs from both.
 # ST_DATA_DIR is a folder of the test's own.
 #
-#   cmake -DEXE=shadowtower -DDIR=out -DDISC=... -DKBM=tools/kbm -P automap_trail.cmake
+#   cmake -DEXE=zeptar -DDIR=out -DDISC=... -DKBM=tools/kbm -P automap_trail.cmake
 foreach(v EXE DIR DISC KBM)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "automap_trail: ${v} is not set")

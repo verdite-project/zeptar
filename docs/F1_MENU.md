@@ -150,7 +150,7 @@ values on their lines, comments and unknown keys kept, new keys added, every gen
 reaches the same second state: the menu changes nothing in the game).
 
 ```sh
-shadowtower --disc ... --headless --no-audio --start st --teleport 0:1 --renderer native --window 1920x1080 \
+zeptar --disc ... --headless --no-audio --start st --teleport 0:1 --renderer native --window 1920x1080 \
   --ui-shot display@700,graphics@760,framerate@820,audio@880,controls@940,tools@1000 --ui-shot-dir shots
 ```
 
