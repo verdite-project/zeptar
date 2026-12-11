@@ -428,10 +428,10 @@ void m_emit(const MFace *f, int n, const MVertex *const *v, const uint8_t (*uv)[
         return;
     }
     p->flags = R_PRIM_TEXTURED | (f->fog ? R_PRIM_FOG : 0) | (n == 4 ? R_PRIM_QUAD : 0) |
-               (gouraud ? R_PRIM_GOURAUD : 0) | (f->raw ? R_PRIM_RAW : 0) | (f->semi ? R_PRIM_SEMI : 0);
+               (gouraud ? R_PRIM_GOURAUD : 0) | (f->raw ? R_PRIM_RAW : 0) | (f->semi || f->ghost ? R_PRIM_SEMI : 0) | (f->ghost ? R_PRIM_GHOST : 0);
     p->space = R_SPACE_VIEW;
     p->layer = (r_u8)f->layer;
-    p->abr = (r_u8)f->abr;
+    p->abr = (r_u8)(f->ghost ? 0 : f->abr);
     p->tpage = f->tpage;
     p->clut = f->clut;
     p->ot_key = f->ot_key;
@@ -443,9 +443,10 @@ void m_emit(const MFace *f, int n, const MVertex *const *v, const uint8_t (*uv)[
         o->z = v[k]->z;
         o->u = (float)uv[k][0];
         o->v = (float)uv[k][1];
-        o->r = c[gouraud ? k : 0][0];
-        o->g = c[gouraud ? k : 0][1];
-        o->b = c[gouraud ? k : 0][2];
+        /* a ghost (the transparent shield) is not lit: 128 is the texture as it is, with no highlights */
+        o->r = f->ghost ? 128 : c[gouraud ? k : 0][0];
+        o->g = f->ghost ? 128 : c[gouraud ? k : 0][1];
+        o->b = f->ghost ? 128 : c[gouraud ? k : 0][2];
         o->a = 0;
     }
 }

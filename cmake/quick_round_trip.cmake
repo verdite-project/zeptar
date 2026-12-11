@@ -9,7 +9,7 @@
 # when a save is loaded. Run 4 loads run 1's exact state and leaves area 3, which records it the
 # game's own way (area_load_set); its quick save's rows for area 3 must be the same as run 1's.
 #
-#   cmake -DEXE=shadowtower -DDIR=out -DDISC=... -P quick_round_trip.cmake
+#   cmake -DEXE=zeptar -DDIR=out -DDISC=... -P quick_round_trip.cmake
 foreach(v EXE DIR DISC)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "quick_round_trip: ${v} is not set")

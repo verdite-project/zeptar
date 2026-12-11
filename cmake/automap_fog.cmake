@@ -10,7 +10,7 @@
 #   6. the vertical reach in area 0 at the start of a new game, and the way out on the door found there.
 # ST_DATA_DIR is a folder of the test's own (the live file and the card sidecars go there).
 #
-#   cmake -DEXE=shadowtower -DDIR=out -DDISC=... -DKBM=tools/kbm -P automap_fog.cmake
+#   cmake -DEXE=zeptar -DDIR=out -DDISC=... -DKBM=tools/kbm -P automap_fog.cmake
 foreach(v EXE DIR DISC KBM)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "automap_fog: ${v} is not set")

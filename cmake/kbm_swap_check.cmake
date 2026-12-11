@@ -5,7 +5,7 @@
 # PAD_COMBO_SWAP_*, player_swap_hand_items), G pressed just after an attack must wait for the swing and the
 # combination window and then swap, and G in the main menu must do nothing.
 #
-#   cmake -DEXE=shadowtower -DDISC=... -DDIR=out -DEVENTS=tools/kbm/swap_events.txt -P kbm_swap_check.cmake
+#   cmake -DEXE=zeptar -DDISC=... -DDIR=out -DEVENTS=tools/kbm/swap_events.txt -P kbm_swap_check.cmake
 foreach(v EXE DISC DIR EVENTS)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "kbm_swap_check: ${v} is not set")

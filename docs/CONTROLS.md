@@ -92,7 +92,8 @@ front end, dialogue and door scenes.
   is unchanged everywhere.
 - **Changing modes.** A key or button held while play starts or stops is ignored until it is let go, but only if
   its buttons differ between the two modes (A, Escape, the mouse buttons, the magic and swap keys). The key that closed a
-  menu does not act in play. A click in play does not confirm in the menu it opened. W held across a load or a
+  menu does not act in play. Movement keys (walk, strafe, turn, look) are the exception when play starts: held
+  through the pick-up view or a door, they move the player as soon as play resumes. A click in play does not confirm in the menu it opened. W held across a load or a
   door keeps walking, since it is UP either way.
 - **Unchanged.** Gamepads work as before (SDL's standard layout as the PS1 pad, the left stick as the d-pad), and
   their buttons are ORed with the keyboard's. These keys also stay as they were: F2/F4/F5/F6/F7/F9/F10 (save

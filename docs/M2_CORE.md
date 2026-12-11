@@ -198,6 +198,7 @@ per-picture work (most 2D).
 | `--interpolate`, `--vsync`, `--frame-cap N`, `--extrapolate-camera`, `--display-hz N`, `--realtime`, `--picture-log FILE`, `--frame-log FILE`, `--dump-pictures DIR` | 1, 1, 0, 0, 0, off | M2h's high frame rate: [M2_HIGHFPS.md](M2_HIGHFPS.md) section 4 |
 | `--draw-only PATHS` | all | `world,model,effect,2d,frontend,other,all,none` |
 | `--render-compare DIR` | off | see below |
+| `--render-compare-look ps1\|modern`, `--render-compare-scale N`, `--render-compare-all 1`, `--render-compare-from V`, `--render-compare-effects 1` | ps1, 1, 0, 0, 0 | the comparison's native picture in the modern look, drawn at N times 1x and box-filtered down; every picture written (`index.txt`: picture, vblank); nothing before vblank V; the native effect pixels counted (with and without `effect`): [FX_COMPARE.md](FX_COMPARE.md) |
 
 `--dump-frames DIR` in native mode writes the native picture at its internal resolution (headless:
 640x480 unless `--render-scale`/`--ps1-look`), on the host's stack after the picture.
@@ -242,7 +243,7 @@ The `render_compare_none` ctest is the template (in the comparison build: both b
 **Each phase adds its own tests** next to it, for its paths and schedules, for example for M2c:
 
 ```sh
-shadowtower --disc ... --headless --skip-frontend --frames 600 --render-compare out/cmp_world --draw-only world
+zeptar --disc ... --headless --skip-frontend --frames 600 --render-compare out/cmp_world --draw-only world
 ```
 
 or with a schedule's inputs (`--input`, as `tablet_warp` does) and a pass regex on "0 over the

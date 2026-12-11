@@ -188,8 +188,7 @@ __asm__(".pushsection .text\n"
         "    call port_fiber_start\n"
         "    ud2\n"
         ".size port_fiber_trampoline, .-port_fiber_trampoline\n"
-        ".section .note.GNU-stack,\"\",@progbits\n"
-        ".popsection\n");
+        ".popsection\n"); /* (the compiler marks the stack non-executable for the whole object: .note.GNU-stack) */
 #endif
 
 static unsigned char *stack_bottom(void);

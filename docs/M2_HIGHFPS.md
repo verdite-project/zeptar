@@ -134,15 +134,15 @@ Commands (the comparison build has `--input`):
 
 ```sh
 # judder/snap: a walk at a simulated 240 Hz display, the log measured per tick
-shadowtower --disc ... --headless --no-audio --start st --teleport 0:1 --input tools/state_tests/world_walk.txt \
+zeptar --disc ... --headless --no-audio --start st --teleport 0:1 --input tools/state_tests/world_walk.txt \
   --input-sync 300000 --renderer native --display-hz 240 --picture-log out/walk.log --frames 1100
 python tools/highfps/judder.py out/walk.log
 # pacing: real time, 4K 4x MSAA, cap 240 (or --frame-cap 0 --vsync 0 for uncapped)
-shadowtower --disc ... --headless --no-audio --start st --teleport 12:1 --renderer native --realtime --frame-cap 240 \
+zeptar --disc ... --headless --no-audio --start st --teleport 12:1 --renderer native --realtime --frame-cap 240 \
   --window 3840x2160 --msaa 4 --picture-log out/timing.log --frames 400
 python tools/highfps/timing.py out/timing.log
 # in-between pictures
-shadowtower ... --display-hz 240 --picture-log out/p.log --dump-pictures out/pics --dump-pictures-at 560:600
+zeptar ... --display-hz 240 --picture-log out/p.log --dump-pictures out/pics --dump-pictures-at 560:600
 ```
 
 Results (RTX 5080, Windows, 2026-12-05):

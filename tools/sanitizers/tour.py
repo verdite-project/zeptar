@@ -4,7 +4,7 @@ game's subsystems and every map, repeatable as a test. Built for the *-asan pres
 end without an ASan or UBSan report; it runs the same on any build with the comparison's input replay
 (ST_STATE_COMPARE: the *-compare and *-asan presets), where only the legs' own checks count.
 
-    tour.py --exe out/linux-clang-asan/shadowtower --disc "Shadow Tower (USA).cue" [--runs RUNS] [--card CARD]
+    tour.py --exe out/linux-clang-asan/zeptar --disc "Shadow Tower (USA).cue" [--runs RUNS] [--card CARD]
             [--out DIR] [-j N] [--only REGEX] [--list]
 
 Legs:

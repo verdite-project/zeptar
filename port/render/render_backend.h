@@ -39,6 +39,7 @@ enum {
     RGV_BILINEAR = 1 << 9,   /* R_PRIM_2D: bilinear */
     RGV_ANCHOR_SHIFT = 10,   /* bits 10-11, R_SPACE_SCREEN in a widescreen picture (M2g): 0 centred with the
                                 3D, 1 the left edge, 2 the right edge, 3 stretched across the width */
+    RGV_GHOST = 1 << 12,     /* R_PRIM_GHOST: 65% opaque whatever STP says (the shader's alpha; modern) */
 };
 
 /* fixed-function state of a batch */

@@ -5,7 +5,7 @@
 # title, about 33 pictures. On: black only while the game draws no world (the load itself, about 10 pictures), the
 # world in view after it; the log counts the black quads left out, every one found.
 #
-#   cmake -DEXE=shadowtower -DDIR=out -DDISC=... -DINPUT=s_area.txt -P area_blackout_check.cmake
+#   cmake -DEXE=zeptar -DDIR=out -DDISC=... -DINPUT=s_area.txt -P area_blackout_check.cmake
 foreach(v EXE DIR DISC INPUT)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "area_blackout_check: ${v} is not set")

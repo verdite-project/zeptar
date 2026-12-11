@@ -40,7 +40,7 @@ every schedule with it on.
 cmake --preset windows-clang-compare && cmake --build out/windows-clang-compare
 cd tools/state-compare
 ST_DRAW_CENSUS=$PWD/../../out/census/s_main.txt ./run_case.sh s_main 100000 --port-only
-python ../draw-census/census.py ../../out/windows-clang-compare/shadowtower.exe ../../out/census/*.txt --md census.md
+python ../draw-census/census.py ../../out/windows-clang-compare/zeptar.exe ../../out/census/*.txt --md census.md
 ```
 
 `--port-only` reuses a PCSX-Redux run that is already in `runs/r_<schedule>`. A census needs no

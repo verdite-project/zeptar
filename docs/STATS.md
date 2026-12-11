@@ -106,6 +106,11 @@ The rows are the menu's own: `st_stats_read` copies `state.list.ids` from `scrol
 cursor, and `shop_draw_*_list` puts row i's name at y 48 + 36 i of the 320 x 240 screen, which sits in the
 picture's middle at its full height (`render_map_point`), so the marks follow the scroll exactly.
 
+Two-handed weapons: the equip screen's item panel does not say that a weapon (category 9) takes both hands and
+empties the shield's slot. "TWO-HANDED / NO SHIELD" is written in the panel's empty lower right corner, in the game's
+font at the page's scale (`two_handed_note`). Its own setting gates it (`two_handed_note`, `--two-handed-note`, Gameplay,
+"Two-Handed Weapon Note", on by default), not `stats_overlay`; no Stats key is needed.
+
 Copies: the equipment slots hold item ids and the inventory holds a count per id (`inventory.counts[id]`, the worn
 ones included: equipping changes no count), and the durability lives in the item's record (`vis_table_c.types[id]`).
 So two of one item are one row in every list, with one durability, and the game has no "which copy" to mark: the
@@ -266,7 +271,7 @@ sword and a cold spell worn: element attacks 0 0 0 0 0 0 and magic attack 25 as 
 slot and 120 with the two switches on).
 
 State comparison: with the switches off (the default) every schedule matches. The comparison's port reads the
-settings file like any run (`%APPDATA%\shadowtower` or `ST_DATA_DIR`), so keep the switches off there or point
+settings file like any run (`%APPDATA%\zeptar` or `ST_DATA_DIR`), so keep the switches off there or point
 `ST_DATA_DIR` at a clean folder. With one on, expect these differences against retail: `fix_magic_attack_display`
 the viewer's two magic attack figures (`compare.py --ignore viewer`); `fix_weapon_element` those plus the element
 attacks, and creature HP after any hit with an elemental weapon (`--ignore viewer creature`), and from there on

@@ -3,7 +3,7 @@
  * decomp's): KF_PORT_HOOK(name, args...) calls port_hook_<name>(args), declared in
  * port/include/port/render_hooks.h (the renderer's), port/include/port/controls.h (the input hooks,
  * player_update_look and menu_page_flip), port/include/port/gameplay.h (examine_object, menu_load, the auto key,
- * void_hall_loaded/back) and
+ * void_hall_loaded/back, use_item_listed) and
  * port/include/port/stats.h (menu_focus, ground_item_held/released, the extended stats; the PORT_FOCUS_* names the
  * decomp passes are defined there). Retail expands it to nothing. The GNU `args...` spelling is
  * the decomp's (its retail preprocessors predate C99's __VA_ARGS__); a call with only the name

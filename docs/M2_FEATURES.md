@@ -171,6 +171,8 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
 | `msaa` | `--msaa` | 0 (off), 2, 4, 8 | 4 |
 | `supersample` | `--supersample` | 1 (off) .. 4 | 1 |
 | `filter` | `--render-filter` | nearest, bilinear, 3point, sharp, bicubic | bicubic ([M2_TEXTURES.md](M2_TEXTURES.md)) |
+| `shield_size` | `--shield-size` | 60 .. 100 | 100 | the first-person shield's size in percent (modern): scaled about its grip so a raised shield covers less of the screen; 100 is the PS1's |
+| `shield_ghost` | `--shield-ghost` | 0, 1 | 0 | the first-person shield drawn 65% opaque (modern), whatever its texels' STP bits, and unlit (no lighting highlights) |
 | `sharpness` | `--sharpness` | 0 .. 100 (filter sharp: 100 crispest, 0 bilinear) | 100 |
 | `texture_aa` | `--texture-aa` | 1 (off), 2, 4, 8, 16 | 4 |
 | `filter_2d` | `--render-filter-2d` | nearest, bilinear | nearest |
@@ -183,8 +185,8 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
 | `menu_pause`, `show_fps`, `ui_scale` | (the F1 menu) | 0/1, 0/1, 50..300 | 1, 0, 100 |
 
 - **The file:** `settings.ini` in the port's data folder (the save states' folder): Windows
-  `%APPDATA%\shadowtower\settings.ini`, Linux `$XDG_DATA_HOME/shadowtower/settings.ini` (else
-  `~/.local/share/shadowtower/settings.ini`); `ST_DATA_DIR` moves it. A session with a window reads
+  `%APPDATA%\zeptar\settings.ini`, Linux `$XDG_DATA_HOME/zeptar/settings.ini` (else
+  `~/.local/share/zeptar/settings.ini`); `ST_DATA_DIR` moves it. A session with a window reads
   it, and writes it with every key at its default (commented) when it is missing. `key = value`
   lines; `#` starts a comment, also after a value; unknown keys and bad values are logged and
   ignored.

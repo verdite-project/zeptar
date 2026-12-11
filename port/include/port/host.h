@@ -34,9 +34,9 @@ typedef struct {
     int timing_log; /* log every replayed event */
     int has_rand_seed;
     unsigned int rand_seed; /* the BIOS rand() seed at start */
-    /* --card: the raw 128 KiB image (PCSX-Redux's .mcd) of the memory card in slot 1, created
-     * formatted when missing and kept current as the game writes (port/sdk/card.c); NULL: no card */
-    const char *card_path;
+    /* --card, --card2: the raw 128 KiB images (PCSX-Redux's .mcd) of the memory cards in slots 1 and 2,
+     * created formatted when missing and kept current as the game writes (port/sdk/card.c); NULL: no card */
+    const char *card_paths[2];
     /* the front-end programs (game/st_programs.c): the first program to run ("str" by default; "st"
      * as after OPTXT.EXE), the program whose start ends the run (exit 0), or skip them all to ST.EXE
      * as M0 did */
@@ -73,12 +73,12 @@ typedef struct {
 
 extern PortOptions port_options;
 
-/* The --card image file (port/platform/main.c), for port/sdk/card.c. port_card_file_read reads
- * all `size` bytes: 1 read, 0 there is no such file, -1 it cannot be read or has another size.
- * port_card_file_write writes `size` bytes at `offset` (it creates the file when the write starts
- * at 0): 0 written and flushed, -1 failed. */
-int port_card_file_read(unsigned char *image, unsigned int size);
-int port_card_file_write(unsigned int offset, const unsigned char *data, unsigned int size);
+/* The image file of the card in `slot` (0: --card, 1: --card2; port/platform/main.c), for port/sdk/card.c.
+ * port_card_file_read reads all `size` bytes: 1 read, 0 there is no such file, -1 it cannot be read or has
+ * another size. port_card_file_write writes `size` bytes at `offset` (it creates the file when the write
+ * starts at 0): 0 written and flushed, -1 failed. */
+int port_card_file_read(int slot, unsigned char *image, unsigned int size);
+int port_card_file_write(int slot, unsigned int offset, const unsigned char *data, unsigned int size);
 
 /* one simulated vertical blank: called by VSync (port/sdk/etc.c) */
 extern unsigned int port_vblank_count;

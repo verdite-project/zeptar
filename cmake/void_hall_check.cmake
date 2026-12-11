@@ -6,7 +6,7 @@
 #            hall word goes 1, 0, and is held at 0 instead of -1
 #   over     neither killed: the hall starts over, the viewer put on table B entry 9's square
 #
-#   cmake -DEXE=shadowtower -DDISC=... -DDIR=out -DSRC=<source dir> -P void_hall_check.cmake
+#   cmake -DEXE=zeptar -DDISC=... -DDIR=out -DSRC=<source dir> -P void_hall_check.cmake
 foreach(v EXE DISC DIR SRC)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "void_hall_check: ${v} is not set")

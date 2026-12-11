@@ -77,7 +77,7 @@ jobs:
       # is compiled only into that build
       - name: No comparison code in the normal build
         run: |
-          if nm out/${{ matrix.preset }}/shadowtower | grep -E '__cyg_profile|port_state_(capture|close|enabled|header|new_session|vblank|write)$'; then
+          if nm out/${{ matrix.preset }}/zeptar | grep -E '__cyg_profile|port_state_(capture|close|enabled|header|new_session|vblank|write)$'; then
             echo "the normal build holds comparison code"
             exit 1
           fi
@@ -98,6 +98,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      # 7-Zip, not unzip: some Windows runner images ship Git Bash without unzip.
       - name: Download llvm-mingw, Ninja and ccache
         run: |
           mkdir -p "$RUNNER_TEMP/tools"
@@ -105,14 +106,14 @@ jobs:
           lm="llvm-mingw-$LLVM_MINGW-ucrt-x86_64"
           curl -fsSL -o lm.zip "https://github.com/mstorsjo/llvm-mingw/releases/download/$LLVM_MINGW/$lm.zip"
           echo "$LLVM_MINGW_SHA256  lm.zip" | sha256sum -c -
-          unzip -q lm.zip
+          7z x -y -bso0 -bsp0 lm.zip
           curl -fsSL -o ninja.zip "https://github.com/ninja-build/ninja/releases/download/v$NINJA_VERSION/ninja-win.zip"
           echo "$NINJA_SHA256  ninja.zip" | sha256sum -c -
-          mkdir ninja && unzip -q ninja.zip -d ninja
+          7z x -y -bso0 -bsp0 -oninja ninja.zip
           cc="ccache-$CCACHE_VERSION-windows-x86_64"
           curl -fsSL -o ccache.zip "https://github.com/ccache/ccache/releases/download/v$CCACHE_VERSION/$cc.zip"
           echo "$CCACHE_SHA256  ccache.zip" | sha256sum -c -
-          unzip -q ccache.zip
+          7z x -y -bso0 -bsp0 ccache.zip
           tools="$(cygpath -m "$RUNNER_TEMP/tools")"
           echo "$tools/$lm/bin" >> "$GITHUB_PATH"
           echo "$tools/ninja" >> "$GITHUB_PATH"
@@ -185,6 +186,6 @@ jobs:
         run: ctest --test-dir out/linux-clang-compare --output-on-failure
       # the check above has teeth: the comparison build does hold that code
       - name: The comparison build holds its code
-        run: nm out/linux-clang-compare/shadowtower | grep -E '__cyg_profile_func_enter|port_state_capture$'
+        run: nm out/linux-clang-compare/zeptar | grep -E '__cyg_profile_func_enter|port_state_capture$'
 
   # TODO: an ASan job once the ASan preset (branch test/asan-tour) is on main.

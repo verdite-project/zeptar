@@ -68,6 +68,8 @@ extern int port_program_current; /* game/st_overlay.c: the running program (3 = 
 #define VIGNETTE_DEFAULT_NAME "0"
 #define FILM_GRAIN_DEFAULT 0
 #define FILM_GRAIN_DEFAULT_NAME "0"
+#define SHIELD_SIZE_DEFAULT 100
+#define SHIELD_SIZE_DEFAULT_NAME "100"
 /* the settings file's format (settings_version; docs/M2_FEATURES.md, "The settings file"): 1 (no key) the files
  * builds before 2026-12-06 wrote, whose template said renderer = oracle while the oracle was the default; 2 the
  * native renderer the default, a renderer = oracle line meant */
@@ -106,6 +108,8 @@ RenderSettings render_settings = {
     0,             /* show_fps */
     100,           /* ui_scale: percent */
     TEXTURE_AA_DEFAULT, /* texture_aa */
+    SHIELD_SIZE_DEFAULT, /* shield_size */
+    0,             /* shield_ghost: opaque */
     SHARPNESS_DEFAULT, /* sharpness */
     SMOOTH_SHADING_DEFAULT, /* smooth_shading */
     TEXTURE_DEBAND_DEFAULT, /* texture_deband */
@@ -124,6 +128,8 @@ RenderSettings render_settings = {
     0,             /* tick_rate: 15 with a window, 20 headless (render_options_done) */
     RENDER_GPU_GL, /* gpu */
     1,             /* smooth_texture_anim: on */
+    1,             /* potions_first: on */
+    1,             /* two_handed_note: on */
 };
 
 static const RenderBackend *backend;
@@ -144,8 +150,14 @@ static struct {
     unsigned int fe_pictures, fe_over; /* front-end programs' pictures (M2f) */
     double worst;
     unsigned int worst_frame;
+    unsigned long fx_pixels, fx_pictures; /* --render-compare-effects */
     FILE *log;
 } cmp;
+/* --render-compare-look modern: native drawn in the modern look (else the PS1 look); --render-compare-scale N: at
+ * N times the oracle's size, box-filtered down to it; --render-compare-all 1: every compared picture written
+ * (tools/fx-compare) */
+static int compare_modern, compare_scale = 1, compare_all, compare_effects;
+static unsigned int compare_from; /* --render-compare-from V: pictures before vblank V are not compared */
 
 /* ---- options ------------------------------------------------------------------------------------ */
 
@@ -347,6 +359,16 @@ static int set_option(const char *key, const char *value) {
             return -1; /* (1: off; 2, 4, 8, 16 samples at most) */
         }
         render_settings.texture_aa = n;
+    } else if (strcmp(key, "shield_ghost") == 0) {
+        return on_off(value, &render_settings.shield_ghost);
+    } else if (strcmp(key, "shield_size") == 0) {
+        char *end;
+        long n = strtol(value, &end, 10);
+
+        if (end == value || n > 100) {
+            return -1;
+        }
+        render_settings.shield_size = n < 60 ? 60 : (int)n; /* (60 is the lowest: a value below it is raised to it) */
     } else if (strcmp(key, "sharpness") == 0) {
         char *end;
         long n = strtol(value, &end, 10);
@@ -387,6 +409,10 @@ static int set_option(const char *key, const char *value) {
         render_settings.fov = (int)n;
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         return on_off(value, &render_settings.skip_area_blackout);
+    } else if (strcmp(key, "potions_first") == 0) {
+        return on_off(value, &render_settings.potions_first);
+    } else if (strcmp(key, "two_handed_note") == 0) {
+        return on_off(value, &render_settings.two_handed_note);
     } else if (strcmp(key, "status_display") == 0) {
         return on_off(value, &render_settings.status_display);
     } else if (strcmp(key, "smooth_texture_anim") == 0) {
@@ -443,10 +469,11 @@ static int set_option(const char *key, const char *value) {
 static const char *const option_names[] = {
     "renderer", "ps1_look", "window", "fullscreen", "aspect", "scale", "msaa", "supersample", "filter", "filter_2d",
     "filter_picture", "draw_distance", "debug", "interpolate", "vsync", "frame_cap", "extrapolate_camera",
-    "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "sharpness",
+    "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "shield_size", "shield_ghost", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "fov", "message_dim", "auto_key", "fast_menu_loads", "skip_area_blackout", "status_display", "tick_rate", "gpu",
-    "smooth_texture_anim",
+    "smooth_texture_anim", "potions_first",
+    "smooth_texture_anim", "two_handed_note",
     /* the save states' and quick saves' slot (port/platform/savestate.c keeps it; not in the template: written
      * only while a player's slot differs from the default, settings_write) */
     "save_slot",
@@ -500,6 +527,16 @@ int render_set_option(const char *key, const char *value) {
     apply_fov();
     apply_tick_rate();
     return 0;
+}
+
+/* the potions' place on the item use page (game/st_use_item.c) */
+int port_potions_first_enabled(void) {
+    return render_settings.potions_first;
+}
+
+/* the equip screen's two-handed note (port/ui/stats_view.cpp) */
+int port_two_handed_note_enabled(void) {
+    return render_settings.two_handed_note;
 }
 
 /* the auto key's switch (game/st_auto_key.c); the PS1 look leaves it alone: it is gameplay, not the picture */
@@ -575,6 +612,10 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->ui_scale);
     } else if (strcmp(key, "texture_aa") == 0) {
         snprintf(out, (size_t)size, "%d", s->texture_aa);
+    } else if (strcmp(key, "shield_ghost") == 0) {
+        snprintf(out, (size_t)size, "%d", s->shield_ghost);
+    } else if (strcmp(key, "shield_size") == 0) {
+        snprintf(out, (size_t)size, "%d", s->shield_size);
     } else if (strcmp(key, "sharpness") == 0) {
         snprintf(out, (size_t)size, "%d", s->sharpness);
     } else if (strcmp(key, "smooth_shading") == 0) {
@@ -597,6 +638,10 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->fov);
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         snprintf(out, (size_t)size, "%d", s->skip_area_blackout);
+    } else if (strcmp(key, "potions_first") == 0) {
+        snprintf(out, (size_t)size, "%d", s->potions_first);
+    } else if (strcmp(key, "two_handed_note") == 0) {
+        snprintf(out, (size_t)size, "%d", s->two_handed_note);
     } else if (strcmp(key, "status_display") == 0) {
         snprintf(out, (size_t)size, "%d", s->status_display);
     } else if (strcmp(key, "save_slot") == 0) {
@@ -650,7 +695,7 @@ static const struct {
     { "--interpolate", "interpolate" }, { "--vsync", "vsync" }, { "--frame-cap", "frame_cap" },
     { "--extrapolate-camera", "extrapolate_camera" }, { "--display-hz", "display_hz" },
     { "--smooth-texture-anim", "smooth_texture_anim" },
-    { "--texture-aa", "texture_aa" }, { "--sharpness", "sharpness" },
+    { "--texture-aa", "texture_aa" }, { "--shield-size", "shield_size" }, { "--shield-ghost", "shield_ghost" }, { "--sharpness", "sharpness" },
     { "--smooth-shading", "smooth_shading" }, { "--texture-deband", "texture_deband" }, { "--dither", "dither" },
     { "--fog-shape", "fog_shape" }, { "--darkness", "darkness" }, { "--ssao", "ssao" }, { "--vignette", "vignette" },
     { "--film-grain", "film_grain" }, { "--fov", "fov" }, { "--message-dim", "message_dim" },
@@ -660,6 +705,8 @@ static const struct {
     { "--auto-key", "auto_key" }, { "--fast-menu-loads", "fast_menu_loads" },
     { "--skip-area-blackout", "skip_area_blackout" }, { "--tick-rate", "tick_rate" },
     { "--status-display", "status_display" },
+    { "--potions-first", "potions_first" },
+    { "--two-handed-note", "two_handed_note" },
     { "--gpu", "gpu" },
 };
 
@@ -739,6 +786,21 @@ int render_parse_option(int argc, char **argv, int *i) {
         render_settings.compare_every = atoi(next);
     } else if (strcmp(arg, "--render-compare-limit") == 0) {
         render_settings.compare_limit = atof(next);
+    } else if (strcmp(arg, "--render-compare-look") == 0) {
+        if (strcmp(next, "modern") != 0 && strcmp(next, "ps1") != 0) {
+            fprintf(stderr, "[render] --render-compare-look %s: ps1 or modern\n", next);
+            exit(1);
+        }
+        compare_modern = strcmp(next, "modern") == 0;
+    } else if (strcmp(arg, "--render-compare-scale") == 0) {
+        compare_scale = atoi(next);
+        compare_scale = compare_scale < 1 ? 1 : compare_scale > 4 ? 4 : compare_scale;
+    } else if (strcmp(arg, "--render-compare-all") == 0) {
+        compare_all = atoi(next) != 0;
+    } else if (strcmp(arg, "--render-compare-effects") == 0) {
+        compare_effects = atoi(next) != 0;
+    } else if (strcmp(arg, "--render-compare-from") == 0) {
+        compare_from = (unsigned int)strtoul(next, NULL, 0);
     } else if (strcmp(arg, "--draw-only") == 0) {
         if (parse_paths(next, &render_settings.draw_only) != 0) {
             fprintf(stderr, "[render] --draw-only %s: paths are world, model, effect, 2d, frontend, other, all, none\n",
@@ -775,6 +837,8 @@ const char *render_usage(void) {
            "  --ps1-look        native: the PS1's picture (1x, snapped, affine, OT order, 15-bit, dither)\n"
            "  --render-filter nearest|bilinear|3point|sharp|bicubic  native: 3D texture filtering (default\n"
            "                    " FILTER_3D_DEFAULT_NAME "; sharp: crisp texels with smooth edges; bicubic: Catmull-Rom)\n"
+           "  --shield-size N   native, modern: the first-person shield's size, 60..100 percent (default " SHIELD_SIZE_DEFAULT_NAME ")\n"
+           "  --shield-ghost 0|1  native, modern: the first-person shield see-through, 65% opaque (default 0)\n"
            "  --sharpness N     native, filter sharp: 100 texels meet across one pixel (crispest) .. 0 (bilinear)\n"
            "                    (default " SHARPNESS_DEFAULT_NAME ")\n"
            "  --texture-aa N    native: 3D textures averaged over a pixel's footprint where it covers several\n"
@@ -834,6 +898,12 @@ const char *render_usage(void) {
            "                    each picture (DIR/compare.txt, PNGs of pictures over the limit)\n"
            "  --render-compare-every N, --render-compare-limit F  every Nth picture; the share of\n"
            "                    pixels allowed off by more than a 5-bit step (default 0.03)\n"
+           "  --render-compare-look ps1|modern  native's look in the comparison (default ps1; modern: as\n"
+           "                    played, 4:3); --render-compare-scale N: drawn at N x the oracle's size and\n"
+           "                    filtered down (1..4, default 1); --render-compare-all 1: write every\n"
+           "                    compared picture pair and index.txt (picture, vblank; tools/fx-compare);\n"
+           "                    --render-compare-from V: only the pictures from vblank V;\n"
+           "                    --render-compare-effects 1: count the pixels the effects change in native\n"
            "  --draw-only PATHS world,model,effect,2d,frontend,other,all,none: draw only these paths\n"
            "                    (the oracle too in --render-compare, in the comparison build)\n";
 }
@@ -876,6 +946,10 @@ static const char settings_template[] =
     "# 3D textures averaged over a pixel's footprint on distant and oblique faces (no shimmer):\n"
     "# 1 (off), 2, 4, 8, 16 samples at most\n"
     "texture_aa = " TEXTURE_AA_DEFAULT_NAME "\n"
+    "# the shield in the first-person view, 60 .. 100 percent of its size (modern only; 100 is the PS1's)\n"
+    "shield_size = " SHIELD_SIZE_DEFAULT_NAME "\n"
+    "# the first-person shield drawn see-through, 65% opaque (modern only): 0, 1\n"
+    "shield_ghost = 0\n"
     "# filter = sharp: 100 texels meet across one pixel (crispest) .. 0 (as bilinear)\n"
     "sharpness = " SHARPNESS_DEFAULT_NAME "\n"
     "# lighting (docs/M2_LIGHTING.md), modern only:\n"
@@ -920,6 +994,11 @@ static const char settings_template[] =
     "# gameplay (docs/GAMEPLAY.md): examining a door locked with a key you carry unlocks it, as using the key from\n"
     "# the item menu would (1); 0: use the key from the menu, as on the PS1\n"
     "auto_key = 1\n"
+    "# gameplay: the item use page lists the healing and magic potions first (1); 0: in the\n"
+    "# PS1's order\n"
+    "potions_first = 1\n"
+    "# gameplay: the equip screen says when a weapon is two-handed (1); 0: the PS1's screen\n"
+    "two_handed_note = 1\n"
     "# gameplay (docs/GAMEPLAY.md): pause-menu pages (arrange items, creature book, equip info) switch at once:\n"
     "# the load's pictures are hidden and its vblanks not paced (1); 0: the loading picture and the wait, as on the\n"
     "# PS1. The game runs every vblank either way\n"
@@ -1426,7 +1505,7 @@ static void read_settings(const char *path, int write_missing) {
             continue;
         }
         if (strcmp(key, "renderer") == 0) {
-            snprintf(renderer, sizeof renderer, "%s", value); /* (applied below, once the version is known) */
+            snprintf(renderer, sizeof renderer, "%.*s", (int)sizeof renderer - 1, value); /* (applied below, once the version is known) */
             continue;
         }
         if (set_option(key, value) != 0) {
@@ -2166,7 +2245,7 @@ void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_n
     int vw, vh, w, h, ow = 0, oh = 0, ss, ov_w;
     const unsigned char *osd;
     const RFrame *cur = render_latest();
-    double a, t0 = 0.0;
+    double a, hor, t0 = 0.0;
 
     if (backend == NULL || target_w <= 0 || target_h <= 0) {
         return;
@@ -2197,8 +2276,14 @@ void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_n
         w = vw * ss;
         h = vh * ss;
     }
+    hor = (double)w / ((double)h * 4.0 / 3.0);
+    if (!render_settings.ps1_look && cur != NULL && w < cur->screen_w) {
+        /* a hi-res screen (640 wide: the equip info, the shops' text) needs 640 columns or its glyphs lose every
+         * other one at a small render scale: the picture keeps its shape, only its columns are finer */
+        w = cur->screen_w;
+    }
     if (draw_picture(0, w, h, render_settings.ps1_look, render_settings.draw_only, now_ns, NULL,
-            render_settings.ps1_look ? 1.0f : (float)((double)w / ((double)h * 4.0 / 3.0))) != 0) {
+            render_settings.ps1_look ? 1.0f : (float)hor) != 0) {
         return;
     }
     osd = osd_overlay(&ow, &oh);
@@ -2249,6 +2334,42 @@ void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_n
 
 /* ---- native frame dumps and the comparison ------------------------------------------------------ */
 
+/* native drawn for the comparison at the oracle's size (at compare_scale times it, box-filtered down) into buf */
+static int compare_native(int ow, int oh, unsigned int draw_only, unsigned char *buf, int *nw, int *nh) {
+    int q = compare_scale;
+
+    if (draw_picture(1, ow * q, oh * q, !compare_modern, draw_only, 0, render_displayed(), 1.0f) != 0 ||
+            backend->read_rgba(1, buf, PIXELS_MAX, nw, nh) != 0) {
+        return -1;
+    }
+    if (q > 1 && *nw == ow * q && *nh == oh * q) {
+        /* in place (each output pixel lies before the block it reads) */
+        int x, y, dx, dy, c;
+
+        for (y = 0; y < oh; y++) {
+            for (x = 0; x < ow; x++) {
+                unsigned int sum[4] = { 0, 0, 0, 0 };
+
+                for (dy = 0; dy < q; dy++) {
+                    for (dx = 0; dx < q; dx++) {
+                        const unsigned char *p = buf + (((size_t)(y * q + dy) * (size_t)*nw) + (size_t)(x * q + dx)) * 4;
+
+                        for (c = 0; c < 4; c++) {
+                            sum[c] += p[c];
+                        }
+                    }
+                }
+                for (c = 0; c < 4; c++) {
+                    buf[((size_t)y * (size_t)ow + (size_t)x) * 4 + (size_t)c] = (unsigned char)(sum[c] / (unsigned int)(q * q));
+                }
+            }
+        }
+        *nw = ow;
+        *nh = oh;
+    }
+    return 0;
+}
+
 static void compare_picture(unsigned int n) {
     int ow, oh, nw = 0, nh = 0, fe;
     RCompareStats s;
@@ -2256,13 +2377,40 @@ static void compare_picture(unsigned int n) {
 
     /* (M2e: the pictures the oracle was given no primitive for, the loading screen's, are frame
      * operations native draws too: compared like the rest) */
-    if (!render_latest() || !gpu_display_rgba(pixels2, &ow, &oh)) {
+    /* (the read-backs first grown to hold any display area at the scale: growing them drops what they hold) */
+    if ((compare_scale > 1 && ensure_pixels(1024 * compare_scale, 512 * compare_scale) != 0) || !render_latest() ||
+            !gpu_display_rgba(pixels2, &ow, &oh)) {
         cmp.skipped++;
         return;
     }
-    if (draw_picture(1, ow, oh, 1, render_settings.draw_only, 0, render_displayed(), 1.0f) != 0 || backend->read_rgba(1, pixels, PIXELS_MAX, &nw, &nh) != 0) {
+    /* --render-compare-effects: native drawn first without the effect path (into heat), then with it: the pixels the
+     * effects and placements change in native (more than 24 in a channel), logged and counted */
+    if (compare_effects && (render_settings.draw_only & R_PATH_BIT(R_PATH_EFFECT))) {
+        if (compare_native(ow, oh, render_settings.draw_only & ~R_PATH_BIT(R_PATH_EFFECT), heat, &nw, &nh) != 0) {
+            cmp.skipped++;
+            return;
+        }
+    }
+    if (compare_native(ow, oh, render_settings.draw_only, pixels, &nw, &nh) != 0) {
         cmp.skipped++;
         return;
+    }
+    if (compare_effects && (render_settings.draw_only & R_PATH_BIT(R_PATH_EFFECT))) {
+        long fx = 0, i;
+
+        for (i = 0; i < (long)nw * nh; i++) {
+            int c, d = 0;
+
+            for (c = 0; c < 3; c++) {
+                int e = abs((int)pixels[i * 4 + c] - (int)heat[i * 4 + c]);
+
+                d = e > d ? e : d;
+            }
+            fx += d > 24;
+        }
+        cmp.fx_pixels += (unsigned long)fx;
+        cmp.fx_pictures += fx > 0;
+        port_log("[render] compare: picture %u vblank %u native effect pixels %ld\n", n, port_vblank_count, fx);
     }
     render_compare_rgba(pixels2, pixels, nw, nh, &s, heat);
     /* (M2f: the front-end programs' pictures are native too: counted with the rest, and also apart) */
@@ -2288,9 +2436,25 @@ static void compare_picture(unsigned int n) {
         fprintf(cmp.log, "%u %d %d %ld %ld %ld %ld %.5f %d\n", n, nw, nh, s.same, s.one_step, s.off, s.off_edge, s.off_share,
             fe);
     }
+    if (compare_all) {
+        static FILE *index;
+
+        if (index == NULL) {
+            snprintf(path, sizeof path, "%s/index.txt", render_settings.compare_dir);
+            index = fopen(path, "w");
+        }
+        if (index != NULL) {
+            fprintf(index, "%u %u\n", n, port_vblank_count); /* the picture's number and its vblank */
+            fflush(index);
+        }
+        snprintf(path, sizeof path, "%s/frame_%06u_oracle.png", render_settings.compare_dir, n);
+        render_write_png(path, pixels2, nw, nh);
+        snprintf(path, sizeof path, "%s/frame_%06u_native.png", render_settings.compare_dir, n);
+        render_write_png(path, pixels, nw, nh);
+    }
     if (s.off_share > render_settings.compare_limit) {
         cmp.over++;
-        if (cmp.written < 50) {
+        if (!compare_all && cmp.written < 50) {
             cmp.written++;
             snprintf(path, sizeof path, "%s/frame_%06u_oracle.png", render_settings.compare_dir, n);
             render_write_png(path, pixels2, nw, nh);
@@ -2314,6 +2478,9 @@ static void compare_report(void) {
              "front end: %u pictures, %u over\n",
         cmp.pictures, cmp.over, render_settings.compare_limit, cmp.skipped, cmp.worst, cmp.worst_frame, cmp.fe_pictures,
         cmp.fe_over);
+    if (compare_effects) {
+        port_log("[render] compare: native effect pixels %lu in %lu pictures\n", cmp.fx_pixels, cmp.fx_pictures);
+    }
 }
 
 static void stats_report(void) {
@@ -2370,7 +2537,8 @@ void render_frame_shown(unsigned int n) {
     if (backend == NULL) {
         return;
     }
-    if (render_settings.compare_dir != NULL && n % (unsigned int)render_settings.compare_every == 0) {
+    if (render_settings.compare_dir != NULL && n % (unsigned int)render_settings.compare_every == 0 &&
+            port_vblank_count >= compare_from) {
         compare_picture(n);
     } else if (render_settings.compare_dir != NULL) {
         /* the pictures between the compared ones are drawn too (not read back): a picture drawn over

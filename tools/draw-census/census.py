@@ -3,7 +3,7 @@
 
     census.py PROGRAM CENSUS.txt [CENSUS.txt ...] [--md OUT.md]
 
-PROGRAM is the comparison build's shadowtower(.exe) that wrote the census files (its symbols name the
+PROGRAM is the comparison build's zeptar(.exe) that wrote the census files (its symbols name the
 addresses: the program is linked without ASLR). Each CENSUS file is one schedule's run; its name
 (s_main.txt) names the schedule. Prints, and with --md writes, tables of primitives per draw site
 and class, per schedule, and the VRAM transfers per calling function.

@@ -9,7 +9,7 @@
 #   6. out-of-range values clamp (42 -> 9, -3 -> 0); not a number is ignored (slot 1)
 # ST_DATA_DIR is a folder of the test's own (the quick save goes there).
 #
-#   cmake -DEXE=shadowtower -DDIR=out -DDISC=... -P quick_slot_settings.cmake
+#   cmake -DEXE=zeptar -DDIR=out -DDISC=... -P quick_slot_settings.cmake
 foreach(v EXE DIR DISC)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "quick_slot_settings: ${v} is not set")

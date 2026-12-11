@@ -142,7 +142,7 @@ int int_of(const char *key) {
 }
 
 void set_status(const char *text) {
-    std::snprintf(status, sizeof status, "%s", text);
+    std::snprintf(status, sizeof status, "%.*s", (int)sizeof status - 1, text);
     status_until = now_s() + 4.0;
 }
 
@@ -825,13 +825,17 @@ void draw_menu(int w, int h) {
     size.x = size.x < (float)w - em ? size.x : (float)w - em;
     size.y = size.y < (float)h - em ? size.y : (float)h - em;
     ImGui::SetNextWindowSize(size, ImGuiCond_Always);
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Always,
-                            ImVec2(0.5f, 0.5f));
+    // centred the first time and whenever the display's size changes (so it cannot be left off screen), then
+    // wherever the player dragged it by its title bar
+    static ImVec2 last_display(0.0f, 0.0f);
+    bool display_changed = last_display.x != io.DisplaySize.x || last_display.y != io.DisplaySize.y;
+    last_display = io.DisplaySize;
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
+                            display_changed ? ImGuiCond_Always : ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
     if (focus_request) {
         ImGui::SetNextWindowFocus();
     }
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                             ImGuiWindowFlags_NoSavedSettings;
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings;
     bool keep = true;
     if (!ImGui::Begin("Shadow Tower  -  Developers (Shift+F1)", &keep, flags)) {
         ImGui::End();
