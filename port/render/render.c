@@ -1505,7 +1505,7 @@ static void read_settings(const char *path, int write_missing) {
             continue;
         }
         if (strcmp(key, "renderer") == 0) {
-            snprintf(renderer, sizeof renderer, "%s", value); /* (applied below, once the version is known) */
+            snprintf(renderer, sizeof renderer, "%.*s", (int)sizeof renderer - 1, value); /* (applied below, once the version is known) */
             continue;
         }
         if (set_option(key, value) != 0) {

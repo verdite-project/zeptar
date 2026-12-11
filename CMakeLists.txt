@@ -69,6 +69,9 @@ if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
     list(APPEND ST_GAME_ERRORS -Werror=incompatible-function-pointer-types)
     list(APPEND ST_GAME_WARNINGS -Wno-parentheses-equality -Wno-array-bounds -Wno-tautological-pointer-compare
         -Wno-pointer-bool-conversion -Wno-format-security)
+    # the decomp's old-style definitions (creature_take_damage, quad_add_at_depth, ...): retail's register allocation
+    # needs their narrow parameter types, which a prototype would widen; valid C before C23
+    list(APPEND ST_GAME_WARNINGS -Wno-deprecated-non-prototype)
 endif()
 
 # The M0 comparison with the retail game (tools/state-compare): input replay, per-frame state capture and
@@ -529,7 +532,7 @@ if(ST_VULKAN)
         endif()
         add_custom_command(OUTPUT ${ST_VK_SHADER_OUT}/${symbol}.h
             COMMAND ${CMAKE_COMMAND} -E make_directory ${ST_VK_SHADER_OUT}
-            COMMAND ${ST_GLSLANG} -V --target-env vulkan1.1 ${extra} --vn ${symbol} -o ${ST_VK_SHADER_OUT}/${symbol}.h
+            COMMAND ${ST_GLSLANG} --quiet -V --target-env vulkan1.1 ${extra} --vn ${symbol} -o ${ST_VK_SHADER_OUT}/${symbol}.h
                 ${ST_VK_SHADER_DIR}/${source}
             DEPENDS ${ST_VK_SHADER_DIR}/${source} ${ST_VK_SHADER_DIR}/scene.glsl ${ST_VK_SHADER_DIR}/quad.glsl
             COMMENT "SPIR-V ${symbol}" VERBATIM)
