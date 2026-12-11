@@ -11,7 +11,7 @@ Tick an item off in a PR once it's done, and write down what was decided next to
 - [ ] **Default video settings**. These are part of onboarding. Test them on several machines and GPUs, including low-end ones and integrated graphics. Write the chosen values here.
 - [ ] **Mouse jitter**. Fatalis saw jitter from a mouse extrapolation setting. Two settings could be the cause: `mouse_lead` (on by default, controls.c) and `extrapolate_camera` (off by default, render.c). Find out which one it is, then fix it or turn it off by default.
 - [ ] **PS1 mode: more testing**. Check menus, movies, automap, stats panels and save states with `ps1_look = 1`.
-- [ ] **PS1 mode: allow an fps unlock**. Right now `ps1_look` turns interpolation off: platform_sdl.c `display_interpolating`, render.c, and the `NEEDS_HIGH_RATE` gate in menu.cpp. Decide what PS1 mode should cover: only the look, or the look and the frame rate.
+- [ ] **PS1 mode: allow an fps unlock**. Right now `ps1_look` turns interpolation off: `high_rate()` in platform_sdl.c, render.c, and the `NEEDS_HIGH_RATE` gate in menu.cpp. Decide what PS1 mode should cover: only the look, or the look and the frame rate.
 - [ ] **Rename the data folder `shadowtower` to `zeptar`** (port/platform/data_dir.c). It needs a migration for existing players: if only the old folder exists, move settings.ini, the cards, quick saves, states and automap files. Rename the exe and the CMake target too.
 - [ ] **Build-dependent save states** (F5/F7 exact states): remove them, or show them only in debug builds. F2/F4 quick saves stay.
 - [ ] **Remove the temporary F12 oracle/native toggle** (#99), or keep it only in debug builds.
