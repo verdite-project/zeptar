@@ -58,6 +58,13 @@ waits, a held CROSS reads as CROSS and START. One press only opens the menu;
 choosing takes another. Replays (`--input`) are not affected.
 `frontend_title_interact` tests it.
 
+## The title's VS MODE
+
+VS.EXE is not ported yet, so VS MODE does nothing but show "Coming in a later
+update" for three seconds (`game/st_title.c`; the decomp is not changed): the
+title never sees the START or CROSS pressed on it. Replays (`--input`) still
+choose it, and come back to the title. `frontend_title_versus` tests it.
+
 END.EXE writes one PS1 address by number (`STAFF_ROLL_WORD`, 0x8002fd7c, a
 word of its own `.sbss` nothing reads). The decomp spells it through
 `kf/lib/abi.h`'s `KF_FIXED_ADDRESS`, which the port's override defines as the
