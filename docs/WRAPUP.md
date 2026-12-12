@@ -7,7 +7,7 @@ Tick an item off in a PR once it's done, and write down what was decided next to
 ## Release blockers
 
 - [x] **New F1 menu**: Voicedrew's #95 (player menu in the game's own look, RmlUi). Done in #95.
-- [x] **Launcher and onboarding presets**. First run should cover the disc, a preset (for example Modern / PS1 / Low-end), and controls (KBM or pad). Done as an in-game first-start setup, not a separate launcher program: at the start of play the F1 window shows Classic, Classic + Visuals and Remake, then Controls (keyboard and mouse or controller) and Display. The disc is still given on the command line. [PRESETS.md](PRESETS.md) has the presets and which setting each one sets.
+- [x] **Launcher and onboarding presets**. First run should cover the disc, a preset (for example Modern / PS1 / Low-end), and controls (KBM or pad). Done as an in-game first-start setup, not a separate launcher program: at launch, over the boot logo, the F1 window (titled SETUP) shows Classic, Classic + Visuals and Remake, then Controls (keyboard and mouse or controller) and Display. The disc is still given on the command line. [PRESETS.md](PRESETS.md) has the presets and which setting each one sets.
 - [ ] **Default video settings**. These are part of onboarding. Test them on several machines and GPUs, including low-end ones and integrated graphics. Write the chosen values here.
 - [ ] **Mouse jitter**. Fatalis saw jitter from a mouse extrapolation setting. Two settings could be the cause: `mouse_lead` (on by default, controls.c) and `extrapolate_camera` (off by default, render.c). Find out which one it is, then fix it or turn it off by default.
 - [ ] **PS1 mode: more testing**. Check menus, movies, automap, stats panels and save states with `ps1_look = 1`.
@@ -32,8 +32,8 @@ Tick an item off in a PR once it's done, and write down what was decided next to
 
 ## Smaller loose ends
 
-- [ ] The `kbm_menu_mouse` / `kbm_menu_mouse_fast` tests fail on main.
-- [ ] Check that #107 (no warnings) also removed the lld duplicate-symbol warnings (`game_exit_request`, `overlay_area_hooks`).
+- [x] The `kbm_menu_mouse` / `kbm_menu_mouse_fast` tests fail on main. Fixed in #95: the tests were stale after #96 changed the wheel to one entry a notch.
+- [ ] Check that #107 (no warnings) also removed the lld duplicate-symbol warnings (`game_exit_request`, `overlay_area_hooks`). Checked 12-12: they're still printed; the build allows them through `ST_ALLOWED_DUPLICATES`. Still to do: remove them in the decomp, or decide they stay.
 - [ ] Check whether loading a save resets the per-area kill % on the secret stats page (seen once, not confirmed).
 - [ ] A hands-on Linux play session. So far Linux has only been run headless and in CI.
 - [ ] A controller-only run: every menu, F1, the automap and the stats panels without a keyboard.
