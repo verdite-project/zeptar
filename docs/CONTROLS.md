@@ -255,8 +255,7 @@ In the game's own menus the pointer is free and shown, and:
   nothing, so a click that just misses an entry neither confirms nor backs out. This is Verdite1's menu pointer
   (libverdite `MenuPointer`, its `margin_px`); `st_menu_mouse_near` checks the margin with the screen's own
   hit test at the eight points that far round the pointer (every entry is bigger than the margin).
-- **The wheel** scrolls: UP / DOWN where the screen has a list (3 entries a notch in the long lists, 1 in the
-  short menus and the creature book's rows), LEFT / RIGHT where it shows one item at a time, L1 / R1 on the
+- **The wheel** scrolls: UP / DOWN where the screen has a list (one entry a notch, in the long lists too), LEFT / RIGHT where it shows one item at a time, L1 / R1 on the
   two-page screens without a list. Notches are never dropped: a fast spin's steps queue up, and where the screen
   has its own page move (the arrange lists' L1 / L2 and R1 / R2, the creature book's R1 / R2) a queue of a page or
   more takes it. Turning the wheel back drops the steps still waiting.
@@ -304,7 +303,7 @@ Speed (headless, `tools/kbm/menu_mouse_fast_events.txt`; vblanks from the pointe
 | Arrange list, row 0 to row 10 | 58 | 31 (0.52 s) | 1 to 3 | 1 |
 | Equip info, empty slot to the helmet | - | 9 (three grid moves) | 1 to 3 | 1 |
 | Volume slider, 63 to 31 | - | about 100 (a step a loop) | 1 to 3 | 1 |
-| Wheel, 5 fast notches in the arrange list | 5 rows over 93 vblanks | 15 rows in 15 vblanks | the same | the same |
+| Wheel, a fast spin in the arrange list | 5 rows over 93 vblanks (5 notches) | 15 rows in 15 vblanks (5 notches, 3 rows each) | the same | 15 rows in 15 vblanks (15 notches, a row each) |
 
 (Headless, at the PS1's 20 ticks a second. With a window the default is 15, 4 vblanks a tick, so before menu frames
 a jump waited up to 4 vblanks for the menu's next frame and its picture up to 4 more, and a row the pointer crossed
@@ -429,17 +428,18 @@ The controls' host state (what is held, the movement waiting) is not in a save s
 - `kbm_menu_mouse` (events in `tools/kbm/menu_mouse_events.txt`, the pointer in a 1280x720 window; `--kbm-log`
   prints `[mouse] vblank V screen S cursor C scroll S target T kind K at X Y` each time they change, each press
   the mouse makes, `jump (hover|click|slider) to T` as a jump is asked and `jumped at X Y` as it is done): hover moves the main menu's cursor down to row 4 and back up to row 1; a click beside the rows
-  presses nothing; a click opens EQUIP; hover moves its slot list's cursor to row 2, then three wheel notches nine
-  entries (rows 3, 4, then scroll 1 .. 7); right-click goes back; a click on OPTIONS from row 1 goes there and
+  presses nothing; a click opens EQUIP; hover moves its slot list's cursor to row 2, then three wheel notches three
+  entries (rows 3, 4, then scroll 1); right-click goes back; a click on OPTIONS from row 1 goes there and
   confirms; hover in the options; EQUIP INFO (640 wide) and hover over the helmet: the cursor goes 0 to 8 in one
-  jump, by vblank 1802; the area list's arrows (R1, L1) and two wheel notches (scroll 6); play again after Escape.
+  jump, by vblank 1802; the area list's arrows (R1, L1) and two wheel notches (scroll 2); play again after Escape.
   The hover to row 4 is drawn by vblank 402. `kbm_menu_mouse_off`: the same with `--menu-mouse 0`, where
   the click beside the rows is CROSS as before. `state_kbm_menu_mouse`: a save state round trip saved during the
   hover.
 - `kbm_menu_mouse_fast` (`tools/kbm/menu_mouse_fast_events.txt`): the speed. Each hover's cursor is drawn on its
   row the vblank after the move, with no row between: the main menu's top row to its bottom row (by vblank 452)
   and back, the equip slot list's row 0 to row 4, ARRANGE ITEMS' list row 0 to row 10 (by vblank 1152) and back;
-  five fast wheel notches there, 15 rows with one page move (L2, scroll 11), and five back (L1, scroll 0); a click
+  a fast spin there (fifteen notches, three a vblank), 15 rows with one page move (L2, scroll 11), and
+  fifteen back (L1, scroll 0); a click
   on the options' volume slider takes the row and the value (63 to 31) in one jump.
 - `st_render_test` `test_menu_mouse_map`: window points in the screen's coordinates at 4:3, 16:9 (and a 4:3
   picture pillarboxed in it), a 16:9 picture letterboxed in a 4:3 window, a tall window, 21:9, and 640-wide pages.

@@ -24,16 +24,37 @@
 1100 move 400 123
 1150 move 400 603
 1250 move 400 123
-# five fast wheel notches down (15 rows: one step, a page L2 of 11 rows, three steps), then five up
+# a fast spin: fifteen wheel notches down in five vblanks, three a vblank (a notch is a row: 15 rows, one step, a
+# page L2 of 11 rows, three steps), then fifteen up
+1350 wheel down
+1350 wheel down
 1350 wheel down
 1351 wheel down
+1351 wheel down
+1351 wheel down
+1352 wheel down
+1352 wheel down
 1352 wheel down
 1353 wheel down
+1353 wheel down
+1353 wheel down
+1354 wheel down
+1354 wheel down
 1354 wheel down
 1500 wheel up
+1500 wheel up
+1500 wheel up
+1501 wheel up
+1501 wheel up
 1501 wheel up
 1502 wheel up
+1502 wheel up
+1502 wheel up
 1503 wheel up
+1503 wheel up
+1503 wheel up
+1504 wheel up
+1504 wheel up
 1504 wheel up
 # back; the creature book (row 3, empty on a new game) opens and closes
 1650 button down Mouse Right
