@@ -20,7 +20,8 @@ namespace {
 
 const Choice renderers[] = {{"Native (the PC renderer)", "native"}, {"Oracle (the PS1 reference)", "oracle"}};
 const Choice gpus[] = {{"OpenGL", "gl"}, {"Vulkan", "vulkan"}};
-const Choice windows[] = {{"960 x 720", "960x720"},     {"1280 x 720", "1280x720"},   {"1280 x 960", "1280x960"},
+const Choice windows[] = {{"Maximized", "maximized"},
+                          {"960 x 720", "960x720"},     {"1280 x 720", "1280x720"},   {"1280 x 960", "1280x960"},
                           {"1600 x 900", "1600x900"},   {"1920 x 1080", "1920x1080"}, {"2560 x 1080", "2560x1080"},
                           {"2560 x 1440", "2560x1440"}, {"3440 x 1440", "3440x1440"}, {"3840 x 2160", "3840x2160"}};
 const Choice aspects[] = {{"Auto (the window's)", "auto"}, {"4:3 (the PS1's)", "4:3"}, {"16:10", "16:10"},
@@ -58,7 +59,7 @@ const Row display_rows[] = {
     {nullptr, "Window", "", RowKind::heading},
     {"fullscreen", "Fullscreen", "Borderless at the screen's resolution. F11 or Alt+Enter also switch it.",
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_WINDOW},
-    {"window", "Window Size", "The window's size (and its size at the next start).", RowKind::choice, windows,
+    {"window", "Window Size", "The window's size, or maximized (and the same at the next start).", RowKind::choice, windows,
      COUNT(windows), 0, 0, 1, "%d", NEEDS_WINDOW},
     {"aspect", "Aspect Ratio",
      "Auto: the window's shape when wider than 4:3 (widescreen, Hor+: more to the sides). Menus and movies stay "

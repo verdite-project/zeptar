@@ -163,7 +163,7 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
 | --- | --- | --- | --- |
 | `renderer` | `--renderer` | native, oracle | native (since 2026-12-06; the oracle by name for the tests and comparisons, until M2i deletes it) |
 | `ps1_look` | `--ps1-look` | 0, 1 | 0 |
-| `window` | `--window` | WxH | 1280x720 (headless: 640x480) |
+| `window` | `--window` | maximized, WxH | maximized (headless: 640x480) |
 | `fullscreen` | `--fullscreen` | 0, 1 | 0 (F11 / Alt+Enter toggles) |
 | `aspect` | `--aspect` | auto, 4:3, W:H, a ratio (4:3 .. 32:9) | auto |
 | `fov` | `--fov` | 40 .. 110 (horizontal degrees at 4:3; 56 is the PS1's) | 56 |

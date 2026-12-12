@@ -53,7 +53,7 @@ live; none needs a restart.
 | | Graphics API | `gpu` | gl, vulkan | yes: the window opens again on the other API before the next picture ([VULKAN.md](VULKAN.md)) |
 | | PS1 Look | `ps1_look` | 0, 1 | yes (native) |
 | | Fullscreen | `fullscreen` | 0, 1 | yes (window) |
-| | Window Size | `window` | 960x720 .. 3840x2160 | yes: the window is resized (and shown as a window) |
+| | Window Size | `window` | maximized, 960x720 .. 3840x2160 | yes: the window is maximized or resized (and shown as a window) |
 | | Aspect Ratio | `aspect` | auto, 4:3, 16:10, 16:9, 21:9, 32:9 | yes (native, modern) |
 | | Internal Resolution | `scale` | the window's, 1x..9x 240 lines | yes (native, modern) |
 | Graphics | MSAA | `msaa` | off, 2x, 4x, 8x | yes (native, modern) |
