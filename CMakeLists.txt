@@ -1112,6 +1112,14 @@ if(ST_SDL3)
     set_tests_properties(player_menu_cheats PROPERTIES PASS_REGULAR_EXPRESSION
         "cheat rows shown: none\n.*name clicked .4 of 5.\n.*name clicked .5 of 5.\n.*cheats_shown = 1\n.*cheat rows shown: Reveal Map, Items, Creatures, Secrets, Hints, Spoilers\n.*player menu: guide, .*player menu: cheats, row [0-9]+ .Reveal Map."
         FAIL_REGULAR_EXPRESSION "RmlUi:|cheat rows shown: [A-Z][^\n]*\n.*name clicked .1 of 5")
+    # the first start's setup at launch (tools/kbm/setup_at_launch.txt): over STR.EXE's boot logo, its sounds from
+    # the disc's bank (the game has loaded none yet), Classic picked and Finish
+    st_disc_test(setup_at_launch COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --max-vblanks 320
+        --renderer native --window 1280x720 --render-settings none --first-start
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_at_launch.txt)
+    set_tests_properties(setup_at_launch PROPERTIES PASS_REGULAR_EXPRESSION
+        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset classic .40 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset classic\n"
+        FAIL_REGULAR_EXPRESSION "RmlUi:|running TITLE.EXE")
     # the menu's sounds in the front end, from the disc's bank (tools/kbm/player_menu_sounds_fe.txt): on the title,
     # and on the boot logo and in the opening movie; not silent
     st_disc_test(player_menu_sounds_title COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --start title

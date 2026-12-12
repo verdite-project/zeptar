@@ -1,5 +1,5 @@
 # The first-start setup's presets (docs/PRESETS.md): for each card (Classic, Classic + Visuals, Remake), a run with
-# --first-start and a settings file that is not there yet (a new player): the setup opens at the start of play, the
+# --first-start and a settings file that is not there yet (a new player): the setup opens at launch (vblank 1), the
 # keys pick the card and walk to Finish, and the file written must hold every value docs/PRESETS.md's table gives
 # that preset, setup_version = 1 and preset = NAME. A fourth run picks Skip: setup_version = 1 and nothing else of the
 # table. The events are written here (each run's only differ in how many rows down the card is).

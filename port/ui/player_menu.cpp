@@ -1037,8 +1037,8 @@ bool open_setup(bool again, const char *page) {
     }
     menu.in_setup = true;
     menu.hover_row = -1;
-    port_log("[menu] setup opens (%s, page %s)\n", again ? "run again from F1" : "the first start",
-             menu.setup->section_id(at));
+    port_log("[menu] setup opens (%s, page %s, vblank %u)\n", again ? "run again from F1" : "the first start",
+             menu.setup->section_id(at), port_vblank_count);
     return open(nullptr);
 }
 

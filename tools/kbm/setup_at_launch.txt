@@ -1,0 +1,10 @@
+# setup_at_launch (CMakeLists.txt): the setup opens over STR.EXE's boot logo; Enter on Classic, E to Display, E to
+# Ready, Enter on Finish
+100 key down Return
+102 key up Return
+140 key down E
+142 key up E
+180 key down E
+182 key up E
+260 key down Return
+262 key up Return

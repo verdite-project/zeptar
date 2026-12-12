@@ -304,9 +304,12 @@ bool hint_wanted() {
 
 void set_open(bool want);
 
-// The first-start setup at the start of play, in the hint's place (as holyland's and citadel's): due when the
-// settings file has not been through it (setup_version), for a player (as the hint: never headless, under a test's
-// input or pictures); --first-start shows it in any run (the setup's own tests)
+// The first-start setup, as soon as the menu can draw (its art and font are read off the disc, not from the game):
+// at the first vblank, over STR.EXE's boot logo, the game held still while it shows (menu_paused). holyland and
+// citadel show theirs at the start of play in the hint's place; here the owner wants it before the intro, so the
+// picture settings are chosen before the first picture. Due when the settings file has not been through it
+// (setup_version), for a player (as the hint: never headless, under a test's input or pictures); --first-start
+// shows it in any run (the setup's own tests)
 bool setup_wanted() {
     if (!ready || !player_menu::started()) {
         return false;
@@ -317,19 +320,35 @@ bool setup_wanted() {
     return render_setup_due() && hint_wanted() && shot_count == 0 && open_tab_at_start == nullptr;
 }
 
+bool setup_checked;       // the launch's check for the setup made
+bool setup_shown;         // and the setup shown then (the start of play's hint is not shown after it)
+
+// each vblank until the menu has started: the setup, when due
+void setup_at_launch() {
+    if (setup_checked || !ready || !player_menu::started()) {
+        return;
+    }
+    setup_checked = true;
+    if (!setup_wanted()) {
+        return;
+    }
+    if (SDL_HasGamepad()) {
+        player_menu::note_device(true); // (the setup's Controls page starts on the controller)
+    }
+    set_open(false);
+    player_menu::open_setup(false, nullptr);
+    sync_input();
+    setup_shown = true;
+}
+
 // each vblank: the hint once play has started (the area's frame hook running for a second)
 void hint_at_start_of_play() {
     if (hint_started || port_frame_hook_calls < HINT_AFTER || port_vblank_count - port_frame_hook_vblank > 2) {
         return;
     }
     hint_started = true;
-    if (setup_wanted()) {
-        if (SDL_HasGamepad()) {
-            player_menu::note_device(true); // (the setup's Controls page starts on the controller)
-        }
-        set_open(false);
-        player_menu::open_setup(false, nullptr);
-        sync_input();
+    if (setup_shown) {
+        port_log("[menu] play started (vblank %u): no hint (the setup named the keys)\n", port_vblank_count);
     } else if (hint_wanted()) {
         if (SDL_HasGamepad()) {
             player_menu::note_device(true); // (a controller connected: its keys, as the other ports' hints)
@@ -1334,6 +1353,7 @@ extern "C" int menu_paused(void) {
 }
 
 extern "C" void menu_vblank(void) {
+    setup_at_launch();
     hint_at_start_of_play();
     while (set_next < set_count && sets[set_next].vblank <= port_vblank_count) {
         const char *key = sets[set_next].key;

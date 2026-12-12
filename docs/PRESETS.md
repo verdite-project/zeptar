@@ -25,9 +25,21 @@ preset was picked (`preset = remake`) for F1 to show; it sets nothing by itself.
 | Display | Fullscreen, PS1 Look, Aspect Ratio, Interpolate, MSAA (the F1 rows themselves) |
 | Ready | Finish |
 
-- **When**: at the start of play, two seconds in (where the F1 hint would show), while settings.ini's `setup_version`
-  is below `PORT_SETUP_VERSION` (1). The game holds still under it, whatever Pause While Open says, and F1 does not
-  close it.
+Its title is SETUP where the F1 menu's is OPTIONS (`game-art:plate-setup`: the letters cut from the same row of the
+game's plates as OPTIONS, port/ui/game_art.cpp), first start and Run Setup Again alike.
+
+- **When**: at launch, the first vblank the menu has started (`setup_at_launch`, port/ui/menu.cpp), over STR.EXE's
+  boot logo, while settings.ini's `setup_version` is below `PORT_SETUP_VERSION` (1). The menu's art and font are
+  read off the disc, not from the game, so it can draw before any picture of the game's. The picture settings are
+  chosen before the intro, and they apply at once (the renderer reads them at each picture). holyland and citadel
+  show theirs at the start of play in the hint's place; the owner wanted it at launch. The F1 hint is then not shown
+  at the start of play (the Ready page names the keys).
+- **Held**: the game holds still under it, whatever Pause While Open says (`menu_paused`, `menu_pause_loop` in
+  platform_sdl.c): the game's vblank is not counted, so the logos and movies stop where they are, their XA and the
+  game's sound device pause, and no title timeout or demo runs. Its input is the menu's (a key held at Finish is not
+  passed on to the game until let go, so Enter does not skip the intro). After Finish or Skip the boot goes on where
+  it was. A save state loaded meanwhile goes through as with the F1 menu (`port_state_pending`). F1 does not close
+  it.
 - **New players** (no settings.ini): the Welcome has the three cards and Skip.
 - **Existing players** (a settings.ini from before the setup, which has no `setup_version`): they see it once too,
   with a fourth card, **Current Settings**, which goes on with every value as it is. Nothing changes unless they pick
@@ -165,3 +177,6 @@ Not in the list: the developers' menu's own keys (`debug`, `automap_cheat_ids`, 
   settings file; the keys pick each card in turn and walk to Finish; the written file must hold every value of this
   table's column for that preset, `setup_version = 1` and `preset = NAME`. A fourth run picks Skip and checks nothing
   of the table was written.
+- `setup_at_launch` (`tools/kbm/setup_at_launch.txt`): `--first-start` from the boot, no `--skip-frontend`: the
+  setup opens at vblank 1 in STR.EXE, its sounds come from the disc's bank, Classic and Finish go through before the
+  title.
