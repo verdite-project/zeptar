@@ -526,8 +526,18 @@ body.narrow #help h {
 	margin-bottom: 0;
 }
 
+/* (the note runs on after the sentence, so the band's two lines hold both) */
+body.narrow #help p, body.narrow #help n {
+	display: inline;
+}
+
 body.narrow #help n {
 	margin-top: 0;
+	margin-left: 6dp;
+}
+
+#help {
+	overflow: hidden;
 }
 
 body.narrow.no-help #rows {
