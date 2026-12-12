@@ -24,9 +24,11 @@
 #include "menu_rows.h"
 #include "player_rows.h"
 #include "rml_imgui.h"
+#include "setup.h"
 #include "ui_files.h"
 
 #include <port/menu_sounds.h>
+#include <port/presets.h>
 
 // the build this is (CMakeLists.txt: git describe), for the sidebar's foot
 #ifndef ZEPTAR_BUILD
@@ -38,6 +40,8 @@
 extern "C" {
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 extern unsigned int port_vblank_count;
+int render_settings_found(void);
+int render_get_option(const char *key, char *out, int size);
 }
 
 namespace player_menu {
@@ -137,7 +141,6 @@ constexpr float fit_dp_w = 600.0f, fit_dp_h = 360.0f;
 // sits centred in its 14dp row. Menu Size scales the text alone
 constexpr float text_dp = 6.25f, text_line_dp = 12.0f;
 constexpr uint64_t pad_delay_ms = 350, pad_repeat_ms = 85;
-
 struct Menu {
     bool started = false;
     bool headless = false;
@@ -148,6 +151,10 @@ struct Menu {
     MenuFonts font; // (menu_fonts.h: the game's font and Cabin)
     std::unique_ptr<PlayerRows> rows;
     std::unique_ptr<MenuModel> model;
+    // the first-start setup (setup.h), in this window in place of the sections while it shows
+    std::unique_ptr<SetupFlow> setup;
+    bool in_setup = false;
+    bool body_setup = false; // the body's class "setup", as last set
     PointerEvents pointer;
     Rml::Context *context = nullptr;
     Rml::ElementDocument *document = nullptr;
@@ -174,12 +181,23 @@ Menu menu;
 
 constexpr unsigned int vblanks_a_second = 60, hint_fade_vblanks = 15;
 
+// the rows shown and their moving about: the setup's while it shows, else the sections'
+ViewRows &view() {
+    return menu.in_setup ? static_cast<ViewRows &>(*menu.setup) : *menu.rows;
+}
+
+MenuModel &model() {
+    return menu.in_setup ? menu.setup->model() : *menu.model;
+}
+
+void end_setup();
+
 // ---- Input -------------------------------------------------------------------------------------------------------
 void log_focus();
 
 // The game's own sound for the inputs since the last one played (the model's cue)
 void play_cue() {
-    switch (menu.model->take_cue()) {
+    switch (menu.in_setup ? menu.setup->take_cue() : menu.model->take_cue()) {
     case MenuCue::move:
         port_menu_sound(PORT_MENU_SOUND_MOVE);
         break;
@@ -199,7 +217,11 @@ void play_cue() {
 
 void press(MenuInput input) {
     menu.hover_row = -1;
-    if (menu.model->press(input) == MenuResult::close) {
+    if (menu.in_setup) {
+        if (menu.setup->press(input) == SetupResult::done) {
+            end_setup();
+        }
+    } else if (menu.model->press(input) == MenuResult::close) {
         close();
     }
     menu.scroll_wanted = true;
@@ -209,11 +231,31 @@ void press(MenuInput input) {
 
 // where the focus is, after a press or a click (tests: --kbm-events)
 void log_focus() {
-    const MenuModel &m = *menu.model;
+    const MenuModel &m = model();
     int row = m.row();
-    port_log("[menu] player menu: %s, row %d (%s)%s%s\n", menu.rows->section_id(m.section()), row,
-             row >= 0 ? menu.rows->label(m.section(), row).c_str() : "none",
+    port_log("[menu] %s: %s, row %d (%s)%s%s\n", menu.in_setup ? "setup" : "player menu",
+             view().section_id(m.section()), row, row >= 0 ? view().label(m.section(), row).c_str() : "none",
              m.list_open() ? ", its list open" : "", menu.open ? "" : ", closed");
+}
+
+// The setup gone through (Finish, Skip, or Cancel): not shown again until PORT_SETUP_VERSION is raised. At the first
+// start the menu closes and play goes on; run again from F1, the menu stays, on Display
+void end_setup() {
+    char version[16];
+    std::snprintf(version, sizeof version, "%d", PORT_SETUP_VERSION);
+    menu::menu_apply("setup_version", version);
+    bool again = menu.setup->again();
+    menu.in_setup = false;
+    menu.hover_row = -1;
+    char preset[32] = "";
+    render_get_option("preset", preset, sizeof preset);
+    port_log("[menu] setup done: setup_version %d, preset %s\n", PORT_SETUP_VERSION, preset);
+    if (again) {
+        menu.model->open_at(0);
+        menu.scroll_wanted = true;
+    } else {
+        close();
+    }
 }
 
 // the number's bar (a <slider> with data-bar) the element is or is in, or nullptr
@@ -246,13 +288,14 @@ void PointerEvents::ProcessEvent(Rml::Event &event) {
     Rml::Element *target = event.GetTargetElement();
     int value = 0, row = 0;
     menu.device = Device::keyboard; // (the mouse's prompts are the keyboard's)
-    if (menu.model->dragging()) {
+    MenuModel &m = model();
+    if (m.dragging()) {
         return; // (a held bar keeps the focus and takes the pointer until the release)
     }
     if (event.GetId() == Rml::EventId::Mouseover) {
         menu.hover_row = -1;
         if (find_attribute(target, "data-row", value)) {
-            menu.model->point_at_row(value);
+            m.point_at_row(value);
             menu.hover_row = value;
         }
         return;
@@ -266,20 +309,30 @@ void PointerEvents::ProcessEvent(Rml::Event &event) {
         float dp = menu.context->GetDensityIndependentPixelRatio();
         menu.bar_x0 = bar->GetAbsoluteOffset(Rml::BoxArea::Border).x + 6.5f * dp;
         menu.bar_x1 = menu.bar_x0 + 83.0f * dp;
-        menu.model->press_number(row, bar_fraction(event.GetParameter<float>("mouse_x", 0.0f)));
+        m.press_number(row, bar_fraction(event.GetParameter<float>("mouse_x", 0.0f)));
     } else if (find_attribute(target, "data-section", value)) {
         menu.hover_row = -1;
-        menu.model->click_section(value);
+        if (menu.in_setup) {
+            menu.setup->click_page(value);
+        } else {
+            m.click_section(value);
+        }
     } else if (find_attribute(target, "data-slot", value) && find_attribute(target, "data-row", row)) {
-        menu.model->click_slot(row, value);
+        m.click_slot(row, value);
     } else if (find_attribute(target, "data-choice", value)) {
-        menu.model->click_choice(value);
+        m.click_choice(value);
     } else if (find_attribute(target, "data-step", value) && find_attribute(target, "data-row", row)) {
-        menu.model->click_step(row, value);
+        m.click_step(row, value);
+    } else if (menu.in_setup) {
+        // (a card, Next or Finish: the setup goes on, or is done)
+        if (menu.setup->click_row(find_attribute(target, "data-row", value) ? value : -1) == SetupResult::done) {
+            play_cue();
+            end_setup();
+        }
     } else if (find_attribute(target, "data-row", value)) {
-        menu.model->click_row(value);
+        m.click_row(value);
     } else {
-        menu.model->click_row(-1); // outside the rows: closes an open list
+        m.click_row(-1); // outside the rows: closes an open list
     }
     log_focus();
 }
@@ -416,7 +469,7 @@ bool is_input(Uint32 type) {
 void right_click() {
     Rml::Element *over = menu.context->GetHoverElement();
     int slot = 0, row = 0;
-    if (find_attribute(over, "data-slot", slot) && find_attribute(over, "data-row", row)) {
+    if (!menu.in_setup && find_attribute(over, "data-slot", slot) && find_attribute(over, "data-row", row)) {
         menu.model->click_slot(row, slot);
         menu.model->press(MenuInput::clear);
         return;
@@ -465,11 +518,14 @@ std::string key_rml(std::string_view name) {
     return out + (cap.small_label ? "</t>" : "") + "</kc>";
 }
 
+// the sections, or in the setup its pages (those not reached yet dim)
 std::string sections_rml() {
     std::string out;
-    const PlayerRows &rows = *menu.rows;
+    const ViewRows &rows = view();
     for (int s = 0; s < rows.section_count(); s++) {
-        out += "<section" + attr("data-section", s) + (s == menu.model->section() ? " class=\"lit\"" : "") +
+        bool lit = s == model().section();
+        bool ahead = menu.in_setup && s > menu.setup->pages_reached();
+        out += "<section" + attr("data-section", s) + (lit ? " class=\"lit\"" : ahead ? " class=\"ahead\"" : "") +
                "><lens/>";
         escaped(out, rows.section_title(s));
         out += "</section>";
@@ -477,7 +533,7 @@ std::string sections_rml() {
     return out;
 }
 
-void value_rml(std::string &out, const PlayerRows &rows, int s, int r, const RowShape &shape, bool focused) {
+void value_rml(std::string &out, const ViewRows &rows, int s, int r, const RowShape &shape, bool focused) {
     std::string arrow_left = "<arrow" + attr("data-row", r) + attr("data-step", -1) + ">&lt;</arrow>";
     std::string arrow_right = "<arrow" + attr("data-row", r) + attr("data-step", 1) + ">&gt;</arrow>";
     switch (shape.kind) {
@@ -511,7 +567,7 @@ void value_rml(std::string &out, const PlayerRows &rows, int s, int r, const Row
             std::string name = rows.slot_name(s, r, slot);
             bool listening = rows.listening(s, r, slot);
             out += "<slot" + attr("data-row", r) + attr("data-slot", slot) + " class=\"";
-            out += slot == menu.model->slot() ? "chosen " : "";
+            out += slot == model().slot() ? "chosen " : "";
             out += listening ? "listening " : "";
             out += PlayerRows::slot_is_pad(slot) ? "pad " : "";
             out += rows.slot_shared(s, r, slot) ? "shared" : "";
@@ -538,8 +594,8 @@ void value_rml(std::string &out, const PlayerRows &rows, int s, int r, const Row
 
 std::string rows_rml() {
     std::string out;
-    const PlayerRows &rows = *menu.rows;
-    const MenuModel &model = *menu.model;
+    const ViewRows &rows = view();
+    const MenuModel &model = player_menu::model();
     int s = model.section();
     for (int r = 0; r < rows.row_count(s); r++) {
         RowShape shape = rows.shape(s, r);
@@ -553,14 +609,20 @@ std::string rows_rml() {
         out += "<row id=\"row-" + std::to_string(r) + "\"" + attr("data-row", r) + " class=\"";
         out += focused ? "focused " : "";
         out += shape.enabled ? "" : "dim ";
-        out += shape.kind == RowKind::action ? "action" : "";
-        out += shape.kind == RowKind::binding ? "binding" : "";
+        out += shape.kind == RowKind::action ? "action " : "";
+        out += shape.kind == RowKind::binding ? "binding " : "";
+        out += rows.row_class(s, r);
         out += "\">";
         if (focused) {
             out += "<glow/>";
         }
         out += "<label>";
         escaped(out, rows.label(s, r));
+        if (std::string detail = rows.row_detail(s, r); !detail.empty()) {
+            out += "<detail>";
+            escaped(out, detail);
+            out += "</detail>";
+        }
         out += "</label><value>";
         value_rml(out, rows, s, r, shape, focused);
         out += "</value></row>";
@@ -587,9 +649,10 @@ std::string rows_rml() {
 // a dimmed one (the cursor never stops there), else the focused row
 std::string help_rml() {
     std::string out;
-    int s = menu.model->section(), r = menu.model->row();
-    if (menu.hover_row >= 0 && menu.hover_row < menu.rows->row_count(s)) {
-        RowShape hovered = menu.rows->shape(s, menu.hover_row);
+    const ViewRows &rows = view();
+    int s = model().section(), r = model().row();
+    if (menu.hover_row >= 0 && menu.hover_row < rows.row_count(s)) {
+        RowShape hovered = rows.shape(s, menu.hover_row);
         if (!hovered.enabled && hovered.kind != RowKind::heading && hovered.kind != RowKind::note) {
             r = menu.hover_row;
         }
@@ -598,11 +661,11 @@ std::string help_rml() {
         return out;
     }
     out += "<h>";
-    escaped(out, menu.rows->label(s, r));
+    escaped(out, rows.label(s, r));
     out += "</h><p>";
-    escaped(out, menu.rows->help(s, r));
+    escaped(out, rows.help(s, r));
     out += "</p>";
-    std::string note = menu.rows->help_note(s, r);
+    std::string note = rows.help_note(s, r);
     if (!note.empty()) {
         out += "<n>";
         escaped(out, note);
@@ -636,7 +699,39 @@ std::string prompt_rml(std::initializer_list<const char *> keys, std::initialize
     return out + what + "</prompt>";
 }
 
+// The setup's keys: moving, changing, going on and back a page (citadel's setup_prompts_rml)
+std::string setup_prompts_rml() {
+    std::string out;
+    const SetupFlow &setup = *menu.setup;
+    if (setup.model().list_open()) {
+        out += prompt_rml({"Up", "Down"}, {"Pad dpup"}, "CHOOSE");
+        out += prompt_rml({"Return"}, {"Pad a"}, "PICK");
+        out += prompt_rml({"Escape"}, {"Pad b"}, "CANCEL");
+        return out;
+    }
+    int s = setup.page(), r = setup.model().row();
+    RowShape shape = r >= 0 ? setup.shape(s, r) : RowShape{};
+    out += prompt_rml({"Up", "Down"}, {"Pad dpup"}, "MOVE");
+    if (shape.kind == RowKind::choice || shape.kind == RowKind::number || shape.kind == RowKind::toggle) {
+        out += prompt_rml({"Left", "Right"}, {"Pad dpright"}, "CHANGE");
+    } else {
+        out += prompt_rml({"Return"}, {"Pad a"}, "CONFIRM");
+    }
+    if (s == 0) {
+        if (setup.again()) {
+            out += prompt_rml({"Escape"}, {"Pad b"}, "CANCEL");
+        }
+        return out;
+    }
+    out += prompt_rml({"Q", "E"}, {"Pad leftshoulder", "Pad rightshoulder"}, "PAGES");
+    out += prompt_rml({"Escape"}, {"Pad b"}, "BACK");
+    return out;
+}
+
 std::string prompts_rml() {
+    if (menu.in_setup) {
+        return setup_prompts_rml();
+    }
     std::string out;
     const PlayerRows &rows = *menu.rows;
     int s = menu.model->section(), r = menu.model->row();
@@ -687,15 +782,19 @@ void set_part(const char *id, std::string &last, std::string now) {
 
 void write_page() {
     menu.rows->tick();
-    menu.model->rows_changed();
+    model().rows_changed();
+    if (menu.body_setup != menu.in_setup) {
+        menu.document->SetClass("setup", menu.in_setup);
+        menu.body_setup = menu.in_setup;
+    }
     set_part("sections", menu.sections_rml, sections_rml());
     set_part("heading", menu.heading_rml, [] {
         std::string out;
-        escaped(out, menu.rows->section_title(menu.model->section()));
+        escaped(out, view().section_title(model().section()));
         return out;
     }());
     set_part("rows", menu.rows_rml, rows_rml());
-    bool no_help = !menu.rows->has_help(menu.model->section());
+    bool no_help = !view().has_help(model().section());
     if (no_help != menu.no_help) {
         menu.no_help = no_help;
         menu.document->SetClass("no-help", no_help);
@@ -715,14 +814,14 @@ void scroll_to_focus() {
         rows->SetScrollTop(rows->GetScrollHeight());
         return;
     }
-    int row = menu.model->row();
+    int row = model().row();
     if (!menu.scroll_wanted || row < 0) {
         return;
     }
     menu.scroll_wanted = false;
     if (Rml::Element *element = menu.document->GetElementById("row-" + std::to_string(row))) {
         Rml::ScrollIntoViewOptions nearest(Rml::ScrollAlignment::Nearest, Rml::ScrollAlignment::Nearest);
-        if (menu.model->list_open()) {
+        if (model().list_open()) {
             if (Rml::Element *list = element->GetNextSibling()) {
                 list->ScrollIntoView(nearest);
             }
@@ -785,6 +884,7 @@ bool start(bool headless) {
     menu.rows = std::make_unique<PlayerRows>(headless);
     menu.model = std::make_unique<MenuModel>(*menu.rows);
     menu.model->open_at(0);
+    menu.setup = std::make_unique<SetupFlow>(*menu.rows);
     menu.started = true;
     std::atexit(stop);
     return true;
@@ -799,6 +899,7 @@ void stop() {
     Rml::Shutdown();
     menu.context = nullptr;
     menu.document = nullptr;
+    menu.setup.reset();
     menu.model.reset();
     menu.rows.reset();
 }
@@ -843,9 +944,45 @@ bool open(const char *section_id) {
     return true;
 }
 
+bool open_setup(bool again, const char *page) {
+    if (!menu.started) {
+        return false;
+    }
+    int at = page != nullptr ? SetupFlow::page_of(page) : 0;
+    if (at < 0) {
+        return false;
+    }
+    menu.setup->open(again ? SetupStart::again : SetupStart::first, render_settings_found() != 0,
+                     menu.device == Device::pad);
+    if (at > 0) {
+        menu.setup->show_page(at);
+    }
+    menu.in_setup = true;
+    menu.hover_row = -1;
+    port_log("[menu] setup opens (%s, page %s)\n", again ? "run again from F1" : "the first start",
+             menu.setup->section_id(at));
+    return open(nullptr);
+}
+
+bool in_setup() {
+    return menu.in_setup;
+}
+
+bool has_setup_page(const char *page) {
+    return SetupFlow::page_of(page) >= 0;
+}
+
+const char *setup_page_ids() {
+    return SetupFlow::page_ids();
+}
+
 void close() {
     if (!menu.open) {
         return;
+    }
+    if (menu.in_setup) {
+        menu.in_setup = false; // (closed from outside, by a test's picture: not gone through, shown again next time)
+        port_log("[menu] setup closed unfinished\n");
     }
     menu.open = false;
     menu.end_wanted = false;
@@ -916,7 +1053,11 @@ bool event(const SDL_Event &e) {
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN: {
         menu.device = Device::pad;
         if (e.gbutton.button == SDL_GAMEPAD_BUTTON_START) {
-            close();
+            if (menu.in_setup) {
+                press(MenuInput::next_section); // (the setup's next page: it closes from its own pages only)
+            } else {
+                close();
+            }
             break;
         }
         int input = pad_input(e.gbutton.button);
@@ -932,9 +1073,9 @@ bool event(const SDL_Event &e) {
         }
         break;
     case SDL_EVENT_MOUSE_MOTION:
-        if (menu.model->dragging()) {
+        if (model().dragging()) {
             menu.device = Device::keyboard;
-            menu.model->drag_number(bar_fraction(e.motion.x)); // (wherever the pointer goes, until the release)
+            model().drag_number(bar_fraction(e.motion.x)); // (wherever the pointer goes, until the release)
         }
         menu.context->ProcessMouseMove(int(e.motion.x), int(e.motion.y), 0);
         break;
@@ -947,8 +1088,8 @@ bool event(const SDL_Event &e) {
         break;
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (e.button.button == SDL_BUTTON_LEFT) {
-            if (menu.model->dragging()) {
-                menu.model->release_number(); // (anywhere: the value kept and saved once)
+            if (model().dragging()) {
+                model().release_number(); // (anywhere: the value kept and saved once)
                 log_focus();
             }
             menu.context->ProcessMouseButtonUp(0, 0);
@@ -1043,6 +1184,9 @@ void draw(int w, int h, float size) {
             draw_hint(hint);
         }
         return;
+    }
+    if (!menu.in_setup && take_setup_request()) {
+        open_setup(true, nullptr); // (Display's Run Setup Again)
     }
     pad_repeat();
     if (!menu.open) {

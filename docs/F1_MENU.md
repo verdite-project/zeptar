@@ -128,10 +128,12 @@ said when a change is saved, only when it could not be (right of the section's n
 
 The sections: **Display, Graphics, Frame Rate, Sound, Controls, Key Bindings, Gameplay, Map, Guide**. They are the
 same settings tables as the developers' menu (`port/ui/menu_tables.cpp`), less the rows marked `DEV_ONLY` (the
-renderer, the automap cheats' ids) and the Tools tab: Controls has the mouse settings and notes on the controller and
+renderer, the automap cheats' ids) and the Tools tab: Display ends with
+Run Setup Again (the first-start setup, [PRESETS.md](PRESETS.md)); Controls has the mouse settings and notes on the controller and
 the fixed keys; Gameplay ends with This Menu's rows (Pause While Open, on by default; Menu Size); the Guide is the
 extended stats' guide (`stats_guide()`). The section ids for `--ui-open` / `--ui-shot` are `display, graphics,
-framerate, audio, controls, bindings, gameplay, map, guide`; the older `menu` opens Gameplay.
+framerate, audio, controls, bindings, gameplay, map, guide`; the older `menu` opens
+Gameplay. `setup` and `setup-PAGE` (welcome, controls, display, ready) open the first-start setup's pages.
 
 The help column shows the focused row's label, its whole help from the shared tables (what the developers' menu
 shows; a row of the player menu's own has its own), and a note: why the row is dimmed now, that it takes effect at the
@@ -327,7 +329,7 @@ into the presented framebuffer only, after `render_present` / `present_gl_draw`:
 ctest: `st_player_menu_test` (`port/ui/tests/test_player_menu.cpp`: the rows' navigation on made-up rows, a binding's
 four slots, each input's sound, the made sound trimmed and faded, an image stream and the cut pieces on a made-up
 VRAM, each binding's picture and the drawn keys, arrows and glow), `player_menu_shot` (the hint, Display, Controls,
-Key Bindings at its start and end, the Guide, Sound and `dev-display` over play at 16:9; fails on any RmlUi warning or missing
+Key Bindings at its start and end, the Guide, Sound, `dev-display` and the setup's Welcome over play at 16:9; fails on any RmlUi warning or missing
 art), `player_menu_shot_4x3` (Graphics, Key Bindings and the old id `menu` at 960x720: the help still a column),
 `player_menu_bindings` (`tools/kbm/player_menu_bindings.txt`: a key slot takes a key, a controller slot ignores a key
 and takes a button, Delete while waiting empties, F1 gives up and leaves the menu open, Delete empties a slot, a wait
@@ -340,6 +342,7 @@ the bar and over other rows, let go away from it at 31%; Music's bar clicked at 
 exactly one save for each slider, the file holding both values, the focus on Sound Effects through the drag),
 `vulkan_gpu_switch` (the player menu open across API switches),
 `menu_shot_native` (two tabs over play at 1280x720, native), `menu_shot_oracle` (800x600, the oracle),
+`setup_presets` (the first-start setup, [PRESETS.md](PRESETS.md) "Tests"),
 `menu_settings` (`cmake/menu_settings.cmake`: a copy of `tools/state_tests/menu_settings.ini`, which has general keys
 after its `[controls]` section as earlier builds wrote them, read as it is (`--print-settings 1`), then `--ui-set` over it
 (each family of general keys, then `controls.forward` and `controls.mouse_sensitivity` as the Controls tab sets them):
@@ -357,5 +360,4 @@ zeptar --disc ... --headless --no-audio --start st --teleport 0:1 --renderer nat
 
 - The title, sections, headings and keys are in the game's font, so capitals only; a translation needing other letters
   would put them in Cabin too (`menu.rcss`'s `font-family: st`).
-- The first-start setup the other ports have (Original / Balanced / Modern) is a later change.
 - No "changed from the default" note: the shared rows do not carry their defaults.

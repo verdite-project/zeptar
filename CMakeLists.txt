@@ -614,7 +614,7 @@ if(ST_SDL3)
     st_ui_files(${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     set(ST_PLAYER_MENU_SOURCES port/ui/player_menu.cpp port/ui/player_rows.cpp port/ui/menu_model.cpp
         port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/key_caps.cpp port/ui/rml_imgui.cpp
-        ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
+        port/ui/setup.cpp ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     # the build, as the sidebar's foot shows it (git describe at configure time: the commit, -dirty with changes)
     execute_process(COMMAND git describe --always --dirty --abbrev=7 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         OUTPUT_VARIABLE ST_BUILD_ID OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -1065,10 +1065,10 @@ if(ST_SDL3)
     # (tools/kbm/player_menu_events.txt)
     st_disc_test(player_menu_shot COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 820 --renderer native --window 1280x720
-        --ui-shot hint@440,display@500,controls@560,bindings@620,bindings:end@680,guide@720,audio@740,dev-display@760
+        --ui-shot hint@440,display@500,controls@560,bindings@620,bindings:end@680,guide@720,audio@740,dev-display@760,setup@780
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(player_menu_shot PROPERTIES PASS_REGULAR_EXPRESSION
-        "ui_hint_000440.png.*ui_display_000500.png.*ui_controls_000560.png.*ui_bindings_000620.png.*ui_bindings_end_000680.png.*ui_guide_000720.png.*ui_audio_000740.png.*ui_dev-display_000760.png"
+        "ui_hint_000440.png.*ui_display_000500.png.*ui_controls_000560.png.*ui_bindings_000620.png.*ui_bindings_end_000680.png.*ui_guide_000720.png.*ui_audio_000740.png.*ui_dev-display_000760.png.*setup opens .the first start, page welcome.*ui_setup_000780.png"
         FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art|did not load")
     # the same at 4:3 (the window fitted to the width, the help still a column), and an old section id (menu: now in
     # Gameplay)
@@ -1099,6 +1099,11 @@ if(ST_SDL3)
     st_disc_test(player_menu_slider COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
         -DDIR=${CMAKE_BINARY_DIR}/test_render/player_menu_slider -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_slider.txt
         -P ${CMAKE_SOURCE_DIR}/cmake/player_menu_slider_check.cmake)
+    # the first-start setup (docs/PRESETS.md): each preset's card picked with the keys, the file written against the
+    # docs' table; Skip writes nothing of it
+    st_disc_test(setup_presets COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
+        -DDIR=${CMAKE_BINARY_DIR}/test_render/setup_presets -DDOC=${CMAKE_SOURCE_DIR}/docs/PRESETS.md
+        -P ${CMAKE_SOURCE_DIR}/cmake/setup_presets_check.cmake)
     st_disc_test(menu_shot_oracle COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --max-vblanks 700 --window 800x600 --ui-shot graphics@500 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(menu_shot_oracle PROPERTIES PASS_REGULAR_EXPRESSION "800x600, [^

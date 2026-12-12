@@ -21,7 +21,48 @@ namespace player_menu {
 
 struct OwnRow; // a row of the player menu's own (the mouse's, Reset Controls): player_rows.cpp
 
-class PlayerRows final : public MenuRows {
+// What the page (player_menu.cpp) writes of a set of rows: the player menu's sections (PlayerRows) or the first-start
+// setup's pages (port/ui/setup.h)
+class ViewRows : public MenuRows {
+public:
+    // the section's id (--ui-open's, --ui-shot's: "display") and its title ("Display")
+    virtual const char *section_id(int section) const = 0;
+    virtual const char *section_title(int section) const = 0;
+    virtual std::string label(int section, int row) const = 0;
+    // the value as shown: "On", "4x", "75%", a choice's label; empty for headings, notes, actions and bindings
+    virtual std::string value_text(int section, int row) const = 0;
+    virtual std::string choice_label(int section, int row, int choice) const = 0;
+    virtual std::string help(int section, int row) const = 0;
+    // what the help column adds under the help: why the row is dimmed now, ...; empty for none
+    virtual std::string help_note(int section, int row) const = 0;
+    // the section shows the help column
+    virtual bool has_help(int section) const = 0;
+    // a number's place in its range, 0 to 1 (its bar)
+    virtual float number_fraction(int section, int row) const = 0;
+    // a binding's slot as the settings file names its key, and its state (only the player menu has bindings)
+    virtual std::string slot_name(int /*section*/, int /*row*/, int /*slot*/) const {
+        return "";
+    }
+    virtual bool slot_shared(int /*section*/, int /*row*/, int /*slot*/) const {
+        return false;
+    }
+    virtual bool listening(int /*section*/, int /*row*/, int /*slot*/) const {
+        return false;
+    }
+    virtual int listen_left_ms() const {
+        return 0;
+    }
+    // the row's own classes on the page ("card lit": the setup's cards), and a line under its label (a card's
+    // words); empty for none
+    virtual std::string row_class(int /*section*/, int /*row*/) const {
+        return "";
+    }
+    virtual std::string row_detail(int /*section*/, int /*row*/) const {
+        return "";
+    }
+};
+
+class PlayerRows final : public ViewRows {
 public:
     // headless: the rows that need a window are dimmed
     explicit PlayerRows(bool headless);
@@ -37,37 +78,42 @@ public:
     bool drag(int section, int row, float fraction) override;
     void drag_end(int section, int row) override;
 
-    // ---- What the view writes ----
-    // the section's id (--ui-open's, --ui-shot's: "display") and its title ("Display")
-    const char *section_id(int section) const;
-    const char *section_title(int section) const;
+    // ---- What the view writes (ViewRows) ----
+    const char *section_id(int section) const override;
+    const char *section_title(int section) const override;
     // the section of that id, or -1
     int section_of(const char *id) const;
-    std::string label(int section, int row) const;
-    // the value as shown: "On", "4x", "75%", a choice's label; empty for headings, notes, actions and bindings
-    std::string value_text(int section, int row) const;
-    std::string choice_label(int section, int row, int choice) const;
+    std::string label(int section, int row) const override;
+    std::string value_text(int section, int row) const override;
+    std::string choice_label(int section, int row, int choice) const override;
     // the row's help: the shared tables' whole help (what the developers' menu shows), or its own
-    std::string help(int section, int row) const;
-    // what the help column adds under it: why the row is dimmed now, a binding's key that another action shares;
-    // empty for none
-    std::string help_note(int section, int row) const;
+    std::string help(int section, int row) const override;
+    // why the row is dimmed now, a binding's key that another action shares, the preset last picked (Run Setup
+    // Again)
+    std::string help_note(int section, int row) const override;
     // the section shows the help column (Key Bindings has its notes over the rows instead)
-    bool has_help(int section) const;
-    // a number's place in its range, 0 to 1 (its bar)
-    float number_fraction(int section, int row) const;
+    bool has_help(int section) const override;
+    float number_fraction(int section, int row) const override;
     // a binding's slot: the key or button's name as the settings file has it ("W", "Mouse Left", "Pad a"), or empty
-    std::string slot_name(int section, int row, int slot) const;
+    std::string slot_name(int section, int row, int slot) const override;
     // a binding's slots 0 and 1 take keys and mouse buttons, 2 and 3 controller buttons
     static bool slot_is_pad(int slot);
     // the wait for a slot's press: how long it has left (0: not waiting)
-    int listen_left_ms() const;
+    int listen_left_ms() const override;
     // a binding's key or button is also another action's (both act at each press)
-    bool slot_shared(int section, int row, int slot) const;
+    bool slot_shared(int section, int row, int slot) const override;
     // a binding's slot waits for its key (listen): the next press fills it, Escape or F1 gives up, 5 s run out
-    bool listening(int section, int row, int slot) const;
+    bool listening(int section, int row, int slot) const override;
     // each picture: a binding that waited and got its key (or was given up) is saved
     void tick();
+
+    // ---- For the first-start setup (port/ui/setup.h) ----
+    // the row of that label in the section of that id (hidden sections too): its section and row; false: none
+    bool find(const char *section_id, const char *label, int &section, int &row) const;
+    // a toggle's, choice's or number's value as text ("1", "4:3", "75"), and set from it (applied and saved, as a
+    // change in the menu); other rows: empty, nothing
+    std::string value_of_row(int section, int row) const;
+    void set_row_value(int section, int row, const std::string &value);
 
 private:
     struct Line {
@@ -94,6 +140,9 @@ private:
     int drag_section_ = -1, drag_row_ = -1, drag_value_ = 0, drag_start_ = 0;
     bool drag_applied_ = false; // a live row was applied while held
 };
+
+// Display's Run Setup Again was pressed (since the last call): the menu opens the setup
+bool take_setup_request();
 
 // The sections' ids in order ("display, graphics, ..."), and whether one is a section; known before the menu starts
 // (the command line's --ui-open and --ui-shot)

@@ -31,6 +31,14 @@ bool is_open();
 // opens on the section of that id ("display"; nullptr: where it was), or closes; false: no such section
 bool open(const char *section_id);
 void close();
+// The first-start setup (port/ui/setup.h) in the menu's window: opened on its Welcome (or on that page: "display";
+// nullptr the Welcome). again: from F1's Run Setup Again (Cancel offered). false: no such page, or no menu
+bool open_setup(bool again, const char *page);
+// the setup shows (F1 does not close it; the game holds still)
+bool in_setup();
+// "welcome", "controls", "display", "ready": a page of the setup (--ui-open setup-PAGE, --ui-shot setup-PAGE@V)
+bool has_setup_page(const char *page);
+const char *setup_page_ids();
 // the open section's rows scrolled to their end at the next picture (--ui-shot TAB:end)
 void show_end();
 // "display", ...: whether there is such a section (--ui-open, --ui-shot)
