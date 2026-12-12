@@ -112,8 +112,9 @@ static const char *window_title(void) {
                                                       : "Shadow Tower (native renderer, Vulkan)";
 }
 
-/* The window and its GPU: the settings' gpu, else GL (hidden: headless, drawing offscreen). 0: open */
-static int open_display(int hidden) {
+/* The window and its GPU: the settings' gpu, else GL (hidden: headless, drawing offscreen; maximized: opened so,
+ * its size the one it is restored to). 0: open */
+static int open_display(int hidden, int maximized) {
     static const Display *const displays[] = {
         &display_gl,
 #ifdef ST_HAVE_VULKAN
@@ -136,6 +137,9 @@ static int open_display(int hidden) {
     want.flags = hidden ? SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE;
     if (!hidden && render_settings.fullscreen) {
         want.flags |= SDL_WINDOW_FULLSCREEN;
+    }
+    if (!hidden && maximized) {
+        want.flags |= SDL_WINDOW_MAXIMIZED;
     }
     want.headless = hidden;
     /* (the offscreen picture: --window's size, else 640x480) */
@@ -177,7 +181,7 @@ int platform_init(int flags) {
             }
         }
         sdl_up = 1;
-        if (open_display(1) == 0) {
+        if (open_display(1, 0) == 0) {
             picture_ready = 1;
         } else {
             port_log("[platform] headless without a GPU (%s): frames are dumped from VRAM only\n", SDL_GetError());
@@ -191,7 +195,7 @@ int platform_init(int flags) {
         return -1;
     }
     sdl_up = 1;
-    if (open_display(0) != 0) {
+    if (open_display(0, render_settings.window_w == 0) != 0) {
         port_log("[platform] no OpenGL 3.3 or GLES 3.0 context: %s\n", SDL_GetError());
         return -1;
     }
@@ -389,7 +393,7 @@ static void switch_display(void) {
     port_log("[platform] gpu = %s: the window opens again\n", wanted);
     display->close();
     picture_ready = 0;
-    if (open_display(headless) != 0) {
+    if (open_display(headless, 0) != 0) {
         port_exit(1, "the window did not open again on any GPU");
     }
     SDL_DestroyWindow(old);
@@ -593,7 +597,12 @@ void platform_apply_settings(void) {
             SDL_SetWindowFullscreen(window, false); /* (a size chosen: shown as a window) */
             render_settings.fullscreen = 0;
         }
-        SDL_SetWindowSize(window, applied_w, applied_h);
+        if (applied_w == 0) {
+            SDL_MaximizeWindow(window);
+        } else {
+            SDL_RestoreWindow(window); /* (a maximized window takes no size) */
+            SDL_SetWindowSize(window, applied_w, applied_h);
+        }
     }
 }
 

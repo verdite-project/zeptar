@@ -104,7 +104,7 @@ RenderSettings render_settings = {
     4,             /* msaa: 4x */
     1,             /* supersample: off */
     0.0f,          /* aspect: the window's when wider than 4:3 */
-    0, 0,          /* window_w, window_h: 1280x720 (headless 640x480) */
+    0, 0,          /* window_w, window_h: maximized (headless 640x480) */
     0,             /* fullscreen */
     1,             /* interpolate: in-between pictures (M2h) */
     1,             /* vsync */
@@ -317,7 +317,7 @@ static int set_option(const char *key, const char *value) {
     } else if (strcmp(key, "window") == 0) {
         int w = 0, h = 0;
 
-        if (sscanf(value, "%dx%d", &w, &h) != 2 || w < 64 || h < 48 || w > 16384 || h > 16384) {
+        if (strcmp(value, "maximized") != 0 && (sscanf(value, "%dx%d", &w, &h) != 2 || w < 64 || h < 48 || w > 16384 || h > 16384)) {
             return -1;
         }
         render_settings.window_w = w;
@@ -608,7 +608,11 @@ int render_get_option(const char *key, char *out, int size) {
     } else if (strcmp(key, "ps1_look") == 0) {
         snprintf(out, (size_t)size, "%d", s->ps1_look);
     } else if (strcmp(key, "window") == 0) {
-        snprintf(out, (size_t)size, "%dx%d", s->window_w > 0 ? s->window_w : 1280, s->window_h > 0 ? s->window_h : 720);
+        if (s->window_w > 0) {
+            snprintf(out, (size_t)size, "%dx%d", s->window_w, s->window_h);
+        } else {
+            snprintf(out, (size_t)size, "maximized");
+        }
     } else if (strcmp(key, "fullscreen") == 0) {
         snprintf(out, (size_t)size, "%d", s->fullscreen);
     } else if (strcmp(key, "aspect") == 0) {
@@ -975,7 +979,7 @@ const char *render_usage(void) {
            "  --supersample N   native: draw at N times the window and filter down (1..4; default 1: off)\n"
            "  --aspect A        native: the picture's shape: auto (default: the window's, Hor+, when wider\n"
            "                    than 4:3), 4:3, 16:9, 16:10, 21:9, ... (menus and movies stay 4:3)\n"
-           "  --window WxH      the window's size (default 1280x720; headless: the offscreen picture, 640x480)\n"
+           "  --window WxH      the window's size, or maximized (the default; headless: the offscreen picture, 640x480)\n"
            "  --fullscreen      start fullscreen (F11 / Alt+Enter toggles)\n"
            "  --interpolate 0|1 native: in-between pictures over the game's 20 Hz ticks (default 1; the PS1 look: off)\n"
            "  --vsync 0|1       native, with a window: one picture per display refresh (default 1)\n"
@@ -1022,8 +1026,8 @@ static const char settings_template[] =
     "gpu = gl\n"
     "# the PS1's own picture: 320x240, wobble, dither, 20 fps, 4:3; turns every feature below off\n"
     "ps1_look = 0\n"
-    "# the window's first size, and fullscreen at start (F11 or Alt+Enter toggles)\n"
-    "window = 1280x720\n"
+    "# the window at start: maximized, or its size (1280x720); and fullscreen at start (F11 or Alt+Enter toggles)\n"
+    "window = maximized\n"
     "fullscreen = 0\n"
     "# the picture's shape: auto (the window's when wider than 4:3: widescreen, Hor+), or 4:3, 16:9, 21:9...\n"
     "aspect = auto\n"

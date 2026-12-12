@@ -53,7 +53,7 @@ typedef struct {
     int supersample;      /* the picture is drawn at N times the output and box-filtered down (1: off) */
     float aspect;         /* the picture's shape: 0 the window's when wider than 4:3 (Hor+), else this ratio
                              (4/3: no widescreen) */
-    int window_w, window_h; /* the window's first size (headless: the offscreen picture's size) */
+    int window_w, window_h; /* the window's first size, 0: maximized (headless: the offscreen picture's size, 0: 640x480) */
     int fullscreen;       /* start in (desktop) fullscreen */
     /* M2h, high frame rate (docs/M2_HIGHFPS.md); the PS1 look turns interpolation off (20 fps) */
     int interpolate;      /* in-between pictures interpolated over the game's ticks (1, default) or the newest
