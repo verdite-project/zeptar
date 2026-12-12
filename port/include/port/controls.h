@@ -226,7 +226,7 @@ typedef struct {
     unsigned int step;    /* the button that moves the cursor one step towards target; 0 there or no way */
     unsigned int confirm; /* what a click presses once the cursor is on target (CROSS mostly; 0 nothing) */
     unsigned int wheel_up, wheel_down; /* what a wheel notch presses (0 nothing), */
-    int wheel_steps;                   /* that many times (a long list's notch moves several entries) */
+    int wheel_steps;                   /* that many times (a long list's notch moves one entry) */
     unsigned int page_up, page_down;   /* the screen's own page move, when it has one (0 none): a fast spin's */
     int page_steps;                    /* steps waiting take it as soon as they are this many */
     int blocked;          /* the screen takes any button as data now (the button configuration waiting): the mouse
