@@ -1,0 +1,16 @@
+# The title's VS MODE (CMakeLists.txt, frontend_title_versus): F opens the menu, Down twice moves to VS MODE, F there
+# only shows the message. F is still held as Up moves to CONTINUE: it must not choose that. Then Up and F: NEW GAME.
+300 key down F
+304 key up F
+340 key down Down
+344 key up Down
+360 key down Down
+364 key up Down
+400 key down F
+500 key down Up
+504 key up Up
+540 key up F
+560 key down Up
+564 key up Up
+600 key down F
+604 key up F

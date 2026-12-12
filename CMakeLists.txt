@@ -1446,6 +1446,15 @@ if(ST_SDL3)
     st_disc_test(frontend_title_interact COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --start title --until-program optxt --max-vblanks 1200
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/title_interact_events.txt)
+    # VS MODE only shows its message; CONTINUE, then NEW GAME still work after it (game/st_title.c)
+    st_disc_test(frontend_title_versus COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+        --start title --until-program optxt --max-vblanks 1200
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/title_versus_events.txt)
+    if(ST_HAVE_DISC)
+        set_tests_properties(frontend_title_versus PROPERTIES
+            PASS_REGULAR_EXPRESSION "Coming in a later update.*OPTXT.EXE starts: the run ends here"
+            FAIL_REGULAR_EXPRESSION "next program [0134567];not ported yet")
+    endif()
 endif()
 st_disc_test(frontend_optxt COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start optxt --until-program st
     --max-vblanks 4000)
