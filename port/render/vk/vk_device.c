@@ -314,12 +314,13 @@ static int type_rank(VkPhysicalDeviceType t) {
     }
 }
 
-/* the best Vulkan 1.1 GPU with a graphics queue (ST_VK_DEVICE: the first whose name holds it) */
+/* the best Vulkan 1.1 GPU with a graphics queue (ST_VK_DEVICE: the first whose name holds it). With a window a CPU
+ * driver (lavapipe) counts only when named: Vulkan is the default, and OpenGL may well be on a GPU there */
 static int choose_gpu(void) {
     VkPhysicalDevice gpus[16];
     uint32_t n = 16, i;
     const char *wanted = getenv("ST_VK_DEVICE");
-    int best = -1, best_rank = -1;
+    int best = -1, best_rank = -1, named = wanted != NULL && wanted[0] != 0;
 
     if (vkEnumeratePhysicalDevices(vkd.instance, &n, gpus) < 0 || n == 0) {
         fprintf(stderr, "[vulkan] no GPU\n");
@@ -334,7 +335,11 @@ static int choose_gpu(void) {
                 (vkd.surface != VK_NULL_HANDLE && !has_device_extension(gpus[i], VK_KHR_SWAPCHAIN_EXTENSION_NAME))) {
             continue;
         }
-        if (wanted != NULL && wanted[0] != 0 && strstr(p.deviceName, wanted) == NULL) {
+        if (named && strstr(p.deviceName, wanted) == NULL) {
+            continue;
+        }
+        if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU && vkd.surface != VK_NULL_HANDLE && !named) {
+            fprintf(stderr, "[vulkan] %s runs on the CPU: not used (ST_VK_DEVICE names it to use it)\n", p.deviceName);
             continue;
         }
         rank = type_rank(p.deviceType);
@@ -344,7 +349,7 @@ static int choose_gpu(void) {
         }
     }
     if (best < 0) {
-        fprintf(stderr, "[vulkan] no Vulkan 1.1 GPU%s%s\n", wanted != NULL ? " named like " : "", wanted != NULL ? wanted : "");
+        fprintf(stderr, "[vulkan] no Vulkan 1.1 GPU%s%s\n", named ? " named like " : "", named ? wanted : "");
         return -1;
     }
     vkd.physical = gpus[best];
