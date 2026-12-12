@@ -17,7 +17,7 @@
 600 move 185 155
 610 button down Mouse Left
 612 button up Mouse Left
-630 move 400 315
+630 move 400 296
 640 button down Mouse Left
 642 button up Mouse Left
 660 button down Mouse Right
