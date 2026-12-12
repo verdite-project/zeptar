@@ -1027,8 +1027,10 @@ if(ST_VULKAN)
         --dump-frames ${CMAKE_BINARY_DIR}/test_render/vulkan_dump --dump-every 100)
     st_disc_test(vulkan_oracle COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --frames 120 --max-vblanks 20000 --gpu vulkan --renderer oracle)
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_render/vulkan ${CMAKE_BINARY_DIR}/test_render/vulkan_switch)
     st_disc_test(vulkan_menu_shot COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
-        --max-vblanks 700 --gpu vulkan --renderer native --window 1280x720 --ui-shot display@500,tools@560
+        --max-vblanks 700 --gpu vulkan --renderer native --window 1280x720
+        --ui-shot display@500,tools@560,bindings@600,bindings:end@640
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/vulkan)
     # the F1 menu's Graphics API switched live (docs/VULKAN.md "Use"): GL -> Vulkan -> GL -> Vulkan with the menu
     # open, and once more while the oracle's picture is shown; each switch reopens the window on the other GPU
@@ -1041,13 +1043,13 @@ if(ST_VULKAN)
             "on vulkan .was gl.*ui_display_000400.png.*on gl .was vulkan.*ui_graphics_000480.png.*on vulkan .was gl.*on gl .was vulkan")
         set_tests_properties(vulkan_render_compare_all vulkan_play_features vulkan_oracle vulkan_menu_shot
             vulkan_gpu_switch PROPERTIES
-            ENVIRONMENT "${vk_env}" FAIL_REGULAR_EXPRESSION "\\[vulkan\\] error|did not open|did not start")
+            ENVIRONMENT "${vk_env}" FAIL_REGULAR_EXPRESSION "\\[vulkan\\] error|Vulkan: VkResult|did not open|did not start")
         set_tests_properties(vulkan_render_compare_all PROPERTIES PASS_REGULAR_EXPRESSION
             "compare: [1-9][0-9]* pictures, 0 over the limit")
         set_tests_properties(vulkan_play_features PROPERTIES PASS_REGULAR_EXPRESSION
             "\\[vulkan\\] [^\n]*MSAA.*pictures: [0-9]+ presented, [1-9][0-9][0-9]+ interpolated")
         set_tests_properties(vulkan_menu_shot PROPERTIES PASS_REGULAR_EXPRESSION
-            "1280x720, [^\n]*ui_display_000500.png.*1280x720, [^\n]*ui_tools_000560.png")
+            "1280x720, [^\n]*ui_display_000500.png.*1280x720, [^\n]*ui_tools_000560.png.*ui_bindings_000600.png.*ui_bindings_end_000640.png")
     endif()
 endif()
 # the F1 menu (docs/F1_MENU.md): its pictures headless over play in both renderers, at the window's resolution;

@@ -18,6 +18,11 @@ namespace {
 
 RenderVkDevice device;
 
+// The most textures alive at once, each a descriptor set: Dear ImGui's font atlas, and the player menu's pictures
+// (port/ui/rml_imgui.h), which RmlUi keeps once drawn: every key cap width, button and plate, the fonts at each size,
+// and the window's frame at each size it has had. Past it the backend draws a picture with another one's texels.
+constexpr uint32_t max_textures = 1024;
+
 PFN_vkVoidFunction load(const char *name, void *) {
     PFN_vkVoidFunction f = device.get_instance_proc(device.instance, name);
     return f;
@@ -48,7 +53,7 @@ bool init(SDL_Window *window) {
     info.Device = device.device;
     info.QueueFamily = device.queue_family;
     info.Queue = device.queue;
-    info.DescriptorPoolSize = 16; // (its own pool: the font atlas and a few textures)
+    info.DescriptorPoolSize = max_textures; // (its own pool)
     // its vertex buffers rotate once a frame: more of them than command buffers on the GPU at once
     info.MinImageCount = 2;
     info.ImageCount = device.frames_in_flight + 2;
