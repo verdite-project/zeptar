@@ -89,11 +89,13 @@ void bindings() {
         save(); /* the press came (or Escape cancelled it) */
         listen_action = listen_slot = -1;
     }
-    const int slots = 2; /* (the settings file holds up to PORT_CONTROLS_MAX_BINDS) */
+    const int slots = PORT_CONTROLS_MAX_BINDS;
     if (ImGui::BeginTable("binds", 1 + slots, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
         ImGui::TableSetupColumn("Action", ImGuiTableColumnFlags_WidthStretch, 2.0f);
         ImGui::TableSetupColumn("Key", ImGuiTableColumnFlags_WidthStretch, 1.5f);
         ImGui::TableSetupColumn("Also", ImGuiTableColumnFlags_WidthStretch, 1.5f);
+        ImGui::TableSetupColumn("Controller", ImGuiTableColumnFlags_WidthStretch, 1.5f);
+        ImGui::TableSetupColumn("Also##pad", ImGuiTableColumnFlags_WidthStretch, 1.5f);
         ImGui::TableHeadersRow();
         clashes = 0;
         for (int a = 0; a < port_controls_action_count(); a++) {
@@ -143,7 +145,7 @@ void bindings() {
     }
     ImGui::Spacing();
     ImGui::TextColored(colour_dim, "A controller works as the PS1's pad (the left stick is the d-pad).");
-    ImGui::TextColored(colour_dim, "` (backtick, held): fast forward, the game at 5x speed (not rebindable).");
+    ImGui::TextColored(colour_dim, "Fast forward runs the game at 5x speed while it is held.");
     ImGui::TextColored(colour_dim, "In menus: W/S/A/D and the arrows are the d-pad, F or a click confirms, Escape or Tab goes back, Space is TRIANGLE.");
     ImGui::TextColored(colour_dim, "On two-page screens (Space in the main menu, a creature's entry) A/D flip the pages.");
 }

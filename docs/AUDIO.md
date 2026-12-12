@@ -211,14 +211,15 @@ hands-on run, 2026-12-05):
   grew by 90 frames a second up to its 200 ms cap and then a whole vblank (16.7 ms) was dropped
   every 737.24 / 90.2 = 8.2 s. Now samples are dropped only past 250 ms (a device that stopped taking them), and
   after the device ran dry the queue is refilled to the target at once.
-- **Fast forward (the backtick).** The SPU runs as fast as the game and makes many times the sound the device can
-  play (sent as it was, whole vblanks were dropped, each a cut in the wave: a crackle), so what is heard is made apart (port/spu/spu.h, `spu_overlap_start`): each key-on starts a copy of its voice
-  that plays at the sound's own speed and pitch, and what the game does to the voice afterwards (volumes, key-off,
-  the next key-on) reaches the copy only once it has played for as long as the voice had. A footstep so lasts as long
-  as ever and the next ones start over it. Looped sounds follow the game at most a second late. Music and movies, one
-  continuous stream, play at their own speed and jump ahead with a 15 ms cross-fade about every 0.4 s at 5x. Let go,
-  the sounds still late play out, then the output fades back to the SPU's own. The SPU's state is the game's at any
-  speed, and `--dump-audio` holds the SPU's own output.
+- **Fast forward.** The SPU runs as fast as the game and makes many times the sound the device can play (sent
+  as it was, whole vblanks were dropped, each a cut in the wave: a crackle), so what is heard is made apart
+  (port/spu/spu.h, `spu_overlap_start`): each key-on starts a copy of its voice that plays at the sound's own
+  speed and pitch, and what the game does to the voice afterwards (volumes, key-off, the next key-on) reaches
+  the copy only once it has played for as long as the voice had. A footstep so lasts as long as ever and the
+  next ones start over it. Looped sounds follow the game at most a second late. Music and movies, one
+  continuous stream, play at their own speed and jump ahead with a 15 ms cross-fade about every 0.4 s at 5x.
+  Let go, the sounds still late play out, then the output fades back to the SPU's own. The SPU's state is the
+  game's at any speed, and `--dump-audio` holds the SPU's own output.
 - **Hidden menu loads.** With `fast_menu_loads` (docs/GAMEPLAY.md) a pause-menu page's load runs 26 to 96
   vblanks unpaced, in a few milliseconds, while the selection sound it starts with plays. Those vblanks are "ahead"
   of real time (`audio_device_vblank(ahead)`, from `menu_load_hiding`): their samples are summed into a mix

@@ -332,7 +332,7 @@ void platform_pump(void) {
             break;
         }
     }
-    fast_forward = SDL_GetKeyboardState(NULL)[SDL_SCANCODE_GRAVE] && !menu_holds_input();
+    fast_forward = port_controls_fast_forward() && !menu_holds_input();
     if (!fast_forward) {
         fast_paced = 0;
         fast_picture = 0; /* (a tap shows its first vblank's picture at once) */
@@ -506,7 +506,7 @@ static void pace_fast(Uint64 now) {
     }
 }
 
-/* the simulated vblank at real time: 59.826 a second, with a window (backtick held:
+/* the simulated vblank at real time: 59.826 a second, with a window (fast forward held:
  * FAST_FORWARD_SPEED times that); a run more than a few frames behind starts counting again rather than racing */
 static void pace(void) {
     Uint64 now = SDL_GetTicksNS();

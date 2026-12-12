@@ -50,14 +50,17 @@ enum {
     PORT_ACT_RELEASE_MOUSE, /* let the mouse go / take it back (a click in the window also takes it back) */
     PORT_ACT_STATS,        /* the extended stats' panels in 4:3: show / hide (docs/STATS.md); no button of the game's */
     PORT_ACT_MAP,          /* the automap's full map: open / close (docs/AUTOMAP.md); no button of the game's */
+    PORT_ACT_FAST_FORWARD, /* held: the game runs faster (platform_sdl.c, FAST_FORWARD_SPEED); no button of the game's */
     PORT_ACT_COUNT
 };
 
 #define PORT_CONTROLS_MAX_BINDS 4 /* keys or buttons per action */
+#define PORT_CONTROLS_KEY_BINDS 2 /* the settings file's keys go into this many slots first, a controller's buttons into
+                                     the rest first (the player menu's Key Bindings shows them so) */
 
 /* A binding is a key, a mouse button, the wheel or a controller's button ("Pad a", "Pad back", "Pad leftshoulder":
  * SDL's gamepad button names). A controller button keeps its own PS1 button too (platform_sdl.c's gamepad map),
- * except when it is bound to an action that has none of its own (the map, letting the mouse go): then it is
+ * except when it is bound to an action that has none of its own (the map, fast forward, letting the mouse go): then it is
  * only that action's (port_controls_pad_reserved). */
 
 int port_controls_action_count(void);
@@ -134,6 +137,8 @@ void port_controls_set_window(void *sdl_window);
 void port_controls_vblank(void);
 /* between vblanks (the display loop): the mouse's movement so far, for the rendered camera's lead */
 void port_controls_sample_mouse(void);
+/* the fast forward's key or button is held, and the game has the input */
+int port_controls_fast_forward(void);
 /* pad 1's buttons from the keyboard and mouse, active high (LIBPAD's bit order) */
 unsigned int port_controls_pad_buttons(void);
 /* --kbm-events: the keyboard and mouse are read headless too */

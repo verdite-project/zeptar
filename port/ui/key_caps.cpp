@@ -36,6 +36,7 @@ const Named named_keys[] = {
     {"PageUp", "PGUP", 0},       {"PageDown", "PGDN", 0},       {"Delete", "DEL", 0},
     {"Insert", "INS", 0},        {"PrintScreen", "PRT", 0},     {"ScrollLock", "SCRL", 0},
     {"Numlock", "NUM", 0},       {"Pause", "PAUSE", 0},         {"Menu", "MENU", 0},
+    {"`", "TILDE", 0}, // (the game's font has neither ` nor ~)
 };
 
 struct Pad {
