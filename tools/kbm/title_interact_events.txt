@@ -1,0 +1,6 @@
+# The title's PRESS START with the interact key (CMakeLists.txt, frontend_title_interact): F opens the menu, a second
+# F chooses NEW GAME. The first is held for 100 vblanks: it must not choose as well.
+300 key down F
+400 key up F
+500 key down F
+504 key up F

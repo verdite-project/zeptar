@@ -1,6 +1,6 @@
 # The creature book in another area (stats_book_here): the same keys as stats_book, 300 vblanks later.
-700 key down Escape
-704 key up Escape
+700 key down Tab
+704 key up Tab
 750 key down S
 754 key up S
 790 key down S

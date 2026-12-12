@@ -49,6 +49,15 @@ the game until it is released, so one press skips one piece (the logo's press
 does not also end OPEN.STR). Replays (`--input`) are not affected.
 `st_intro_skip_test` tests the logic.
 
+## The title's PRESS START
+
+On the PS1 only START opens the title's menu, which then takes START or CROSS.
+The port lets CROSS open it too (the interact key F, a click, a controller's
+bottom button), without changing the decomp (`game/st_title.c`): while the title
+waits, a held CROSS reads as CROSS and START. One press only opens the menu;
+choosing takes another. Replays (`--input`) are not affected.
+`frontend_title_interact` tests it.
+
 END.EXE writes one PS1 address by number (`STAFF_ROLL_WORD`, 0x8002fd7c, a
 word of its own `.sbss` nothing reads). The decomp spells it through
 `kf/lib/abi.h`'s `KF_FIXED_ADDRESS`, which the port's override defines as the

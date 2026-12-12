@@ -1,8 +1,8 @@
 # The extended stats' equip info test (stats_equip_info): the menu, EQUIP INFO (S x4) on its figure page; C to
 # the attribute page, S x4 down the slots to the right hand (the first S after the page change is not taken),
 # F its list, Right through the weapons.
-400 key down Escape
-404 key up Escape
+400 key down Tab
+404 key up Tab
 450 key down S
 454 key up S
 490 key down S

@@ -38,10 +38,10 @@ front end, dialogue and door scenes.
 | `swap_right` / `swap_left` | G, Wheel Up / T, Wheel Down | swap the hand with its reserve: CROSS, then the hand | nothing |
 | `interact` | F, Mouse Middle | examine, take, use, talk (CROSS) | CROSS: confirm |
 | `quick_items` | X | the quick items (CIRCLE) | CIRCLE: cancel |
-| `menu` | Escape | the menu (SELECT) | CIRCLE: back |
+| `menu` | Tab | the menu (SELECT) | CIRCLE: back |
 | `pause` | Return | pause (START) | START |
 | `pad_l1` / `pad_r1` | Z / C | L1 / R1 as they are (a menu's pages) | L1 / R1 |
-| `cancel` | Backspace | CIRCLE as it is | CIRCLE |
+| `cancel` | Escape | CIRCLE as it is | CIRCLE |
 | `release_mouse` | F8 | let the mouse go, or take it back | same |
 | `stats` | I | nothing in a wide picture; in 4:3 show or hide the extended stats' panels ([STATS.md](STATS.md)) | same (the game sees nothing) |
 | `map` | M | the automap's full map, with the automap on ([AUTOMAP.md](AUTOMAP.md)); M, Escape or B close it | nothing |
@@ -68,7 +68,7 @@ front end, dialogue and door scenes.
   most), and a swap also waits for the hands' action to end (a swing) and for the game to hold neither CROSS nor
   the hand, giving up after 90 vblanks (1.5 seconds). Press swap during an attack, and the swap comes when the
   swing is over.
-- **Why G, T and the wheel.** They were free: no default binding, host key (F1, F2, F4 to F11, Tab) or Alt+Enter
+- **Why G, T and the wheel.** They were free: no default binding, host key (F1, F2, F4 to F11, the backtick) or Alt+Enter
   uses them. G and T sit next to F (interact) and R (look up) under the left hand's index finger, G for the hand
   swapped more often. The wheel was unbound, and weapon switching on the wheel is the PC habit; up is the right
   hand, down the left. Out of play the swap keys press nothing; in the menus the wheel scrolls (section 4).
@@ -91,15 +91,15 @@ front end, dialogue and door scenes.
   screen also flips pages with L1/R1 but moves its cursor with LEFT/RIGHT, so it keeps Z/C for its pages. A gamepad
   is unchanged everywhere.
 - **Changing modes.** A key or button held while play starts or stops is ignored until it is let go, but only if
-  its buttons differ between the two modes (A, Escape, the mouse buttons, the magic and swap keys). The key that closed a
+  its buttons differ between the two modes (A, Tab, the mouse buttons, the magic and swap keys). The key that closed a
   menu does not act in play. Movement keys (walk, strafe, turn, look) are the exception when play starts: held
   through the pick-up view or a door, they move the player as soon as play resumes. A click in play does not confirm in the menu it opened. W held across a load or a
   door keeps walking, since it is UP either way.
 - **Unchanged.** Gamepads work as before (SDL's standard layout as the PS1 pad, the left stick as the d-pad), and
   their buttons are ORed with the keyboard's. These keys also stay as they were: F2/F4/F5/F6/F7/F9/F10 (save
-  states, quick saves, teleport), F11 and Alt+Enter (full screen), and Tab (fast forward). Alt+Enter never presses
-  START.
-- **Tab, fast forward.** Held, the game runs as fast as it can, showing a picture every 8th vblank, and pacing
+  states, quick saves, teleport), F11 and Alt+Enter (full screen), and the backtick (fast forward). Alt+Enter never presses
+  START, and Alt+Tab never opens the menu.
+- **The backtick (`` ` ``, left of 1), fast forward.** Held, the game runs as fast as it can, showing a picture every 8th vblank, and pacing
   starts again from the moment it is let go. It was barely faster than normal before (pace() set the vblank count
   the every-8th test read back to 0 at each fast vblank, so every picture was shown and the swap held the game to
   the display's rate), which is why a tap only made the picture stutter; it now counts its own vblanks. The
@@ -114,7 +114,7 @@ The decomp's `src/game/input/pad.c` (`pad_read`) makes the combinations; the res
 
 | What | Retail | Keyboard and mouse | Dedicated key |
 | --- | --- | --- | --- |
-| The main menu (`PAD_COMBO_MENU`, `player_update`) | CIRCLE twice, or SELECT | Escape (SELECT) | already: `menu` |
+| The main menu (`PAD_COMBO_MENU`, `player_update`) | CIRCLE twice, or SELECT | Tab (SELECT) | already: `menu` |
 | Swap a hand with its reserve (`PAD_COMBO_SWAP_*`) | CROSS, then the hand | G / T, the wheel | `swap_right`, `swap_left` (new) |
 | A hand's magic (`PAD_COMBO_CAST_*`) | CIRCLE, then the hand | 1 / 2, Mouse X2 / X1 | already: `cast_right`, `cast_left` |
 | Level the view (`player_update_look`) | L2 and R2 together | Home | already: `look_center` |
@@ -415,9 +415,9 @@ The controls' host state (what is held, the movement waiting) is not in a save s
 - `state_kbm` and `state_kbm_highfps`: save-state round trips across the same events (the loaded run replays them
   from the state's vblank).
 - `kbm_menus` (events in `tools/kbm/menu_events.txt`; `--kbm-log` also prints the keyboard's pad bits and the
-  mode each time they change, `[kbm] vblank V pad XXXX play|menu`): Escape opens the main menu, Space its area
-  list; there D is R1 (the list shown), S is DOWN, A is L1; Backspace goes back, where D is RIGHT again and S
-  moves the cursor; Escape closes the menu and W walks. `state_kbm_menus`: a save-state round trip saved with the
+  mode each time they change, `[kbm] vblank V pad XXXX play|menu`): Tab opens the main menu, Space its area
+  list; there D is R1 (the list shown), S is DOWN, A is L1; Escape goes back, where D is RIGHT again and S
+  moves the cursor; Tab closes the menu and W walks. `state_kbm_menus`: a save-state round trip saved with the
   area list open.
 - `kbm_swap` (`cmake/kbm_swap_check.cmake`, events in `tools/kbm/swap_events.txt`): a LONG SWORD put in the right
   reserve, a SMALL SHIELD in the left hand and a BUCKLER in its reserve (`--auto-key-test`'s `equip` steps), then
@@ -431,7 +431,7 @@ The controls' host state (what is held, the movement waiting) is not in a save s
   presses nothing; a click opens EQUIP; hover moves its slot list's cursor to row 2, then three wheel notches three
   entries (rows 3, 4, then scroll 1); right-click goes back; a click on OPTIONS from row 1 goes there and
   confirms; hover in the options; EQUIP INFO (640 wide) and hover over the helmet: the cursor goes 0 to 8 in one
-  jump, by vblank 1802; the area list's arrows (R1, L1) and two wheel notches (scroll 2); play again after Escape.
+  jump, by vblank 1802; the area list's arrows (R1, L1) and two wheel notches (scroll 2); play again after Tab.
   The hover to row 4 is drawn by vblank 402. `kbm_menu_mouse_off`: the same with `--menu-mouse 0`, where
   the click beside the rows is CROSS as before. `state_kbm_menu_mouse`: a save state round trip saved during the
   hover.

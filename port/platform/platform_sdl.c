@@ -45,7 +45,7 @@ static unsigned int last_shown = ~0u;
 static Uint64 pace_start;
 static unsigned int pace_vblanks;
 static int fast_forward;
-static unsigned int fast_forward_vblanks; /* the vblanks since Tab went down (pace() restarts pace_vblanks) */
+static unsigned int fast_forward_vblanks; /* the vblanks since the backtick went down (pace() restarts pace_vblanks) */
 static int applied_w, applied_h; /* the window size setting last applied (a resize by hand is kept until it changes) */
 static int applied_gpu;            /* the gpu setting the open display was chosen for (a change opens the other) */
 static Uint64 picture_ns;          /* the time of the picture being shown: real, or simulated headless */
@@ -318,7 +318,7 @@ void platform_pump(void) {
             break;
         }
     }
-    fast_forward = SDL_GetKeyboardState(NULL)[SDL_SCANCODE_TAB] && !menu_holds_input();
+    fast_forward = SDL_GetKeyboardState(NULL)[SDL_SCANCODE_GRAVE] && !menu_holds_input();
     if (!fast_forward) {
         fast_forward_vblanks = 0; /* (a tap shows its first vblank's picture at once) */
     }
@@ -424,14 +424,14 @@ void platform_present(void) {
     display->show(window, picture_ns); /* (the picture, the F1 menu over it, shown) */
 }
 
-/* the pacing starts again at `now`: no time is owed (Tab held, a hidden menu load, the F1 menu closed) */
+/* the pacing starts again at `now`: no time is owed (fast forward, a hidden menu load, the F1 menu closed) */
 static void pace_restart(Uint64 now) {
     pace_start = now;
     pace_vblanks = 0;
     slice_from = now;
 }
 
-/* the simulated vblank at real time: 59.826 a second, with a window (Tab held: as fast as it
+/* the simulated vblank at real time: 59.826 a second, with a window (backtick held: as fast as it
  * goes); a run more than a few frames behind starts counting again rather than racing */
 static void pace(void) {
     Uint64 now = SDL_GetTicksNS();
@@ -671,7 +671,7 @@ void platform_vblank(void) {
         if (!fast_forward || (fast_forward_vblanks++ & 7) == 0) {
             /* fast forward: a picture every 8th vblank, so the swap's wait for the display does not
              * hold it back (counted on its own: pace() sets pace_vblanks back to 0 at each fast vblank, so
-             * every vblank's picture was shown, held to the display's rate, and Tab barely sped anything up) */
+             * every vblank's picture was shown, held to the display's rate, and it barely sped anything up) */
             platform_present();
             if (headless) {
                 render_finish();

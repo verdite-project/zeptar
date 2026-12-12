@@ -14,7 +14,7 @@
 
 #define AUDIO_RATE_TARGET_MS 50 /* the queue the device stream is held at */
 #define AUDIO_RATE_MAX_ADJUST 0.005 /* the most the playback speed is changed */
-#define AUDIO_RATE_DROP_MS 250 /* past this (fast forward, Tab) the vblank's samples are dropped */
+#define AUDIO_RATE_DROP_MS 250 /* past this (fast forward) the vblank's samples are dropped */
 
 typedef struct {
     int rate; /* the stream's sample rate (Hz) */

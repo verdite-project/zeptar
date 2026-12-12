@@ -2,9 +2,9 @@
 # pointer moves in a 1280x720 window (--kbm-window): a 320-wide screen's x is 160 + 3x, a 640-wide page's
 # 160 + 1.5x; y is 3y. From area 0's start (--skip-frontend):
 # Each hover puts the cursor on the row under the pointer at once (the next loop's draw), however far it is.
-# Escape opens the main menu; hover its top row (0), the bottom one (7) and back.
-300 key down Escape
-304 key up Escape
+# Tab opens the main menu; hover its top row (0), the bottom one (7) and back.
+300 key down Tab
+304 key up Tab
 400 move 865 291
 450 move 865 627
 520 move 865 291

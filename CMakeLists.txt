@@ -406,6 +406,7 @@ add_library(st_sdk STATIC
     game/st_stats.c
     game/st_menu_sounds.c
     game/st_footsteps.c
+    game/st_title.c
     port/stats/stats_model.c
     game/render/st_render_world.c
     game/render/st_render_model.c
@@ -1432,6 +1433,12 @@ set_tests_properties(render_native_lighting_defaults PROPERTIES PASS_REGULAR_EXP
 st_disc_test(frontend_str COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --until-program title --max-vblanks 12000)
 st_disc_test(frontend_title COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start title --until-program str
     --max-vblanks 3000)
+# the title's PRESS START taken by the interact key, then NEW GAME (game/st_title.c); it needs SDL's events
+if(ST_SDL3)
+    st_disc_test(frontend_title_interact COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+        --start title --until-program optxt --max-vblanks 1200
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/title_interact_events.txt)
+endif()
 st_disc_test(frontend_optxt COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start optxt --until-program st
     --max-vblanks 4000)
 st_disc_test(frontend_end COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start end --until-program title
@@ -1816,7 +1823,7 @@ st_disc_test(kbm_swap
 # window: hover moves the main menu's cursor (down, then up), a click beside the rows does nothing, a click opens
 # EQUIP, hover and the wheel move and scroll its slot list, right-click goes back, a click on OPTIONS from another
 # row goes there first, hover in the options, EQUIP INFO's 640-wide slot grid in one jump, the area list's
-# arrows (R1, L1) and wheel; play again after Escape. With menu_mouse 0 a click is CROSS wherever it is (retail)
+# arrows (R1, L1) and wheel; play again after Tab. With menu_mouse 0 a click is CROSS wherever it is (retail)
 st_disc_test(kbm_menu_mouse COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-window 1280x720 --kbm-log --max-vblanks 2700)
 set_tests_properties(kbm_menu_mouse PROPERTIES

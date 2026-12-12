@@ -301,9 +301,9 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
             words(RowKind::note, "A controller works as the PS1's pad; the left stick is the d-pad.");
             words(RowKind::note, "The game's own option page sets what its buttons do.");
             words(RowKind::heading, "Fixed Keys");
-            words(RowKind::note, "Hold Tab to fast forward.");
+            words(RowKind::note, "Hold ` (backtick) to fast forward.");
             words(RowKind::note, "In the game's menus, W, S, A, D and the arrows move, F or a click confirms, Escape "
-                                 "goes back and Space is TRIANGLE.");
+                                 "or Tab goes back and Space is TRIANGLE.");
             break;
         case Source::bindings: {
             words(RowKind::note, "Each action has two keys, then two controller buttons.");

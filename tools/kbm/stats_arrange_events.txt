@@ -1,7 +1,7 @@
 # The extended stats' arrange test (stats_arrange): the menu, ARRANGE ITEMS (S x2), its two lists; S down the
 # hand's list.
-400 key down Escape
-404 key up Escape
+400 key down Tab
+404 key up Tab
 450 key down S
 454 key up S
 490 key down S

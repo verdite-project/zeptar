@@ -3,8 +3,8 @@
 # them: C lands while it is still loading and is taken by those draws (they read the page buttons too). The slot
 # grid's own loop, which takes Right, has started by 800 (about 750 with menus drawn every vblank, 790 at the tick
 # rate).
-400 key down Escape
-404 key up Escape
+400 key down Tab
+404 key up Tab
 450 key down S
 454 key up S
 490 key down S
