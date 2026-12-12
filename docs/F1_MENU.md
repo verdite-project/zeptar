@@ -273,10 +273,23 @@ The game's sound only plays while the game runs, and the menu holds it still. So
 `port_spu_state`) into memory, silences every voice, the reverb and the CD input, keys the tone on
 (`port_snd_key_on_flushed`), renders until its voice ends, and loads the state back. The samples play on a sound
 stream of the menu's own (`audio_play_menu_sound`), never paused, at the Master and Sound Effects volumes (they are
-SPU voices: `spu_render` applies Sound Effects, the stream's gain Master). Nothing plays before the
-game has loaded its sounds, at a sound effects volume of 0, or with no audio device; each sound logs
-`[menu] sound NAME: N samples, peak P`. `state_player_menu_sounds` makes all four between two save states and checks
-the game comes out the same.
+SPU voices: `spu_render` applies Sound Effects, the stream's gain Master). Nothing plays at an in-game sound effects
+volume of 0, or with no audio device; each sound logs `[menu] sound NAME: N samples, peak P`.
+`state_player_menu_sounds` makes all four between two save states and checks the game comes out the same.
+
+**In the front end** (STR.EXE's logos and movies, TITLE.EXE, OPTXT.EXE, END.EXE) the menu was silent until
+2026-12-12: the tones come from ST.EXE's sound table and common bank, which only its area load reads
+(`area_load.c`: `cd_read_member(ARCHIVE_FDAT, 480)` copies the table into `sound_state.sounds`, and
+`sound_bank_load(ARCHIVE_FDAT, 482, 0)` opens the bank in slot 0), so before the first area `sound_state.slots[0].buf`
+is NULL and `st_menu_sound_tone` gave up; after a quit to the title the front end's own sound state is the one in
+the SPU. Now, outside ST.EXE or before its sounds are loaded (`st_menu_sound_tone` returns -2), the copy is started
+afresh (`SsInit`), the disc's common bank (FDAT.T members 482 and 483) is opened on it at SPU 0x1000 as
+`sound_bank_load` would (`port_snd_open_bank_alone`), and the tone is the disc's table's (member 480, its sixth
+block: sounds 11..14 are slot 0, program 0, tones 11..14, note 60) at the game's first sound effects volume (63,
+`player_init`). The same load puts everything back. Its log line says `(the disc's bank)`; the samples match the
+in-game ones exactly. `player_menu_sounds_title` and `player_menu_sounds_movie` check the sounds are not silent on
+the title, the boot logo and in the opening movie; `state_player_menu_sounds_title` and `_movie` that the game's
+state comes out the same.
 
 ### The hint
 

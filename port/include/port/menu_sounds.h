@@ -7,9 +7,13 @@
    rendered, the state loaded back), and the samples go to a sound stream of their own, which plays while the menu
    holds the game still (the game's own stream is paused then).
 
-   Nothing is played before the game has loaded its sounds, while it loads them again, at a sound effects volume
-   of 0, or with no audio device (headless, --no-audio); the samples are still made and measured then, for the
-   tests' log line.
+   Where the game has no sounds loaded (the front end: STR.EXE's logos and movies, TITLE.EXE, OPTXT.EXE, END.EXE;
+   ST.EXE before its first area, or while it loads them again) the same tones come from the disc: the sound table
+   (FDAT.T member 480, its sixth block) and the common bank (members 482 and 483, as area_load's
+   sound_bank_load(ARCHIVE_FDAT, 482, 0) loads them into slot 0 at SPU 0x1000), opened on the copy after a fresh
+   SsInit, at the game's first sound effects volume (63, player_init). Nothing is played at an in-game sound effects
+   volume of 0, or with no audio device (headless, --no-audio); the samples are still made and measured then, for
+   the tests' log line.
 
    Host side: on the main thread, between vblanks (the menu's events and pictures). */
 #ifndef PORT_MENU_SOUNDS_H
@@ -38,12 +42,16 @@ typedef struct {
     short vab, prog, tone, note, volume;
 } PortMenuTone;
 
-/* (game/st_menu_sounds.c) the tone the game would play for it now; 0, or -1 when the game would play nothing (its
-   sounds not loaded, loading, the volume at 0) */
+/* (game/st_menu_sounds.c) the tone the game would play for it now; 0, -2 when its sounds are not loaded (or are
+   loading again), or -1 when the game would play nothing (the volume at 0) */
 int st_menu_sound_tone(PortMenuSound sound, PortMenuTone *out);
 
 /* (port/sdk/snd.c) SsUtKeyOn's key-on, flushed to the SPU at once: the voice, or -1 */
 short port_snd_key_on_flushed(short vab, short prog, short tone, short note, short voll, short volr);
+
+/* (port/sdk/snd.c) libsnd and the SPU started afresh and a bank (its header, which it writes into, and its body)
+   opened at spu_addr and sent: the bank's id, or -1 (the front end's sounds: port/platform/menu_sound.c) */
+short port_snd_open_bank_alone(unsigned char *header, const unsigned char *body, unsigned long spu_addr);
 
 /* (port/audio/audio.c) the samples (stereo, 44,100 Hz) played on the menu's own stream, in place of what it was
    playing; nothing without a device */

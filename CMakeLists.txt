@@ -1112,6 +1112,19 @@ if(ST_SDL3)
     set_tests_properties(player_menu_cheats PROPERTIES PASS_REGULAR_EXPRESSION
         "cheat rows shown: none\n.*name clicked .4 of 5.\n.*name clicked .5 of 5.\n.*cheats_shown = 1\n.*cheat rows shown: Reveal Map, Items, Creatures, Secrets, Hints, Spoilers\n.*player menu: guide, .*player menu: cheats, row [0-9]+ .Reveal Map."
         FAIL_REGULAR_EXPRESSION "RmlUi:|cheat rows shown: [A-Z][^\n]*\n.*name clicked .1 of 5")
+    # the menu's sounds in the front end, from the disc's bank (tools/kbm/player_menu_sounds_fe.txt): on the title,
+    # and on the boot logo and in the opening movie; not silent
+    st_disc_test(player_menu_sounds_title COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --start title
+        --max-vblanks 400 --renderer native --render-settings none --ui-open audio
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_sounds_fe.txt)
+    set_tests_properties(player_menu_sounds_title PROPERTIES PASS_REGULAR_EXPRESSION
+        "running TITLE.EXE\n.*sound move .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n")
+    st_disc_test(player_menu_sounds_movie COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
+        --max-vblanks 1600 --renderer native --render-settings none --ui-open audio
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_sounds_fe.txt)
+    set_tests_properties(player_menu_sounds_movie PROPERTIES PASS_REGULAR_EXPRESSION
+        "running STR.EXE\n.*sound move .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*sound move .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n"
+        FAIL_REGULAR_EXPRESSION "running TITLE.EXE")
     st_disc_test(menu_shot_oracle COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --max-vblanks 700 --window 800x600 --ui-shot graphics@500 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(menu_shot_oracle PROPERTIES PASS_REGULAR_EXPRESSION "800x600, [^
@@ -1539,6 +1552,14 @@ if(ST_SDL3)
     st_state_test(player_menu_sounds 1000 2000
         "--skip-frontend;--renderer;native;--ui-open;audio;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_sounds.txt"
         start "--skip-frontend;--renderer;native")
+    # and in the front end, where the copy is started afresh and the disc's bank opened on it: on the title, and in
+    # the opening movie (its XA playing), the game's own state comes out the same
+    st_state_test(player_menu_sounds_title 250 500
+        "--start;title;--renderer;native;--ui-open;audio;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_sounds_fe.txt"
+        5 "--start;title;--renderer;native")
+    st_state_test(player_menu_sounds_movie 1400 1700
+        "--renderer;native;--ui-open;audio;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_sounds_fe.txt"
+        5 "--renderer;native")
 endif()
 # the automap open (its full map and minimap, with every cheat shown: host reads only) changes nothing in the game:
 # the run that loads the first state without it reaches the same second state

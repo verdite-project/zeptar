@@ -569,6 +569,22 @@ short port_snd_key_on_flushed(short vab, short prog, short tone, short note, sho
     return v;
 }
 
+/* The player menu's sounds where the game has not loaded its own (port/platform/menu_sound.c): libsnd and the SPU
+ * started afresh (SsInit) and the bank opened at its SPU address and sent, as sound_bank_load would; the bank's id,
+ * or -1. Only ever run between a save and a load of this file's and the SPU's state, as the key-on above. */
+short port_snd_open_bank_alone(unsigned char *header, const unsigned char *body, unsigned long spu_addr) {
+    short vab;
+
+    SsInit();
+    vab = SsVabOpenHeadSticky(header, -1, spu_addr);
+    if (vab < 0) {
+        return -1;
+    }
+    vab = SsVabTransBody((unsigned char *)body, vab);
+    SsVabTransCompleted(1);
+    return vab;
+}
+
 short SsUtKeyOff(short voice, short vab, short prog, short tone, short note) {
     TRACE("f %d %d %d %d %d\n", voice, vab, prog, tone, note);
     if ((u16)voice >= VOICES) {
