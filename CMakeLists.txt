@@ -580,6 +580,7 @@ add_library(st_platform STATIC
     $<TARGET_OBJECTS:st_gpu>
     $<TARGET_OBJECTS:st_render_core>
     port/render/render.c
+    port/render/presets.c
     $<TARGET_OBJECTS:st_render>
     ${CMAKE_BINARY_DIR}/gen/image_table.c)
 if(ST_SDL3)

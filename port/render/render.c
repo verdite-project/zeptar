@@ -22,6 +22,7 @@
 #include <port/stats.h>
 #include <port/host.h>
 #include <port/platform.h>
+#include <port/presets.h>
 #include <port/savestate.h>
 #include "../gpu/gpu.h"
 #include "render.h"
@@ -79,6 +80,12 @@ extern int port_program_current; /* game/st_overlay.c: the running program (3 = 
  * command line not counted): settings_write keeps that renderer when it moves an older file to the current format */
 static int settings_file_version;
 static RenderMode settings_file_mode = RENDER_NATIVE;
+/* the first-start setup (docs/PRESETS.md): the version the player went through (setup_version, 0: not yet), the
+ * preset last picked there (preset: shown only); --preset NAME (applied once, over the file), --first-start (the setup shown even in a test) */
+static int setup_version;
+static int preset_picked = -1;
+static int preset_wanted = -1;
+static int first_start_forced;
 
 RenderSettings render_settings = {
     RENDER_NATIVE, /* mode: the native renderer (the oracle by name: --renderer oracle) */
@@ -466,6 +473,19 @@ static int set_option(const char *key, const char *value) {
             n = clamped;
         }
         port_state_set_slot((int)n);
+    } else if (strcmp(key, "setup_version") == 0) {
+        char *end;
+        long n = strtol(value, &end, 10);
+
+        if (end == value || *end != 0 || n < 0) {
+            return -1;
+        }
+        setup_version = (int)n;
+    } else if (strcmp(key, "preset") == 0) {
+        if (strcmp(value, "none") != 0 && port_preset_of(value) < 0) {
+            return -1;
+        }
+        preset_picked = port_preset_of(value);
     } else if (strcmp(key, "gpu") == 0) {
         if (strcmp(value, "gl") == 0) {
             render_settings.gpu = RENDER_GPU_GL;
@@ -507,6 +527,8 @@ static const char *const option_names[] = {
     /* the extended stats' (port/stats/stats_options.c keeps them) */
     "stats_overlay", "stats_compare", "stats_special", "stats_spoilers", "stats_side", "stats_scale",
     "fix_weapon_element", "fix_focus_speed", "fix_magic_attack_display",
+    /* the first-start setup's (docs/PRESETS.md) */
+    "setup_version", "preset",
 };
 static int print_settings; /* --print-settings 1 (render_settings_print) */
 #define OPTION_COUNT ((int)(sizeof option_names / sizeof option_names[0]))
@@ -692,6 +714,10 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->tick_rate);
     } else if (strcmp(key, "gpu") == 0) {
         snprintf(out, (size_t)size, "%s", s->gpu == RENDER_GPU_VULKAN ? "vulkan" : "gl");
+    } else if (strcmp(key, "setup_version") == 0) {
+        snprintf(out, (size_t)size, "%d", setup_version);
+    } else if (strcmp(key, "preset") == 0) {
+        snprintf(out, (size_t)size, "%s", port_preset_id(preset_picked));
     } else if (port_stats_get_option(key, out, size) == 0) {
         /* (a stats_* key) */
     } else if (port_automap_get_option(key, out, size) == 0) {
@@ -709,6 +735,18 @@ const char *render_settings_file(void) {
     const char *p = render_settings.settings_path;
 
     return p != NULL && strcmp(p, "none") != 0 ? p : NULL;
+}
+
+int render_settings_found(void) {
+    return settings_file_version > 0;
+}
+
+int render_setup_due(void) {
+    return first_start_forced || setup_version < PORT_SETUP_VERSION;
+}
+
+int render_setup_forced(void) {
+    return first_start_forced;
 }
 
 /* M2g: the command line's settings, applied after the settings file (the command line wins) */
@@ -779,6 +817,10 @@ int render_parse_option(int argc, char **argv, int *i) {
         }
         return 1;
     }
+    if (strcmp(arg, "--first-start") == 0) {
+        first_start_forced = 1; /* (the setup at the start of play, whatever the file says, tests included) */
+        return 1;
+    }
     if (strcmp(arg, "--realtime") == 0) {
         render_settings.realtime = 1; /* (the headless timing harness; not a settings key) */
         return 1;
@@ -790,6 +832,15 @@ int render_parse_option(int argc, char **argv, int *i) {
         if (strcmp(arg, option_keys[k].option) == 0) {
             break;
         }
+    }
+    if (strcmp(arg, "--preset") == 0) {
+        preset_wanted = port_preset_of(next);
+        if (preset_wanted < 0) {
+            fprintf(stderr, "--preset wants classic, visuals or remake, not %s\n", next);
+            exit(1);
+        }
+        (*i)++;
+        return 1;
     }
     if (strcmp(arg, "--automap-cheat") == 0) {
         char list[128], *name;
@@ -870,6 +921,10 @@ const char *render_usage(void) {
            "  --gpu gl|vulkan   the graphics API of the window and the native renderer (default gl; vulkan:\n"
            "                    Vulkan 1.1, docs/VULKAN.md; GL when it does not start)\n"
            "  --render-scale N  native internal resolution N x 240 (default 0: the window's size)\n"
+           "  --preset classic|visuals|remake  apply a preset (docs/PRESETS.md) over the settings file, once,\n"
+           "                    and save it there as the first-start setup's cards do (no setup then)\n"
+           "  --first-start     show the first-start setup at the start of play (also headless or under a test's\n"
+           "                    input: the tests of the setup)\n"
            "  --ps1-look        native: the PS1's picture (1x, snapped, affine, OT order, 15-bit, dither)\n"
            "  --render-filter nearest|bilinear|3point|sharp|bicubic  native: 3D texture filtering (default\n"
            "                    " FILTER_3D_DEFAULT_NAME "; sharp: crisp texels with smooth edges; bicubic: Catmull-Rom)\n"
@@ -1097,7 +1152,11 @@ static const char settings_template[] =
     "automap_cheat_creatures = 0\n"
     "automap_cheat_secrets = 0\n"
     "automap_cheat_hints = 0\n"
-    "automap_cheat_ids = 0\n";
+    "automap_cheat_ids = 0\n"
+    "# the first-start setup (docs/PRESETS.md): the version you went through (0: not yet, so it shows at the next\n"
+    "# start), and the preset you picked there (none, classic, visuals, remake: shown in F1, it sets nothing)\n"
+    "setup_version = 0\n"
+    "preset = none\n";
 
 /* ---- the settings file's one writer ----------------------------------------------------------------- *
  * The file's layout: the general keys first (the renderer's, the menu's: no section), then each [section]
@@ -1600,6 +1659,23 @@ int render_options_done(void) {
          * command line names (the tests' fixtures) is only read */
         if (settings_file_version > 0 && settings_file_version < SETTINGS_VERSION && settings_write(0) == 0) {
             port_log("[render] %s: moved to settings_version %d\n", path, SETTINGS_VERSION);
+        }
+    }
+    /* --preset: its values over the file's, kept as the setup's cards keep them (written into the file, when there
+     * is one), before the command line's options, which still win */
+    if (preset_wanted >= 0) {
+        char version[16];
+
+        for (i = 0; i < port_preset_key_count(); i++) {
+            render_set_option(port_preset_key(i), port_preset_value(preset_wanted, i));
+        }
+        snprintf(version, sizeof version, "%d", PORT_SETUP_VERSION);
+        render_set_option("setup_version", version);
+        render_set_option("preset", port_preset_id(preset_wanted));
+        port_log("[render] preset %s applied\n", port_preset_id(preset_wanted));
+        if (render_settings_file() != NULL && settings_write(0) != 0) {
+            port_log("[render] preset %s: %s cannot be written\n", port_preset_id(preset_wanted),
+                render_settings_file());
         }
     }
     for (i = 0; i < cmdline_n; i++) {

@@ -156,6 +156,12 @@ int render_settings_write_controls(void);
 void render_settings_print(void);
 /* the settings file's path, or NULL when there is none */
 const char *render_settings_file(void);
+/* a settings file was there to read at the start (the first-start setup offers Current Settings) */
+int render_settings_found(void);
+/* the first-start setup is due: the file's setup_version is below PORT_SETUP_VERSION (port/include/port/presets.h),
+ * or --first-start asked for it; --first-start alone (render_setup_forced) shows it in a test too */
+int render_setup_due(void);
+int render_setup_forced(void);
 
 /* ---- frame records --------------------------------------------------------------------------- */
 
