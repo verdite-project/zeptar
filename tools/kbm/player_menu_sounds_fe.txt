@@ -1,0 +1,6 @@
+# The player menu's sounds in the front end (CMakeLists.txt, player_menu_sounds_title/_movie): a step down at 300
+# (TITLE.EXE with --start title, else STR.EXE's boot logo) and at 1520 (STR.EXE's opening movie)
+300 key down S
+302 key up S
+1520 key down S
+1522 key up S

@@ -1,0 +1,506 @@
+// The first-start setup (port/ui/setup.h)
+#include "setup.h"
+
+#include <algorithm>
+#include <cstring>
+#include <iterator>
+
+#include "menu_rows.h"
+
+extern "C" {
+#include <port/presets.h>
+int render_get_option(const char *key, char *out, int size);
+int render_set_option(const char *key, const char *value);
+void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
+}
+
+namespace player_menu {
+
+namespace {
+
+using enum SetupDevice;
+
+constexpr SetupRowRef own(SetupOwn row, SetupDevice device = any) {
+    return SetupRowRef{nullptr, nullptr, device, row};
+}
+
+// ---- The pages ----------------------------------------------------------------------------------------------------
+// (as holyland's and citadel's: the map, the HUD and the game's speed are left to F1)
+const SetupRowRef welcome_rows[] = {
+    own(SetupOwn::intro),       own(SetupOwn::card_classic), own(SetupOwn::card_visuals), own(SetupOwn::card_remake),
+    own(SetupOwn::card_keep),   own(SetupOwn::skip),         own(SetupOwn::cancel),
+};
+
+const SetupRowRef controls_rows[] = {
+    own(SetupOwn::intro),
+    own(SetupOwn::device),
+    {"controls", "Mouse Sensitivity", keyboard, SetupOwn::none},
+    {"controls", "Mouse Look", keyboard, SetupOwn::none},
+    {"controls", "Invert Look Up and Down", keyboard, SetupOwn::none},
+    own(SetupOwn::pad_note, pad),
+    own(SetupOwn::next),
+};
+
+const SetupRowRef display_rows[] = {
+    own(SetupOwn::intro),
+    {"display", "Fullscreen", any, SetupOwn::none},
+    {"display", "PS1 Look", any, SetupOwn::none},
+    {"display", "Aspect Ratio", any, SetupOwn::none},
+    {"framerate", "Interpolate", any, SetupOwn::none},
+    {"graphics", "MSAA", any, SetupOwn::none},
+    own(SetupOwn::next),
+};
+
+const SetupRowRef ready_rows[] = {own(SetupOwn::intro), own(SetupOwn::finish)};
+
+struct Page {
+    const char *id, *title, *intro;
+    const SetupRowRef *rows;
+    int count;
+};
+
+#define PAGE_ROWS(a) a, int(std::size(a))
+const Page pages[] = {
+    {"welcome", "Welcome", "Pick how you want to play. Every setting can be changed later in F1.",
+     PAGE_ROWS(welcome_rows)},
+    {"controls", "Controls", "Keyboard, mouse and controller all work. This only picks which settings show.",
+     PAGE_ROWS(controls_rows)},
+    {"display", "Display", "Changes show at once behind this window.", PAGE_ROWS(display_rows)},
+    {"ready", "Ready", "F1, or L3 + R3 on a controller, opens the options at any time.", PAGE_ROWS(ready_rows)},
+};
+constexpr int page_count = int(std::size(pages));
+
+// ---- The setup's own rows ---------------------------------------------------------------------------------------
+struct OwnText {
+    SetupOwn own;
+    const char *label, *detail, *help;
+};
+const OwnText own_texts[] = {
+    {SetupOwn::card_classic, "Classic", "Shadow Tower as it was on the PS1.",
+     "The PS1's picture, 4:3 at its own frame rate, and the game exactly as it played. No conveniences."},
+    {SetupOwn::card_visuals, "Classic + Visuals", "The original game with a modern picture.",
+     "Widescreen, a high frame rate, smooth edges, filtered textures and smoother lighting. Nothing that changes "
+     "how the game plays."},
+    {SetupOwn::card_remake, "Remake", "A modern picture and every convenience.",
+     "Classic + Visuals, plus the map and minimap, the stats panels, the fixes for the game's stat bugs, and the "
+     "conveniences: keys used for you, potions first, no loading screens in the menus."},
+    {SetupOwn::card_keep, "Current Settings", "Keep your settings as they are.",
+     "Goes on with every setting as it is now."},
+    {SetupOwn::skip, "Skip", "", "Starts playing with the settings as they are. F1 changes them at any time."},
+    {SetupOwn::cancel, "Cancel", "", "Puts your settings back as they were and closes the setup."},
+    {SetupOwn::device, "Playing With", "", "Only picks which settings this page shows. Every device works."},
+    {SetupOwn::pad_note, "A controller works as the PS1's pad, the left stick as its d-pad. The game's own option "
+                         "page sets what its buttons do.", "", ""},
+    {SetupOwn::next, "Next", "", "On to the next page."},
+    {SetupOwn::finish, "Finish", "", "Closes the setup and goes on playing."},
+};
+
+const OwnText *own_text(SetupOwn own) {
+    for (const OwnText &text : own_texts) {
+        if (text.own == own) {
+            return &text;
+        }
+    }
+    return nullptr;
+}
+
+const char *const devices[] = {"Keyboard and Mouse", "Controller"};
+
+bool is_card(SetupOwn own) {
+    return own == SetupOwn::card_classic || own == SetupOwn::card_visuals || own == SetupOwn::card_remake;
+}
+
+int card_preset(SetupOwn own) {
+    return own == SetupOwn::card_classic   ? PORT_PRESET_CLASSIC
+           : own == SetupOwn::card_visuals ? PORT_PRESET_VISUALS
+                                           : PORT_PRESET_REMAKE;
+}
+
+std::string option(const char *key) {
+    char buf[128];
+    return render_get_option(key, buf, sizeof buf) == 0 ? buf : "";
+}
+
+} // namespace
+
+// ---- Which rows show ---------------------------------------------------------------------------------------------
+bool SetupFlow::shown(const SetupRowRef &r) const {
+    if (r.device != any && r.device != device_) {
+        return false;
+    }
+    switch (r.own) {
+    case SetupOwn::card_keep:
+        return had_settings_;
+    case SetupOwn::skip:
+        return start_ == SetupStart::first;
+    case SetupOwn::cancel:
+        return start_ == SetupStart::again;
+    case SetupOwn::none: {
+        int s = 0, row = 0;
+        return found(&r, s, row);
+    }
+    default:
+        return true;
+    }
+}
+
+const SetupRowRef *SetupFlow::ref(int page, int row) const {
+    if (page < 0 || page >= page_count) {
+        return nullptr;
+    }
+    for (int i = 0; i < pages[page].count; i++) {
+        if (shown(pages[page].rows[i]) && row-- == 0) {
+            return &pages[page].rows[i];
+        }
+    }
+    return nullptr;
+}
+
+bool SetupFlow::found(const SetupRowRef *r, int &section, int &row) const {
+    return r != nullptr && r->own == SetupOwn::none && rows_.find(r->section_id, r->label, section, row);
+}
+
+int SetupFlow::section_count() const {
+    return page_count;
+}
+
+int SetupFlow::row_count(int page) const {
+    int count = 0;
+    for (int i = 0; page >= 0 && page < page_count && i < pages[page].count; i++) {
+        count += shown(pages[page].rows[i]);
+    }
+    return count;
+}
+
+// ---- The rows (the player menu's through rows_, the setup's own here) ----------------------------------------------
+RowShape SetupFlow::shape(int page, int row) const {
+    const SetupRowRef *r = ref(page, row);
+    int s = 0, at = 0;
+    if (found(r, s, at)) {
+        return rows_.shape(s, at);
+    }
+    RowShape out;
+    if (r == nullptr) {
+        return out;
+    }
+    switch (r->own) {
+    case SetupOwn::intro:
+    case SetupOwn::pad_note:
+        out.kind = RowKind::note;
+        break;
+    case SetupOwn::device:
+        out = RowShape{RowKind::choice, true, 2, device_ == pad ? 1 : 0};
+        break;
+    default:
+        out = RowShape{RowKind::action, true, 0, 0};
+        break;
+    }
+    return out;
+}
+
+void SetupFlow::choose(int page, int row, int choice) {
+    const SetupRowRef *r = ref(page, row);
+    int s = 0, at = 0;
+    if (found(r, s, at)) {
+        rows_.choose(s, at, choice);
+    } else if (r != nullptr && r->own == SetupOwn::device) {
+        device_ = choice == 1 ? pad : keyboard;
+    }
+}
+
+void SetupFlow::step(int page, int row, int delta) {
+    int s = 0, at = 0;
+    if (found(ref(page, row), s, at)) {
+        rows_.step(s, at, delta);
+    }
+}
+
+void SetupFlow::activate(int page, int row) {
+    const SetupRowRef *r = ref(page, row);
+    int s = 0, at = 0;
+    if (found(r, s, at)) {
+        rows_.activate(s, at);
+    } else if (r != nullptr) {
+        pending_ = r->own; // (taken by press / click_row once the model is done with the input)
+    }
+}
+
+bool SetupFlow::drag(int page, int row, float fraction) {
+    int s = 0, at = 0;
+    return found(ref(page, row), s, at) && rows_.drag(s, at, fraction);
+}
+
+void SetupFlow::drag_end(int page, int row) {
+    int s = 0, at = 0;
+    if (found(ref(page, row), s, at)) {
+        rows_.drag_end(s, at);
+    }
+}
+
+const char *SetupFlow::section_id(int page) const {
+    return page >= 0 && page < page_count ? pages[page].id : "";
+}
+
+const char *SetupFlow::section_title(int page) const {
+    return page >= 0 && page < page_count ? pages[page].title : "";
+}
+
+std::string SetupFlow::label(int page, int row) const {
+    const SetupRowRef *r = ref(page, row);
+    int s = 0, at = 0;
+    if (found(r, s, at)) {
+        return rows_.label(s, at);
+    }
+    if (r != nullptr && r->own == SetupOwn::intro) {
+        return pages[page].intro;
+    }
+    const OwnText *text = r != nullptr ? own_text(r->own) : nullptr;
+    return text != nullptr ? text->label : "";
+}
+
+std::string SetupFlow::value_text(int page, int row) const {
+    const SetupRowRef *r = ref(page, row);
+    int s = 0, at = 0;
+    if (found(r, s, at)) {
+        return rows_.value_text(s, at);
+    }
+    return r != nullptr && r->own == SetupOwn::device ? devices[device_ == pad ? 1 : 0] : "";
+}
+
+std::string SetupFlow::choice_label(int page, int row, int choice) const {
+    const SetupRowRef *r = ref(page, row);
+    int s = 0, at = 0;
+    if (found(r, s, at)) {
+        return rows_.choice_label(s, at, choice);
+    }
+    return r != nullptr && r->own == SetupOwn::device && choice >= 0 && choice < 2 ? devices[choice] : "";
+}
+
+std::string SetupFlow::help(int page, int row) const {
+    const SetupRowRef *r = ref(page, row);
+    int s = 0, at = 0;
+    if (found(r, s, at)) {
+        return rows_.help(s, at);
+    }
+    const OwnText *text = r != nullptr ? own_text(r->own) : nullptr;
+    return text != nullptr ? text->help : "";
+}
+
+std::string SetupFlow::help_note(int page, int row) const {
+    const SetupRowRef *r = ref(page, row);
+    int s = 0, at = 0;
+    if (found(r, s, at)) {
+        return rows_.help_note(s, at);
+    }
+    if (r != nullptr && r->own == SetupOwn::finish) {
+        int p = preset_now();
+        return p >= 0 ? std::string("Your settings are the ") + port_preset_title(p) + " preset's."
+                      : "Your settings are your own mix.";
+    }
+    return "";
+}
+
+float SetupFlow::number_fraction(int page, int row) const {
+    int s = 0, at = 0;
+    return found(ref(page, row), s, at) ? rows_.number_fraction(s, at) : 0.0f;
+}
+
+std::string SetupFlow::row_class(int page, int row) const {
+    const SetupRowRef *r = ref(page, row);
+    if (r == nullptr) {
+        return "";
+    }
+    if (is_card(r->own)) {
+        return card_preset(r->own) == preset_now() ? "card lit" : "card";
+    }
+    if (r->own == SetupOwn::card_keep) {
+        return "card";
+    }
+    if (r->own == SetupOwn::next || r->own == SetupOwn::finish) {
+        return "next";
+    }
+    return "";
+}
+
+std::string SetupFlow::row_detail(int page, int row) const {
+    const SetupRowRef *r = ref(page, row);
+    const OwnText *text = r != nullptr ? own_text(r->own) : nullptr;
+    return text != nullptr && (is_card(r->own) || r->own == SetupOwn::card_keep) ? text->detail : "";
+}
+
+// ---- The flow ----------------------------------------------------------------------------------------------------
+int SetupFlow::page_of(const char *id) {
+    for (int p = 0; p < page_count; p++) {
+        if (std::strcmp(pages[p].id, id) == 0) {
+            return p;
+        }
+    }
+    return -1;
+}
+
+const char *SetupFlow::page_ids() {
+    return "welcome, controls, display, ready";
+}
+
+int SetupFlow::preset_now() const {
+    for (int p = 0; p < PORT_PRESET_COUNT; p++) {
+        if (port_preset_matches(p)) {
+            return p;
+        }
+    }
+    return -1;
+}
+
+void SetupFlow::remember() {
+    keys_was_.clear();
+    rows_was_.clear();
+    for (int i = 0; i < port_preset_key_count(); i++) {
+        keys_was_.emplace_back(port_preset_key(i), option(port_preset_key(i)));
+    }
+    keys_was_.emplace_back("preset", option("preset"));
+    for (const Page &page : pages) {
+        for (int i = 0; i < page.count; i++) {
+            int s = 0, at = 0;
+            if (found(&page.rows[i], s, at)) {
+                rows_was_.push_back({{s, at}, rows_.value_of_row(s, at)});
+            }
+        }
+    }
+}
+
+void SetupFlow::put_back() {
+    for (const auto &[key, value] : keys_was_) {
+        if (option(key.c_str()) != value) {
+            render_set_option(key.c_str(), value.c_str());
+        }
+    }
+    for (const auto &[at, value] : rows_was_) {
+        rows_.set_row_value(at.first, at.second, value); // (applied and saved, as in the menu)
+    }
+    menu::menu_apply("preset", option("preset").c_str()); // (the keys put back applied and saved)
+    port_log("[menu] setup: cancelled, the settings put back\n");
+}
+
+void SetupFlow::apply(int preset) {
+    for (int i = 0; i < port_preset_key_count(); i++) {
+        render_set_option(port_preset_key(i), port_preset_value(preset, i));
+    }
+    port_log("[menu] setup: preset %s (%d settings)\n", port_preset_id(preset), port_preset_key_count());
+    menu::menu_apply("preset", port_preset_id(preset)); // (with it, every key set above: applied and saved once)
+}
+
+void SetupFlow::open(SetupStart start, bool had_settings, bool pad_used) {
+    start_ = start;
+    had_settings_ = had_settings;
+    device_ = pad_used ? pad : keyboard;
+    reached_ = 0;
+    pending_ = SetupOwn::none;
+    cue_ = MenuCue::none;
+    remember();
+    model_.open_at(0);
+}
+
+void SetupFlow::go_to(int page) {
+    page = std::clamp(page, 0, page_count - 1);
+    if (page == model_.section()) {
+        return;
+    }
+    cue_ = page < model_.section() ? MenuCue::back : MenuCue::move;
+    model_.open_at(page);
+    reached_ = std::max(reached_, page);
+}
+
+void SetupFlow::show_page(int page) {
+    reached_ = std::max(reached_, page);
+    go_to(page);
+    cue_ = MenuCue::none;
+}
+
+void SetupFlow::click_page(int page) {
+    if (page >= 0 && page <= reached_ && page != model_.section()) {
+        go_to(page);
+    }
+}
+
+SetupResult SetupFlow::take(SetupOwn own) {
+    if (is_card(own)) {
+        apply(card_preset(own));
+        go_to(1);
+        cue_ = MenuCue::confirm;
+        return SetupResult::stay;
+    }
+    switch (own) {
+    case SetupOwn::card_keep:
+        port_log("[menu] setup: current settings kept\n");
+        go_to(1);
+        cue_ = MenuCue::confirm;
+        break;
+    case SetupOwn::skip:
+        port_log("[menu] setup: skipped\n");
+        return SetupResult::done;
+    case SetupOwn::cancel:
+        put_back();
+        return SetupResult::done;
+    case SetupOwn::next:
+        go_to(model_.section() + 1);
+        cue_ = MenuCue::confirm;
+        break;
+    case SetupOwn::finish:
+        cue_ = MenuCue::confirm;
+        return SetupResult::done;
+    default:
+        break;
+    }
+    return SetupResult::stay;
+}
+
+SetupResult SetupFlow::press(MenuInput input) {
+    if (model_.list_open()) {
+        model_.press(input); // (Back or a section key closes the list first)
+        return SetupResult::stay;
+    }
+    int page = model_.section();
+    switch (input) {
+    case MenuInput::next_section:
+        if (page > 0 && page < page_count - 1) { // (the Welcome is left by a card)
+            go_to(page + 1);
+        } else {
+            cue_ = MenuCue::refused;
+        }
+        return SetupResult::stay;
+    case MenuInput::previous_section:
+    case MenuInput::back:
+        if (page > 0) {
+            go_to(page - 1);
+            return SetupResult::stay;
+        }
+        if (input == MenuInput::back && start_ == SetupStart::again) {
+            cue_ = MenuCue::back;
+            return take(SetupOwn::cancel);
+        }
+        cue_ = MenuCue::refused;
+        return SetupResult::stay;
+    default:
+        break;
+    }
+    model_.press(input);
+    SetupOwn own = pending_;
+    pending_ = SetupOwn::none;
+    return own == SetupOwn::none ? SetupResult::stay : take(own);
+}
+
+SetupResult SetupFlow::click_row(int row) {
+    model_.click_row(row);
+    SetupOwn own = pending_;
+    pending_ = SetupOwn::none;
+    return own == SetupOwn::none ? SetupResult::stay : take(own);
+}
+
+MenuCue SetupFlow::take_cue() {
+    MenuCue model = model_.take_cue();
+    MenuCue own = cue_;
+    cue_ = MenuCue::none;
+    return own != MenuCue::none ? own : model;
+}
+
+} // namespace player_menu

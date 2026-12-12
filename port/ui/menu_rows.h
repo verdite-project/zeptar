@@ -29,6 +29,8 @@ enum : unsigned {
     NEEDS_RESTART = 1u << 3, // saved now, takes effect at the next start
     NEEDS_HIGH_RATE = 1u << 4, // only with interpolation on (the high frame rate's display loop)
     DEV_ONLY = 1u << 5,        // the developers' menu's alone (Shift+F1): the player menu leaves it out
+    CHEAT = 1u << 6,           // a cheat or a spoiler: the player menu shows it only in its Cheats section, which
+                               // five clicks on its ZEPTAR name show (the developers' menu shows it where it is)
 };
 
 struct Choice {

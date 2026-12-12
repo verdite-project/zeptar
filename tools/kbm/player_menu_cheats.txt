@@ -1,0 +1,17 @@
+# The Cheats section's unlock (player_menu_cheats; --ui-open map, 1280x720, the ZEPTAR name at x 96..276, y 48..100):
+# five clicks on the name, each soon after the last, show the Cheats section; then E twice goes Guide, Cheats.
+420 move 186 74
+430 button down Mouse Left
+432 button up Mouse Left
+440 button down Mouse Left
+442 button up Mouse Left
+450 button down Mouse Left
+452 button up Mouse Left
+460 button down Mouse Left
+462 button up Mouse Left
+470 button down Mouse Left
+472 button up Mouse Left
+500 key down E
+502 key up E
+520 key down E
+522 key up E

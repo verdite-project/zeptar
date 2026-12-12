@@ -18,15 +18,18 @@ int st_menu_sound_tone(PortMenuSound sound, PortMenuTone *out) {
     const StVabSlot *slot;
     int note;
 
-    if ((unsigned int)sound >= sizeof sound_ids / sizeof sound_ids[0] || game_settings.sfx_volume == 0) {
+    if ((unsigned int)sound >= sizeof sound_ids / sizeof sound_ids[0]) {
         return -1;
     }
     snd = &sound_state.sounds[sound_ids[sound] & 0x7ff];
     if (snd->slot < 0 || snd->slot >= (int)(sizeof sound_state.slots / sizeof sound_state.slots[0])) {
-        return -1;
+        return -2; /* (the table not read yet: area_load's) */
     }
     slot = &sound_state.slots[snd->slot];
     if (slot->vab == -1 || slot->vab == 254 || slot->buf == NULL || slot->buf->state == ST_SOUND_BUF_LOADING) {
+        return -2;
+    }
+    if (game_settings.sfx_volume == 0) {
         return -1;
     }
     note = snd->note; /* (sound_play's note 0, plus the table's) */

@@ -580,6 +580,7 @@ add_library(st_platform STATIC
     $<TARGET_OBJECTS:st_gpu>
     $<TARGET_OBJECTS:st_render_core>
     port/render/render.c
+    port/render/presets.c
     $<TARGET_OBJECTS:st_render>
     ${CMAKE_BINARY_DIR}/gen/image_table.c)
 if(ST_SDL3)
@@ -613,7 +614,7 @@ if(ST_SDL3)
     st_ui_files(${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     set(ST_PLAYER_MENU_SOURCES port/ui/player_menu.cpp port/ui/player_rows.cpp port/ui/menu_model.cpp
         port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/key_caps.cpp port/ui/rml_imgui.cpp
-        ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
+        port/ui/setup.cpp ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     # the build, as the sidebar's foot shows it (git describe at configure time: the commit, -dirty with changes)
     execute_process(COMMAND git describe --always --dirty --abbrev=7 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         OUTPUT_VARIABLE ST_BUILD_ID OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -1064,10 +1065,10 @@ if(ST_SDL3)
     # (tools/kbm/player_menu_events.txt)
     st_disc_test(player_menu_shot COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 820 --renderer native --window 1280x720
-        --ui-shot hint@440,display@500,controls@560,bindings@620,bindings:end@680,guide@720,audio@740,dev-display@760
+        --ui-shot hint@440,display@500,controls@560,bindings@620,bindings:end@680,guide@720,audio@740,dev-display@760,setup@780
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(player_menu_shot PROPERTIES PASS_REGULAR_EXPRESSION
-        "ui_hint_000440.png.*ui_display_000500.png.*ui_controls_000560.png.*ui_bindings_000620.png.*ui_bindings_end_000680.png.*ui_guide_000720.png.*ui_audio_000740.png.*ui_dev-display_000760.png"
+        "ui_hint_000440.png.*ui_display_000500.png.*ui_controls_000560.png.*ui_bindings_000620.png.*ui_bindings_end_000680.png.*ui_guide_000720.png.*ui_audio_000740.png.*ui_dev-display_000760.png.*setup opens .the first start, page welcome.*ui_setup_000780.png"
         FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art|did not load")
     # the same at 4:3 (the window fitted to the width, the help still a column), and an old section id (menu: now in
     # Gameplay)
@@ -1098,6 +1099,40 @@ if(ST_SDL3)
     st_disc_test(player_menu_slider COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
         -DDIR=${CMAKE_BINARY_DIR}/test_render/player_menu_slider -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_slider.txt
         -P ${CMAKE_SOURCE_DIR}/cmake/player_menu_slider_check.cmake)
+    # the first-start setup (docs/PRESETS.md): each preset's card picked with the keys, the file written against the
+    # docs' table; Skip writes nothing of it
+    st_disc_test(setup_presets COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
+        -DDIR=${CMAKE_BINARY_DIR}/test_render/setup_presets -DDOC=${CMAKE_SOURCE_DIR}/docs/PRESETS.md
+        -P ${CMAKE_SOURCE_DIR}/cmake/setup_presets_check.cmake)
+    # the Cheats section (tools/kbm/player_menu_cheats.txt): no cheat row in any section until five clicks on the
+    # ZEPTAR name; then the Cheats section has them all, last
+    st_disc_test(player_menu_cheats COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 560 --renderer native --window 1280x720 --render-settings none --ui-open map
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_cheats.txt)
+    set_tests_properties(player_menu_cheats PROPERTIES PASS_REGULAR_EXPRESSION
+        "cheat rows shown: none\n.*name clicked .4 of 5.\n.*name clicked .5 of 5.\n.*cheats_shown = 1\n.*cheat rows shown: Reveal Map, Items, Creatures, Secrets, Hints, Spoilers\n.*player menu: guide, .*player menu: cheats, row [0-9]+ .Reveal Map."
+        FAIL_REGULAR_EXPRESSION "RmlUi:|cheat rows shown: [A-Z][^\n]*\n.*name clicked .1 of 5")
+    # the first start's setup at launch (tools/kbm/setup_at_launch.txt): over STR.EXE's boot logo, its sounds from
+    # the disc's bank (the game has loaded none yet), Classic picked and Finish
+    st_disc_test(setup_at_launch COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --max-vblanks 320
+        --renderer native --window 1280x720 --render-settings none --first-start
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_at_launch.txt)
+    set_tests_properties(setup_at_launch PROPERTIES PASS_REGULAR_EXPRESSION
+        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset classic .40 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset classic\n"
+        FAIL_REGULAR_EXPRESSION "RmlUi:|running TITLE.EXE")
+    # the menu's sounds in the front end, from the disc's bank (tools/kbm/player_menu_sounds_fe.txt): on the title,
+    # and on the boot logo and in the opening movie; not silent
+    st_disc_test(player_menu_sounds_title COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --start title
+        --max-vblanks 400 --renderer native --render-settings none --ui-open audio
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_sounds_fe.txt)
+    set_tests_properties(player_menu_sounds_title PROPERTIES PASS_REGULAR_EXPRESSION
+        "running TITLE.EXE\n.*sound move .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n")
+    st_disc_test(player_menu_sounds_movie COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
+        --max-vblanks 1600 --renderer native --render-settings none --ui-open audio
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_sounds_fe.txt)
+    set_tests_properties(player_menu_sounds_movie PROPERTIES PASS_REGULAR_EXPRESSION
+        "running STR.EXE\n.*sound move .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*sound move .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n"
+        FAIL_REGULAR_EXPRESSION "running TITLE.EXE")
     st_disc_test(menu_shot_oracle COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --max-vblanks 700 --window 800x600 --ui-shot graphics@500 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(menu_shot_oracle PROPERTIES PASS_REGULAR_EXPRESSION "800x600, [^
@@ -1525,6 +1560,14 @@ if(ST_SDL3)
     st_state_test(player_menu_sounds 1000 2000
         "--skip-frontend;--renderer;native;--ui-open;audio;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_sounds.txt"
         start "--skip-frontend;--renderer;native")
+    # and in the front end, where the copy is started afresh and the disc's bank opened on it: on the title, and in
+    # the opening movie (its XA playing), the game's own state comes out the same
+    st_state_test(player_menu_sounds_title 250 500
+        "--start;title;--renderer;native;--ui-open;audio;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_sounds_fe.txt"
+        5 "--start;title;--renderer;native")
+    st_state_test(player_menu_sounds_movie 1400 1700
+        "--renderer;native;--ui-open;audio;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_sounds_fe.txt"
+        5 "--renderer;native")
 endif()
 # the automap open (its full map and minimap, with every cheat shown: host reads only) changes nothing in the game:
 # the run that loads the first state without it reaches the same second state

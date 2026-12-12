@@ -12,6 +12,7 @@
 
 extern "C" {
 #include <port/controls.h>
+#include <port/presets.h>
 int render_get_option(const char *key, char *out, int size);
 int render_set_option(const char *key, const char *value);
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
@@ -28,6 +29,7 @@ enum class Source {
     controls, // the mouse and the controller
     bindings, // the keys and buttons of each action
     guide,    // the extended stats' guide
+    cheats,   // every shared row marked CHEAT, shown once unlocked (five clicks on the menu's name)
 };
 
 struct SectionSpec {
@@ -36,14 +38,19 @@ struct SectionSpec {
 };
 
 // (the order the other ports keep: the picture, the sound, the controls, then play; the Guide, a reference page,
-// last)
+// then the Cheats, hidden until unlocked, last, as holyland's)
 const SectionSpec section_specs[] = {
     {"display", "Display", Source::tab},         {"graphics", "Graphics", Source::tab},
     {"framerate", "Frame Rate", Source::tab},    {"audio", "Sound", Source::tab},
     {"controls", "Controls", Source::controls},  {"bindings", "Key Bindings", Source::bindings},
     {"gameplay", "Gameplay", Source::gameplay},  {"map", "Map", Source::tab},
-    {"guide", "Guide", Source::guide},
+    {"guide", "Guide", Source::guide},          {"cheats", "Cheats", Source::cheats},
 };
+
+// the Cheats section's heading for each shared tab's cheat rows
+const struct {
+    const char *tab, *heading;
+} cheat_groups[] = {{"map", "Automap"}, {"gameplay", "Extended Stats"}};
 
 // older ids (--ui-open, --ui-shot) and where their rows are now
 const struct {
@@ -222,6 +229,12 @@ const OwnRow reset_controls = {
     "Reset to Defaults", "Puts every key, button and mouse setting back to the default.", RowKind::action,
     nullptr, nullptr, 0, 1, 1, nullptr, [] { port_controls_reset_defaults(); saved(); },
 };
+bool setup_requested = false;
+const OwnRow run_setup = {
+    "Run Setup Again",
+    "Opens the first-start setup to pick a preset again. Cancel on its first page puts your settings back.",
+    RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { setup_requested = true; },
+};
 
 constexpr int binding_slots = PORT_CONTROLS_MAX_BINDS; // (two keys or mouse buttons, then two controller buttons)
 constexpr int key_slots = 2;
@@ -231,9 +244,11 @@ constexpr int key_slots = 2;
 PlayerRows::PlayerRows(bool headless) : headless_(headless) {
     for (const SectionSpec &spec : section_specs) {
         Section section{spec.id, spec.title, {}};
-        auto add_setting_rows = [&](const menu::Row *rows, int count) {
+        // (a cheat row only in the Cheats section)
+        auto add_setting_rows = [&](const menu::Row *rows, int count, bool cheats = false) {
             for (int i = 0; i < count; i++) {
-                if (rows[i].needs & menu::DEV_ONLY) {
+                if ((rows[i].needs & menu::DEV_ONLY) || ((rows[i].needs & menu::CHEAT) != 0) != cheats ||
+                    (cheats && rows[i].key == nullptr)) { // (the section has its own headings and note)
                     continue;
                 }
                 section.lines.push_back(Line{kind_of(rows[i].kind), rows[i].label, "", &rows[i], nullptr, -1});
@@ -249,6 +264,21 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
         case Source::tab:
             if (const menu::Tab *tab = shared_tab(spec.id)) {
                 add_setting_rows(tab->rows, tab->row_count);
+            }
+            if (std::strcmp(spec.id, "display") == 0) {
+                words(RowKind::heading, "Setup");
+                own(run_setup);
+            }
+            break;
+        case Source::cheats:
+            words(RowKind::note, "In place of an online guide: these show what the game keeps from you, and spoil "
+                                 "some of the exploring. All off by default. Five more clicks on the name hide this "
+                                 "section again.");
+            for (const auto &group : cheat_groups) {
+                if (const menu::Tab *tab = shared_tab(group.tab)) {
+                    words(RowKind::heading, group.heading);
+                    add_setting_rows(tab->rows, tab->row_count, true);
+                }
             }
             break;
         case Source::gameplay: {
@@ -305,7 +335,9 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
 
 const PlayerRows::Line &PlayerRows::line(int section, int row) const {
     static const Line none{RowKind::note, "", "", nullptr, nullptr, -1};
-    if (section < 0 || section >= section_count() || row < 0 || row >= row_count(section)) {
+    // (a hidden section's rows too: the setup finds its rows wherever they are)
+    if (section < 0 || size_t(section) >= sections_.size() || row < 0 ||
+        size_t(row) >= sections_[size_t(section)].lines.size()) {
         return none;
     }
     return sections_[size_t(section)].lines[size_t(row)];
@@ -315,12 +347,69 @@ bool PlayerRows::blocked(const Line &l) const {
     return l.setting != nullptr && menu::row_blocked(*l.setting, headless_) != nullptr;
 }
 
+bool PlayerRows::cheats_shown() {
+    return int_of("cheats_shown") != 0;
+}
+
 int PlayerRows::section_count() const {
-    return int(sections_.size());
+    return int(sections_.size()) - (cheats_shown() ? 0 : 1); // (Cheats, the last, hidden until unlocked)
+}
+
+std::string PlayerRows::cheat_rows_shown() const {
+    std::string out;
+    for (int s = 0; s < section_count(); s++) {
+        for (const Line &l : sections_[size_t(s)].lines) {
+            if (l.setting != nullptr && l.setting->key != nullptr && (l.setting->needs & menu::CHEAT)) {
+                out += out.empty() ? "" : ", ";
+                out += l.setting->label;
+            }
+        }
+    }
+    return out.empty() ? "none" : out;
+}
+
+bool PlayerRows::find(const char *id, const char *label, int &section, int &row) const {
+    for (size_t s = 0; s < sections_.size(); s++) {
+        if (std::strcmp(sections_[s].id, id) != 0) {
+            continue;
+        }
+        for (size_t r = 0; r < sections_[s].lines.size(); r++) {
+            const Line &l = sections_[s].lines[r];
+            if (l.kind != RowKind::heading && l.kind != RowKind::note && std::strcmp(l.label, label) == 0) {
+                section = int(s);
+                row = int(r);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+std::string PlayerRows::value_of_row(int section, int row) const {
+    const Line &l = line(section, row);
+    if (l.setting != nullptr && l.setting->key != nullptr) {
+        return value_of(l.setting->key);
+    }
+    if (l.own != nullptr && l.own->get != nullptr) {
+        return std::to_string(l.own->get());
+    }
+    return "";
+}
+
+void PlayerRows::set_row_value(int section, int row, const std::string &value) {
+    const Line &l = line(section, row);
+    if (value.empty() || value == value_of_row(section, row)) {
+        return;
+    }
+    if (l.setting != nullptr && l.setting->key != nullptr) {
+        menu::menu_apply(l.setting->key, value.c_str());
+    } else if (l.own != nullptr && l.own->set != nullptr) {
+        l.own->set(std::atoi(value.c_str()));
+    }
 }
 
 int PlayerRows::row_count(int section) const {
-    return section >= 0 && section < section_count() ? int(sections_[size_t(section)].lines.size()) : 0;
+    return section >= 0 && size_t(section) < sections_.size() ? int(sections_[size_t(section)].lines.size()) : 0;
 }
 
 RowShape PlayerRows::shape(int section, int row) const {
@@ -468,11 +557,11 @@ void PlayerRows::tick() {
 }
 
 const char *PlayerRows::section_id(int section) const {
-    return section >= 0 && section < section_count() ? sections_[size_t(section)].id : "";
+    return section >= 0 && size_t(section) < sections_.size() ? sections_[size_t(section)].id : "";
 }
 
 const char *PlayerRows::section_title(int section) const {
-    return section >= 0 && section < section_count() ? sections_[size_t(section)].title : "";
+    return section >= 0 && size_t(section) < sections_.size() ? sections_[size_t(section)].title : "";
 }
 
 int PlayerRows::section_of(const char *id) const {
@@ -550,6 +639,11 @@ std::string PlayerRows::help_note(int section, int row) const {
             return "Takes effect at the next start.";
         }
     }
+    if (l.own == &run_setup) {
+        std::string preset = value_of("preset");
+        int p = port_preset_of(preset.c_str());
+        return p >= 0 ? std::string("Preset picked: ") + port_preset_title(p) + "." : "";
+    }
     if (l.kind == RowKind::binding) {
         std::string also;
         for (int slot = 0; slot < binding_slots; slot++) {
@@ -624,7 +718,13 @@ bool PlayerRows::listening(int section, int row, int slot) const {
 }
 
 const char *player_section_ids() {
-    return "display, graphics, framerate, audio, controls, bindings, gameplay, map, guide";
+    return "display, graphics, framerate, audio, controls, bindings, gameplay, map, guide, cheats (once shown)";
+}
+
+bool take_setup_request() {
+    bool asked = setup_requested;
+    setup_requested = false;
+    return asked;
 }
 
 bool player_section_exists(const char *id) {

@@ -126,12 +126,35 @@ at 1440 on a wide picture; a 4:3 picture fits by its width (1440x1080: 2.4), the
 below, the same layout and help column as on a wide one. Only a window under 600 x 360 pixels gets a smaller window. Changes apply and save at once (`menu_apply`, `port_controls_save`); nothing is
 said when a change is saved, only when it could not be (right of the section's name, in the warning colour).
 
-The sections: **Display, Graphics, Frame Rate, Sound, Controls, Key Bindings, Gameplay, Map, Guide**. They are the
+The sections: **Display, Graphics, Frame Rate, Sound, Controls, Key Bindings, Gameplay, Map, Guide**, and
+**Cheats** once unlocked (below). They are the
 same settings tables as the developers' menu (`port/ui/menu_tables.cpp`), less the rows marked `DEV_ONLY` (the
-renderer, the automap cheats' ids) and the Tools tab: Controls has the mouse settings and notes on the controller and
+renderer, the automap cheats' ids), the rows marked `CHEAT` (in Cheats only) and the Tools tab: Display ends with
+Run Setup Again (the first-start setup, [PRESETS.md](PRESETS.md)); Controls has the mouse settings and notes on the controller and
 the fixed keys; Gameplay ends with This Menu's rows (Pause While Open, on by default; Menu Size); the Guide is the
 extended stats' guide (`stats_guide()`). The section ids for `--ui-open` / `--ui-shot` are `display, graphics,
-framerate, audio, controls, bindings, gameplay, map, guide`; the older `menu` opens Gameplay.
+framerate, audio, controls, bindings, gameplay, map, guide`, and `cheats` while it is shown; the older `menu` opens
+Gameplay. `setup` and `setup-PAGE` (welcome, controls, display, ready) open the first-start setup's pages.
+
+### Cheats
+
+The cheats and spoilers are hidden from players until they ask for them, as holyland hides its Cheats tab
+(holyland `port/ui/player_ui.cpp` `click_logo`, `LOGO_CLICKS_FOR_CHEATS`; `docs/port/PLAYER_UI.md` "Cheats is
+hidden until the player clicks the Holyland logo five times"). The same rules here, on the ZEPTAR name at the top of
+the sidebar:
+
+- **Five clicks in a row**, each within 1.5 s of the last (a later click starts the count again), show the
+  **Cheats** section, last in the list. Five more hide it again.
+- **Feedback**: each click lights the name toward white for 250 ms and makes the menu's cursor sound; the fifth
+  lights it for 700 ms with the confirm sound.
+- **Kept** in settings.ini (`cheats_shown = 1`), so it stays shown at the next start.
+- **The mouse only**: holyland has no key or button for it, nor does this.
+- **Unlocking turns nothing on**: Cheats holds the rows as they were (all off by default). Hiding it again leaves
+  them as they are.
+- **What it holds** (the shared rows marked `CHEAT`): the automap's Reveal Map, Items, Creatures, Secrets and Hints
+  (the guide's hand-written hints), and the extended stats' Spoilers (its last level names creatures' weaknesses
+  before you meet them). No other section shows them. The developers' menu (Shift+F1) shows them where they always
+  were (Map, Gameplay), with its Tools tab (teleport, save states), which the player menu never had.
 
 The help column shows the focused row's label, its whole help from the shared tables (what the developers' menu
 shows; a row of the player menu's own has its own), and a note: why the row is dimmed now, that it takes effect at the
@@ -250,10 +273,23 @@ The game's sound only plays while the game runs, and the menu holds it still. So
 `port_spu_state`) into memory, silences every voice, the reverb and the CD input, keys the tone on
 (`port_snd_key_on_flushed`), renders until its voice ends, and loads the state back. The samples play on a sound
 stream of the menu's own (`audio_play_menu_sound`), never paused, at the Master and Sound Effects volumes (they are
-SPU voices: `spu_render` applies Sound Effects, the stream's gain Master). Nothing plays before the
-game has loaded its sounds, at a sound effects volume of 0, or with no audio device; each sound logs
-`[menu] sound NAME: N samples, peak P`. `state_player_menu_sounds` makes all four between two save states and checks
-the game comes out the same.
+SPU voices: `spu_render` applies Sound Effects, the stream's gain Master). Nothing plays at an in-game sound effects
+volume of 0, or with no audio device; each sound logs `[menu] sound NAME: N samples, peak P`.
+`state_player_menu_sounds` makes all four between two save states and checks the game comes out the same.
+
+**In the front end** (STR.EXE's logos and movies, TITLE.EXE, OPTXT.EXE, END.EXE) the menu was silent until
+2026-12-12: the tones come from ST.EXE's sound table and common bank, which only its area load reads
+(`area_load.c`: `cd_read_member(ARCHIVE_FDAT, 480)` copies the table into `sound_state.sounds`, and
+`sound_bank_load(ARCHIVE_FDAT, 482, 0)` opens the bank in slot 0), so before the first area `sound_state.slots[0].buf`
+is NULL and `st_menu_sound_tone` gave up; after a quit to the title the front end's own sound state is the one in
+the SPU. Now, outside ST.EXE or before its sounds are loaded (`st_menu_sound_tone` returns -2), the copy is started
+afresh (`SsInit`), the disc's common bank (FDAT.T members 482 and 483) is opened on it at SPU 0x1000 as
+`sound_bank_load` would (`port_snd_open_bank_alone`), and the tone is the disc's table's (member 480, its sixth
+block: sounds 11..14 are slot 0, program 0, tones 11..14, note 60) at the game's first sound effects volume (63,
+`player_init`). The same load puts everything back. Its log line says `(the disc's bank)`; the samples match the
+in-game ones exactly. `player_menu_sounds_title` and `player_menu_sounds_movie` check the sounds are not silent on
+the title, the boot logo and in the opening movie; `state_player_menu_sounds_title` and `_movie` that the game's
+state comes out the same.
 
 ### The hint
 
@@ -327,7 +363,7 @@ into the presented framebuffer only, after `render_present` / `present_gl_draw`:
 ctest: `st_player_menu_test` (`port/ui/tests/test_player_menu.cpp`: the rows' navigation on made-up rows, a binding's
 four slots, each input's sound, the made sound trimmed and faded, an image stream and the cut pieces on a made-up
 VRAM, each binding's picture and the drawn keys, arrows and glow), `player_menu_shot` (the hint, Display, Controls,
-Key Bindings at its start and end, the Guide, Sound and `dev-display` over play at 16:9; fails on any RmlUi warning or missing
+Key Bindings at its start and end, the Guide, Sound, `dev-display` and the setup's Welcome over play at 16:9; fails on any RmlUi warning or missing
 art), `player_menu_shot_4x3` (Graphics, Key Bindings and the old id `menu` at 960x720: the help still a column),
 `player_menu_bindings` (`tools/kbm/player_menu_bindings.txt`: a key slot takes a key, a controller slot ignores a key
 and takes a button, Delete while waiting empties, F1 gives up and leaves the menu open, Delete empties a slot, a wait
@@ -340,6 +376,8 @@ the bar and over other rows, let go away from it at 31%; Music's bar clicked at 
 exactly one save for each slider, the file holding both values, the focus on Sound Effects through the drag),
 `vulkan_gpu_switch` (the player menu open across API switches),
 `menu_shot_native` (two tabs over play at 1280x720, native), `menu_shot_oracle` (800x600, the oracle),
+`player_menu_cheats` (`tools/kbm/player_menu_cheats.txt`: no cheat row in any section, five clicks on the name, then
+every cheat row in Cheats), `setup_presets` (the first-start setup, [PRESETS.md](PRESETS.md) "Tests"),
 `menu_settings` (`cmake/menu_settings.cmake`: a copy of `tools/state_tests/menu_settings.ini`, which has general keys
 after its `[controls]` section as earlier builds wrote them, read as it is (`--print-settings 1`), then `--ui-set` over it
 (each family of general keys, then `controls.forward` and `controls.mouse_sensitivity` as the Controls tab sets them):
@@ -357,5 +395,4 @@ zeptar --disc ... --headless --no-audio --start st --teleport 0:1 --renderer nat
 
 - The title, sections, headings and keys are in the game's font, so capitals only; a translation needing other letters
   would put them in Cabin too (`menu.rcss`'s `font-family: st`).
-- The first-start setup the other ports have (Original / Balanced / Modern) is a later change.
 - No "changed from the default" note: the shared rows do not carry their defaults.

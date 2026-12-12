@@ -59,6 +59,8 @@ int render_set_option(const char *key, const char *value);
 int render_get_option(const char *key, char *out, int size);
 int render_settings_save(void);
 const char *render_settings_file(void);
+int render_setup_due(void);
+int render_setup_forced(void);
 unsigned long render_pictures_presented(void);
 int render_write_png(const char *path, const unsigned char *rgba, int w, int h);
 }
@@ -179,13 +181,21 @@ bool is_player_section(const char *id) {
     return std::strncmp(id, "dev-", 4) != 0 && player_menu::has_section(id);
 }
 
+// "setup" (its Welcome) or "setup-PAGE": the first-start setup's page, else nullptr
+const char *setup_page_named(const char *id) {
+    if (std::strcmp(id, "setup") == 0) {
+        return "welcome";
+    }
+    return std::strncmp(id, "setup-", 6) == 0 && player_menu::has_setup_page(id + 6) ? id + 6 : nullptr;
+}
+
 bool known_tab(const char *id) {
-    return is_player_section(id) || dev_tab_of(id) >= 0;
+    return is_player_section(id) || dev_tab_of(id) >= 0 || setup_page_named(id) != nullptr;
 }
 
 void unknown_tab(const char *option, const char *id) {
-    std::fprintf(stderr, "%s: no menu page %s (the player menu's %s; the developers' menu's dev-TAB or tools)\n",
-                 option, id, player_menu::section_ids());
+    std::fprintf(stderr, "%s: no menu page %s (the player menu's %s; the developers' menu's dev-TAB or tools; "
+                 "setup or setup-PAGE: %s)\n", option, id, player_menu::section_ids(), player_menu::setup_page_ids());
     std::exit(1);
 }
 
@@ -292,13 +302,54 @@ bool hint_wanted() {
     return ready && !headless && !port_controls_synthetic() && player_menu::started();
 }
 
+void set_open(bool want);
+
+// The first-start setup, as soon as the menu can draw (its art and font are read off the disc, not from the game):
+// at the first vblank, over STR.EXE's boot logo, the game held still while it shows (menu_paused). holyland and
+// citadel show theirs at the start of play in the hint's place; here the owner wants it before the intro, so the
+// picture settings are chosen before the first picture. Due when the settings file has not been through it
+// (setup_version), for a player (as the hint: never headless, under a test's input or pictures); --first-start
+// shows it in any run (the setup's own tests)
+bool setup_wanted() {
+    if (!ready || !player_menu::started()) {
+        return false;
+    }
+    if (render_setup_forced()) {
+        return true;
+    }
+    return render_setup_due() && hint_wanted() && shot_count == 0 && open_tab_at_start == nullptr;
+}
+
+bool setup_checked;       // the launch's check for the setup made
+bool setup_shown;         // and the setup shown then (the start of play's hint is not shown after it)
+
+// each vblank until the menu has started: the setup, when due
+void setup_at_launch() {
+    if (setup_checked || !ready || !player_menu::started()) {
+        return;
+    }
+    setup_checked = true;
+    if (!setup_wanted()) {
+        return;
+    }
+    if (SDL_HasGamepad()) {
+        player_menu::note_device(true); // (the setup's Controls page starts on the controller)
+    }
+    set_open(false);
+    player_menu::open_setup(false, nullptr);
+    sync_input();
+    setup_shown = true;
+}
+
 // each vblank: the hint once play has started (the area's frame hook running for a second)
 void hint_at_start_of_play() {
     if (hint_started || port_frame_hook_calls < HINT_AFTER || port_vblank_count - port_frame_hook_vblank > 2) {
         return;
     }
     hint_started = true;
-    if (hint_wanted()) {
+    if (setup_shown) {
+        port_log("[menu] play started (vblank %u): no hint (the setup named the keys)\n", port_vblank_count);
+    } else if (hint_wanted()) {
         if (SDL_HasGamepad()) {
             player_menu::note_device(true); // (a controller connected: its keys, as the other ports' hints)
         }
@@ -347,8 +398,11 @@ bool set_player_open(bool want, const char *section = nullptr) {
 }
 
 // F1, or L3 + R3: the player menu opens or closes (the developers' menu, if it is open, closes; it opens in the
-// player menu's place when the player menu did not start)
+// player menu's place when the player menu did not start). The first-start setup closes only from its own pages
 void toggle_menus() {
+    if (player_menu::in_setup()) {
+        return;
+    }
     if (is_open) {
         set_open(false);
     } else if (player_menu::started()) {
@@ -365,6 +419,14 @@ void close_menus() {
 
 // opens the menu a --ui-open or --ui-shot names on its page (the player menu's when it has it and started)
 void open_named(const char *id) {
+    if (const char *page = setup_page_named(id)) {
+        if (ready && player_menu::started()) {
+            set_open(false);
+            player_menu::open_setup(false, page);
+            sync_input();
+        }
+        return;
+    }
     if (is_player_section(id) && set_player_open(true, id)) {
         return;
     }
@@ -1088,7 +1150,8 @@ extern "C" const char *menu_usage(void) {
     return "the menus (docs/F1_MENU.md): F1 the player menu, Shift+F1 the developers' menu\n"
            "  --ui-open TAB     open a menu at the start on TAB: a player menu section (display, graphics,\n"
            "                    framerate, audio, gameplay, controls, map, guide, menu), or a developers' menu tab\n"
-           "                    (tools, or dev-TAB for one the player menu also has: dev-display)\n"
+           "                    (tools, or dev-TAB for one the player menu also has: dev-display), or the\n"
+           "                    first-start setup (setup, or setup-PAGE: welcome, controls, display, ready)\n"
            "  --ui-shot TAB@VBLANK[,...]  open a menu on TAB at that vblank and write the window's picture, the menu\n"
            "                    over the game, as DIR/ui_TAB_VBLANK.png a few pictures later (headless too;\n"
            "                    TAB:end@VBLANK: the page scrolled to its end, DIR/ui_TAB_end_VBLANK.png;\n"
@@ -1113,7 +1176,8 @@ extern "C" int menu_init(void *sdl_window, int menu_gpu, int is_headless) {
         return 0;
     }
     headless = is_headless != 0;
-    if (headless && open_tab_at_start == nullptr && shot_count == 0 && !stats_view_has_shots()) {
+    if (headless && open_tab_at_start == nullptr && shot_count == 0 && !stats_view_has_shots() &&
+        !render_setup_forced()) {
         return -1; // (headless: only for --ui-open and --ui-shot; tests and comparisons never start it)
     }
     static const MenuGpu *const gpus[] = {
@@ -1283,12 +1347,13 @@ extern "C" int menu_holds_input(void) {
 }
 
 extern "C" int menu_paused(void) {
-    bool held = ((is_open || player_menu::is_open()) && int_of("menu_pause") != 0) ||
+    bool held = ((is_open || player_menu::is_open()) && (int_of("menu_pause") != 0 || player_menu::in_setup())) ||
                 (port_automap_full_open() && port_automap.pause);
     return held && !headless && shot_count == 0 && !port_state_pending() && port_quick_wanted() == PORT_QUICK_NONE;
 }
 
 extern "C" void menu_vblank(void) {
+    setup_at_launch();
     hint_at_start_of_play();
     while (set_next < set_count && sets[set_next].vblank <= port_vblank_count) {
         const char *key = sets[set_next].key;

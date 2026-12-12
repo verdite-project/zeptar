@@ -447,6 +447,26 @@ std::optional<ArtImage> drawn_art(std::string_view name) {
     return std::nullopt;
 }
 
+// The setup's SETUP plate, put together from the plate row's own letters (v 192: "DATALOAD OPTIONS SAVE ITEMUSE"):
+// S of OPTIONS, E of SAVE, T and P of OPTIONS, U of USE, two clear columns apart, four either side as OPTIONS has
+ArtImage plate_setup(const Vram &vram) {
+    const struct {
+        int u, w;
+    } letters[] = {{138, 7}, {182, 8}, {103, 9}, {228, 9}, {94, 8}}; // S E T U P
+    const int margin = 4, gap = 2;
+    int w = margin * 2 - gap;
+    for (const auto &l : letters) {
+        w += l.w + gap;
+    }
+    ArtImage image = blank(w, 16);
+    int x = margin;
+    for (const auto &l : letters) {
+        blit(image, x, 0, vram, l.u, 192, l.w, 16, clut_plates, Blend::add);
+        x += l.w + gap;
+    }
+    return image;
+}
+
 struct Named {
     const char *name;
     ArtImage (*cut)(const Vram &);
@@ -454,6 +474,7 @@ struct Named {
 
 const Named pieces[] = {
     {"plate-options", [](const Vram &v) { return piece(v, 80, 192, 70, 16, clut_plates, Blend::add); }},
+    {"plate-setup", plate_setup},
     {"plate-menu", [](const Vram &v) { return piece(v, 184, 160, 72, 24, clut_plates, Blend::half); }},
     {"slider", [](const Vram &v) { return piece(v, 0, 160, 96, 14, clut_plates, Blend::half); }},
     {"knob", [](const Vram &v) { return piece(v, 96, 160, 5, 5, clut_plates, Blend::opaque); }},

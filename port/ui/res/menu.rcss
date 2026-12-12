@@ -575,3 +575,62 @@ slot kc {
 	display: block;
 	margin: 0 auto;
 }
+
+/* ---- The first-start setup (body.setup: port/ui/setup.h) ------------------------------------------------------------
+   The same window, as holyland's and citadel's: the pages down the sidebar in place of the sections (those not
+   reached yet dim), the page's title, its words and its rows (the Welcome's presets are its cards), the focused row's
+   help on the right. */
+section.ahead {
+	color: #585858;
+	cursor: default;
+}
+
+/* its title: SETUP (game-art:plate-setup, 57 wide) in place of OPTIONS, the page name after it */
+body.setup #plate {
+	width: 57dp;
+}
+
+body.setup #heading {
+	left: 65dp;
+}
+
+/* the Welcome's cards: a taller row, its name and a line under it, framed; the card the settings match lit */
+row.card {
+	min-height: 30dp;
+	margin-bottom: 4dp;
+	border-width: 1dp;
+	border-color: rgba(80, 88, 96, 160);
+	border-left-width: 3dp;
+	border-left-color: rgba(124, 64, 0, 160);
+}
+
+row.card label {
+	padding-top: 3dp;
+	color: #d0a070;
+}
+
+row.card.lit {
+	border-left-color: #f88000;
+}
+
+row.card.lit label {
+	color: #f8c8a0;
+}
+
+detail {
+	display: block;
+	color: #8c8c8c;
+}
+
+row.focused detail {
+	color: #b8b8b8;
+}
+
+/* Next and Finish: apart from the rows above */
+row.next {
+	margin-top: 8dp;
+}
+
+row.next label {
+	color: #f0a060;
+}
