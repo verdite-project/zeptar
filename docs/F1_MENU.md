@@ -178,7 +178,7 @@ bottom edge, so Q, E, Enter and Esc sat a few pixels below the arrows.)
 | Delete / X (square), a right click on a slot | empties a binding's slot |
 | Q / E, Page Up / Down, Tab / Shift+Tab, L1 / R1 | the previous / next section |
 | Escape, Backspace / B (circle), a right click | closes the open list, else the menu; Start closes it |
-| the mouse | hover moves the focus, a click confirms (on a row's arrow: steps), the wheel scrolls; on a number's bar, see below |
+| the mouse | moving it onto a row moves the focus there (a pointer at rest does not, whatever scrolls under it), a click confirms (on a row's arrow: steps), the wheel scrolls; on a number's bar, see below |
 
 ### The mouse on a slider
 
@@ -365,6 +365,7 @@ four slots, each input's sound, the made sound trimmed and faded, an image strea
 VRAM, each binding's picture and the drawn keys, arrows and glow), `player_menu_shot` (the hint, Display, Controls,
 Key Bindings at its start and end, the Guide, Sound, `dev-display` and the setup's Welcome over play at 16:9; fails on any RmlUi warning or missing
 art), `player_menu_shot_4x3` (Graphics, Key Bindings and the old id `menu` at 960x720: the help still a column),
+`player_menu_mouse_rest` (the mouse at rest leaves the focus to the keys as the rows scroll under it),
 `player_menu_bindings` (`tools/kbm/player_menu_bindings.txt`: a key slot takes a key, a controller slot ignores a key
 and takes a button, Delete while waiting empties, F1 gives up and leaves the menu open, Delete empties a slot, a wait
 with no press gives up after its 300 vblanks; nothing saved), `state_player_menu_sounds` (the menu's four sounds between two
