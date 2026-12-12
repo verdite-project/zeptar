@@ -399,6 +399,33 @@ static void test_output_gain(void) {
     CHECK(half, "half volume: not half the full one");
 }
 
+/* Mute Footsteps: a silenced voice plays in the SPU as always (the same sound RAM with the reverb's work area, voices
+ * and registers) but is not heard, its echo neither (the heard reverb is fed only the voices heard) */
+static void test_silenced_voice(void) {
+    enum { FRAMES = 8000 };
+    static int16_t out[2][2 * FRAMES];
+    static unsigned char ram[2][SPU_RAM_SIZE];
+    static SpuVoiceState voices[2][SPU_VOICES];
+    static uint16_t regs[2][0x200];
+    int k, i, loud = 0, silent = 1;
+
+    for (k = 0; k < 2; k++) {
+        spu_set_voices_silenced(k ? 1u : 0u);
+        output_gain_run(SPU_GAIN_ONE, 0, out[k], FRAMES, ram[k], voices[k], regs[k]);
+        spu_set_voices_silenced(0);
+    }
+    CHECK(memcmp(ram[1], ram[0], SPU_RAM_SIZE) == 0, "silenced: sound RAM differs");
+    CHECK(memcmp(voices[1], voices[0], sizeof(voices[0])) == 0, "silenced: a voice differs");
+    CHECK(memcmp(regs[1], regs[0], sizeof(regs[0])) == 0, "silenced: a register differs");
+    for (i = 0; i < 2 * FRAMES; i++) {
+        loud += out[0][i] > 0x400 || out[0][i] < -0x400;
+        silent &= out[1][i] == 0;
+    }
+    CHECK(loud > 200, "heard: %d loud samples", loud);
+    CHECK(silent, "silenced: not silent");
+    spu_heard_reverb_stop();
+}
+
 /* a slider's jump is followed in a straight line over SPU_GAIN_RAMP samples */
 static void test_gain_ramp(void) {
     int g = SPU_GAIN_ONE, n = 0, biggest = 0;
@@ -424,6 +451,7 @@ int main(void) {
     test_reverb();
     test_output_gain();
     test_gain_ramp();
+    test_silenced_voice();
     if (failures) {
         printf("%d failures\n", failures);
         return 1;

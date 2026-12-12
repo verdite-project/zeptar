@@ -140,6 +140,48 @@ settings file, the command line) applies at once.
 
 The game's own options page still sets its sound effects level (0..63) under the slider, as on the PS1.
 
+### Mute Footsteps
+
+`mute_footsteps` (`--mute-footsteps 0|1`, default 0; the Sound page of both menus) leaves the player's own footsteps
+out of what is heard. Creatures' steps, the landing and every other sound stay.
+
+How a step is told apart, from the decomp:
+
+- `play_footstep_sound` (`src/game/sound/sound.c`) keys on sound 17, 18 or 19 (`SOUND_FOOTSTEP`, `_2`, `_3` in
+  `include/game/sound/sound_ids.h`, by the floor), and it is called from one place only: the walk's step timer in
+  `src/game/player/player_motion.c` (`footstep_timer` below 0, by `walk_speed`).
+- The landing is `play_landing_sound` (sound 20, `player_motion.c`), not a step. Creatures' sounds, their steps
+  among them, are `model_slot*10+48+n` (`src/maps/common/creature_actions.c`, `src/game/creature/creature_damage.c`);
+  objects are `type*3+208..210` and `+1108`, effects 28..36, the hands' swings and hits `viewer.slot_sounds` (22 and
+  up). None of them is 17..19.
+- Every `SsUtKeyOn` in ST.EXE goes through `sound_key_on` (`sound.c`), which writes the sound's id to
+  `sound_state.voices[voice]` right after the key-on. So the voice of a step is known from the game's own table: no
+  decomp hook is needed.
+
+`game/st_footsteps.c` (`st_voice_is_muted_footstep`) answers for one voice: the setting on, ST.EXE running
+(`port_program_current` 3) and the voice's id 17..19. LIBSND's `vm_flush` (`port/sdk/snd.c`, once a vblank) asks it
+for each voice it keys on and sets or clears that voice's bit in the SPU's silenced mask
+(`spu_set_voices_silenced`). The key-on itself happens as always: the voice plays in the SPU, its envelope, ENDX and
+everything the game reads are retail's.
+
+A silenced voice is left out of the output only. Its dry part is not summed into what is heard. Every voice has the
+reverb on, so a step's echo would still be heard: while any voice is silenced, a second reverb unit runs beside the
+SPU's own (`heard_reverb` in `port/spu/spu.c`), on its own copy of the reverb's work area taken when the mask turns
+nonzero, fed only the voices that are heard, and its output is what is heard of the reverb. The SPU's reverb runs
+unchanged on all the voices, into sound RAM as on retail. Two seconds after the last silenced voice the copy is
+dropped and the SPU's own reverb is heard again (its tail of the steps has died out by then). The mask and the copy
+are the host's, outside the SPU's state and the save states; a state load and the player menu's own sounds
+(`port/platform/menu_sound.c`, which renders them on a copied state) clear them.
+
+On exit the log says how many steps were left out (`[snd] Mute Footsteps: N of the player's steps not heard`).
+
+Tests: `st_spu_test` (`test_silenced_voice`: a silenced voice leaves the same sound RAM, voices and registers and
+is not heard, nor its echo), `mute_footsteps` (`cmake/footsteps_check.cmake`): the same walk in area 0 (`tools/kbm/footsteps_walk.txt`)
+off and on; on, the steps are counted, the SPU's event traces (`--spu-trace`) are the same byte for byte, the dumps
+differ, and from 14.6 s to 16.6 s, where only steps play, the dump is silent (RMS at most 3) on and not off.
+`state_mute_footsteps`: a state saved in the walk, loaded with it on, reaches the same game and SPU state as the walk
+without it. A sample by sample look at the two dumps: they differ only inside the steps' voices' spans.
+
 Tests: `st_spu_test` (`test_output_gain`: full, half and 0 leave the same sound RAM, voices and registers; half is
 half, 0 is silent), `st_audio_test` (a stream at its own slider's 0 is silent, the other slider leaves it alone, 50 is
 half, the capture buffer is the same), and the disc's `volume_*` dumps (CMakeLists.txt: the title music, the boot

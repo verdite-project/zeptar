@@ -69,14 +69,18 @@ static const char *const sound_names[] = { "move", "confirm", "back", "refused" 
 
 /* the tone keyed on alone and rendered into frames (MAX_SAMPLES stereo); how many, or -1 */
 static int render_alone(const PortMenuTone *tone, short *frames) {
+    spu_u32 silenced = spu_voices_silenced(); /* (Mute Footsteps' voices: the menu's voice is heard, whichever) */
     int v, others, n = 0;
 
+    spu_set_voices_silenced(0);
+    spu_heard_reverb_stop(); /* (and the reverb's own: its sound reverbs off, RVOL 0; started again after) */
     for (others = 0; others < SPU_VOICES; others++) {
         spu_write((spu_u32)others * 16 + SPU_V_VOLL, 0);
         spu_write((spu_u32)others * 16 + SPU_V_VOLR, 0);
     }
     v = port_snd_key_on_flushed(tone->vab, tone->prog, tone->tone, tone->note, tone->volume, tone->volume);
     if (v < 0) {
+        spu_set_voices_silenced(silenced);
         return -1;
     }
     for (others = 0; others < SPU_VOICES; others++) {
@@ -99,6 +103,7 @@ static int render_alone(const PortMenuTone *tone, short *frames) {
             break;
         }
     }
+    spu_set_voices_silenced(silenced);
     return n;
 }
 

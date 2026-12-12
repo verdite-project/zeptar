@@ -71,6 +71,8 @@ typedef struct {
     int music_volume;     /* the sliders under it (port/audio's AUDIO_MUSIC, AUDIO_SFX, AUDIO_VIDEO), 0..100 (100, */
     int sfx_volume;       /* default): the XA music; the SPU's voices; the movies' sound and the spoken lines. */
     int video_volume;     /* Applied in the mix, so --dump-audio has them (docs/AUDIO.md "Volume") */
+    int mute_footsteps;   /* the player's own footsteps are not heard (0, default; game/st_footsteps.c; the SPU runs
+                             them as ever, left out of the output only) */
     int menu_pause;       /* the game holds still while the F1 menu is open (1, default) */
     int show_fps;         /* a pictures-a-second counter in the window's top right corner (0, default) */
     int ui_scale;         /* the F1 menu's size in percent, over the display's scaling (100, default) */

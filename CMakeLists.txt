@@ -405,6 +405,7 @@ add_library(st_sdk STATIC
     game/st_void_hall.c
     game/st_stats.c
     game/st_menu_sounds.c
+    game/st_footsteps.c
     port/stats/stats_model.c
     game/render/st_render_world.c
     game/render/st_render_model.c
@@ -1440,6 +1441,11 @@ st_volume_test(video_others0 "12;80;2000;6000" ${volume_str} --music-volume 0 --
 st_volume_test(sfx0 "2;17;0;1" ${volume_st} --sfx-volume 0)
 st_volume_test(sfx_others0 "8;17;7000;11000" ${volume_st} --music-volume 0 --video-volume 0)
 st_volume_test(sfx50 "8;17;3500;5500" ${volume_st} --sfx-volume 50)
+# Mute Footsteps (docs/AUDIO.md): a walk with it off and on (cmake/footsteps_check.cmake); and from the same state,
+# the walk on with it reaches the same game and SPU
+st_disc_test(mute_footsteps COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DWAV_CHECK=$<TARGET_FILE:st_wav_check>
+    -DDISC=${ST_TEST_DISC} -DDIR=${CMAKE_BINARY_DIR}/test_audio/footsteps
+    -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/footsteps_walk.txt -P ${CMAKE_SOURCE_DIR}/cmake/footsteps_check.cmake)
 
 # save state round trips (docs/SAVE_STATES.md, "Tests"): run, save at A and B; load A, save at B;
 # the two B states hold the same game. NAME, then SAVE_AT, CHECK_AT, the runs' options, and
@@ -1480,6 +1486,8 @@ st_state_test(overlay_switch 280 900 "--skip-frontend;--teleport;4" 150 "--skip-
 set(volume0 "--volume;0;--music-volume;0;--sfx-volume;0;--video-volume;0")
 st_state_test(volume0_combat 400 1000 "--skip-frontend;--teleport;20" start "--skip-frontend;${volume0}")
 st_state_test(volume0_movies 400 900 "--start;str" start "--start;str;${volume0}")
+set(footsteps_walk "--skip-frontend;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/footsteps_walk.txt")
+st_state_test(mute_footsteps 300 1200 "${footsteps_walk}" start "${footsteps_walk};--mute-footsteps;1")
 # the front end: the boot movies (MDEC, XA), the title music, the opening text's XA
 st_state_test(movies 400 900 "--start;str")
 st_state_test(title 300 800 "--start;title")

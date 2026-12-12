@@ -1,0 +1,8 @@
+# Mute Footsteps (docs/AUDIO.md): from a new game in area 0, walk forward, turn, walk on (W held, D tapped), so the
+# player's footsteps play on the floor; the same run with --mute-footsteps 1 and 0
+400 key down W
+700 key down D
+730 key up D
+1000 key up W
+1100 key down S
+1300 key up S

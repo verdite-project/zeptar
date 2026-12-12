@@ -165,6 +165,9 @@ const Row audio_rows[] = {
      RowKind::slider, nullptr, 0, 0, 100, 5, "%d%%", 0, true},
     {"video_volume", "Video and Voices", "The movies' sound, and the lines the characters speak.", RowKind::slider,
      nullptr, 0, 0, 100, 5, "%d%%", 0, true},
+    {"mute_footsteps", "Mute Footsteps",
+     "Your own footsteps make no sound, for long sessions. Creatures' steps and all other sounds stay.",
+     RowKind::toggle},
 };
 
 // the extended stats (port/stats/stats_options.c's keys, docs/STATS.md)

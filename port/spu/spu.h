@@ -102,6 +102,17 @@ void spu_set_voice_gain(int gain);
 #define SPU_GAIN_RAMP 220
 int spu_gain_follow(int now, int target);
 
+/* The voices not heard (a bit each): the player's own footsteps with Mute Footsteps on (port/sdk/snd.c tags a voice
+ * at each key-on). A silenced voice runs as ever, in the SPU's state and in the reverb's input (which is sound RAM);
+ * only its dry part of the output is left out. Host state, not saved. */
+void spu_set_voices_silenced(spu_u32 mask);
+spu_u32 spu_voices_silenced(void);
+/* What is heard of the reverb while a voice is silenced: a second reverb unit, a copy of the SPU's work area fed
+ * only the heard voices, so a silenced voice's echo is not heard either; the SPU's own unit and work area run as
+ * ever. Started at the first silenced voice, stopped 2 s after the last (and by a state load, spu_reset, or this:
+ * port/platform/menu_sound.c's render on a copy). */
+void spu_heard_reverb_stop(void);
+
 /* a voice's state for traces and tests */
 typedef struct {
     int phase; /* 0 off, 1 attack, 2 decay, 3 sustain, 4 release */
