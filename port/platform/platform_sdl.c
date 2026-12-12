@@ -50,6 +50,7 @@ static Uint64 fast_start;         /* fast forward's own clock: when it started, 
 static unsigned int fast_paced;
 static Uint64 clock_ahead;  /* how far the pictures' clock (the records' stamps, picture_ns) is ahead of real time: it
                              * runs with the game's vblanks, so fast forward moves it on (pace_fast) */
+static Uint64 fast_no_wait;  /* until then a picture does not wait for the game to catch up: it could not (fast_picture_due) */
 static Uint64 fast_picture; /* when fast forward's next picture is due; 0: at once */
 static Uint64 fast_period;  /* the time between its pictures */
 static struct {
@@ -470,9 +471,13 @@ static int fast_picture_due(void) {
     if (now < fast_picture) {
         return 0;
     }
-    if (fast_paced != 0 && now > fast_start + vblank_time_ns(fast_paced + 1) / FAST_FORWARD_SPEED &&
-            now < fast_picture + fast_period) {
-        return 0; /* (the last swap's wait put the game behind: it catches up first, for a refresh at most) */
+    if (fast_paced != 0 && now >= fast_no_wait &&
+            now > fast_start + vblank_time_ns(fast_paced + 1) / FAST_FORWARD_SPEED) {
+        if (now < fast_picture + fast_period) {
+            return 0; /* (the last swap's wait put the game behind: it catches up first, for a refresh at most) */
+        }
+        fast_no_wait = now + 1000000000ull; /* (it did not: a machine too slow for the speed. Waiting each time would
+                                             * lose every other picture, so it is tried once a second) */
     }
     fast_picture += fast_period;
     if (fast_picture <= now) {
