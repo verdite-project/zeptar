@@ -221,7 +221,7 @@ const Row gameplay_rows[] = {
      "element), its durability and repair price.", RowKind::toggle},
     {"stats_spoilers", "Spoilers", "How much the panels tell: the item's own figures and the compare; then also its "
      "hidden effects; then also the weaknesses of creatures you have not met.", RowKind::choice, stats_spoilers,
-     COUNT(stats_spoilers)},
+     COUNT(stats_spoilers), 0, 0, 1, "%d", CHEAT},
     {"stats_side", "Panel Side", "Where the panels sit in a wide picture: the compare right and the rest left, or "
      "both on one side.", RowKind::choice, stats_sides, COUNT(stats_sides)},
     {"stats_scale", "Panel Text Size", "The panels' text size.", RowKind::slider, nullptr, 0, 50, 200, 10, "%d%%"},
@@ -282,27 +282,27 @@ const Row map_rows[] = {
      "shortened to the minimap's width. "
      "Hidden with the minimap and while the area's own title shows.",
      RowKind::toggle},
-    {nullptr, "Cheats", "", RowKind::heading},
+    {nullptr, "Cheats", "", RowKind::heading, nullptr, 0, 0, 0, 1, "%d", CHEAT},
     {nullptr,
      "In place of an online guide: they show what the game keeps from you. All off by default; on, they spoil the "
      "exploring.",
-     "", RowKind::note},
+     "", RowKind::note, nullptr, 0, 0, 0, 1, "%d", CHEAT},
     {"automap_cheat_reveal", "Reveal Map", "The whole map of every area, explored or not, with everything on it.",
-     RowKind::toggle},
+     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", CHEAT},
     {"automap_cheat_items", "Items",
      "Items hidden until their gate opens (faint), what each such gate hides, and what each creature may drop.",
-     RowKind::toggle},
+     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", CHEAT},
     {"automap_cheat_creatures", "Creatures",
      "The creatures there now, named even before your creature book has them, and where waiting ones may appear "
      "(faint).",
-     RowKind::toggle},
+     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", CHEAT},
     {"automap_cheat_secrets", "Secrets",
      "What the areas' scripts change: doors they open, things they hide or take out (faint), map blocks they swap, "
      "and the doors a switch opens (linked).",
-     RowKind::toggle},
+     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", CHEAT},
     {"automap_cheat_hints", "Hints",
      "The guide's hand-written hints for puzzles, locks and secrets: a small ? on the marker, the hint on hover.",
-     RowKind::toggle},
+     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", CHEAT},
     {"automap_cheat_ids", "Object Ids",
      "Each marker's table entry on hover, \"(object #N in area A)\": what a hint is written for (docs/AUTOMAP.md).",
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", DEV_ONLY},

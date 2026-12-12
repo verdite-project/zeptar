@@ -81,7 +81,7 @@ public:
     // ---- What the view writes (ViewRows) ----
     const char *section_id(int section) const override;
     const char *section_title(int section) const override;
-    // the section of that id, or -1
+    // the section of that id, or -1 (Cheats while it is hidden: -1)
     int section_of(const char *id) const;
     std::string label(int section, int row) const override;
     std::string value_text(int section, int row) const override;
@@ -114,6 +114,12 @@ public:
     // change in the menu); other rows: empty, nothing
     std::string value_of_row(int section, int row) const;
     void set_row_value(int section, int row, const std::string &value);
+
+    // ---- The Cheats section ----
+    // shown: settings.ini's cheats_shown (five clicks on the menu's name); hidden, it is not counted (the last)
+    static bool cheats_shown();
+    // the labels of the cheat rows the sections now show, comma separated, or "none" (the tests)
+    std::string cheat_rows_shown() const;
 
 private:
     struct Line {

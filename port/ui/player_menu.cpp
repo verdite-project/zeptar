@@ -141,6 +141,12 @@ constexpr float fit_dp_w = 600.0f, fit_dp_h = 360.0f;
 // sits centred in its 14dp row. Menu Size scales the text alone
 constexpr float text_dp = 6.25f, text_line_dp = 12.0f;
 constexpr uint64_t pad_delay_ms = 350, pad_repeat_ms = 85;
+// The clicks on the ZEPTAR name that show the Cheats section, as holyland's on its logo (port/ui/player_ui.cpp,
+// LOGO_CLICKS_FOR_CHEATS...): five in a row, each within 1.5 s of the last, show it (or hide it again); each click
+// lights the name up for a moment, the fifth for longer
+constexpr int logo_clicks_for_cheats = 5;
+constexpr uint64_t logo_click_gap_ms = 1500, logo_flash_ms = 250, logo_flash_done_ms = 700;
+
 struct Menu {
     bool started = false;
     bool headless = false;
@@ -155,6 +161,9 @@ struct Menu {
     std::unique_ptr<SetupFlow> setup;
     bool in_setup = false;
     bool body_setup = false; // the body's class "setup", as last set
+    // the clicks on the name (logo_clicks_for_cheats): how many in a row, the last's time, its light
+    int logo_count = 0;
+    uint64_t logo_last_ms = 0, logo_flash_from_ms = 0, logo_flash_for_ms = 0;
     PointerEvents pointer;
     Rml::Context *context = nullptr;
     Rml::ElementDocument *document = nullptr;
@@ -238,6 +247,33 @@ void log_focus() {
              m.list_open() ? ", its list open" : "", menu.open ? "" : ", closed");
 }
 
+// the cheat rows the sections show now (the tests: none until the name's five clicks)
+void log_cheat_rows() {
+    port_log("[menu] cheat rows shown: %s\n", menu.rows->cheat_rows_shown().c_str());
+}
+
+// A click on the name: the fifth in a row shows the Cheats section, or hides it (kept in settings.ini), as holyland's
+// click_logo. Nothing is turned on: the section's rows are as they were.
+void click_logo() {
+    uint64_t now = SDL_GetTicks();
+    menu.logo_count = menu.logo_count > 0 && now - menu.logo_last_ms <= logo_click_gap_ms ? menu.logo_count + 1 : 1;
+    menu.logo_last_ms = now;
+    menu.logo_flash_from_ms = now;
+    port_log("[menu] name clicked (%d of %d)\n", menu.logo_count, logo_clicks_for_cheats);
+    if (menu.logo_count < logo_clicks_for_cheats) {
+        menu.logo_flash_for_ms = logo_flash_ms;
+        port_menu_sound(PORT_MENU_SOUND_MOVE);
+        return;
+    }
+    menu.logo_count = 0;
+    menu.logo_flash_for_ms = logo_flash_done_ms;
+    menu::menu_apply("cheats_shown", PlayerRows::cheats_shown() ? "0" : "1");
+    port_menu_sound(PORT_MENU_SOUND_CONFIRM);
+    int section = menu.model->section();
+    menu.model->open_at(section < menu.rows->section_count() ? section : 0); // (on Cheats as it hides: the first)
+    log_cheat_rows();
+}
+
 // The setup gone through (Finish, Skip, or Cancel): not shown again until PORT_SETUP_VERSION is raised. At the first
 // start the menu closes and play goes on; run again from F1, the menu stays, on Display
 void end_setup() {
@@ -256,6 +292,26 @@ void end_setup() {
     } else {
         close();
     }
+}
+
+// The name's colour: its own orange, lit toward white by a click and fading back (holyland's light_logo)
+void light_logo() {
+    Rml::Element *name = menu.document->GetElementById("name");
+    if (menu.logo_flash_for_ms == 0 || name == nullptr) {
+        return;
+    }
+    uint64_t since = SDL_GetTicks() - menu.logo_flash_from_ms;
+    if (since >= menu.logo_flash_for_ms) {
+        menu.logo_flash_for_ms = 0;
+        name->RemoveProperty("color"); // (back to the style sheet's)
+        return;
+    }
+    float light = 1.0f - float(since) / float(menu.logo_flash_for_ms);
+    light *= light; // (quick to fade, slow to settle)
+    auto channel = [light](int own) { return int(float(own) + float(255 - own) * light + 0.5f); };
+    char colour[32];
+    std::snprintf(colour, sizeof colour, "rgb(%d,%d,%d)", channel(0xf8), channel(0x80), channel(0x00));
+    name->SetProperty("color", colour);
 }
 
 // the number's bar (a <slider> with data-bar) the element is or is in, or nullptr
@@ -278,6 +334,16 @@ bool find_attribute(Rml::Element *element, const char *name, int &out) {
     for (; element != nullptr; element = element->GetParentNode()) {
         if (Rml::Variant *value = element->GetAttribute(name)) {
             out = value->Get<int>();
+            return true;
+        }
+    }
+    return false;
+}
+
+// the element is the sidebar's name, or in it
+bool on_name(Rml::Element *element) {
+    for (; element != nullptr; element = element->GetParentNode()) {
+        if (element->GetId() == "name") {
             return true;
         }
     }
@@ -310,6 +376,11 @@ void PointerEvents::ProcessEvent(Rml::Event &event) {
         menu.bar_x0 = bar->GetAbsoluteOffset(Rml::BoxArea::Border).x + 6.5f * dp;
         menu.bar_x1 = menu.bar_x0 + 83.0f * dp;
         m.press_number(row, bar_fraction(event.GetParameter<float>("mouse_x", 0.0f)));
+    } else if (on_name(target)) {
+        if (!menu.in_setup) {
+            click_logo();
+        }
+        return;
     } else if (find_attribute(target, "data-section", value)) {
         menu.hover_row = -1;
         if (menu.in_setup) {
@@ -787,6 +858,7 @@ void write_page() {
         menu.document->SetClass("setup", menu.in_setup);
         menu.body_setup = menu.in_setup;
     }
+    light_logo();
     set_part("sections", menu.sections_rml, sections_rml());
     set_part("heading", menu.heading_rml, [] {
         std::string out;
@@ -940,6 +1012,9 @@ bool open(const char *section_id) {
         menu.scroll_wanted = true;
         menu.pad_held = -1;
         hint_done();
+        if (!menu.in_setup) {
+            log_cheat_rows();
+        }
     }
     return true;
 }

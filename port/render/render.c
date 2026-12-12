@@ -81,9 +81,11 @@ extern int port_program_current; /* game/st_overlay.c: the running program (3 = 
 static int settings_file_version;
 static RenderMode settings_file_mode = RENDER_NATIVE;
 /* the first-start setup (docs/PRESETS.md): the version the player went through (setup_version, 0: not yet), the
- * preset last picked there (preset: shown only); --preset NAME (applied once, over the file), --first-start (the setup shown even in a test) */
+ * preset last picked there (preset: shown only), the player menu's Cheats section shown (cheats_shown: five clicks on
+ * its ZEPTAR name); --preset NAME (applied once, over the file), --first-start (the setup shown even in a test) */
 static int setup_version;
 static int preset_picked = -1;
+static int cheats_shown;
 static int preset_wanted = -1;
 static int first_start_forced;
 
@@ -486,6 +488,8 @@ static int set_option(const char *key, const char *value) {
             return -1;
         }
         preset_picked = port_preset_of(value);
+    } else if (strcmp(key, "cheats_shown") == 0) {
+        return on_off(value, &cheats_shown);
     } else if (strcmp(key, "gpu") == 0) {
         if (strcmp(value, "gl") == 0) {
             render_settings.gpu = RENDER_GPU_GL;
@@ -527,8 +531,8 @@ static const char *const option_names[] = {
     /* the extended stats' (port/stats/stats_options.c keeps them) */
     "stats_overlay", "stats_compare", "stats_special", "stats_spoilers", "stats_side", "stats_scale",
     "fix_weapon_element", "fix_focus_speed", "fix_magic_attack_display",
-    /* the first-start setup's (docs/PRESETS.md) */
-    "setup_version", "preset",
+    /* the first-start setup's and the player menu's (docs/PRESETS.md) */
+    "setup_version", "preset", "cheats_shown",
 };
 static int print_settings; /* --print-settings 1 (render_settings_print) */
 #define OPTION_COUNT ((int)(sizeof option_names / sizeof option_names[0]))
@@ -718,6 +722,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", setup_version);
     } else if (strcmp(key, "preset") == 0) {
         snprintf(out, (size_t)size, "%s", port_preset_id(preset_picked));
+    } else if (strcmp(key, "cheats_shown") == 0) {
+        snprintf(out, (size_t)size, "%d", cheats_shown);
     } else if (port_stats_get_option(key, out, size) == 0) {
         /* (a stats_* key) */
     } else if (port_automap_get_option(key, out, size) == 0) {
@@ -1156,7 +1162,9 @@ static const char settings_template[] =
     "# the first-start setup (docs/PRESETS.md): the version you went through (0: not yet, so it shows at the next\n"
     "# start), and the preset you picked there (none, classic, visuals, remake: shown in F1, it sets nothing)\n"
     "setup_version = 0\n"
-    "preset = none\n";
+    "preset = none\n"
+    "# the F1 menu shows its Cheats section (five clicks on the ZEPTAR name show or hide it)\n"
+    "cheats_shown = 0\n";
 
 /* ---- the settings file's one writer ----------------------------------------------------------------- *
  * The file's layout: the general keys first (the renderer's, the menu's: no section), then each [section]
