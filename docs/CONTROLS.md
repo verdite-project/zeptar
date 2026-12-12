@@ -99,11 +99,11 @@ front end, dialogue and door scenes.
   their buttons are ORed with the keyboard's. These keys also stay as they were: F2/F4/F5/F6/F7/F9/F10 (save
   states, quick saves, teleport), F11 and Alt+Enter (full screen), and the backtick (fast forward). Alt+Enter never presses
   START, and Alt+Tab never opens the menu.
-- **The backtick (`` ` ``, left of 1), fast forward.** Held, the game runs as fast as it can, showing a picture every 8th vblank, and pacing
-  starts again from the moment it is let go. It was barely faster than normal before (pace() set the vblank count
-  the every-8th test read back to 0 at each fast vblank, so every picture was shown and the swap held the game to
-  the display's rate), which is why a tap only made the picture stutter; it now counts its own vblanks. The
-  Controls tab's help text mentions it. It is not rebindable.
+- **The backtick (`` ` ``, left of 1), fast forward.** Held, the game runs at 5 times its speed (or as fast as the
+  machine can, when that is less), showing a picture per refresh of the display (or per
+  `frame_cap` period), and pacing starts again from the moment it is let go. A picture every vblank would hold the
+  game to the display's rate (the swap waits for it). The Controls tab's help text mentions it. It is not
+  rebindable.
 - **The Controls tab** highlights a key or button bound to more than one action (each press does both, e.g.
   interact = E with turn_right = E), with a tooltip naming the other actions.
 

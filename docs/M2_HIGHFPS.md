@@ -66,7 +66,10 @@ The plan is [M2_RENDERER_PLAN.md](M2_RENDERER_PLAN.md) (sections 3, 4 and 6), th
    240 Hz display through that phase every 1.4 s, so a focused fullscreen window, whose swap waits for
    the real refresh, showed 240 and 180 fps by turns: section 6.) The frame cap's slots run on an even
    clock (each from the last slot, not the last start). The PS1 look,
-   interpolation off, fast forward (backtick) and the oracle keep the old path (a picture per vblank).
+   interpolation off, fast forward (backtick) and the oracle keep the old path (a picture per vblank; fast
+   forward one per refresh). The records' stamps and the pictures' times are on a clock that fast forward
+   moves on by a whole vblank per vblank (`clock_ahead`), so a tick is 50 ms on it at any speed and the
+   pictures go on evenly when the key is pressed or let go.
 
 ## 3. Snap rules
 

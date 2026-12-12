@@ -45,7 +45,17 @@ static unsigned int last_shown = ~0u;
 static Uint64 pace_start;
 static unsigned int pace_vblanks;
 static int fast_forward;
-static unsigned int fast_forward_vblanks; /* the vblanks since the backtick went down (pace() restarts pace_vblanks) */
+#define FAST_FORWARD_SPEED 5 /* times real time, at most */
+static Uint64 fast_start;         /* fast forward's own clock: when it started, and the vblanks paced since */
+static unsigned int fast_paced;
+static Uint64 clock_ahead;  /* how far the pictures' clock (the records' stamps, picture_ns) is ahead of real time: it
+                             * runs with the game's vblanks, so fast forward moves it on (pace_fast) */
+static Uint64 fast_picture; /* when fast forward's next picture is due; 0: at once */
+static Uint64 fast_period;  /* the time between its pictures */
+static struct {
+    unsigned long vblanks, pictures;
+    Uint64 ns, last_ns;
+} fast_stats; /* for the exit line */
 static int applied_w, applied_h; /* the window size setting last applied (a resize by hand is kept until it changes) */
 static int applied_gpu;            /* the gpu setting the open display was chosen for (a change opens the other) */
 static Uint64 picture_ns;          /* the time of the picture being shown: real, or simulated headless */
@@ -228,6 +238,10 @@ int platform_headless(void) {
     return headless;
 }
 
+int platform_speed(void) {
+    return fast_forward ? FAST_FORWARD_SPEED : 1;
+}
+
 static void gamepad_added(SDL_JoystickID id) {
     int i;
 
@@ -320,7 +334,9 @@ void platform_pump(void) {
     }
     fast_forward = SDL_GetKeyboardState(NULL)[SDL_SCANCODE_GRAVE] && !menu_holds_input();
     if (!fast_forward) {
-        fast_forward_vblanks = 0; /* (a tap shows its first vblank's picture at once) */
+        fast_paced = 0;
+        fast_picture = 0; /* (a tap shows its first vblank's picture at once) */
+        fast_stats.last_ns = 0;
     }
 }
 
@@ -431,15 +447,78 @@ static void pace_restart(Uint64 now) {
     slice_from = now;
 }
 
-/* the simulated vblank at real time: 59.826 a second, with a window (backtick held: as fast as it
- * goes); a run more than a few frames behind starts counting again rather than racing */
+/* fast forward: whether this vblank gets a picture. One per refresh of the display (or per frame_cap period), on an even
+ * clock: more would wait for the display's swap and hold the game back, fewer look choppy */
+static int fast_picture_due(void) {
+    Uint64 now = SDL_GetTicksNS();
+
+    fast_stats.vblanks++;
+    if (fast_stats.last_ns != 0) {
+        fast_stats.ns += now - fast_stats.last_ns;
+    }
+    fast_stats.last_ns = now;
+    if (fast_picture == 0) {
+        const SDL_DisplayMode *mode = window != NULL ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)) : NULL;
+        double hz = mode != NULL && mode->refresh_rate > 0.0f ? (double)mode->refresh_rate : 60.0;
+
+        if (render_settings.frame_cap > 0 && render_settings.frame_cap < hz) {
+            hz = render_settings.frame_cap;
+        }
+        fast_period = (Uint64)(1e9 / hz);
+        fast_picture = now;
+    }
+    if (now < fast_picture) {
+        return 0;
+    }
+    if (fast_paced != 0 && now > fast_start + vblank_time_ns(fast_paced + 1) / FAST_FORWARD_SPEED &&
+            now < fast_picture + fast_period) {
+        return 0; /* (the last swap's wait put the game behind: it catches up first, for a refresh at most) */
+    }
+    fast_picture += fast_period;
+    if (fast_picture <= now) {
+        fast_picture = now + fast_period; /* (more than a period behind: the clock starts again) */
+    }
+    fast_stats.pictures++;
+    return 1;
+}
+
+/* the vblank at fast forward's speed */
+static void pace_fast(Uint64 now) {
+    Uint64 stamp = pace_start + vblank_time_ns(pace_vblanks); /* this vblank's (platform_vblank) */
+    Uint64 due, passed;
+
+    if (fast_paced == 0) {
+        fast_start = now;
+    }
+    due = fast_start + vblank_time_ns(++fast_paced) / FAST_FORWARD_SPEED;
+    if (due > now) {
+        SDL_DelayPrecise(due - now);
+    } else if (now > due + 3 * VBLANK_NS) {
+        fast_paced = 0; /* (slower than that: no burst to catch up. A picture's wait for the display is caught up) */
+    }
+    pace_restart(SDL_GetTicksNS());
+    /* the next vblank's stamp is a whole vblank on, however little real time passed: the pictures between two ticks are
+     * placed by the ticks' distance, and with fast ticks (10 ms) followed by normal ones (50 ms) in real time the
+     * first pictures after fast forward ran to the latest tick at once and stood there until the next (a stutter) */
+    passed = pace_start > stamp ? pace_start - stamp : 0;
+    if (passed < VBLANK_NS) {
+        clock_ahead += VBLANK_NS - passed;
+    }
+}
+
+/* the simulated vblank at real time: 59.826 a second, with a window (backtick held:
+ * FAST_FORWARD_SPEED times that); a run more than a few frames behind starts counting again rather than racing */
 static void pace(void) {
     Uint64 now = SDL_GetTicksNS();
     Uint64 due;
 
+    if (fast_forward) {
+        pace_fast(now);
+        return;
+    }
     pace_vblanks++;
     due = pace_start + vblank_time_ns(pace_vblanks);
-    if (fast_forward || now > due + 6 * VBLANK_NS) {
+    if (now > due + 6 * VBLANK_NS) {
         pace_restart(now);
         return;
     }
@@ -509,7 +588,7 @@ static void display_loop(unsigned int shown) {
             now = SDL_GetTicksNS();
             start = now;
         }
-        picture_ns = start;
+        picture_ns = start + clock_ahead;
         port_controls_sample_mouse(); /* (the mouse's movement so far: the camera's lead) */
         platform_present();
         presented = SDL_GetTicksNS();
@@ -560,7 +639,7 @@ static void menu_pause_loop(void) {
         Uint64 start = SDL_GetTicksNS();
 
         platform_pump();
-        picture_ns = start;
+        picture_ns = start + clock_ahead;
         platform_present();
         render_finish();
         if (!render_settings.vsync || render_settings.mode != RENDER_NATIVE) {
@@ -657,7 +736,7 @@ void platform_vblank(void) {
     }
     /* with a window (or --realtime): a record is stamped with the time its vblank was due (the pacing's even
      * clock: a slice's own running time does not shake the interpolation), the pictures with real time */
-    render_records_stamp(pace_start + vblank_time_ns(pace_vblanks));
+    render_records_stamp(pace_start + vblank_time_ns(pace_vblanks) + clock_ahead);
     if (menu_load_hiding(port_vblank_count)) {
         /* a pause-menu page's load (port/sdk/menu_load.c): no picture and no wait, though the game runs this
          * vblank as on the PS1; the next picture shown is the page's first */
@@ -667,11 +746,8 @@ void platform_vblank(void) {
     if (high_rate() && !fast_forward) {
         display_loop(shown);
     } else {
-        picture_ns = SDL_GetTicksNS();
-        if (!fast_forward || (fast_forward_vblanks++ & 7) == 0) {
-            /* fast forward: a picture every 8th vblank, so the swap's wait for the display does not
-             * hold it back (counted on its own: pace() sets pace_vblanks back to 0 at each fast vblank, so
-             * every vblank's picture was shown, held to the display's rate, and it barely sped anything up) */
+        picture_ns = SDL_GetTicksNS() + clock_ahead;
+        if (!fast_forward || fast_picture_due()) {
             platform_present();
             if (headless) {
                 render_finish();
@@ -696,6 +772,11 @@ void platform_shutdown(void) {
             loop_stats.late_vblanks, loop_stats.behind,
             loop_stats.behind ? (double)loop_stats.behind_ns / 1e6 / (double)loop_stats.behind : 0.0,
             (double)loop_stats.behind_max_ns / 1e6);
+    }
+    if (fast_stats.ns > 0) {
+        port_log("[platform] fast forward: %.2fx, %.1f pictures a second\n",
+            (double)vblank_time_ns((unsigned int)fast_stats.vblanks) / (double)fast_stats.ns,
+            (double)fast_stats.pictures * 1e9 / (double)fast_stats.ns);
     }
     if (frame_log != NULL) {
         fclose(frame_log);

@@ -113,6 +113,34 @@ spu_u32 spu_voices_silenced(void);
  * port/platform/menu_sound.c's render on a copy). */
 void spu_heard_reverb_stop(void);
 
+/* ---- fast forward: the sounds at their own speed, over one another ----
+ *
+ * The game runs several times real time, the SPU with it (its state is the game's), and what it renders is too much
+ * to play. From spu_overlap_start on, what is heard is made apart, at the rate the device plays: every key-on starts a
+ * copy of its voice, which plays at the sound's own speed and pitch. The next key-on of the same voice does not cut
+ * it: what the game does to the voice (volumes, key-off, the next key-on) reaches the copy once it has played for as
+ * long as the voice had, so a sound lasts as long as it does in normal play and the next ones start over it. A looped
+ * sound follows the game at most SPU_OVERLAP_LOOP_LATE samples late. The copies have a reverb unit of their own. The CD
+ * input (music, movies) is continuous: it plays at its own speed too, and jumps ahead, cross-faded, when it is
+ * SPU_OVERLAP_CD_LATE samples behind the game.
+ *
+ * Started where the last spu_render ended, it goes on from there without a step. Back at real time, rendering as many
+ * samples as the SPU does, it is the SPU's own sound again once the late copies are done (spu_overlap_late). Host
+ * state, not saved; a state load and spu_reset stop it. */
+#define SPU_OVERLAP_LOOP_LATE SPU_RATE
+#define SPU_OVERLAP_CD_LATE (SPU_RATE * 8 / 5)
+void spu_overlap_start(void);
+void spu_overlap_stop(void);
+int spu_overlap_active(void);
+/* up to `frames` stereo samples of what is heard, no more than the SPU has rendered since; returns how many. `live`:
+ * the game is at real time: the CD input goes on from its newest `frames` */
+int spu_overlap_render(spu_s16 *out, int frames, int live);
+/* whether a copy is still behind its voice */
+int spu_overlap_late(void);
+/* 1: the SPU is borrowed (port/platform/menu_sound.c plays on a copy of its state and puts it back): nothing done to
+ * it until 0 reaches the copies */
+void spu_overlap_hold(int on);
+
 /* a voice's state for traces and tests */
 typedef struct {
     int phase; /* 0 off, 1 attack, 2 decay, 3 sustain, 4 release */

@@ -143,7 +143,7 @@ void bindings() {
     }
     ImGui::Spacing();
     ImGui::TextColored(colour_dim, "A controller works as the PS1's pad (the left stick is the d-pad).");
-    ImGui::TextColored(colour_dim, "` (backtick, held): fast forward, the game as fast as it runs (not rebindable).");
+    ImGui::TextColored(colour_dim, "` (backtick, held): fast forward, the game at 5x speed (not rebindable).");
     ImGui::TextColored(colour_dim, "In menus: W/S/A/D and the arrows are the d-pad, F or a click confirms, Escape or Tab goes back, Space is TRIANGLE.");
     ImGui::TextColored(colour_dim, "On two-page screens (Space in the main menu, a creature's entry) A/D flip the pages.");
 }

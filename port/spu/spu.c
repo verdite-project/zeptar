@@ -68,6 +68,17 @@ static const int16_t halfband[39] = {
     0x2806, 0, -0x0b90, 0, 0x0534, 0, -0x0268, 0, 0x010a, 0, -0x0067, 0, 0x0023, 0, -0x000a, 0, 0x0002, 0, -0x0001,
 };
 
+/* the overlapped sounds' hooks (below): what the game does to the voices and the sound RAM */
+static void overlap_key_on(int n);
+static void overlap_post(int n, int kind, uint16_t value);
+static void overlap_ram(uint32_t addr, const void *data, uint32_t size);
+static void overlap_silenced(void);
+static void overlap_reverb_base(void);
+static void overlap_cd(int l, int r);
+static void overlap_state_lost(void);
+#define OVERLAP_KEY_OFF 0x10 /* overlap_post's kinds: a voice register's offset, or these */
+#define OVERLAP_CUT 0x11
+
 static int clamp16(int x) {
     return x < -0x8000 ? -0x8000 : x > 0x7fff ? 0x7fff : x;
 }
@@ -81,6 +92,7 @@ void port_spu_state(PortStateIo *io) {
     PORT_STATE(io, spu);
     if (io->loading) {
         spu_heard_reverb_stop(); /* (its work area was the SPU's before the load) */
+        overlap_state_lost();
     }
 }
 
@@ -109,6 +121,7 @@ static uint32_t voices_silenced;
 
 void spu_set_voices_silenced(uint32_t mask) {
     voices_silenced = mask & 0xffffff;
+    overlap_silenced();
 }
 
 uint32_t spu_voices_silenced(void) {
@@ -127,6 +140,7 @@ void spu_reset(void) {
     spu.cd_source = source;
     spu.noise_level = 1;
     spu_heard_reverb_stop();
+    overlap_state_lost();
 }
 
 /* ---- ADPCM ---------------------------------------------------------------------------------- */
@@ -288,15 +302,14 @@ static void voice_key_off(int n) {
     }
 }
 
-/* the end of a block: its loop flags, then the next block */
-static void voice_next_block(int n) {
-    Voice *v = &spu.voice[n];
+/* the end of a block: its loop flags, then the next block; returns 1 at a loop end (ENDX) */
+static int voice_next_block(Voice *v) {
+    int end = v->flags & 1;
 
     v->buf[0] = v->buf[28];
     v->buf[1] = v->buf[29];
     v->buf[2] = v->buf[30];
-    if (v->flags & 1) {
-        spu.endx |= 1u << n;
+    if (end) {
         v->addr = (uint32_t)v->repeat << 3;
         if (!(v->flags & 2)) {
             /* a loop end without repeat: the voice is released at level 0 */
@@ -308,6 +321,7 @@ static void voice_next_block(int n) {
         v->addr = (v->addr + 16) & (SPU_RAM_SIZE - 1);
     }
     voice_decode(v);
+    return end;
 }
 
 /* one sample of voice n after its envelope */
@@ -338,26 +352,27 @@ static int voice_sample(int n, uint16_t pmon, uint16_t non) {
     v->counter += step;
     while ((v->counter >> 12) >= 28) {
         v->counter -= 28 << 12;
-        voice_next_block(n);
+        if (voice_next_block(v)) {
+            spu.endx |= 1u << n;
+        }
     }
     adsr_tick(v);
     v->out = s;
     return s;
 }
 
-static void noise_tick(void) {
+static void noise_tick(uint16_t *level, int *timer) {
     uint16_t cnt = spu.regs[SPU_CNT / 2];
     int step = ((cnt >> 8) & 3) + 4;
     int shift = (cnt >> 10) & 0x0f;
-    int parity = ((spu.noise_level >> 15) ^ (spu.noise_level >> 12) ^ (spu.noise_level >> 11) ^
-                     (spu.noise_level >> 10) ^ 1) & 1;
+    int parity = ((*level >> 15) ^ (*level >> 12) ^ (*level >> 11) ^ (*level >> 10) ^ 1) & 1;
 
-    spu.noise_timer -= step;
-    if (spu.noise_timer < 0) {
-        spu.noise_level = (uint16_t)(spu.noise_level * 2 + parity);
-        spu.noise_timer += 0x20000 >> shift;
-        if (spu.noise_timer < 0) {
-            spu.noise_timer += 0x20000 >> shift;
+    *timer -= step;
+    if (*timer < 0) {
+        *level = (uint16_t)(*level * 2 + parity);
+        *timer += 0x20000 >> shift;
+        if (*timer < 0) {
+            *timer += 0x20000 >> shift;
         }
     }
 }
@@ -570,6 +585,7 @@ void spu_write(uint32_t offset, uint16_t value) {
         case SPU_V_ENVX: v->level = (int16_t)value; break; /* writable on the hardware */
         case SPU_V_REPEAT: v->repeat = value; break;
         }
+        overlap_post((int)(offset >> 4), (int)(offset & 0xf), value);
         spu.regs[offset / 2] = value;
         return;
     }
@@ -585,6 +601,7 @@ void spu_write(uint32_t offset, uint16_t value) {
         for (i = 0; i < 16 && first + i < SPU_VOICES; i++) {
             if (value & (1u << i)) {
                 voice_key_on(first + i);
+                overlap_key_on(first + i);
             }
         }
         break;
@@ -597,6 +614,7 @@ void spu_write(uint32_t offset, uint16_t value) {
         for (i = 0; i < 16 && first + i < SPU_VOICES; i++) {
             if (value & (1u << i)) {
                 voice_key_off(first + i);
+                overlap_post(first + i, OVERLAP_KEY_OFF, 0);
             }
         }
         break;
@@ -616,15 +634,20 @@ void spu_write(uint32_t offset, uint16_t value) {
         break;
     case SPU_MBASE:
         spu.rev_addr = (uint32_t)value << 3;
+        overlap_reverb_base();
         break;
     case SPU_TRANSFER_ADDR:
         spu.transfer_addr = (uint32_t)value << 3;
         break;
-    case SPU_FIFO:
+    case SPU_FIFO: {
+        uint8_t bytes[2] = { (uint8_t)value, (uint8_t)(value >> 8) };
+
+        overlap_ram(spu.transfer_addr & (SPU_RAM_SIZE - 1), bytes, 2);
         spu.ram[spu.transfer_addr & (SPU_RAM_SIZE - 1)] = (uint8_t)value;
         spu.ram[(spu.transfer_addr + 1) & (SPU_RAM_SIZE - 1)] = (uint8_t)(value >> 8);
         spu.transfer_addr = (spu.transfer_addr + 2) & (SPU_RAM_SIZE - 1);
         break;
+    }
     default:
         break;
     }
@@ -663,6 +686,7 @@ void spu_dma_write(uint32_t addr, const void *data, uint32_t size) {
     const uint8_t *p = data;
     uint32_t i;
 
+    overlap_ram(addr, data, size);
     for (i = 0; i < size; i++) {
         spu.ram[(addr + i) & (SPU_RAM_SIZE - 1)] = p[i];
     }
@@ -686,6 +710,470 @@ void spu_voice_state(int voice, SpuVoiceState *state) {
     state->repeat = v->repeat;
 }
 
+/* ---- the overlapped sounds of fast forward (spu.h) ------------------------------------------- */
+
+#define COPIES 128
+#define COPY_EVENTS 64
+#define CD_RING (SPU_RATE * 2)
+#define CD_KEEP (SPU_RATE / 20) /* what is left to play after a jump ahead: 50 ms */
+#define CD_FADE 661 /* a jump's cross-fade: 15 ms */
+
+/* something the game did to the voice, for when the copy has played as long as the voice had */
+typedef struct {
+    uint64_t at; /* the copy's age (samples) */
+    uint64_t posted; /* overlap.played then */
+    uint8_t kind;
+    uint16_t value;
+} CopyEvent;
+
+typedef struct {
+    Voice v;
+    int on;
+    int voice; /* the SPU's voice playing the same key-on, or -1: that one has gone on to another */
+    int loops; /* it has no end of its own */
+    uint32_t end; /* bytes: past its last block */
+    uint64_t born; /* overlap.game at the key-on */
+    uint64_t age; /* samples played */
+    int silenced, wet, noise; /* as the voice's, while it plays the same key-on */
+    int last[2]; /* the last sample played, each side */
+    CopyEvent events[COPY_EVENTS];
+    int event_head, event_count;
+} Copy;
+
+static struct {
+    int on, held;
+    uint64_t game; /* samples the SPU has rendered since the start */
+    uint64_t played; /* samples rendered here */
+    Copy copies[COPIES];
+    int step[2]; /* a copy stopped dead: its last sample, dying away (<< 8), so that it is not a click */
+    uint16_t noise_level;
+    int noise_timer;
+    int gain;
+    /* the CD input as heard: frame p at cd[p % CD_RING]; cd_read .. game is to play */
+    int16_t cd[CD_RING][2];
+    uint64_t cd_read;
+    int16_t cd_tail[CD_FADE][2]; /* what would have played next before a jump */
+    int cd_tail_at; /* CD_FADE: no jump being faded */
+    struct {
+        uint8_t ram[SPU_RAM_SIZE];
+        uint32_t addr;
+        int16_t in[2][64];
+        int16_t out[2][64];
+        int pos, phase;
+    } rev;
+} overlap;
+static const RevUnit overlap_reverb = { overlap.rev.ram, &overlap.rev.addr, overlap.rev.in, overlap.rev.out,
+    &overlap.rev.pos, &overlap.rev.phase };
+
+static int overlap_listening(void) {
+    return overlap.on && !overlap.held;
+}
+
+static void copy_stop(Copy *c) {
+    if (c->on) {
+        c->on = 0;
+        overlap.step[0] += c->last[0] * 256;
+        overlap.step[1] += c->last[1] * 256;
+    }
+}
+
+/* where the sample at v->addr ends, and whether it goes on from there: a loop of silence (how a one-shot sample ends)
+ * does not count */
+static void copy_measure(Copy *c) {
+    uint32_t a = c->v.addr & (SPU_RAM_SIZE - 1) & ~15u, loop = ((uint32_t)c->v.repeat << 3) & (SPU_RAM_SIZE - 1) & ~15u;
+    uint32_t b;
+    int i;
+
+    c->loops = 1;
+    c->end = SPU_RAM_SIZE;
+    for (; a < SPU_RAM_SIZE; a += 16) {
+        int flags = spu.ram[a + 1];
+
+        if (flags & 4) {
+            loop = a;
+        }
+        if (!(flags & 1)) {
+            continue;
+        }
+        c->end = a + 16;
+        c->loops = 0;
+        if (flags & 2) {
+            c->loops = loop > a; /* (it goes on in another sample: not followed) */
+            for (b = loop; b <= a; b += 16) {
+                for (i = 2; i < 16; i++) {
+                    c->loops |= spu.ram[b + (uint32_t)i] != 0;
+                }
+            }
+        }
+        return;
+    }
+}
+
+static Copy *copy_of(int n) {
+    int i;
+
+    for (i = 0; i < COPIES; i++) {
+        if (overlap.copies[i].on && overlap.copies[i].voice == n) {
+            return &overlap.copies[i];
+        }
+    }
+    return NULL;
+}
+
+/* a copy of voice n as it is now */
+static void copy_start(int n) {
+    Copy *c = NULL;
+    int i;
+
+    for (i = 0; i < COPIES; i++) {
+        Copy *o = &overlap.copies[i];
+
+        if (!o->on) {
+            c = o;
+            break;
+        }
+        if (o->voice < 0 && (c == NULL || o->born < c->born)) {
+            c = o; /* (none free: the oldest whose voice has gone on) */
+        }
+    }
+    if (c == NULL) {
+        return; /* (cannot be: a voice has one copy at most that is still its own) */
+    }
+    copy_stop(c);
+    memset(c, 0, sizeof *c);
+    c->v = spu.voice[n];
+    c->on = 1;
+    c->voice = n;
+    c->born = overlap.game;
+    c->silenced = (int)((voices_silenced >> n) & 1);
+    copy_measure(c);
+}
+
+static void copy_apply(Copy *c, int kind, uint16_t value) {
+    Voice *v = &c->v;
+
+    switch (kind) {
+    case SPU_V_VOLL:
+        v->voll = value;
+        if (!(value & 0x8000)) {
+            v->vol_level[0] = (int16_t)(value << 1);
+        }
+        break;
+    case SPU_V_VOLR:
+        v->volr = value;
+        if (!(value & 0x8000)) {
+            v->vol_level[1] = (int16_t)(value << 1);
+        }
+        break;
+    case SPU_V_PITCH: v->pitch = value; break;
+    case SPU_V_ADSR1: v->adsr1 = value; break;
+    case SPU_V_ADSR2: v->adsr2 = value; break;
+    case SPU_V_ENVX: v->level = (int16_t)value; break;
+    case SPU_V_REPEAT: v->repeat = value; break;
+    case OVERLAP_KEY_OFF:
+        if (v->phase != ENV_OFF) {
+            v->phase = ENV_RELEASE;
+            v->env_counter = 0;
+        }
+        break;
+    case OVERLAP_CUT: copy_stop(c); break;
+    default: break;
+    }
+}
+
+static void copy_next_event(Copy *c) {
+    CopyEvent e = c->events[c->event_head];
+
+    c->event_head = (c->event_head + 1) % COPY_EVENTS;
+    c->event_count--;
+    copy_apply(c, e.kind, e.value);
+}
+
+/* the events that are due */
+static void copy_events(Copy *c) {
+    while (c->on && c->event_count > 0) {
+        const CopyEvent *e = &c->events[c->event_head];
+
+        if (e->at > c->age && !(c->loops && overlap.played - e->posted >= SPU_OVERLAP_LOOP_LATE)) {
+            break;
+        }
+        copy_next_event(c);
+    }
+}
+
+static void overlap_post(int n, int kind, uint16_t value) {
+    Copy *c;
+    CopyEvent *e;
+
+    if (!overlap_listening() || n >= SPU_VOICES || (c = copy_of(n)) == NULL) {
+        return;
+    }
+    if (c->event_count == COPY_EVENTS) {
+        copy_next_event(c); /* (more than are kept: the oldest is early) */
+    }
+    e = &c->events[(c->event_head + c->event_count++) % COPY_EVENTS];
+    e->at = overlap.game - c->born;
+    e->posted = overlap.played;
+    e->kind = (uint8_t)kind;
+    e->value = value;
+    if (kind == OVERLAP_CUT) {
+        c->voice = -1;
+    }
+}
+
+static void overlap_key_on(int n) {
+    if (overlap_listening()) {
+        overlap_post(n, OVERLAP_CUT, 0);
+        copy_start(n);
+    }
+}
+
+/* sound RAM is about to change: a copy of what was there cannot go on (the next area's sounds loading) */
+static void overlap_ram(uint32_t addr, const void *data, uint32_t size) {
+    int i;
+
+    if (!overlap_listening()) {
+        return;
+    }
+    for (i = 0; i < COPIES; i++) {
+        Copy *c = &overlap.copies[i];
+        uint32_t from = c->v.addr & (SPU_RAM_SIZE - 1), to = c->end, loop = (uint32_t)c->v.repeat << 3;
+
+        if (!c->on) {
+            continue;
+        }
+        if (c->loops && loop < from) {
+            from = loop;
+        }
+        from = from > addr ? from : addr;
+        to = to < addr + size ? to : addr + size;
+        if (from < to && memcmp(spu.ram + from, (const uint8_t *)data + (from - addr), to - from) != 0) {
+            copy_stop(c);
+        }
+    }
+}
+
+/* (Mute Footsteps tags a voice right after its key-on) */
+static void overlap_silenced(void) {
+    int i;
+
+    if (!overlap_listening()) {
+        return;
+    }
+    for (i = 0; i < COPIES; i++) {
+        Copy *c = &overlap.copies[i];
+
+        if (c->on && c->voice >= 0 && c->born == overlap.game) {
+            c->silenced = (int)((voices_silenced >> c->voice) & 1);
+        }
+    }
+}
+
+static void overlap_reverb_base(void) {
+    if (overlap_listening()) {
+        memset(overlap.rev.ram, 0, sizeof overlap.rev.ram);
+        overlap.rev.addr = spu.rev_addr;
+    }
+}
+
+static void overlap_state_lost(void) {
+    if (!overlap.held) {
+        overlap.on = 0;
+    }
+}
+
+static void cd_next(int *l, int *r) {
+    const int16_t *p = overlap.cd[overlap.cd_read++ % CD_RING];
+
+    *l = p[0];
+    *r = p[1];
+    if (overlap.cd_tail_at < CD_FADE) {
+        int t = overlap.cd_tail_at++;
+
+        *l = (overlap.cd_tail[t][0] * (CD_FADE - t) + *l * t) / CD_FADE;
+        *r = (overlap.cd_tail[t][1] * (CD_FADE - t) + *r * t) / CD_FADE;
+    }
+}
+
+/* goes on from `left` samples before the game's present (more than that, and CD_FADE, are waiting) */
+static void cd_jump(uint64_t left) {
+    int16_t tail[CD_FADE][2];
+    int i, l, r;
+
+    for (i = 0; i < CD_FADE; i++) {
+        cd_next(&l, &r);
+        tail[i][0] = (int16_t)l;
+        tail[i][1] = (int16_t)r;
+    }
+    memcpy(overlap.cd_tail, tail, sizeof tail);
+    overlap.cd_tail_at = 0;
+    overlap.cd_read = overlap.game - left;
+}
+
+/* one sample rendered by the SPU: the CD input's part of it, as heard */
+static void overlap_cd(int l, int r) {
+    int16_t *p;
+
+    if (!overlap_listening()) {
+        return;
+    }
+    p = overlap.cd[overlap.game++ % CD_RING];
+    p[0] = (int16_t)clamp16(l);
+    p[1] = (int16_t)clamp16(r);
+    if (overlap.game - overlap.cd_read >= SPU_OVERLAP_CD_LATE) {
+        cd_jump(CD_KEEP);
+    }
+}
+
+void spu_overlap_start(void) {
+    const RevUnit *u = heard.active ? &heard_reverb : &spu_reverb; /* (what is heard of the reverb now) */
+    int n;
+
+    memset(overlap.copies, 0, sizeof overlap.copies);
+    overlap.game = overlap.played = overlap.cd_read = 0;
+    overlap.step[0] = overlap.step[1] = 0;
+    overlap.noise_level = spu.noise_level;
+    overlap.noise_timer = spu.noise_timer;
+    overlap.gain = voice_gain;
+    overlap.cd_tail_at = CD_FADE;
+    memcpy(overlap.rev.ram, u->ram, SPU_RAM_SIZE);
+    overlap.rev.addr = *u->addr;
+    memcpy(overlap.rev.in, u->in, sizeof overlap.rev.in);
+    memcpy(overlap.rev.out, u->out, sizeof overlap.rev.out);
+    overlap.rev.pos = *u->pos;
+    overlap.rev.phase = *u->phase;
+    for (n = 0; n < SPU_VOICES; n++) {
+        if (spu.voice[n].phase != ENV_OFF) {
+            copy_start(n);
+        }
+    }
+    overlap.on = 1;
+}
+
+void spu_overlap_stop(void) {
+    overlap.on = 0;
+}
+
+int spu_overlap_active(void) {
+    return overlap.on;
+}
+
+void spu_overlap_hold(int on) {
+    overlap.held = on;
+}
+
+int spu_overlap_late(void) {
+    int i;
+
+    for (i = 0; i < COPIES; i++) {
+        const Copy *c = &overlap.copies[i];
+
+        /* (a loop that plays on is behind for good, at another place in the same sound: not waited for) */
+        if (c->on && (c->voice < 0 || c->event_count > 0 ||
+                ((!c->loops || c->v.phase == ENV_RELEASE) && overlap.game - c->born > c->age))) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* one sample of a copy after its envelope (voice_sample's; no pitch modulation, which LIBSND never turns on) */
+static int copy_sample(Copy *c) {
+    Voice *v = &c->v;
+    int idx = (int)(v->counter >> 12);
+    int s;
+
+    if (c->noise) {
+        s = (int16_t)overlap.noise_level;
+    } else {
+        s = spu_gauss_interpolate((v->counter >> 4) & 0xff, v->buf[idx], v->buf[idx + 1], v->buf[idx + 2],
+            v->buf[idx + 3]);
+    }
+    s = (clamp16(s) * v->level) >> 15;
+    v->counter += v->pitch > 0x3fff ? 0x4000 : v->pitch;
+    while ((v->counter >> 12) >= 28) {
+        v->counter -= 28 << 12;
+        if (voice_next_block(v) && !c->loops) {
+            c->on = 0; /* (played out: silence from here on) */
+        }
+    }
+    adsr_tick(v);
+    if (v->phase == ENV_OFF) {
+        c->on = 0;
+    }
+    return s;
+}
+
+int spu_overlap_render(int16_t *out, int frames, int live) {
+    uint64_t ready = overlap.game - overlap.cd_read;
+    uint16_t cnt = spu.regs[SPU_CNT / 2];
+    uint32_t non = spu.regs[SPU_NON / 2] | (uint32_t)spu.regs[SPU_NON / 2 + 1] << 16;
+    uint32_t eon = spu.regs[SPU_EON / 2] | (uint32_t)spu.regs[SPU_EON / 2 + 1] << 16;
+    int f, i;
+
+    if (frames < 0) {
+        frames = 0;
+    }
+    if ((uint64_t)frames > ready) {
+        frames = (int)ready;
+    }
+    if (live && ready > (uint64_t)frames && ready >= CD_FADE) {
+        cd_jump((uint64_t)frames);
+    }
+    for (i = 0; i < COPIES; i++) {
+        Copy *c = &overlap.copies[i];
+
+        if (c->on && c->voice >= 0) {
+            c->wet = (int)((eon >> c->voice) & 1);
+            c->noise = (int)((non >> c->voice) & 1);
+        }
+    }
+    for (f = 0; f < frames; f++) {
+        int dry[2] = { 0, 0 }, wet[2] = { 0, 0 }, rev[2] = { 0, 0 }, cd[2], s;
+
+        cd_next(&cd[0], &cd[1]);
+        noise_tick(&overlap.noise_level, &overlap.noise_timer);
+        for (i = 0; i < COPIES; i++) {
+            Copy *c = &overlap.copies[i];
+
+            if (!c->on) {
+                continue;
+            }
+            copy_events(c);
+            if (!c->on) {
+                continue;
+            }
+            s = copy_sample(c);
+            c->last[0] = (s * volume_tick(c->v.voll, &c->v.vol_level[0], &c->v.vol_counter[0])) >> 15;
+            c->last[1] = (s * volume_tick(c->v.volr, &c->v.vol_level[1], &c->v.vol_counter[1])) >> 15;
+            c->age++;
+            if (c->silenced) {
+                c->last[0] = c->last[1] = 0;
+            }
+            dry[0] += c->last[0];
+            dry[1] += c->last[1];
+            if (c->wet) {
+                wet[0] += c->last[0];
+                wet[1] += c->last[1];
+            }
+        }
+        overlap.gain = spu_gain_follow(overlap.gain, voice_gain_target);
+        reverb_sample(&overlap_reverb, clamp16(wet[0]), clamp16(wet[1]), &rev[0], &rev[1]);
+        for (i = 0; i < 2; i++) {
+            dry[i] += overlap.step[i] / 256;
+            overlap.step[i] -= overlap.step[i] / 128;
+            s = (clamp16(gain_apply(dry[i], overlap.gain)) * spu.mvol_level[i]) >> 15;
+            s += (gain_apply(rev[i], overlap.gain) * (int16_t)spu.regs[(SPU_RVOLL + i * 2) / 2]) >> 15;
+            if ((cnt & 0xc000) != 0xc000) {
+                s = 0; /* off, or muted */
+            }
+            out[f * 2 + i] = (int16_t)clamp16(s + cd[i]);
+        }
+        overlap.played++;
+    }
+    return frames;
+}
+
 /* ---- mixing --------------------------------------------------------------------------------- */
 
 static void capture(uint32_t area, int value) {
@@ -706,6 +1194,7 @@ void spu_render(int16_t *out, int frames) {
         int dry_l = 0, dry_r = 0, wet_l = 0, wet_r = 0, heard_wet_l = 0, heard_wet_r = 0;
         int rev_l, rev_r, l, r;
         int16_t cd_l = 0, cd_r = 0, heard_l = 0, heard_r = 0;
+        int cd_dry_l = 0, cd_dry_r = 0;
         int n;
 
         if (!(cnt & 0x8000)) {
@@ -714,9 +1203,10 @@ void spu_render(int16_t *out, int frames) {
                 spu.cd_source(&cd_l, &cd_r, &heard_l, &heard_r);
             }
             out[f * 2] = out[f * 2 + 1] = 0;
+            overlap_cd(0, 0);
             continue;
         }
-        noise_tick();
+        noise_tick(&spu.noise_level, &spu.noise_timer);
         for (n = 0; n < SPU_VOICES; n++) {
             Voice *v = &spu.voice[n];
             int s, vl, vr, sl, sr;
@@ -757,8 +1247,10 @@ void spu_render(int16_t *out, int frames) {
             int cdvol_l = (int16_t)spu.regs[SPU_CDVOLL / 2], cdvol_r = (int16_t)spu.regs[SPU_CDVOLR / 2];
 
             /* heard at the player's volume for its stream; the reverb takes the SPU's own input */
-            dry_l += (heard_l * cdvol_l) >> 15;
-            dry_r += (heard_r * cdvol_r) >> 15;
+            cd_dry_l = (heard_l * cdvol_l) >> 15;
+            cd_dry_r = (heard_r * cdvol_r) >> 15;
+            dry_l += cd_dry_l;
+            dry_r += cd_dry_r;
             if (cnt & 4) {
                 wet_l += (cd_l * cdvol_l) >> 15;
                 wet_r += (cd_r * cdvol_r) >> 15;
@@ -787,8 +1279,9 @@ void spu_render(int16_t *out, int frames) {
         l += (gain_apply(rev_l, voice_gain) * (int16_t)spu.regs[SPU_RVOLL / 2]) >> 15;
         r += (gain_apply(rev_r, voice_gain) * (int16_t)spu.regs[SPU_RVOLR / 2]) >> 15;
         if (!(cnt & 0x4000)) {
-            l = r = 0; /* muted */
+            l = r = cd_dry_l = cd_dry_r = 0; /* muted */
         }
+        overlap_cd((cd_dry_l * spu.mvol_level[0]) >> 15, (cd_dry_r * spu.mvol_level[1]) >> 15);
         out[f * 2] = (int16_t)clamp16(l);
         out[f * 2 + 1] = (int16_t)clamp16(r);
     }

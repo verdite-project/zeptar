@@ -68,6 +68,9 @@ static struct {
     /* the vblank's samples, for audio_device_vblank */
     audio_s16 pending[2 * 800];
     unsigned int pending_frames;
+    /* fast forward's sound (port/spu/spu.h, spu_overlap_start): up to the device's target at once */
+    audio_s16 overlap[2 * (SPU_RATE * AUDIO_RATE_TARGET_MS / 1000)];
+    int overlap_vblanks; /* at real time again, its late sounds playing out */
 #ifdef ST_AUDIO_SDL
     SDL_AudioStream *device;
     AudioFeed feed;       /* the playback ratio, and the vblanks the game ran ahead of real time (rate.h) */
@@ -446,37 +449,79 @@ void audio_vblank(void) {
     au.pending_frames = n;
 }
 
+#ifdef ST_AUDIO_SDL
+/* no sound is this late (a cap, should one never end) */
+#define OVERLAP_LATE_VBLANKS 900
+
+/* fast forward's sound for this vblank: the sounds at their own speed over one another, as much as the device has
+ * played since. Back at real time (`fast` 0) a vblank's worth as ever, until the late sounds are done; then the
+ * SPU's own fades in over it. Returns the frames, in *frames */
+static audio_s16 *overlap_vblank(int queued, int fast, unsigned int *frames) {
+    unsigned int n = *frames, i;
+    int want = SPU_RATE * AUDIO_RATE_TARGET_MS / 1000 - queued, got;
+
+    if (fast) {
+        au.overlap_vblanks = 0;
+        got = spu_overlap_render(au.overlap, want, 0);
+    } else {
+        got = spu_overlap_render(au.overlap, (int)n, 1);
+        if ((unsigned int)got == n && (!spu_overlap_late() || ++au.overlap_vblanks > OVERLAP_LATE_VBLANKS)) {
+            for (i = 0; i < n * 2; i++) {
+                int t = (int)(i / 2);
+
+                au.overlap[i] = (audio_s16)((au.overlap[i] * ((int)n - t) + au.pending[i] * t) / (int)n);
+            }
+            spu_overlap_stop();
+        }
+    }
+    if (got > 0) {
+        au.last[0] = au.overlap[(got - 1) * 2]; /* (a save state's load fades from what was heard) */
+        au.last[1] = au.overlap[(got - 1) * 2 + 1];
+    }
+    *frames = (unsigned int)got;
+    return au.overlap;
+}
+#endif
+
 /* The vblank's samples to the device, on the host's stack (port/platform/savestate.c runs it after
  * the vblank): the audio library's calls leave nothing on the game's stack. `ahead`: the game runs this
  * vblank ahead of real time, unseen (a hidden pause-menu load): its samples are mixed into the sound to
- * come, as if paced, and played out in real time (rate.h, audio_feed_vblank). */
-void audio_device_vblank(int ahead) {
+ * come, as if paced, and played out in real time (rate.h, audio_feed_vblank). `speed`: fast forward's. */
+void audio_device_vblank(int ahead, int speed) {
     unsigned int n = au.pending_frames;
 
     au.pending_frames = 0;
     (void)n;
     (void)ahead;
+    (void)speed;
 #ifdef ST_AUDIO_SDL
     if (au.device != NULL) {
         unsigned int i;
+        int queued = SDL_GetAudioStreamQueued(au.device);
+        audio_s16 *frames = au.pending;
+        AudioFeedOut out;
 
+        if (spu_overlap_active()) {
+            frames = overlap_vblank(queued > 0 ? queued / 4 : 0, speed > 1 || ahead, &n);
+            ahead = 0; /* (never more than the device has played) */
+        }
+        if (speed > 1 && !spu_overlap_active()) {
+            spu_overlap_start(); /* (from the next vblank on) */
+        }
         /* Master, here and not in the SPU's output: --dump-audio keeps its full level */
         for (i = 0; i < n; i++) {
             if (master_gain != master_target) {
                 master_gain = spu_gain_follow(master_gain, master_target);
             }
             if (master_gain != SPU_GAIN_ONE) {
-                au.pending[i * 2] = (audio_s16)(((long long)au.pending[i * 2] * master_gain) >> 16);
-                au.pending[i * 2 + 1] = (audio_s16)(((long long)au.pending[i * 2 + 1] * master_gain) >> 16);
+                frames[i * 2] = (audio_s16)(((long long)frames[i * 2] * master_gain) >> 16);
+                frames[i * 2 + 1] = (audio_s16)(((long long)frames[i * 2 + 1] * master_gain) >> 16);
             }
         }
         /* the device plays by its own clock: its stream's playback ratio keeps the queue at the
          * target (rate.c), so nothing is dropped and no gap is played while the game keeps time */
-        int queued = SDL_GetAudioStreamQueued(au.device);
-        AudioFeedOut out;
-
         if (queued >= 0) {
-            audio_feed_vblank(&au.feed, queued / 4, au.pending, (int)n, ahead, &out);
+            audio_feed_vblank(&au.feed, queued / 4, frames, (int)n, ahead, &out);
             if (out.set_ratio) {
                 SDL_SetAudioStreamFrequencyRatio(au.device, (float)out.ratio);
             }

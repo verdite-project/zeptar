@@ -32,6 +32,10 @@ int platform_headless(void) {
     return 1;
 }
 
+int platform_speed(void) {
+    return 1;
+}
+
 unsigned int platform_pad_buttons(int port) {
     (void)port;
     return 0;
