@@ -1,3 +1,7 @@
 # run under WSL/Linux from a Windows checkout (tools/state-compare): keep LF whatever core.autocrlf says
 *.sh text eol=lf
 *.lua text eol=lf
+# vendored libraries: kept out of GitHub's diffs and language stats
+third_party/rmlui/** linguist-vendored linguist-generated
+third_party/freetype/** linguist-vendored linguist-generated
+third_party/cabin/** linguist-vendored linguist-generated
