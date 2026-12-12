@@ -857,6 +857,9 @@ void write_page() {
     if (menu.body_setup != menu.in_setup) {
         menu.document->SetClass("setup", menu.in_setup);
         menu.body_setup = menu.in_setup;
+        if (Rml::Element *plate = menu.document->GetElementById("plate")) { // (SETUP for the setup, else OPTIONS)
+            plate->SetAttribute("src", menu.in_setup ? "game-art:plate-setup" : "game-art:plate-options");
+        }
     }
     light_logo();
     set_part("sections", menu.sections_rml, sections_rml());

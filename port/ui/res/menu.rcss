@@ -585,6 +585,15 @@ section.ahead {
 	cursor: default;
 }
 
+/* its title: SETUP (game-art:plate-setup, 57 wide) in place of OPTIONS, the page name after it */
+body.setup #plate {
+	width: 57dp;
+}
+
+body.setup #heading {
+	left: 65dp;
+}
+
 /* the Welcome's cards: a taller row, its name and a line under it, framed; the card the settings match lit */
 row.card {
 	min-height: 30dp;

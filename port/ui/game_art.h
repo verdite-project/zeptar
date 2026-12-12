@@ -13,6 +13,7 @@
 //                row and column at the far edge (over the one before when the size is no multiple of 16); half
 //                see-through, as the game blends them. Its darkening wash is the style sheet's.
 //   plate-options  the OPTIONS plate the option page shows (70x16), added light as a see-through image
+//   plate-setup    SETUP for the first-start setup (57x16): its letters cut from the same row of plates
 //   plate-menu     the pause menu's gothic "Menu" (72x24)
 //   slider       the option page's sound bar (96x14), half see-through
 //   knob         its knob (5x5)
