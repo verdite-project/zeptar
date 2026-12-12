@@ -4,7 +4,7 @@
 	<link type="text/rcss" href="menu.rcss"/>
 </head>
 <!-- The player menu (port/ui/player_menu.cpp fills #sections, #version, #heading, #status, #rows, #help and #prompts,
-     sizes #window and its art, and sets the body's classes: closed, narrow, no-help). The game's own pictures are
+     sizes #window and its art, and sets the body's classes: closed, no-help). The game's own pictures are
      read off the disc (port/ui/game_art.h); the keys, the mouse and the glow are drawn (port/ui/key_caps.h). -->
 <body>
 	<!-- while the menu is closed: only the keys that open it, until the player has found it (show_hint) -->

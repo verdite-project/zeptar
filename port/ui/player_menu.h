@@ -53,8 +53,9 @@ float hint_opacity();
 // while it is open, every key, mouse and controller event: 1 when taken (all input but F11 / Alt+Enter)
 bool event(const SDL_Event &event);
 // into ImGui's foreground draw list (between ImGui::NewFrame and ImGui::Render) for a w x h picture: the menu when
-// it is open, else the hint while it shows; scale is the display's scaling times the Menu Size setting
-void draw(int w, int h, float scale);
+// it is open, else the hint while it shows; text_size is the Menu Size setting (1 is 100%): the size of the rows' and
+// the help's text (the window itself is fitted to the picture)
+void draw(int w, int h, float text_size);
 
 } // namespace player_menu
 

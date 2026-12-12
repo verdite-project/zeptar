@@ -1068,7 +1068,8 @@ if(ST_SDL3)
     set_tests_properties(player_menu_shot PROPERTIES PASS_REGULAR_EXPRESSION
         "ui_hint_000440.png.*ui_display_000500.png.*ui_controls_000560.png.*ui_bindings_000620.png.*ui_bindings_end_000680.png.*ui_guide_000720.png.*ui_dev-display_000760.png"
         FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art|did not load")
-    # the same at 4:3 (the help as a band under the rows), and an old section id (menu: now in Gameplay)
+    # the same at 4:3 (the window fitted to the width, the help still a column), and an old section id (menu: now in
+    # Gameplay)
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_render/4x3)
     st_disc_test(player_menu_shot_4x3 COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 640 --renderer native --window 960x720 --ui-shot graphics@500,bindings@540,menu@580

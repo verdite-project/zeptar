@@ -9,8 +9,9 @@
    twice the game's text tint (its 128 draws the font as it is, white here). The tints are the option page's
    (menu_options_draw): the labels' 98,66,48, the values' 72, the cursor's orange 124,64,0.
 
-   The window is 576 x 336 dp on a wide picture (player_menu.cpp: less where it does not fit); below 528 wide the
-   body is `narrow` and the help is a band over the keys. Key Bindings has no help column (`no-help`). */
+   The window is 576 x 336 dp, fitted to the picture (player_menu.cpp: less only on a very small window), the help
+   always a column on the right. Key Bindings and the Guide have no help column (`no-help`). The reading text's size
+   and line player_menu.cpp sets on #rows and #help (size_text: 8dp at Menu Size 100%). */
 
 body {
 	font-family: st;
@@ -147,6 +148,7 @@ body.closed #hint {
 
 #version {
 	position: absolute;
+	white-space: nowrap; /* (the game font drawn at whole pixels can come out a little wider than laid out) */
 	left: 0;
 	right: 0;
 	bottom: 0;
@@ -261,6 +263,9 @@ scrollbarvertical slidertrack {
 
 heading {
 	display: block;
+	font-family: st;
+	font-size: 12dp;
+	line-height: 14dp;
 	color: #f88000;
 	margin-top: 5dp;
 	margin-bottom: 1dp;
@@ -273,10 +278,9 @@ heading.first {
 	margin-top: 0;
 }
 
-/* (what is read: the TrueType family, a little smaller than the game font's cells, which leave space above) */
+/* (what is read: the TrueType family, its size from #rows and #help) */
 label, value, note, list, #help {
 	font-family: text;
-	font-size: 11dp;
 }
 
 note {
@@ -506,50 +510,8 @@ choice.taken {
 	color: #c06048;
 }
 
-/* (a narrow window: the help is a band over the keys, its label and sentence on two lines) */
-body.narrow #top {
-	right: 16dp;
-}
-
-body.narrow #rows {
-	right: 16dp;
-	bottom: 82dp;
-}
-
-body.narrow #help {
-	left: 112dp;
-	right: 16dp;
-	width: auto;
-	top: auto;
-	bottom: 34dp;
-	height: 44dp;
-	padding-left: 2dp;
-	padding-top: 3dp;
-	border-left-width: 0;
-	border-top-width: 1dp;
-	border-top-color: rgba(80, 88, 96, 255);
-}
-
-body.narrow #help h {
-	margin-bottom: 0;
-}
-
-/* (the note runs on after the sentence, so the band's two lines hold both) */
-body.narrow #help p, body.narrow #help n {
-	display: inline;
-}
-
-body.narrow #help n {
-	margin-top: 0;
-	margin-left: 6dp;
-}
-
 #help {
 	overflow: hidden;
-}
-
-body.narrow.no-help #rows {
-	bottom: 36dp;
 }
 
 /* ---- The keys along the bottom ------------------------------------------------------------------------------------ */

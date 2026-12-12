@@ -1377,7 +1377,7 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
         draw_menu(w, h);
     }
     if (player) {
-        player_menu::draw(w, h, scale); // (over everything but the FPS counter)
+        player_menu::draw(w, h, (float)int_of("ui_scale") / 100.0f); // (over everything but the FPS counter)
         sync_input(); // (an action may have closed it)
     }
     if (help_text != nullptr || !is_open) {

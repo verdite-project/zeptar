@@ -93,7 +93,7 @@ live; none needs a restart.
 | | Performance | | pictures a second, mean and worst frame time, a graph of the last 240 pictures | |
 | | Debug View | `debug` | none, vram | yes (native) |
 | | Pause While Open | `menu_pause` (new) | 0, 1 | yes |
-| | Menu Size | `ui_scale` (new) | 50..200 % (over the display's scaling) | yes |
+| | Menu Size | `ui_scale` (new) | 50..200 % (the developers' menu: over the display's scaling; the player menu: its rows' and help's text) | yes |
 
 Load State, Quick Load, Teleport and Paste Position close the menu (the player then sees where they went); the saves leave it open.
 A change is written into the settings file at once (`render_settings_save`): only the keys the menu changed, each on
@@ -111,13 +111,15 @@ Tower's own look. One window over a dark shade, centred:
   build at the foot (`ZEPTAR <git describe>`, set when CMake configures: `ZEPTAR_BUILD`).
 - **Middle**: the option page's OPTIONS plate and the section's name, then its rows. The focused row is lit by a glow
   that fades out to the right (the pause menu's lit lens, `row-glow`); a choice or number shows `<` value `>` arrows.
-- **Right**: the help column: the row's label, one short sentence, and a note (why the row is dimmed now, a key
+- **Right**: the help column, at every window shape: the row's label, its whole help, and a note (why the row is dimmed now, a key
   another action shares). A dimmed row is skipped by the cursor; the pointer over it shows its help and why.
   Key Bindings and the Guide have no help column (their notes are over the rows).
 - **Bottom**: the keys for what can be done now, as pictures (below).
 
-The window is at most 576 x 336 dp, in whole 16-dp tiles. Below 528 dp wide (a 4:3 picture: 448 dp) the help is a band
-under the rows instead of a column. Changes apply and save at once (`menu_apply`, `port_controls_save`); nothing is
+The window is 576 x 336 dp, in whole 16-dp tiles. The dp is fitted to the picture as holyland's and verdite1's menus
+fit theirs: the window and a margin (600 x 360 dp) as large as fits, so 2 screen pixels at 720 lines, 3 at 1080 and 4
+at 1440 on a wide picture; a 4:3 picture fits by its width (1440x1080: 2.4), the window centred with room above and
+below, the same layout and help column as on a wide one. Only a window under 600 x 360 pixels gets a smaller window. Changes apply and save at once (`menu_apply`, `port_controls_save`); nothing is
 said when a change is saved, only when it could not be (right of the section's name, in the warning colour).
 
 The sections: **Display, Graphics, Frame Rate, Sound, Controls, Key Bindings, Gameplay, Map, Guide**. They are the
@@ -129,9 +131,12 @@ framerate, audio, controls, bindings, gameplay, map, guide`; the older `menu` op
 
 The help column shows the focused row's label, its whole help from the shared tables (what the developers' menu
 shows; a row of the player menu's own has its own), and a note: why the row is dimmed now, that it takes effect at the
-next start, or which of its keys another action also has. On a narrow (4:3) window the help is a two-line band under
-the rows, so it shows a short form instead: one sentence per setting (`briefs` in `port/ui/player_rows.cpp`; a row
-not named there shows its shared help's first sentence), then the note.
+next start, or which of its keys another action also has.
+
+The rows' and the help's text (Cabin) is 8dp at Menu Size 100%, half a 16dp row, the proportion of verdite1's and
+holyland's 17dp text in 34dp rows: at 2560x1440 that is 32 pixels of text in 64-pixel rows (verdite1: 31 in 61,
+holyland: 31 in 63). Menu Size scales this text alone (`size_text` in `player_menu.cpp`: 10.4dp at 130%), not the
+window, which already fills the picture; the game font's title, sections, headings and keys keep their sizes.
 
 | Input | Does |
 | --- | --- |
@@ -177,7 +182,7 @@ option page moves the PS1 buttons.
 | Colours | the option page's tints: orange `#f88000` (titles, headings, arrows), labels `#c48460`, values `#909090`, the choice not taken `#646464`, dimmed `#484848`, warning `#c06048` |
 
 The disc's pieces are FDAT.T member 481, the 4-bit page at VRAM 576,256 (`port/ui/game_art.h`). A dp is one game
-pixel at the menu's size: 2 screen pixels at 720 lines, 3 at 1080, times Menu Size.
+pixel at the menu's size: 2 screen pixels at 720 lines, 3 at 1080 (above).
 
 How it is drawn: RmlUi (`third_party/rmlui`, 6.3) lays out `port/ui/res/menu.rml` and `menu.rcss` (carried in the
 program with Cabin's TTF: `cmake/rmlui.cmake` writes them into `ui_files.cpp`). Its font engine is
@@ -281,7 +286,7 @@ ctest: `st_player_menu_test` (`port/ui/tests/test_player_menu.cpp`: the rows' na
 four slots, each input's sound, the made sound trimmed and faded, an image stream and the cut pieces on a made-up
 VRAM, each binding's picture and the drawn keys, arrows and glow), `player_menu_shot` (the hint, Display, Controls,
 Key Bindings at its start and end, the Guide and `dev-display` over play at 16:9; fails on any RmlUi warning or missing
-art), `player_menu_shot_4x3` (Graphics, Key Bindings and the old id `menu` at 960x720: the help as a band),
+art), `player_menu_shot_4x3` (Graphics, Key Bindings and the old id `menu` at 960x720: the help still a column),
 `player_menu_bindings` (`tools/kbm/player_menu_bindings.txt`: a key slot takes a key, a controller slot ignores a key
 and takes a button, Delete while waiting empties, F1 gives up and leaves the menu open, Delete empties a slot, a wait
 with no press gives up after its 300 vblanks; nothing saved), `state_player_menu_sounds` (the menu's four sounds between two

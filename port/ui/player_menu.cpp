@@ -127,9 +127,15 @@ public:
 // The input last used, for the prompts' keys or the pad's pictures
 enum class Device { keyboard, pad };
 
-// at most (less on a narrow or short window); below narrow_dp_w the help is a band under the rows, not a column
-constexpr int window_dp_w = 576, window_dp_h = 336, narrow_dp_w = 528;
-constexpr float dp_per_height = 1.0f / 360.0f;    // a dp of 3 pixels at 1080 lines, 2 at 720, at Menu Size 100%
+// at most (less only on a window under 600 x 360 pixels). The dp is fitted to the picture as the other ports fit
+// theirs: the window and a margin (600 x 360 dp) as large as fits, so 3 pixels at 1080 lines and 4 at 1440 on a wide
+// picture, and the width's 600th on a 4:3 one (the window then centred with room above and below)
+constexpr int window_dp_w = 576, window_dp_h = 336;
+constexpr float fit_dp_w = 600.0f, fit_dp_h = 360.0f;
+// The reading text's size (the rows, their lists and the help, menu_fonts.h's `text`) at Menu Size 100%, and its
+// row's line: the text half a row, as verdite1's and holyland's are (17dp text in 34dp rows); Menu Size scales the
+// text alone
+constexpr float text_dp = 8.0f, text_line_dp = 14.0f;
 constexpr uint64_t pad_delay_ms = 350, pad_repeat_ms = 85;
 
 struct Menu {
@@ -148,7 +154,8 @@ struct Menu {
     // what each part was last given, so RmlUi lays out again only what changed
     std::string sections_rml, heading_rml, rows_rml, help_rml, status_rml, prompts_rml, version_rml, window_art;
     int window_w = 0, window_h = 0;
-    bool narrow = false, no_help = false;
+    bool no_help = false;
+    float text_size = 0.0f; // the reading text's Menu Size (size_context)
     int hover_row = -1; // a dimmed row under the pointer: its help shows (why it is dimmed)
     bool scroll_wanted = false; // the focus moved by a key: the focused row into view
     bool end_wanted = false;    // (show_end) the rows scrolled to their end
@@ -569,8 +576,7 @@ std::string help_rml() {
     out += "<h>";
     escaped(out, menu.rows->label(s, r));
     out += "</h><p>";
-    // (the narrow window's band holds two lines: the brief; the wide window's column the whole help)
-    escaped(out, menu.narrow ? menu.rows->brief(s, r) : menu.rows->help(s, r));
+    escaped(out, menu.rows->help(s, r));
     out += "</p>";
     std::string note = menu.rows->help_note(s, r);
     if (!note.empty()) {
@@ -711,8 +717,6 @@ void size_window(float w, float h) {
     }
     menu.window_w = ww;
     menu.window_h = wh;
-    menu.narrow = ww < narrow_dp_w;
-    menu.document->SetClass("narrow", menu.narrow);
     if (Rml::Element *window = menu.document->GetElementById("window")) {
         char style[160];
         std::snprintf(style, sizeof style, "width: %ddp; height: %ddp; left: 50%%; top: 50%%; margin-left: %ddp; "
@@ -929,6 +933,28 @@ bool event(const SDL_Event &e) {
 
 namespace {
 
+// The reading text at Menu Size `size` (1 is 100%): the rows' and the help's font-size and line, which their
+// TrueType text inherits (the game font's parts have their own sizes in menu.rcss)
+void size_text(float size) {
+    if (size == menu.text_size) {
+        return;
+    }
+    menu.text_size = size;
+    // (a row's line at least the game font's 14dp, so rows keep their height; the help's paragraphs closer, as
+    // holyland's are)
+    float px = text_dp * size;
+    char style[96];
+    if (Rml::Element *rows = menu.document->GetElementById("rows")) {
+        std::snprintf(style, sizeof style, "font-size: %.2fdp; line-height: %.2fdp;", double(px),
+                      double(std::max(text_line_dp, px * 1.6f)));
+        rows->SetAttribute("style", style);
+    }
+    if (Rml::Element *help = menu.document->GetElementById("help")) {
+        std::snprintf(style, sizeof style, "font-size: %.2fdp; line-height: %.2fdp;", double(px), double(px * 1.45f));
+        help->SetAttribute("style", style);
+    }
+}
+
 // The context sized for the picture: ImGui's own units (the window's points: HiDPI's framebuffer is larger), as the
 // pointer's events give them; a dp of one game pixel at the menu's size
 void size_context(int w, int h, float size) {
@@ -936,10 +962,11 @@ void size_context(int w, int h, float size) {
     if (view.x <= 0.0f || view.y <= 0.0f) {
         view = ImVec2(float(w), float(h));
     }
-    float ratio = std::max(1.0f, view.y * dp_per_height * (size > 0.1f ? size : 1.0f));
+    float ratio = std::max(1.0f, std::min(view.x / fit_dp_w, view.y / fit_dp_h));
     menu.context->SetDimensions(Rml::Vector2i(int(view.x), int(view.y)));
     menu.context->SetDensityIndependentPixelRatio(ratio);
     size_window(view.x / ratio, view.y / ratio);
+    size_text(size > 0.1f ? size : 1.0f);
 }
 
 void render() {

@@ -228,8 +228,9 @@ const Row gameplay_rows[] = {
 const Row menu_rows[] = {
     {nullptr, "This Menu", "", RowKind::heading},
     {"menu_pause", "Pause While Open", "The game holds still while this menu is open.", RowKind::toggle},
-    {"ui_scale", "Menu Size", "The menu's size, over the display's own scaling.", RowKind::slider, nullptr, 0, 50,
-     200, 10, "%d%%"},
+    {"ui_scale", "Menu Size",
+     "The menu's size, over the display's own scaling. In the F1 menu: the size of its rows' and help's text.",
+     RowKind::slider, nullptr, 0, 50, 200, 10, "%d%%"},
 };
 
 // the automap (port/automap/automap.c's keys, docs/AUTOMAP.md)
