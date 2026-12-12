@@ -1,7 +1,7 @@
 # The extended stats' spell test (stats_spell): a ring given and worn (--stats-test); the menu, EQUIP, S x12 down
 # the slots to the right hand's magic, F its list.
-400 key down Escape
-404 key up Escape
+400 key down Tab
+404 key up Tab
 450 key down S
 454 key up S
 500 key down F

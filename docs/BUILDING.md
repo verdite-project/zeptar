@@ -98,10 +98,10 @@ d-pad), all at once. The full table, rebinding (`settings.ini`'s `[controls]` se
 | right hand (attack), left hand | Space or left button, Left Ctrl or right button | triangle, square |
 | a hand's magic | 1 / 2, the side buttons | circle, then the hand |
 | examine, take, confirm | F, middle button | cross |
-| quick items / cancel, the menu, pause | X, Escape, Return | circle, select, start |
+| quick items / cancel, the menu, pause | X or Escape, Tab, Return | circle, select, start |
 | let the mouse go / take it back | F8 (or click) | |
 
-F11 or Alt+Enter toggles full screen; F12 switches between the native and oracle renderers (temporary, for debugging; not saved); holding Tab runs as fast as it goes. F1 (or a controller's L3 + R3)
+F11 or Alt+Enter toggles full screen; F12 switches between the native and oracle renderers (temporary, for debugging; not saved); holding the backtick (`` ` ``) runs as fast as it goes. F1 (or a controller's L3 + R3)
 opens the settings menu, which also has the save states and the teleport ([F1_MENU.md](F1_MENU.md)).
 Closing the window ends the run.
 

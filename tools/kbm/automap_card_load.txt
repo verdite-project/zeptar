@@ -1,7 +1,7 @@
 # The automap's card sidecar test (cmake/automap_fog.cmake): a new game (in play from vblank ~200), the pause menu
-# (Escape: SELECT), up twice to LOAD DATA, then memory card slot 1, the save, and YES.
-400 key down Escape
-404 key up Escape
+# (Tab: SELECT), up twice to LOAD DATA, then memory card slot 1, the save, and YES.
+400 key down Tab
+404 key up Tab
 494 key down Up
 498 key up Up
 510 key down Up

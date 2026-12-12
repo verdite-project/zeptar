@@ -1,6 +1,6 @@
 # The extended stats' creature book test (stats_book): the menu, CREATURE BOOK (S x3, F), its first entry (F).
-400 key down Escape
-404 key up Escape
+400 key down Tab
+404 key up Tab
 450 key down S
 454 key up S
 490 key down S

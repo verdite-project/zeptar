@@ -124,11 +124,11 @@ static const struct {
     [PORT_ACT_INTERACT] = { "interact", "Examine, take, use; confirm", GAME_EVENT, 0, PAD_CROSS,
         "F, Mouse Middle" },
     [PORT_ACT_QUICK_ITEMS] = { "quick_items", "Quick items; cancel", GAME_MAGIC_MENU, 0, PAD_CIRCLE, "X" },
-    [PORT_ACT_MENU] = { "menu", "Menu (in menus: back)", GAME_NONE, PAD_SELECT, PAD_CIRCLE, "Escape" },
+    [PORT_ACT_MENU] = { "menu", "Menu (in menus: back)", GAME_NONE, PAD_SELECT, PAD_CIRCLE, "Tab" },
     [PORT_ACT_PAUSE] = { "pause", "Pause (START)", GAME_NONE, PAD_START, PAD_START, "Return" },
     [PORT_ACT_PAD_L1] = { "pad_l1", "L1 (a menu's previous page)", GAME_NONE, PAD_L1, PAD_L1, "Z" },
     [PORT_ACT_PAD_R1] = { "pad_r1", "R1 (a menu's next page)", GAME_NONE, PAD_R1, PAD_R1, "C" },
-    [PORT_ACT_CANCEL] = { "cancel", "CIRCLE (cancel)", GAME_NONE, PAD_CIRCLE, PAD_CIRCLE, "Backspace" },
+    [PORT_ACT_CANCEL] = { "cancel", "CIRCLE (cancel)", GAME_NONE, PAD_CIRCLE, PAD_CIRCLE, "Escape" },
     [PORT_ACT_RELEASE_MOUSE] = { "release_mouse", "Let the mouse go / take it back", GAME_NONE, 0, 0, "F8" },
     [PORT_ACT_STATS] = { "stats", "Stats panels in 4:3 (show / hide)", GAME_NONE, 0, 0, "I" },
     [PORT_ACT_MAP] = { "map", "Map (the automap; on in the Map tab)", GAME_NONE, 0, 0, "M" },
@@ -668,8 +668,8 @@ int port_controls_event(const void *sdl_event) {
         if (listen_action >= 0) {
             return listen_take(code);
         }
-        if (code == SDL_SCANCODE_RETURN && (e->key.mod & SDL_KMOD_ALT)) {
-            held[code] = swallowed[code] = 1; /* Alt+Enter is the full screen's */
+        if ((code == SDL_SCANCODE_RETURN || code == SDL_SCANCODE_TAB) && (e->key.mod & SDL_KMOD_ALT)) {
+            held[code] = swallowed[code] = 1; /* Alt+Enter is the full screen's, Alt+Tab the desktop's */
             return 0;
         }
         press(code);
@@ -1235,7 +1235,7 @@ unsigned int port_controls_pad_buttons(void) {
 
     if (play != was_in_play) {
         /* a key or button held as play starts or stops whose buttons differ between the two (A: L1 in play,
-         * LEFT in a menu; Escape: SELECT, CIRCLE; the mouse's left button: attack, confirm) does nothing until
+         * LEFT in a menu; Tab: SELECT, CIRCLE; the mouse's left button: attack, confirm) does nothing until
          * let go: the key that closed a menu does not act in play, a click in play does not confirm in the
          * menu that opened. W held across a load or a door keeps walking (UP either way). */
         if (was_in_play != -1) {

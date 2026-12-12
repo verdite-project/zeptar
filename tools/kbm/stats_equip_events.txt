@@ -1,7 +1,7 @@
 # The extended stats' panel test (CMakeLists.txt, stats_panel; docs/STATS.md): from area 0's start (--skip-frontend),
-# Escape opens the menu, S and F the EQUIP screen, S x4 the right hand's row, F its list, D pages through it.
-400 key down Escape
-404 key up Escape
+# Tab opens the menu, S and F the EQUIP screen, S x4 the right hand's row, F its list, D pages through it.
+400 key down Tab
+404 key up Tab
 450 key down S
 454 key up S
 500 key down F

@@ -1,8 +1,8 @@
 # The mouse in menus, the click as Verdite1's (CMakeLists.txt, kbm_menu_mouse_back; docs/CONTROLS.md, "Mouse in
 # menus"). A 1280x720 window (--kbm-window): the 320x240 screen is the 4:3 box from x 160 to 1120, 3 window units a
-# screen pixel. From area 0's start (--skip-frontend), Escape opens the main menu.
-300 key down Escape
-304 key up Escape
+# screen pixel. From area 0's start (--skip-frontend), Tab opens the main menu.
+300 key down Tab
+304 key up Tab
 # press on EQUIP (row 1), drag to OPTIONS (row 5) and let go there: the cursor follows, nothing is confirmed
 400 move 865 339
 460 button down Mouse Left
@@ -14,8 +14,8 @@
 574 button up Mouse Left
 # the menu again: a click inside the 8-pixel margin (screen 166, 200) presses nothing; nor does a press clear of
 # everything let go beside a row
-700 key down Escape
-704 key up Escape
+700 key down Tab
+704 key up Tab
 800 move 658 600
 810 button down Mouse Left
 814 button up Mouse Left

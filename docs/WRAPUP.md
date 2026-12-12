@@ -21,7 +21,7 @@ Tick an item off in a PR once it's done, and write down what was decided next to
 ## Same across all the ports
 
 - [ ] **Feature parity with the other ports**. Make a table of features by port, then decide what Zeptar is missing.
-- [ ] **Standard default binds**. Zeptar now uses: menu = Escape, interact = F, turn = Q/E, Tab = held fast-forward. Agree on one set for every port (menu on Esc or Tab? interact on E or F?). E is turn right here, so E for interact would move turning.
+- [ ] **Standard default binds**. Zeptar now uses: menu = Tab, interact = F, turn = Q/E, backtick = held fast-forward. Agree on one set for every port (interact on E or F?). E is turn right here, so E for interact would move turning.
 - [ ] **Rewrite user-facing strings so they don't read as AI-written**: F1 menu labels and hints, stats panels, automap labels and notes, `--help`, README and docs.
 
 ## Polish

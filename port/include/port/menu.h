@@ -32,7 +32,7 @@ int menu_event(const void *sdl_event);
 /* the pad's buttons as the game may see them: none while the menu is open, and after it closes none of those still
  * held from the menu until they are let go */
 unsigned int menu_pad_filter(unsigned int held);
-/* 1 while the menu is open (the game gets no input; the keyboard's Tab does not fast forward) */
+/* 1 while the menu is open (the game gets no input; the backtick does not fast forward) */
 int menu_holds_input(void);
 /* 1 while the game is to be held still: the menu is open, the menu_pause setting is on, it is not a headless
  * screenshot run, and no save state, quick save or teleport request waits for the game */
