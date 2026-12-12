@@ -140,6 +140,7 @@ constexpr float fit_dp_w = 600.0f, fit_dp_h = 360.0f;
 // at 1440 lines (4 a dp), the size the owner chose in play; and a row's line at least, 12dp, so a one-line row's text
 // sits centred in its 14dp row. Menu Size scales the text alone
 constexpr float text_dp = 6.25f, text_line_dp = 12.0f;
+constexpr uint64_t pointer_freed_ms = 100;
 constexpr uint64_t pad_delay_ms = 350, pad_repeat_ms = 85;
 // The clicks on the ZEPTAR name that show the Cheats section, as holyland's on its logo (port/ui/player_ui.cpp,
 // LOGO_CLICKS_FOR_CHEATS...): five in a row, each within 1.5 s of the last, show it (or hide it again); each click
@@ -172,6 +173,8 @@ struct Menu {
     int window_w = 0, window_h = 0;
     bool no_help = false;
     float text_size = 0.0f; // the reading text's Menu Size (size_context)
+    int mouse_x = -1, mouse_y = -1; // where the mouse last was (mouse_moved)
+    uint64_t opened_ms = 0;
     int hover_row = -1; // a dimmed row under the pointer: its help shows (why it is dimmed)
     // a number's bar held by the mouse (MenuModel::dragging): the pointer's x at the bar's 0 and 1, as at the press
     float bar_x0 = 0.0f, bar_x1 = 1.0f;
@@ -358,14 +361,6 @@ void PointerEvents::ProcessEvent(Rml::Event &event) {
     if (m.dragging()) {
         return; // (a held bar keeps the focus and takes the pointer until the release)
     }
-    if (event.GetId() == Rml::EventId::Mouseover) {
-        menu.hover_row = -1;
-        if (find_attribute(target, "data-row", value)) {
-            m.point_at_row(value);
-            menu.hover_row = value;
-        }
-        return;
-    }
     // (on the press, not the click: a page written again between press and release would lose the click)
     if (event.GetId() != Rml::EventId::Mousedown || event.GetParameter<int>("button", 0) != 0) {
         return;
@@ -406,6 +401,29 @@ void PointerEvents::ProcessEvent(Rml::Event &event) {
         m.click_row(-1); // outside the rows: closes an open list
     }
     log_focus();
+}
+
+// The mouse moved to x, y: the row under it has the focus. Not RmlUi's mouseover event, which also comes when the rows
+// scroll or are written again under a pointer at rest: that would take the focus back from the keyboard or the pad
+void mouse_moved(int x, int y) {
+    bool moved = x != menu.mouse_x || y != menu.mouse_y;
+    menu.mouse_x = x;
+    menu.mouse_y = y;
+    menu.context->ProcessMouseMove(x, y, 0);
+    // (just after the menu opens, the motion is SDL's as it frees the pointer, not the player's)
+    if (!moved || (!menu.headless && SDL_GetTicks() - menu.opened_ms < pointer_freed_ms)) {
+        return;
+    }
+    menu.device = Device::keyboard; // (the mouse's prompts are the keyboard's)
+    if (model().dragging()) {
+        return; // (a held bar keeps the focus)
+    }
+    int row = 0;
+    menu.hover_row = -1;
+    if (find_attribute(menu.context->GetHoverElement(), "data-row", row)) {
+        model().point_at_row(row);
+        menu.hover_row = row;
+    }
 }
 
 int key_input(SDL_Scancode key, SDL_Keymod modifiers) {
@@ -954,7 +972,6 @@ bool start(bool headless) {
         menu.context = nullptr;
         return false;
     }
-    menu.document->AddEventListener(Rml::EventId::Mouseover, &menu.pointer);
     menu.document->AddEventListener(Rml::EventId::Mousedown, &menu.pointer);
     menu.rows = std::make_unique<PlayerRows>(headless);
     menu.model = std::make_unique<MenuModel>(*menu.rows);
@@ -1014,6 +1031,8 @@ bool open(const char *section_id) {
         menu.document->Show();
         menu.scroll_wanted = true;
         menu.pad_held = -1;
+        menu.hover_row = -1;
+        menu.opened_ms = SDL_GetTicks();
         hint_done();
         if (!menu.in_setup) {
             log_cheat_rows();
@@ -1152,10 +1171,9 @@ bool event(const SDL_Event &e) {
         break;
     case SDL_EVENT_MOUSE_MOTION:
         if (model().dragging()) {
-            menu.device = Device::keyboard;
             model().drag_number(bar_fraction(e.motion.x)); // (wherever the pointer goes, until the release)
         }
-        menu.context->ProcessMouseMove(int(e.motion.x), int(e.motion.y), 0);
+        mouse_moved(int(e.motion.x), int(e.motion.y));
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN: // (where the pointer is: the last move's, as RmlUi keeps it)
         if (e.button.button == SDL_BUTTON_RIGHT) {
@@ -1174,6 +1192,7 @@ bool event(const SDL_Event &e) {
         }
         break;
     case SDL_EVENT_MOUSE_WHEEL:
+        menu.hover_row = -1; // (another row is under the pointer now)
         menu.context->ProcessMouseWheel(Rml::Vector2f(0.0f, -e.wheel.y), 0);
         break;
     default:

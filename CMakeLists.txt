@@ -1091,6 +1091,14 @@ if(ST_SDL3)
     set_tests_properties(player_menu_bindings PROPERTIES PASS_REGULAR_EXPRESSION
         "bindings, row 5 .Walk Forward.*forward slot 0 = K\n.*forward slot 2 = Pad a\n.*forward slot 2 emptied\n.*rebinding cancelled\n.*bindings, row 5 .Walk Forward.\n.*forward slot 0 emptied\n.*rebinding gave up.*Walk Forward., closed"
         FAIL_REGULAR_EXPRESSION "RmlUi:|slot [0-9] = J")
+    # the mouse at rest does not take the focus from the keys as the rows scroll under it; moving, it does
+    # (tools/kbm/player_menu_mouse_rest.txt)
+    st_disc_test(player_menu_mouse_rest COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 640 --renderer native --window 1280x720 --render-settings none --ui-open bindings
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_mouse_rest.txt)
+    set_tests_properties(player_menu_mouse_rest PROPERTIES PASS_REGULAR_EXPRESSION
+        "row 12 .Look Down.*row 13 .*row 19 .*row 26 .*row 27 .Next Page .R1..\n.*bindings, row 20 .Swap Left Hand."
+        FAIL_REGULAR_EXPRESSION "RmlUi:")
     st_disc_test(player_menu_input COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 720 --renderer native --window 1280x720 --render-settings none --ui-open display
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_events.txt)
