@@ -72,6 +72,22 @@ int audio_stream_queued(int handle);
 /* Ends the stream; what is still queued is dropped. */
 void audio_stream_close(int handle);
 
+/* ---- the player's volumes (the settings' volume keys, docs/AUDIO.md "Volume") ---- */
+
+/* the sliders under Master: what a stream is (audio_stream_set_channel) and the SPU's voices */
+enum {
+    AUDIO_MUSIC, /* XA music: the title's, the opening text's, the versus mode's */
+    AUDIO_SFX,   /* the SPU's voices, every sound the game keys on, and their reverb */
+    AUDIO_VIDEO, /* the movies' sound, and the spoken lines (ST.EXE's own XA) */
+    AUDIO_CHANNELS
+};
+/* which slider a stream follows (a new stream: AUDIO_MUSIC); not part of a save state (port/movie/xa_out.c
+ * sets it again from the program running) */
+void audio_stream_set_channel(int handle, int channel);
+/* (host) a slider, 0..100 (100: as the game makes it): applied where the output is mixed, never to the SPU's
+ * state (port/spu's spu_set_voice_gain, the CD input's heard samples), so --dump-audio has it too */
+void audio_set_channel_volume(int channel, int percent);
+
 /* ---- the port's side ---- */
 
 /* the command line: consumes argv[*i] (and its value) if it is an audio option and returns 1:
@@ -94,7 +110,8 @@ void audio_vblank(void);
  * no picture of it (a hidden pause-menu load, port/sdk/menu_load.c): its samples are mixed into the sound to come
  * (from the play position at the load's start) and played out in real time under the next vblanks' (port/audio/rate.h), instead of overfilling the device */
 void audio_device_vblank(int ahead);
-/* (host) the device's volume, 0..100 (the settings' volume key); the WAV file of --dump-audio keeps the full level */
+/* (host) the Master volume at the device, 0..100 (the settings' volume key), over the sliders above; the WAV file
+ * of --dump-audio keeps the full level of it */
 void audio_set_volume(int percent);
 /* (host) stops the device (1) while the F1 menu holds the game still, and starts it again (0): the queue is kept,
  * so the sound goes on where it stopped */

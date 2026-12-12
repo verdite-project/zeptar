@@ -66,7 +66,11 @@ typedef struct {
     int realtime;         /* headless (timing harness): paced at real time like a window, pictures capped by
                              frame_cap (no vsync offscreen), each finished on the GPU */
     /* the F1 menu's own keys (port/ui/menu.cpp, docs/F1_MENU.md), kept in the same settings file */
-    int volume;           /* the sound's volume at the device, 0..100 (100, default); --dump-audio is not changed */
+    int volume;           /* Master: the sound's volume at the device, 0..100 (100, default); --dump-audio is not
+                             changed */
+    int music_volume;     /* the sliders under it (port/audio's AUDIO_MUSIC, AUDIO_SFX, AUDIO_VIDEO), 0..100 (100, */
+    int sfx_volume;       /* default): the XA music; the SPU's voices; the movies' sound and the spoken lines. */
+    int video_volume;     /* Applied in the mix, so --dump-audio has them (docs/AUDIO.md "Volume") */
     int menu_pause;       /* the game holds still while the F1 menu is open (1, default) */
     int show_fps;         /* a pictures-a-second counter in the window's top right corner (0, default) */
     int ui_scale;         /* the F1 menu's size in percent, over the display's scaling (100, default) */

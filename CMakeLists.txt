@@ -1063,10 +1063,10 @@ if(ST_SDL3)
     # (tools/kbm/player_menu_events.txt)
     st_disc_test(player_menu_shot COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 820 --renderer native --window 1280x720
-        --ui-shot hint@440,display@500,controls@560,bindings@620,bindings:end@680,guide@720,dev-display@760
+        --ui-shot hint@440,display@500,controls@560,bindings@620,bindings:end@680,guide@720,audio@740,dev-display@760
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(player_menu_shot PROPERTIES PASS_REGULAR_EXPRESSION
-        "ui_hint_000440.png.*ui_display_000500.png.*ui_controls_000560.png.*ui_bindings_000620.png.*ui_bindings_end_000680.png.*ui_guide_000720.png.*ui_dev-display_000760.png"
+        "ui_hint_000440.png.*ui_display_000500.png.*ui_controls_000560.png.*ui_bindings_000620.png.*ui_bindings_end_000680.png.*ui_guide_000720.png.*ui_audio_000740.png.*ui_dev-display_000760.png"
         FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art|did not load")
     # the same at 4:3 (the window fitted to the width, the help still a column), and an old section id (menu: now in
     # Gameplay)
@@ -1412,6 +1412,29 @@ foreach(t str title optxt)
     set_tests_properties(frontend_${t}_audio_run PROPERTIES FIXTURES_SETUP audio_${t})
     set_tests_properties(frontend_${t}_audio PROPERTIES FIXTURES_REQUIRED audio_${t})
 endforeach()
+# the volume sliders (docs/AUDIO.md "Volume"), applied in the mix, so the dump has them: each sound is silent at its
+# own slider's 0 (st_wav_check's RMS at most 1) and as loud as above at the others' 0; at 50 it is half as loud.
+# Music: the title's XA; Video: the boot movies; Sound Effects: area 0 from a new game (its sounds from 7 s)
+function(st_volume_test name check)
+    st_disc_test(volume_${name}_run COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+        ${ARGN} --dump-audio ${audio_dir}/volume_${name}.wav)
+    st_disc_test(volume_${name} COMMAND st_wav_check ${audio_dir}/volume_${name}.wav ${check})
+    if(ST_HAVE_DISC)
+        set_tests_properties(volume_${name}_run PROPERTIES FIXTURES_SETUP volume_${name})
+        set_tests_properties(volume_${name} PROPERTIES FIXTURES_REQUIRED volume_${name})
+    endif()
+endfunction()
+set(volume_title --start title --until-program str --max-vblanks 3000)
+set(volume_str --until-program title --max-vblanks 12000)
+set(volume_st --skip-frontend --frames 300)
+st_volume_test(music0 "0.1;12;0;1" ${volume_title} --music-volume 0)
+st_volume_test(music_others0 "0.1;12;1500;6000" ${volume_title} --sfx-volume 0 --video-volume 0)
+st_volume_test(music50 "0.1;12;750;3000" ${volume_title} --music-volume 50)
+st_volume_test(video0 "12;80;0;1" ${volume_str} --video-volume 0)
+st_volume_test(video_others0 "12;80;2000;6000" ${volume_str} --music-volume 0 --sfx-volume 0)
+st_volume_test(sfx0 "2;17;0;1" ${volume_st} --sfx-volume 0)
+st_volume_test(sfx_others0 "8;17;7000;11000" ${volume_st} --music-volume 0 --video-volume 0)
+st_volume_test(sfx50 "8;17;3500;5500" ${volume_st} --sfx-volume 50)
 
 # save state round trips (docs/SAVE_STATES.md, "Tests"): run, save at A and B; load A, save at B;
 # the two B states hold the same game. NAME, then SAVE_AT, CHECK_AT, the runs' options, and
@@ -1447,6 +1470,11 @@ st_state_test(area_changed 300 900 "--skip-frontend;--teleport;3:2" start "--ski
 st_state_test(combat 400 1000 "--skip-frontend;--teleport;20" start "--skip-frontend")
 # across an overlay switch: saved in area 4, loaded while area 0's overlay is in
 st_state_test(overlay_switch 280 900 "--skip-frontend;--teleport;4" 150 "--skip-frontend")
+# the volume sliders change only what is heard (docs/AUDIO.md "Volume"): from the same state, a fight (its sounds)
+# and the boot movies (their XA through the CD input) played with every slider at 0 reach the same game and SPU
+set(volume0 "--volume;0;--music-volume;0;--sfx-volume;0;--video-volume;0")
+st_state_test(volume0_combat 400 1000 "--skip-frontend;--teleport;20" start "--skip-frontend;${volume0}")
+st_state_test(volume0_movies 400 900 "--start;str" start "--start;str;${volume0}")
 # the front end: the boot movies (MDEC, XA), the title music, the opening text's XA
 st_state_test(movies 400 900 "--start;str")
 st_state_test(title 300 800 "--start;title")

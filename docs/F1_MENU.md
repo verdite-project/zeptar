@@ -71,7 +71,10 @@ live; none needs a restart.
 | | Extrapolate Camera | `extrapolate_camera` | 0, 1 | yes (native, interpolating) |
 | | Smooth Texture Animation | `smooth_texture_anim` (new) | 0, 1 | yes (native, interpolating; display only; [M2_HIGHFPS.md](M2_HIGHFPS.md) section 9) |
 | | FPS Counter | `show_fps` (new) | 0, 1 | yes: top right, also with the menu closed |
-| Audio | Volume | `volume` (new) | 0..100 % | yes: heard while dragging (`SDL_SetAudioStreamGain`; `--dump-audio` keeps the full level) |
+| Audio | Master Volume | `volume` (new) | 0..100 % | yes: heard while dragging (`SDL_SetAudioStreamGain`; `--dump-audio` keeps the full level) |
+| | Music | `music_volume` (new) | 0..100 % | yes: heard while dragging (in the mix: [AUDIO.md](AUDIO.md) "Volume") |
+| | Sound Effects | `sfx_volume` (new) | 0..100 % | yes: heard while dragging (in the mix) |
+| | Video and Voices | `video_volume` (new) | 0..100 % | yes: heard while dragging (in the mix) |
 | Gameplay | No Blackout Between Areas | `skip_area_blackout` (new) | 0, 1 | yes (native, modern; display only; [GAMEPLAY.md](GAMEPLAY.md)) |
 | Gameplay | Unlock With Keys You Carry | `auto_key` | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | Gameplay | Potion Items First | `potions_first` | 0, 1 | yes, either renderer, not part of the PS1 look |
@@ -213,7 +216,8 @@ The game's sound only plays while the game runs, and the menu holds it still. So
 `port/platform/menu_sound.c` saves the sound library's and the SPU's state (the save states' `port_snd_state` and
 `port_spu_state`) into memory, silences every voice, the reverb and the CD input, keys the tone on
 (`port_snd_key_on_flushed`), renders until its voice ends, and loads the state back. The samples play on a sound
-stream of the menu's own (`audio_play_menu_sound`), never paused, at the Volume setting. Nothing plays before the
+stream of the menu's own (`audio_play_menu_sound`), never paused, at the Master and Sound Effects volumes (they are
+SPU voices: `spu_render` applies Sound Effects, the stream's gain Master). Nothing plays before the
 game has loaded its sounds, at a sound effects volume of 0, or with no audio device; each sound logs
 `[menu] sound NAME: N samples, peak P`. `state_player_menu_sounds` makes all four between two save states and checks
 the game comes out the same.
@@ -248,9 +252,9 @@ in the game's vblanks. Never shown headless or with `--kbm-events` (the tests' p
 | `third_party/freetype`, `third_party/cabin` | FreeType 2.14.3 for RmlUi's font engine; the Cabin TTF and its licence (`OFL.txt`) |
 | `port/ui/menu_controls.cpp` | The Controls tab (a place for the keyboard and mouse controls' bindings and mouse settings) |
 | `port/include/port/menu.h` | The platform's side: `menu_init`, `menu_event`, `menu_pad_filter`, `menu_paused`, `menu_draw`, ... |
-| `port/render/render.c` | `render_set_option`, `render_get_option`, `render_settings_save`; the new keys `volume`, `menu_pause`, `show_fps`, `ui_scale` |
+| `port/render/render.c` | `render_set_option`, `render_get_option`, `render_settings_save`; the new keys `volume`, `music_volume`, `sfx_volume`, `video_volume`, `menu_pause`, `show_fps`, `ui_scale` |
 | `port/platform/platform_sdl.c` | `menu_event` first in the event loop, `menu_pad_filter` on the pad, `menu_draw` before each swap, `menu_pause_loop`, `platform_apply_settings` (window, fullscreen, vsync, title) |
-| `port/audio/audio.c` | `audio_set_volume`, `audio_device_pause` |
+| `port/audio/audio.c` | `audio_set_volume`, `audio_set_channel_volume`, `audio_device_pause` |
 | `port/platform/quicksave.c`, `savestate.c` | `port_teleport_select`, `port_teleport_describe`, `port_quick_slot_file`, `port_state_pending`, `port_state_slot_file` |
 | `third_party/imgui` | Dear ImGui 1.92.9b (`UPSTREAM.md`) |
 
@@ -290,7 +294,7 @@ into the presented framebuffer only, after `render_present` / `present_gl_draw`:
 ctest: `st_player_menu_test` (`port/ui/tests/test_player_menu.cpp`: the rows' navigation on made-up rows, a binding's
 four slots, each input's sound, the made sound trimmed and faded, an image stream and the cut pieces on a made-up
 VRAM, each binding's picture and the drawn keys, arrows and glow), `player_menu_shot` (the hint, Display, Controls,
-Key Bindings at its start and end, the Guide and `dev-display` over play at 16:9; fails on any RmlUi warning or missing
+Key Bindings at its start and end, the Guide, Sound and `dev-display` over play at 16:9; fails on any RmlUi warning or missing
 art), `player_menu_shot_4x3` (Graphics, Key Bindings and the old id `menu` at 960x720: the help still a column),
 `player_menu_bindings` (`tools/kbm/player_menu_bindings.txt`: a key slot takes a key, a controller slot ignores a key
 and takes a button, Delete while waiting empties, F1 gives up and leaves the menu open, Delete empties a slot, a wait

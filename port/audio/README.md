@@ -35,6 +35,10 @@ runs the stream dry over and over, a periodic click (docs/AUDIO.md, "Clocks").
 
 LIBCD's `CdlSetfilter`/`CdlSetmode` (which XA channel plays, XA on/off) stay in the CD layer.
 
+Each stream follows a volume slider, Music or Video and Voices (`audio_stream_set_channel`; `port/movie/xa_out.c`
+picks it by the program running). `cd_source` hands the SPU the streams' sum twice: as the SPU takes it in, and as it
+is heard, each stream at its slider's volume (docs/AUDIO.md, "Volume").
+
 ## Options
 
 | Option | Meaning |
@@ -43,6 +47,7 @@ LIBCD's `CdlSetfilter`/`CdlSetmode` (which XA channel plays, XA on/off) stay in 
 | `--dump-audio FILE` | writes the output as a 16-bit stereo 44,100 Hz WAV, rendered offline in step with the game's vblanks (works headless and with `--no-audio`). Never commit a dump |
 | `--spu-oracle-clock` | 735 SPU samples a vblank (PCSX-Redux's clock) instead of the PS1's 737.24; the state comparison passes it (docs/AUDIO.md, "The oracle's SPU clock") |
 | `--spu-trace FILE` | the SPU event trace: SsUtKeyOn/Off calls and each key-on/key-off libsnd's flush writes, with the voice's registers (docs/AUDIO.md, "Verification") |
+| `--volume N`, `--music-volume N`, `--sfx-volume N`, `--video-volume N` | the settings' volumes, 0..100 (port/render/render.c parses them): Master at the device, the other three in the mix, so a dump has them (docs/AUDIO.md, "Volume") |
 
 ## SDL
 

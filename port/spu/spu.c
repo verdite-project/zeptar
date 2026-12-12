@@ -85,6 +85,18 @@ void spu_set_cd_source(SpuCdSource source) {
     spu.cd_source = source;
 }
 
+/* the player's, outside the SPU's state (not saved, not reset) */
+static int voice_gain = SPU_GAIN_ONE;
+
+void spu_set_voice_gain(int gain) {
+    voice_gain = gain < 0 ? 0 : gain > SPU_GAIN_ONE ? SPU_GAIN_ONE : gain;
+}
+
+/* x * gain / 65536, exact at SPU_GAIN_ONE */
+static int gain_apply(int x, int gain) {
+    return (int)(((long long)x * gain) >> 16);
+}
+
 void spu_reset(void) {
     SpuCdSource source = spu.cd_source;
 
@@ -624,13 +636,13 @@ void spu_render(int16_t *out, int frames) {
         uint32_t eon = spu.regs[SPU_EON / 2] | (uint32_t)spu.regs[SPU_EON / 2 + 1] << 16;
         int dry_l = 0, dry_r = 0, wet_l = 0, wet_r = 0;
         int rev_l, rev_r, l, r;
-        int16_t cd_l = 0, cd_r = 0;
+        int16_t cd_l = 0, cd_r = 0, heard_l = 0, heard_r = 0;
         int n;
 
         if (!(cnt & 0x8000)) {
             /* SPU disabled: the CD audio still streams in at the drive's pace and is lost */
             if (spu.cd_source != NULL) {
-                spu.cd_source(&cd_l, &cd_r);
+                spu.cd_source(&cd_l, &cd_r, &heard_l, &heard_r);
             }
             out[f * 2] = out[f * 2 + 1] = 0;
             continue;
@@ -655,20 +667,23 @@ void spu_render(int16_t *out, int frames) {
             if (n == 1) capture(0x800, s);
             if (n == 3) capture(0xc00, s);
         }
+        /* what is heard of the voices: at the player's Sound Effects volume (this sum feeds nothing else) */
+        dry_l = gain_apply(dry_l, voice_gain);
+        dry_r = gain_apply(dry_r, voice_gain);
         if (spu.cd_source != NULL) {
-            spu.cd_source(&cd_l, &cd_r);
+            spu.cd_source(&cd_l, &cd_r, &heard_l, &heard_r);
         }
         capture(0x000, cd_l);
         capture(0x400, cd_r);
         if (cnt & 1) {
-            int cl = (cd_l * (int16_t)spu.regs[SPU_CDVOLL / 2]) >> 15;
-            int cr = (cd_r * (int16_t)spu.regs[SPU_CDVOLR / 2]) >> 15;
+            int cdvol_l = (int16_t)spu.regs[SPU_CDVOLL / 2], cdvol_r = (int16_t)spu.regs[SPU_CDVOLR / 2];
 
-            dry_l += cl;
-            dry_r += cr;
+            /* heard at the player's volume for its stream; the reverb takes the SPU's own input */
+            dry_l += (heard_l * cdvol_l) >> 15;
+            dry_r += (heard_r * cdvol_r) >> 15;
             if (cnt & 4) {
-                wet_l += cl;
-                wet_r += cr;
+                wet_l += (cd_l * cdvol_l) >> 15;
+                wet_r += (cd_r * cdvol_r) >> 15;
             }
         }
         spu.capture_pos = (spu.capture_pos + 1) & 0x1ff;
@@ -676,8 +691,10 @@ void spu_render(int16_t *out, int frames) {
         reverb_sample(clamp16(wet_l), clamp16(wet_r), &rev_l, &rev_r);
         l = (clamp16(dry_l) * volume_tick(spu.regs[SPU_MVOLL / 2], &spu.mvol_level[0], &spu.mvol_counter[0])) >> 15;
         r = (clamp16(dry_r) * volume_tick(spu.regs[SPU_MVOLR / 2], &spu.mvol_level[1], &spu.mvol_counter[1])) >> 15;
-        l += (rev_l * (int16_t)spu.regs[SPU_RVOLL / 2]) >> 15;
-        r += (rev_r * (int16_t)spu.regs[SPU_RVOLR / 2]) >> 15;
+        /* the reverb at the voices' volume: it holds only theirs, as no program turns the CD's reverb on
+         * (SsSetSerialAttr's SS_REV is never called; CdInit and SsInit leave SPUCNT bit 2 off) */
+        l += (gain_apply(rev_l, voice_gain) * (int16_t)spu.regs[SPU_RVOLL / 2]) >> 15;
+        r += (gain_apply(rev_r, voice_gain) * (int16_t)spu.regs[SPU_RVOLR / 2]) >> 15;
         if (!(cnt & 0x4000)) {
             l = r = 0; /* muted */
         }

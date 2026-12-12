@@ -46,6 +46,7 @@ typedef struct {
     int playing; /* 0: waiting for STREAM_START_DELAY samples after the first frames */
     int delay; /* output samples still to wait */
     int warned;
+    int channel; /* AUDIO_MUSIC or AUDIO_VIDEO: the slider it follows (not saved) */
 } Stream;
 
 static struct {
@@ -77,6 +78,9 @@ static struct {
     float gain;           /* audio_set_volume, 0..1 (set before the device opens, applied when it does) */
     int gain_set;
 } au;
+
+/* audio_set_channel_volume's, in 1/SPU_GAIN_ONE */
+static int channel_gain[AUDIO_CHANNELS] = { SPU_GAIN_ONE, SPU_GAIN_ONE, SPU_GAIN_ONE };
 
 /* ---- options ---------------------------------------------------------------------------- */
 
@@ -183,8 +187,14 @@ static int cubic(int y0, int y1, int y2, int y3, int t /* 0..65535 */) {
     return v < -32768 ? -32768 : v > 32767 ? 32767 : (int)v;
 }
 
-static void cd_source(audio_s16 *left, audio_s16 *right) {
+static audio_s16 clamp_s16(long long v) {
+    return (audio_s16)(v < -32768 ? -32768 : v > 32767 ? 32767 : v);
+}
+
+/* the CD input: the streams' sum as the SPU takes it, and as it is heard (each stream at its slider's volume) */
+static void cd_source(audio_s16 *left, audio_s16 *right, audio_s16 *heard_left, audio_s16 *heard_right) {
     int l = 0, r = 0;
+    long long hl = 0, hr = 0;
     int i;
 
     for (i = 0; i < STREAMS; i++) {
@@ -217,8 +227,15 @@ static void cd_source(audio_s16 *left, audio_s16 *right) {
         stream_frame(s, 1, &l2, &r2);
         stream_frame(s, 2, &l3, &r3);
         l0 = l1, r0 = r1; /* the frame before the queue is gone: repeat the first */
-        l += cubic(l0, l1, l2, l3, t);
-        r += cubic(r0, r1, r2, r3, t);
+        {
+            int sl = cubic(l0, l1, l2, l3, t), sr = cubic(r0, r1, r2, r3, t);
+            int g = channel_gain[s->channel];
+
+            l += sl;
+            r += sr;
+            hl += ((long long)sl * g) >> 16;
+            hr += ((long long)sr * g) >> 16;
+        }
         s->phase += s->step;
         while (s->phase >= (1ull << 32) && s->count > 1) {
             s->phase -= 1ull << 32;
@@ -226,8 +243,10 @@ static void cd_source(audio_s16 *left, audio_s16 *right) {
             s->count--;
         }
     }
-    *left = (audio_s16)(l < -32768 ? -32768 : l > 32767 ? 32767 : l);
-    *right = (audio_s16)(r < -32768 ? -32768 : r > 32767 ? 32767 : r);
+    *left = clamp_s16(l);
+    *right = clamp_s16(r);
+    *heard_left = clamp_s16(hl);
+    *heard_right = clamp_s16(hr);
 }
 
 int audio_stream_open(int rate, int channels) {
@@ -254,6 +273,7 @@ int audio_stream_open(int rate, int channels) {
             s->playing = s->delay = 0;
             s->step = ((unsigned long long)rate << 32) / SPU_RATE;
             s->warned = 0;
+            s->channel = AUDIO_MUSIC;
             spu_set_cd_source(cd_source);
             return i;
         }
@@ -295,6 +315,24 @@ int audio_stream_queued(int handle) {
         return 0;
     }
     return (int)au.streams[handle].count;
+}
+
+void audio_stream_set_channel(int handle, int channel) {
+    if (handle >= 0 && handle < STREAMS && channel >= 0 && channel < AUDIO_CHANNELS) {
+        au.streams[handle].channel = channel;
+    }
+}
+
+void audio_set_channel_volume(int channel, int percent) {
+    int gain = (percent < 0 ? 0 : percent > 100 ? 100 : percent) * SPU_GAIN_ONE / 100;
+
+    if (channel < 0 || channel >= AUDIO_CHANNELS) {
+        return;
+    }
+    channel_gain[channel] = gain;
+    if (channel == AUDIO_SFX) {
+        spu_set_voice_gain(gain);
+    }
 }
 
 void audio_stream_close(int handle) {

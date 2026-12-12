@@ -157,8 +157,14 @@ const Row frame_rows[] = {
 
 const Row audio_rows[] = {
     {nullptr, "Sound", "", RowKind::heading},
-    {"volume", "Volume", "The sound's volume (music, effects, voices, movies).", RowKind::slider, nullptr, 0, 0, 100,
-     5, "%d%%", 0, true},
+    {"volume", "Master Volume", "The volume of all the sound.", RowKind::slider, nullptr, 0, 0, 100, 5, "%d%%", 0,
+     true},
+    {"music_volume", "Music", "The music of the title screen and the opening. The game plays no music in the tower.",
+     RowKind::slider, nullptr, 0, 0, 100, 5, "%d%%", 0, true},
+    {"sfx_volume", "Sound Effects", "Footsteps, creatures, doors, the sounds of each place, and the menus' sounds.",
+     RowKind::slider, nullptr, 0, 0, 100, 5, "%d%%", 0, true},
+    {"video_volume", "Video and Voices", "The movies' sound, and the lines the characters speak.", RowKind::slider,
+     nullptr, 0, 0, 100, 5, "%d%%", 0, true},
 };
 
 // the extended stats (port/stats/stats_options.c's keys, docs/STATS.md)

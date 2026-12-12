@@ -12,7 +12,7 @@ port/sdk/snd.c  LIBSND + LIBSPU (retail's code)           |
         |  register writes, once per vblank               v
 port/spu        the SPU: voices, envelopes, reverb, CD input  <- streams, resampled to 44.1 kHz
         |  44,100 Hz stereo, 737.24 samples per vblank
-port/audio      SDL3 device / --dump-audio WAV / nothing (--no-audio)
+port/audio      the volume sliders (in the mix; "Volume"); SDL3 device / --dump-audio WAV / nothing (--no-audio)
 ```
 
 ## LIBSND and LIBSPU (port/sdk/snd.c)
@@ -90,6 +90,53 @@ See port/audio/README.md: the contract, the options (`--no-audio`, `--dump-audio
 The SPU renders one vblank's worth of samples per simulated vblank: 263 lines of 3,413 clocks at
 53.693175 MHz, so 59.826 Hz and 737.24 samples (counted exactly). The WAV dump is therefore in step
 with the game's frames whatever the host does, headless included.
+
+## Volume
+
+The settings have four volumes (the F1 menu's Sound page, docs/F1_MENU.md), each 0..100%, default 100. Master is
+over the other three: what is heard of a sound is Master x its own slider.
+
+| Slider | Key | Option | What it scales | Where |
+| --- | --- | --- | --- | --- |
+| Master Volume | `volume` (the key of the earlier single Volume) | `--volume N` | everything, the player menu's own sounds too | the device streams' gain (`audio_set_volume`); not in `--dump-audio` |
+| Music | `music_volume` | `--music-volume N` | the XA of TITLE.EXE (TITLE.XA), OPTXT.EXE (OPTXT.XA) and VS.EXE (VS_BGM.XA, once the versus mode is ported) | the CD input's heard samples |
+| Sound Effects | `sfx_volume` | `--sfx-volume N` | every SPU voice and the reverb: all the sounds the game keys on, the menus' and the player menu's | `spu_render`'s output |
+| Video and Voices | `video_volume` | `--video-volume N` | the XA of STR.EXE and END.EXE (the .STR movies' sound, the staff roll's music among them) and of ST.EXE (the spoken lines) | the CD input's heard samples |
+
+What is what in Shadow Tower (decomp paths under `decomp/`):
+
+- **No sequenced music, no CD-DA.** No program uses LIBSND's sequencer (no `SsSeq*`/`SsSep*` call), and none sends
+  `CdlPlay`. ST.EXE has no music in play at all: `game_settings.bgm_volume` is saved and loaded but never read
+  (`include/game/core/data.h`), and the options page edits only `sfx_volume`.
+- **The SPU voices are all sound effects.** ST.EXE keys every sound on through `sound_key_on`
+  (`src/game/sound/sound.c`: `SsUtKeyOn`, scaled by the game's own `sfx_volume`): footsteps, creatures, doors, the
+  menus' four sounds, and each area's own sounds from its bank (`sound_buffer_area`). The front-end programs' voices
+  are their menu sounds (TITLE.EXE's sound bank, VS.EXE's `sound_bank_open`). So one slider takes all 24 voices: no
+  voice needs telling apart by who keyed it on.
+- **XA is music, movies or speech, by program.** TITLE.XA (`src/frontend/title/main.c`), OPTXT.XA
+  (`src/frontend/opening/main.c`) and VS_BGM.XA (`src/versus/sound/xa.c`, `xa_cue_bgm`) are music. STR.EXE's and
+  END.EXE's XA are the movies' interleaved sound (AGETEC, OPEN, DEMO, END and STAFF.STR). ST.EXE's XA is
+  `xa_start_stream` (`src/game/sound/xa.c`) from the talk screens (`src/game/ui/talk.c`) and the four shops
+  (`src/maps/4[4-7]2_shop_*`): the characters' spoken lines (XA0\HAM.XA, SHOP0..3.XA and the numbered files,
+  `src/game/area/area_load.c`). Speech goes with the movies: it is neither music nor an effect, and turning the
+  music or the effects down should not lose it. `port/movie/xa_out.c` tags its stream by `port_program_current`
+  (`audio_stream_set_channel`).
+
+How it is applied: never to the SPU's state, so the state comparison with retail and the save states are the same
+at any volume (`state_volume0_combat`, `state_volume0_movies`). `spu_render` scales its dry voice sum and the
+reverb's output by the Sound Effects gain (`spu_set_voice_gain`) where they are summed for the output; the reverb's
+input, the capture buffers, the envelopes and ENDX are the SPU's own. The CD input gives two samples
+(`SpuCdSource`): what the SPU takes in (capture, CD reverb) and what is heard, each stream scaled by its slider in
+port/audio's `cd_source`. The CD reverb is not heard apart: no program sets SPUCNT bit 2 (`SsSetSerialAttr`'s
+`SS_REV`), so the reverb holds only the voices'. The slider values are the host's, outside the SPU's state and the
+save states. At 100% the output is the same sample for sample as without the sliders.
+
+The game's own options page still sets its sound effects level (0..63) under the slider, as on the PS1.
+
+Tests: `st_spu_test` (`test_output_gain`: full, half and 0 leave the same sound RAM, voices and registers; half is
+half, 0 is silent), `st_audio_test` (a stream at its own slider's 0 is silent, the other slider leaves it alone, 50 is
+half, the capture buffer is the same), and the disc's `volume_*` dumps (CMakeLists.txt: the title music, the boot
+movies and area 0's sounds each silent at their slider's 0, as loud as at 100 with the other two at 0, half at 50).
 
 ## Clocks
 

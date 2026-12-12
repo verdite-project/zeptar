@@ -83,9 +83,19 @@ unsigned char *spu_ram(void);
 void spu_render(spu_s16 *out, int frames);
 
 /* the CD audio input, one stereo sample per SPU sample: spu_render calls this source for each
- * sample it renders (port/audio sums its streams there); NULL: silence */
-typedef void (*SpuCdSource)(spu_s16 *left, spu_s16 *right);
+ * sample it renders (port/audio sums its streams there); NULL: silence. `left`/`right` are the input
+ * as the SPU takes it (the capture buffers, the reverb); `heard_left`/`heard_right` the same with the
+ * player's volume for each stream applied (port/audio's Music and Video sliders): what the output
+ * plays of it */
+typedef void (*SpuCdSource)(spu_s16 *left, spu_s16 *right, spu_s16 *heard_left, spu_s16 *heard_right);
 void spu_set_cd_source(SpuCdSource source);
+
+/* The player's volume for the voices (the Sound Effects slider), in 1/65536 (SPU_GAIN_ONE: as the
+ * SPU makes them, the default): scales the voices and the reverb in the output only. The SPU's state
+ * (the envelopes the game reads, ENDX, sound RAM with the capture buffers and the reverb work area)
+ * is the same at any value, and the value is not part of a save state. */
+#define SPU_GAIN_ONE 65536
+void spu_set_voice_gain(int gain);
 
 /* a voice's state for traces and tests */
 typedef struct {

@@ -6,6 +6,12 @@
  * PS1 it scales the CD audio inside the SPU, which is port/audio's and port/spu's
  * business (docs/FRONTEND_AND_MOVIES.md).
  *
+ * Each stream follows a volume slider (audio_stream_set_channel, docs/AUDIO.md "Volume"), by the
+ * program that reads the XA: TITLE.EXE's TITLE.XA, OPTXT.EXE's OPTXT.XA and VS.EXE's VS_BGM.XA are
+ * music; STR.EXE's and END.EXE's are the movies' sound (the .STR files' interleaved XA); ST.EXE's
+ * are the spoken lines (decomp src/game/sound/xa.c, xa_start_stream: the talk screens and shops),
+ * which go with the movies' (Video).
+ *
  * ST_DUMP_XA=<file> (a development aid) also appends the decoded frames to <file>
  * as raw 16-bit little-endian PCM, stereo at 37,800 Hz (mono doubled; 18,900 Hz
  * sectors doubled in time): headless runs can be checked without playing sound.
@@ -26,6 +32,17 @@ static unsigned int played;
 static FILE *dump;
 static int dump_checked;
 
+/* PSX.EXE's index of the program running (game/st_overlay.c; game/st_programs.c's order) */
+extern int port_program_current;
+enum { XA_PROGRAM_TITLE = 1, XA_PROGRAM_OPTXT = 2, XA_PROGRAM_VS = 5 };
+
+/* the volume slider the XA of the program running follows */
+static int xa_channel(void) {
+    int p = port_program_current;
+
+    return p == XA_PROGRAM_TITLE || p == XA_PROGRAM_OPTXT || p == XA_PROGRAM_VS ? AUDIO_MUSIC : AUDIO_VIDEO;
+}
+
 /* save states (port/include/port/savestate.h): the decoder and its stream (port/audio keeps what
  * the stream holds); not the ST_DUMP_XA file */
 void port_xa_state(PortStateIo *io) {
@@ -36,6 +53,9 @@ void port_xa_state(PortStateIo *io) {
     PORT_STATE(io, stream_rate);
     PORT_STATE(io, stream_channels);
     PORT_STATE(io, played);
+    if (io->loading && stream >= 0) {
+        audio_stream_set_channel(stream, xa_channel());
+    }
 }
 
 void port_xa_reset(void) {
@@ -96,6 +116,7 @@ void port_xa_sector(const unsigned char *raw) {
         stream_channels = channels;
     }
     if (stream >= 0) {
+        audio_stream_set_channel(stream, xa_channel());
         audio_stream_push(stream, pcm, frames);
     }
     dump_frames(pcm, frames, rate, channels);

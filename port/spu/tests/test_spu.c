@@ -251,9 +251,12 @@ static void test_voice(void) {
 }
 
 static int16_t cd_value = 0x2000;
-static void cd_source(int16_t *l, int16_t *r) {
+static int cd_heard = SPU_GAIN_ONE; /* the player's volume for the stream (port/audio's cd_source) */
+static void cd_source(int16_t *l, int16_t *r, int16_t *heard_l, int16_t *heard_r) {
     *l = cd_value;
     *r = (int16_t)-cd_value;
+    *heard_l = (int16_t)(*l * cd_heard / SPU_GAIN_ONE);
+    *heard_r = (int16_t)(*r * cd_heard / SPU_GAIN_ONE);
 }
 
 static void test_cd_and_mute(void) {
@@ -321,6 +324,81 @@ static void test_reverb(void) {
     CHECK(out[99 * 2] == 0, "reverb volume 0: %d", out[99 * 2]);
 }
 
+/* The player's volumes (port/audio's sliders) change only what is heard: a voice with reverb and the CD input,
+ * rendered at full volume, at half and at 0, leave the same SPU behind (sound RAM with the capture buffers and the
+ * reverb work area, every voice's envelope and position, the registers the game reads). */
+static void output_gain_run(int voice_gain, int heard, int16_t *out, int frames, unsigned char *ram,
+                            SpuVoiceState *voices, uint16_t *regs) {
+    static const uint16_t preset[32] = { 0x00e3, 0x00a9, 0x6f60, 0x4fa8, 0xbce0, 0x4510, 0xbef0, 0xa680, 0x5680,
+        0x52c0, 0x0dfb, 0x0b58, 0x0d09, 0x0a3c, 0x0bd9, 0x0973, 0x0b59, 0x08da, 0x08d9, 0x05e9, 0x07ec, 0x04b0,
+        0x06ef, 0x03d2, 0x05ea, 0x031d, 0x031c, 0x0238, 0x0154, 0x00aa, 0x8000, 0x8000 };
+    int i;
+
+    spu_reset();
+    spu_set_voice_gain(voice_gain);
+    cd_heard = heard;
+    spu_set_cd_source(cd_source);
+    for (i = 0; i < 32; i++) {
+        spu_write(SPU_REVERB + i * 2, preset[i]);
+    }
+    spu_write(SPU_MBASE, 0xf204);
+    spu_write(SPU_CNT, 0xc081); /* on, reverb writes, CD audio on */
+    spu_write(SPU_MVOLL, 0x3fff);
+    spu_write(SPU_MVOLR, 0x3fff);
+    spu_write(SPU_RVOLL, 0x4000);
+    spu_write(SPU_RVOLR, 0x4000);
+    spu_write(SPU_CDVOLL, 0x4000);
+    spu_write(SPU_CDVOLR, 0x4000);
+    put_sample(0x2000, 8, 1, 4);
+    spu_write(SPU_V_VOLL, 0x3fff);
+    spu_write(SPU_V_VOLR, 0x3fff);
+    spu_write(SPU_V_PITCH, 0x1000);
+    spu_write(SPU_V_START, 0x2000 >> 3);
+    spu_write(SPU_V_ADSR1, 0x00ff);
+    spu_write(SPU_EON, 1);
+    spu_write(SPU_KON, 1);
+    spu_render(out, frames);
+    memcpy(ram, spu_ram(), SPU_RAM_SIZE);
+    for (i = 0; i < SPU_VOICES; i++) {
+        spu_voice_state(i, &voices[i]);
+    }
+    for (i = 0; i < 0x200; i++) {
+        regs[i] = spu_read((uint32_t)i * 2);
+    }
+    spu_set_voice_gain(SPU_GAIN_ONE);
+    cd_heard = SPU_GAIN_ONE;
+    spu_set_cd_source(NULL);
+}
+
+static void test_output_gain(void) {
+    enum { FRAMES = 8000 };
+    static int16_t out[3][2 * FRAMES];
+    static unsigned char ram[3][SPU_RAM_SIZE];
+    static SpuVoiceState voices[3][SPU_VOICES];
+    static uint16_t regs[3][0x200];
+    static const int gains[3] = { SPU_GAIN_ONE, SPU_GAIN_ONE / 2, 0 };
+    int k, i, loud = 0, silent = 1, half = 1;
+
+    for (k = 0; k < 3; k++) {
+        output_gain_run(gains[k], gains[k], out[k], FRAMES, ram[k], voices[k], regs[k]);
+    }
+    for (k = 1; k < 3; k++) {
+        CHECK(memcmp(ram[k], ram[0], SPU_RAM_SIZE) == 0, "volume %d: sound RAM differs", gains[k]);
+        CHECK(memcmp(voices[k], voices[0], sizeof(voices[0])) == 0, "volume %d: a voice differs", gains[k]);
+        CHECK(memcmp(regs[k], regs[0], sizeof(regs[0])) == 0, "volume %d: a register differs", gains[k]);
+    }
+    for (i = 0; i < 2 * FRAMES; i++) {
+        int full = out[0][i], h = out[1][i];
+
+        loud += full > 0x400 || full < -0x400;
+        silent &= out[2][i] == 0;
+        half &= h - full / 2 >= -2 && h - full / 2 <= 2;
+    }
+    CHECK(loud > 1000, "full volume: %d loud samples", loud);
+    CHECK(silent, "volume 0: not silent");
+    CHECK(half, "half volume: not half the full one");
+}
+
 int main(void) {
     test_adpcm();
     test_envelope();
@@ -328,6 +406,7 @@ int main(void) {
     test_voice();
     test_cd_and_mute();
     test_reverb();
+    test_output_gain();
     if (failures) {
         printf("%d failures\n", failures);
         return 1;
