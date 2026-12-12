@@ -3,8 +3,8 @@
 Two menus share the settings below:
 
 - **The player menu** (F1): the other ports' layout (sections left, rows, help right, keys along the bottom) in the
-  game's own look, its window frame, OPTIONS plate, pause-menu lenses, sound bar and font read off the disc, laid out
-  with RmlUi. Every setting a player needs, the key bindings and the Guide; no developers' tools. Section 2a.
+  game's own look, its window frame, OPTIONS plate, pause-menu lenses, sound bar and font read off the disc (the rows
+  and help in Cabin, which reads better), laid out with RmlUi. Every setting a player needs, the key bindings and the Guide; no developers' tools. Section 2a.
 - **The developers' menu** (Shift+F1): the Dear ImGui overlay this page describes from section 1 on, with every row
   and the Tools tab.
 
@@ -127,8 +127,11 @@ the fixed keys; Gameplay ends with This Menu's rows (Pause While Open, on by def
 extended stats' guide (`stats_guide()`). The section ids for `--ui-open` / `--ui-shot` are `display, graphics,
 framerate, audio, controls, bindings, gameplay, map, guide`; the older `menu` opens Gameplay.
 
-The help is one short sentence per setting (`briefs` in `port/ui/player_rows.cpp`; a row not named there shows its
-shared help's first sentence), since the game's font has capitals only and long help reads badly in it.
+The help column shows the focused row's label, its whole help from the shared tables (what the developers' menu
+shows; a row of the player menu's own has its own), and a note: why the row is dimmed now, that it takes effect at the
+next start, or which of its keys another action also has. On a narrow (4:3) window the help is a two-line band under
+the rows, so it shows a short form instead: one sentence per setting (`briefs` in `port/ui/player_rows.cpp`; a row
+not named there shows its shared help's first sentence), then the note.
 
 | Input | Does |
 | --- | --- |
@@ -168,14 +171,19 @@ option page moves the PS1 buttons.
 | Numbers | the option page's sound bar and knob |
 | Controller buttons | the BUTTON configuration's pad buttons (each with its CLUT); L3 / R3, the d-pad, Start and Select drawn |
 | Keys, mouse buttons | drawn (`port/ui/key_caps.h`, `game_art.h`'s `keycap:W`, `keycap-arrow:DIR`, `mouse:BUTTON`): a dark key as wide as on a keyboard (Enter 2.25 keys, Space 3), its label on it in the game's font (smaller when longer than two letters); a mouse with the button lit |
-| Text | the game's font (STAT.T member 0, `st_names_font_glyph`), scaled by whole pixels; capitals only, as the game's. Chosen in one place (`font-family` in `menu.rcss`, `GameFont` in `player_menu.cpp`) |
-| Colours | the option page's tints: orange `#f88000` (titles, headings, arrows), labels `#c48460`, values `#909090`, dimmed `#484848`, warning `#c06048` |
+| Title, sections, headings, keys | the game's font (STAT.T member 0, `st_names_font_glyph`), scaled by whole pixels; capitals only, as the game's (`font-family: st`) |
+| Rows, lists, notes, help | Cabin (`third_party/cabin`, SIL Open Font License, the face verdite1's menus use), in mixed case (`font-family: text`) |
+| Which face is which | one place: `faces` in `port/ui/menu_fonts.cpp` (a family not listed there is the game's font, so taking Cabin's line out puts the rows back in it) |
+| Colours | the option page's tints: orange `#f88000` (titles, headings, arrows), labels `#c48460`, values `#909090`, the choice not taken `#646464`, dimmed `#484848`, warning `#c06048` |
 
 The disc's pieces are FDAT.T member 481, the 4-bit page at VRAM 576,256 (`port/ui/game_art.h`). A dp is one game
 pixel at the menu's size: 2 screen pixels at 720 lines, 3 at 1080, times Menu Size.
 
-How it is drawn: RmlUi (`third_party/rmlui`, 6.3, without its FreeType font engine) lays out `port/ui/res/menu.rml`
-and `menu.rcss` (carried in the program: `cmake/rmlui.cmake` writes them into `ui_files.cpp`) and draws through
+How it is drawn: RmlUi (`third_party/rmlui`, 6.3) lays out `port/ui/res/menu.rml` and `menu.rcss` (carried in the
+program with Cabin's TTF: `cmake/rmlui.cmake` writes them into `ui_files.cpp`). Its font engine is
+`port/ui/menu_fonts.h`, which hands the family `st` to the game's font (`port/ui/game_font.h`) and `text` to RmlUi's
+own FreeType engine (FreeType 2.14.3 in `third_party/freetype`, built as verdite1 builds it), which loads Cabin from
+memory as verdite1 does (`LoadFontFace` with the TTF's bytes). The menu draws through
 `port/ui/rml_imgui.h` into Dear ImGui's foreground draw list, so the menu needs no renderer of its own and works on
 GL, GLES and Vulkan alike. Its textures are ImGui user textures; when the graphics API switches, ImGui's context is
 made again and `player_menu::context_lost` / `context_ready` move them over (the menu stays open on its row).
@@ -221,11 +229,13 @@ in the game's vblanks. Never shown headless or with `--kbm-events` (the tests' p
 | `port/ui/key_caps.h`, `.cpp` | How a key, mouse button or controller button is drawn: which picture, its label, its width |
 | `port/ui/menu_model.h`, `.cpp` | Moving about the rows (focus, lists, slots), without RmlUi or settings (from KF4 holyland) |
 | `port/ui/game_art.h`, `.cpp` | The disc's menu art: the image stream into a VRAM, the pieces cut from it; the drawn keys, mouse, stick, d-pad and glow |
-| `port/ui/game_font.h`, `.cpp` | The game's font as RmlUi's font engine |
+| `port/ui/menu_fonts.h`, `.cpp` | RmlUi's font engine: which family is the game's font and which Cabin (through RmlUi's FreeType engine) |
+| `port/ui/game_font.h`, `.cpp` | The game's font for RmlUi |
 | `port/ui/rml_imgui.h`, `.cpp` | RmlUi's drawing through a Dear ImGui draw list |
 | `port/ui/res/menu.rml`, `menu.rcss` | The player menu's page and look (the sidebar, the rows, the help column, the keys), and the hint's |
 | `port/include/port/menu_sounds.h` | The player menu's sounds: `port/platform/menu_sound.c` (made on a copy of the sound state), `game/st_menu_sounds.c` (the game's tone for each), `port/sdk/snd.c` (`port_snd_key_on_flushed`), `port/audio/audio.c` (the menu's stream) |
 | `third_party/rmlui` | RmlUi 6.3 (`UPSTREAM.md`) |
+| `third_party/freetype`, `third_party/cabin` | FreeType 2.14.3 for RmlUi's font engine; the Cabin TTF and its licence (`OFL.txt`) |
 | `port/ui/menu_controls.cpp` | The Controls tab (a place for the keyboard and mouse controls' bindings and mouse settings) |
 | `port/include/port/menu.h` | The platform's side: `menu_init`, `menu_event`, `menu_pad_filter`, `menu_paused`, `menu_draw`, ... |
 | `port/render/render.c` | `render_set_option`, `render_get_option`, `render_settings_save`; the new keys `volume`, `menu_pause`, `show_fps`, `ui_scale` |
@@ -294,8 +304,7 @@ zeptar --disc ... --headless --no-audio --start st --teleport 0:1 --renderer nat
 
 ## 6. Not done
 
-- The player menu's text is the game's font, so capitals only; a translation needing other letters would need another font.
-  The font is chosen in one place (`font-family: st` in `menu.rcss`, `GameFont` set as RmlUi's font engine in
-  `player_menu.cpp`), so a clearer face for the help is a small change if the capitals read badly.
+- The title, sections, headings and keys are in the game's font, so capitals only; a translation needing other letters
+  would put them in Cabin too (`menu.rcss`'s `font-family: st`).
 - The first-start setup the other ports have (Original / Balanced / Modern) is a later change.
 - No "changed from the default" note: the shared rows do not carry their defaults.

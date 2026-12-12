@@ -3,10 +3,11 @@
    middle, the focused row's help on the right, the keys along the bottom.
 
    A dp is one of the game's pixels at the menu's size (player_menu.cpp sets the ratio from the window's height and
-   Menu Size). The text is the game's font (port/ui/game_font.h, chosen in one place: `font-family` below), whose
-   glyphs the colour multiplies: a colour here is twice the game's text tint (its 128 draws the font as it is, white
-   here). The tints are the option page's (menu_options_draw): the labels' 98,66,48, the values' 72, the dark 24 of
-   the choice not taken, the cursor's orange 124,64,0.
+   Menu Size). Two font families (port/ui/menu_fonts.h, where their faces are chosen): `st`, the game's own font, for
+   the name, the sections, OPTIONS, the headings and the keys; `text`, a TrueType font in mixed case, for what is read
+   (the rows, their lists, the notes and the help). The game font's glyphs the colour multiplies: a colour here is
+   twice the game's text tint (its 128 draws the font as it is, white here). The tints are the option page's
+   (menu_options_draw): the labels' 98,66,48, the values' 72, the cursor's orange 124,64,0.
 
    The window is 576 x 336 dp on a wide picture (player_menu.cpp: less where it does not fit); below 528 wide the
    body is `narrow` and the help is a band over the keys. Key Bindings has no help column (`no-help`). */
@@ -272,6 +273,12 @@ heading.first {
 	margin-top: 0;
 }
 
+/* (what is read: the TrueType family, a little smaller than the game font's cells, which leave space above) */
+label, value, note, list, #help {
+	font-family: text;
+	font-size: 11dp;
+}
+
 note {
 	display: block;
 	color: #8c8c8c;
@@ -357,11 +364,11 @@ row.binding value {
 	padding: 0;
 }
 
-/* On / Off as the option page writes them: both, the one not taken in its dark 24 */
+/* On / Off as the option page writes them: both, the one not taken darker (readable, but plainly not chosen) */
 opt {
 	display: inline-block;
 	width: 30dp;
-	color: #303030;
+	color: #646464;
 }
 
 opt.taken {
@@ -375,6 +382,7 @@ row.focused opt.taken {
 arrow {
 	display: inline-block;
 	width: 8dp;
+	text-align: center;
 	color: #f88000;
 	cursor: pointer;
 }
@@ -571,6 +579,8 @@ prompt.wait {
 /* a key, mouse button or controller button as a picture (key_caps.h): its label written on the key's face */
 kc {
 	display: inline-block;
+	font-family: st;
+	font-size: 12dp;
 	height: 16dp;
 	line-height: 13dp;
 	margin-right: 3dp;

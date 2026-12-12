@@ -1,7 +1,7 @@
-// The game's own font as RmlUi's only font (port/ui/player_menu.h): the 320-wide pages' font, STAT.T member 0's
-// picture read from the disc (st_names_font_glyph, port/include/port/names.h), the font the pause menu and the
-// option page write in. It has capitals, digits and some signs: small letters are drawn as capitals (as the game's
-// menus write everything), a character it does not have as '?'.
+// The game's own font for RmlUi (menu_fonts.h hands it the family `st`, port/ui/player_menu.h): the 320-wide
+// pages' font, STAT.T member 0's picture read from the disc (st_names_font_glyph, port/include/port/names.h), the
+// font the pause menu and the option page write in. It has capitals, digits and some signs: small letters are drawn
+// as capitals (as the game's menus write everything), a character it does not have as '?'.
 //
 // The font is drawn only at whole multiples of its pixels, so it stays sharp: a font-size of N px draws at
 // max(1, round(N / 12)) times the game's 12-pixel cells. A line is 14 of the game's pixels (the cell and one above

@@ -45,8 +45,11 @@ public:
     // the value as shown: "On", "4x", "75%", a choice's label; empty for headings, notes, actions and bindings
     std::string value_text(int section, int row) const;
     std::string choice_label(int section, int row, int choice) const;
-    // the row's help: one short sentence
+    // the row's help: the shared tables' whole help (what the developers' menu shows), or its own; the brief where
+    // a row has none
     std::string help(int section, int row) const;
+    // one short sentence of it, for the narrow window's help band
+    std::string brief(int section, int row) const;
     // what the help column adds under it: why the row is dimmed now, a binding's key that another action shares;
     // empty for none
     std::string help_note(int section, int row) const;

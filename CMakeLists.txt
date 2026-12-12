@@ -611,7 +611,7 @@ if(ST_SDL3)
     include(cmake/rmlui.cmake)
     st_ui_files(${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     set(ST_PLAYER_MENU_SOURCES port/ui/player_menu.cpp port/ui/player_rows.cpp port/ui/menu_model.cpp
-        port/ui/game_art.cpp port/ui/game_font.cpp port/ui/key_caps.cpp port/ui/rml_imgui.cpp
+        port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/key_caps.cpp port/ui/rml_imgui.cpp
         ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     # the build, as the sidebar's foot shows it (git describe at configure time: the commit, -dirty with changes)
     execute_process(COMMAND git describe --always --dirty --abbrev=7 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
@@ -625,6 +625,9 @@ if(ST_SDL3)
     set_source_files_properties(${ST_PLAYER_MENU_SOURCES} PROPERTIES
         COMPILE_OPTIONS "-std=c++20;-Wall;-Wextra"
         INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/port/ui")
+    # (menu_fonts.cpp makes RmlUi's FreeType font engine itself, from its source folder)
+    set_property(SOURCE port/ui/menu_fonts.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+        "${CMAKE_SOURCE_DIR}/third_party/rmlui/Source/Core")
     target_link_libraries(st_platform PUBLIC st_rmlui)
     if(ST_VULKAN)
         # gpu = vulkan (docs/VULKAN.md): the window on Vulkan, and the menu through Dear ImGui's Vulkan backend
@@ -1055,15 +1058,16 @@ if(ST_SDL3)
         "1280x720, [^
 ]*ui_display_000500.png.*1280x720, [^
 ]*ui_tools_000560.png")
-    # the player menu (F1, port/ui/player_menu.h): its pages in the game's art, the developers' menu beside it
-    # (dev-TAB), and its keys and mouse (tools/kbm/player_menu_events.txt)
+    # the player menu (F1, port/ui/player_menu.h): its pages in the game's art and its two fonts (Cabin loaded:
+    # port/ui/menu_fonts.h), the developers' menu beside it (dev-TAB), and its keys and mouse
+    # (tools/kbm/player_menu_events.txt)
     st_disc_test(player_menu_shot COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 820 --renderer native --window 1280x720
         --ui-shot hint@440,display@500,controls@560,bindings@620,bindings:end@680,guide@720,dev-display@760
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(player_menu_shot PROPERTIES PASS_REGULAR_EXPRESSION
         "ui_hint_000440.png.*ui_display_000500.png.*ui_controls_000560.png.*ui_bindings_000620.png.*ui_bindings_end_000680.png.*ui_guide_000720.png.*ui_dev-display_000760.png"
-        FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art")
+        FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art|did not load")
     # the same at 4:3 (the help as a band under the rows), and an old section id (menu: now in Gameplay)
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_render/4x3)
     st_disc_test(player_menu_shot_4x3 COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
@@ -1071,7 +1075,7 @@ if(ST_SDL3)
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/4x3)
     set_tests_properties(player_menu_shot_4x3 PROPERTIES PASS_REGULAR_EXPRESSION
         "960x720, [^\n]*ui_graphics_000500.png.*ui_bindings_000540.png.*ui_menu_000580.png"
-        FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art")
+        FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art|did not load")
     # Key Bindings (tools/kbm/player_menu_bindings.txt): a key slot takes a key, a controller slot ignores a key and
     # takes a button, Delete while waiting empties, F1 gives up (the menu stays open), Delete empties a slot, the
     # wait gives up after 5 s; nothing saved

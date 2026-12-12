@@ -58,8 +58,8 @@ const char *section_id_now(const char *id) {
     return id;
 }
 
-// The player menu's help: one short sentence per setting (its font has capitals only, so long help reads badly).
-// A row not named here shows its shared help's first sentence.
+// The help's short form: one sentence per setting, for the narrow window's two-line help band (the wide window's help
+// column shows the shared help whole). A row not named here shows its shared help's first sentence.
 const struct {
     const char *key, *help;
 } briefs[] = {
@@ -560,6 +560,14 @@ std::string PlayerRows::choice_label(int section, int row, int choice) const {
 }
 
 std::string PlayerRows::help(int section, int row) const {
+    const Line &l = line(section, row);
+    if (l.setting != nullptr) {
+        return l.setting->help != nullptr && l.setting->help[0] != '\0' ? l.setting->help : brief_of(*l.setting);
+    }
+    return brief(section, row);
+}
+
+std::string PlayerRows::brief(int section, int row) const {
     const Line &l = line(section, row);
     if (l.setting != nullptr) {
         return brief_of(*l.setting);

@@ -5,8 +5,8 @@
 `LICENSE.txt`.
 
 It lays out and draws the player menu (`port/ui/player_menu.cpp`, docs/F1_MENU.md). Built by `cmake/rmlui.cmake`
-without its FreeType font engine (`Source/Core/FontEngineDefault` is left out of the build): the menu's text is the
-game's own font from the disc, through the port's font engine (`port/ui/game_font.h`).
+with its FreeType font engine (`third_party/freetype`), which draws Cabin (`third_party/cabin`); the port's font
+engine (`port/ui/menu_fonts.h`) hands it that family and draws the game's own font from the disc itself.
 
 Keep these files as they are upstream, so they can be updated by copying a newer release over them. The port's own
 code goes in `port/ui/`.

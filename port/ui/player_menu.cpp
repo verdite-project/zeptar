@@ -18,6 +18,7 @@
 
 #include "game_art.h"
 #include "game_font.h"
+#include "menu_fonts.h"
 #include "key_caps.h"
 #include "menu_model.h"
 #include "menu_rows.h"
@@ -138,7 +139,7 @@ struct Menu {
     SystemTies system;
     CarriedFiles files;
     ImGuiRenderer renderer;
-    GameFont font;
+    MenuFonts font; // (menu_fonts.h: the game's font and Cabin)
     std::unique_ptr<PlayerRows> rows;
     std::unique_ptr<MenuModel> model;
     PointerEvents pointer;
@@ -486,7 +487,7 @@ void value_rml(std::string &out, const PlayerRows &rows, int s, int r, const Row
             out += "\">";
             if (listening) {
                 char wait[32];
-                std::snprintf(wait, sizeof wait, "%s %d", PlayerRows::slot_is_pad(slot) ? "BUTTON" : "KEY",
+                std::snprintf(wait, sizeof wait, "%s %d", PlayerRows::slot_is_pad(slot) ? "Button" : "Key",
                               (rows.listen_left_ms() + 999) / 1000);
                 out += wait;
             } else if (name.empty()) {
@@ -568,7 +569,8 @@ std::string help_rml() {
     out += "<h>";
     escaped(out, menu.rows->label(s, r));
     out += "</h><p>";
-    escaped(out, menu.rows->help(s, r));
+    // (the narrow window's band holds two lines: the brief; the wide window's column the whole help)
+    escaped(out, menu.narrow ? menu.rows->brief(s, r) : menu.rows->help(s, r));
     out += "</p>";
     std::string note = menu.rows->help_note(s, r);
     if (!note.empty()) {

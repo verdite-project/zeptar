@@ -2,9 +2,9 @@
 // over the game. F1 (or a controller's L3 + R3) opens and closes it; Shift+F1 opens the developers' menu
 // (port/ui/menu.cpp's Dear ImGui window: save states, teleport, frame times, debug views) in its place.
 //
-// The window is the game's menu window (ui_draw_window's tiles), the text the game's font, the rows lit with the
-// pause menu's lenses, the title the option page's OPTIONS plate: all read off the player's disc
-// (port/ui/game_art.h, port/ui/game_font.h). A section list down the left, its rows in the middle, the focused row's
+// The window is the game's menu window (ui_draw_window's tiles), the titles and keys the game's font, the rows lit
+// with the pause menu's lenses, the title the option page's OPTIONS plate: all read off the player's disc
+// (port/ui/game_art.h, port/ui/game_font.h). The rows and help are in Cabin (port/ui/menu_fonts.h). A section list down the left, its rows in the middle, the focused row's
 // help under them, the keys along the bottom. Keyboard, controller and mouse all move through it
 // (port/ui/menu_model.h).
 //
