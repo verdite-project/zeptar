@@ -1,0 +1,38 @@
+# The player menu's Key Bindings (player_menu_bindings; --ui-open bindings, nothing saved: --render-settings none).
+# Walk Forward's first key slot takes K; its first controller slot ignores a key (J) and takes the pad's A; Delete
+# while waiting empties the slot; F1 while waiting gives up and leaves the menu open; Delete on a slot empties it; a
+# wait with no press gives up after 5 s (300 vblanks with --kbm-events); Escape then closes the menu.
+420 key down Down
+422 key up Down
+440 key down Return
+442 key up Return
+460 key down K
+462 key up K
+480 key down Right
+482 key up Right
+500 key down Right
+502 key up Right
+520 key down Return
+522 key up Return
+540 key down J
+542 key up J
+560 pad down Pad a
+562 pad up Pad a
+580 key down Return
+582 key up Return
+600 key down Delete
+602 key up Delete
+620 key down Return
+622 key up Return
+640 key down F1
+642 key up F1
+660 key down Left
+662 key up Left
+670 key down Left
+672 key up Left
+680 key down Delete
+682 key up Delete
+700 key down Return
+702 key up Return
+1010 key down Escape
+1012 key up Escape

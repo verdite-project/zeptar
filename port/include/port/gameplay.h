@@ -30,6 +30,14 @@ void port_hook_void_hall_loaded(int *hall, int *knight_scene, int *lizard_beaten
 void port_hook_void_hall_back(int *hall);
 /* render_settings.auto_key (port/render/render.c: set_option, settings.ini, --auto-key) */
 int port_auto_key_enabled(void);
+/* render_settings.mute_footsteps (render.c: settings.ini, --mute-footsteps; docs/AUDIO.md "Mute Footsteps") */
+int port_mute_footsteps_enabled(void);
+/* (game/st_footsteps.c) port/sdk/snd.c's flush, for each voice it keys on: 1 when the voice's sound is one of the
+ * player's own footsteps and Mute Footsteps is on (the voice is then left out of the output, spu.h's
+ * spu_set_voices_silenced), else 0 */
+int st_voice_is_muted_footstep(int voice);
+/* (port/sdk/snd.c) logs how many of the player's steps Mute Footsteps left out this run, if any (port_exit) */
+void port_snd_footsteps_report(void);
 /* doors unlocked this run, and the last key used (-1: none); the tests' */
 unsigned int port_auto_key_unlocked(void);
 int port_auto_key_last(void);

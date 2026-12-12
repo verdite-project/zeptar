@@ -96,10 +96,20 @@ int port_controls_save(void);
 int port_controls_is_key(const char *key);
 /* the [controls] section ("[controls]" and its lines) as the controls stand into f (a FILE *) */
 void port_controls_write_section(void *f);
-/* rebinding: the next key or mouse button pressed is bound to (action, slot) (Escape cancels); the game sees
- * nothing of that press. port_controls_listening: 1 while waiting */
+/* rebinding: the next key, mouse button or controller button pressed is bound to (action, slot); the game sees
+ * nothing of that press. Escape or F1 gives up, Delete empties the slot, and the wait ends by itself after
+ * PORT_CONTROLS_LISTEN_MS. port_controls_listen_kind takes only one kind of press for the slot (PORT_LISTEN_KEYS: a
+ * key, mouse button or the wheel, and a controller's B / Circle gives up; PORT_LISTEN_PAD: a controller button);
+ * the other kind does nothing. port_controls_listening: 1 while waiting; port_controls_listen_left_ms: how long
+ * the wait has left (0 when not waiting) */
+#define PORT_CONTROLS_LISTEN_MS 5000
+enum { PORT_LISTEN_ANY, PORT_LISTEN_KEYS, PORT_LISTEN_PAD };
 void port_controls_listen(int action, int slot);
+void port_controls_listen_kind(int action, int slot, int kind);
 int port_controls_listening(void);
+int port_controls_listen_left_ms(void);
+/* 1: the binding's name (port_controls_binding's) is a controller button's ("Pad a") */
+int port_controls_name_is_pad(const char *name);
 
 /* (an SDL_Event) a press (key, mouse button or controller button down, not a repeat) bound to `action` */
 int port_controls_event_is(const void *sdl_event, int action);
@@ -216,7 +226,7 @@ typedef struct {
     unsigned int step;    /* the button that moves the cursor one step towards target; 0 there or no way */
     unsigned int confirm; /* what a click presses once the cursor is on target (CROSS mostly; 0 nothing) */
     unsigned int wheel_up, wheel_down; /* what a wheel notch presses (0 nothing), */
-    int wheel_steps;                   /* that many times (a long list's notch moves several entries) */
+    int wheel_steps;                   /* that many times (a long list's notch moves one entry) */
     unsigned int page_up, page_down;   /* the screen's own page move, when it has one (0 none): a fast spin's */
     int page_steps;                    /* steps waiting take it as soon as they are this many */
     int blocked;          /* the screen takes any button as data now (the button configuration waiting): the mouse

@@ -31,7 +31,7 @@ The plan is done: M0, M1 and M2 are finished, and the game is playable on Window
 
 **Renderer.** The native renderer draws every picture the game makes and is the default: high resolution, widescreen, MSAA, texture filtering, lighting options, field of view, smooth texture animation, and high frame rates interpolated over the game's 20 Hz logic ([docs/M2_FEATURES.md](docs/M2_FEATURES.md), [docs/M2_HIGHFPS.md](docs/M2_HIGHFPS.md)). It draws through OpenGL 3.3 / GLES 3.0 (default) or Vulkan 1.1 (`--gpu vulkan`, switchable live: [docs/VULKAN.md](docs/VULKAN.md)). `--ps1-look` switches back to the original picture. The M1 reference renderer stays selectable with `--renderer oracle` for the tests and the comparison with retail.
 
-**Quality of life**, each with a switch in the F1 menu and `settings.ini` ([docs/F1_MENU.md](docs/F1_MENU.md)):
+**Quality of life**, each with a switch in the F1 menu (in the game's own look; Shift+F1 opens the developers' menu) and `settings.ini` ([docs/F1_MENU.md](docs/F1_MENU.md)):
 
 - Keyboard and mouse with rebindable controls, mouse look and the mouse in menus ([docs/CONTROLS.md](docs/CONTROLS.md)).
 - An automap and corner minimap built from each area's own collision model ([docs/AUTOMAP.md](docs/AUTOMAP.md)).

@@ -1,0 +1,577 @@
+/* The player menu's look (port/ui/player_menu.h): Shadow Tower's own menus, laid out as the other ports' player menus
+   are (docs/F1_MENU.md section 2a): the port's name, the sections and the version on the left, the rows in the
+   middle, the focused row's help on the right, the keys along the bottom.
+
+   A dp is one of the game's pixels at the menu's size (player_menu.cpp sets the ratio from the window's height and
+   Menu Size). Two font families (port/ui/menu_fonts.h, where their faces are chosen): `st`, the game's own font, for
+   the name, the sections, OPTIONS, the headings and the keys; `text`, a TrueType font in mixed case, for what is read
+   (the rows, their lists, the notes and the help). The game font's glyphs the colour multiplies: a colour here is
+   twice the game's text tint (its 128 draws the font as it is, white here). The tints are the option page's
+   (menu_options_draw): the labels' 98,66,48, the values' 72, the cursor's orange 124,64,0.
+
+   The window is 576 x 336 dp, fitted to the picture (player_menu.cpp: less only on a very small window), the help
+   always a column on the right. Key Bindings and the Guide have no help column (`no-help`). The reading text's size
+   and line player_menu.cpp sets on #rows and #help (size_text: 8dp at Menu Size 100%). */
+
+body {
+	font-family: st;
+	font-size: 12dp;
+	line-height: 14dp;
+	color: #909090;
+	width: 100%;
+	height: 100%;
+}
+
+/* ---- While the menu is closed: only the hint, top right (under the game's MP gauge) -------------------------- */
+body.closed #shade, body.closed #window {
+	display: none;
+}
+
+#hint {
+	display: none;
+	position: absolute;
+	right: 10dp;
+	top: 58dp;
+	width: 76dp;
+	height: 20dp;
+	padding-top: 2dp;
+	padding-right: 8dp;
+	text-align: right;
+	white-space: nowrap;
+	background-color: rgba(0, 0, 0, 150);
+	color: #b0b0b8;
+	line-height: 16dp; /* (a key's height, as the prompts') */
+}
+
+body.closed #hint {
+	display: block;
+}
+
+#hint.pad {
+	width: 104dp;
+}
+
+/* the pause menu's lit lens under the words, as under its chosen entry */
+#hint lens {
+	left: 8dp;
+	right: 0;
+	bottom: 0;
+	decorator: image(game-art:row-lit);
+}
+
+#hint kc {
+	margin-right: 0;
+}
+
+#hint plus {
+	display: inline-block;
+	position: relative;
+	margin: 0 3dp;
+}
+
+#hint what {
+	display: inline-block;
+	position: relative;
+	margin-left: 6dp;
+	color: #f0a060;
+}
+
+/* menu_draw_backdrop: the game behind darkened (more than the game's subtract 32, so the help reads over bright
+   places; the game holds still behind the menu) */
+#shade {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	background-color: rgba(0, 0, 0, 160);
+}
+
+/* The window: player_menu.cpp gives it its size and centres it. Under the frame, a darker wash than ui_draw_window's
+   (its subtract 48): the panel near opaque, so the game's HUD does not show through the text */
+#window {
+	position: absolute;
+	background-color: rgba(0, 0, 0, 216);
+}
+
+#window-art {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+}
+
+/* ---- The sidebar ------------------------------------------------------------------------------------------------ */
+#side {
+	position: absolute;
+	left: 16dp;
+	top: 12dp;
+	width: 90dp;
+	bottom: 34dp;
+}
+
+#name {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	height: 26dp;
+	font-size: 24dp;
+	line-height: 26dp;
+	text-align: center;
+	color: #f88000;
+}
+
+#name lens {
+	bottom: 0;
+	decorator: image(game-art:row-lit);
+}
+
+#subtitle {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 28dp;
+	font-size: 8dp;
+	line-height: 10dp;
+	text-align: center;
+	color: #c48460;
+}
+
+/* the sections: the pause menu's entries, each over its lens (menu_main_draw) */
+#sections {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 46dp;
+}
+
+#version {
+	position: absolute;
+	white-space: nowrap; /* (the game font drawn at whole pixels can come out a little wider than laid out) */
+	left: 0;
+	right: 0;
+	bottom: 0;
+	font-size: 8dp;
+	line-height: 10dp;
+	text-align: center;
+	color: #686868;
+}
+
+section {
+	display: block;
+	position: relative;
+	height: 16dp;
+	text-align: center;
+	color: #b0b0b8;
+	cursor: pointer;
+}
+
+/* (the pause menu's lit entry: its text orange over the orange lens) */
+section.lit {
+	color: #f0a060;
+}
+
+/* (the lens under the entry's lower ten pixels, as the game draws it: 94..104 under text at 90) */
+lens {
+	display: block;
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 1dp;
+	height: 10dp;
+	decorator: image(game-art:row-dim);
+}
+
+section.lit lens, choice.lit lens {
+	decorator: image(game-art:row-lit);
+}
+
+/* ---- The title: the option page's OPTIONS plate, then the section's name -------------------------------------- */
+#top {
+	position: absolute;
+	left: 116dp;
+	right: 172dp;
+	top: 14dp;
+	height: 18dp;
+}
+
+#plate {
+	position: absolute;
+	left: 0;
+	top: 1dp;
+	width: 70dp;
+	height: 16dp;
+}
+
+#heading {
+	position: absolute;
+	left: 78dp;
+	right: 0;
+	top: 3dp;
+	color: #f88000;
+}
+
+/* (only when a change could not be saved: one line, right of the heading, cut off when long) */
+#status {
+	position: absolute;
+	left: 150dp;
+	right: 0;
+	top: 3dp;
+	height: 14dp;
+	overflow: hidden;
+	white-space: nowrap;
+	text-align: right;
+}
+
+status {
+	display: block;
+	color: #c06048;
+}
+
+/* ---- The rows ----------------------------------------------------------------------------------------------------- */
+#rows {
+	position: absolute;
+	left: 112dp;
+	right: 172dp;
+	top: 36dp;
+	bottom: 36dp;
+	overflow-y: auto;
+	padding-right: 6dp;
+}
+
+body.no-help #top, body.no-help #rows {
+	right: 16dp;
+}
+
+body.no-help #help {
+	display: none;
+}
+
+scrollbarvertical {
+	width: 3dp;
+	margin-left: 2dp;
+}
+
+scrollbarvertical sliderbar {
+	background-color: rgba(196, 132, 96, 140);
+}
+
+scrollbarvertical slidertrack {
+	background-color: rgba(0, 0, 0, 60);
+}
+
+heading {
+	display: block;
+	font-family: st;
+	font-size: 12dp;
+	line-height: 14dp;
+	color: #f88000;
+	margin-top: 5dp;
+	margin-bottom: 1dp;
+	padding-left: 4dp;
+	border-bottom-width: 1dp;
+	border-bottom-color: rgba(124, 64, 0, 160);
+}
+
+heading.first {
+	margin-top: 0;
+}
+
+/* (what is read: the TrueType family, its size from #rows and #help) */
+label, value, note, list, #help {
+	font-family: text;
+}
+
+note {
+	display: block;
+	color: #8c8c8c;
+	padding-left: 6dp;
+	margin-bottom: 2dp;
+}
+
+row {
+	display: block;
+	position: relative;
+	min-height: 14dp;
+	cursor: pointer;
+}
+
+/* the focused row's glow: the pause menu's lit lens, fading out to the right */
+glow {
+	display: block;
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	decorator: image(game-art:row-glow);
+}
+
+/* the option page's labels and values */
+/* (side by side; a long label or value wraps and the row grows) */
+label {
+	display: inline-block;
+	position: relative;
+	box-sizing: border-box;
+	width: 46%;
+	padding-left: 6dp;
+	padding-top: 1dp;
+	vertical-align: top;
+	color: #c48460;
+}
+
+row.focused label {
+	color: #f8c8a0;
+}
+
+value {
+	display: inline-block;
+	position: relative;
+	box-sizing: border-box;
+	width: 54%;
+	padding-left: 4dp;
+	padding-top: 1dp;
+	vertical-align: top;
+	color: #909090;
+}
+
+row.focused value {
+	color: #e0e0e0;
+}
+
+row.dim label, row.dim value {
+	color: #484848;
+	cursor: default;
+}
+
+row.action label {
+	width: 100%;
+	color: #d0a070;
+}
+
+row.action value {
+	display: none;
+}
+
+row.binding {
+	min-height: 18dp;
+}
+
+row.binding label {
+	width: 36%;
+	padding-top: 2dp;
+}
+
+row.binding value {
+	width: 64%;
+	padding: 0;
+}
+
+/* On / Off as the option page writes them: both, the one not taken darker (readable, but plainly not chosen) */
+opt {
+	display: inline-block;
+	width: 30dp;
+	color: #646464;
+}
+
+opt.taken {
+	color: #c48460;
+}
+
+row.focused opt.taken {
+	color: #f8c8a0;
+}
+
+arrow {
+	display: inline-block;
+	width: 8dp;
+	text-align: center;
+	color: #f88000;
+	cursor: pointer;
+}
+
+/* a number's arrows hold their place on the rows without the focus, so its bar stays where the pointer took it */
+arrow.unlit {
+	visibility: hidden;
+	cursor: auto;
+}
+
+/* the option page's sound bar and its knob (its place: knob x = bar + 4 + volume * 83 / 63, y + 5) */
+slider {
+	display: inline-block;
+	position: relative;
+	width: 96dp;
+	height: 14dp;
+	margin-top: -1dp; /* (on the row's top, over the value's 1dp padding: the bar as tall as the row) */
+	vertical-align: top;
+}
+
+slider img.bar {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 96dp;
+	height: 14dp;
+}
+
+slider img.knob {
+	position: absolute;
+	top: 5dp;
+	width: 5dp;
+	height: 5dp;
+}
+
+number {
+	display: inline-block;
+	margin-left: 4dp;
+}
+
+/* a binding's four slots: two keys, then two controller buttons; the chosen one marked, the waiting one lit */
+slot {
+	display: inline-block;
+	box-sizing: border-box;
+	width: 24%;
+	height: 18dp;
+	padding-top: 1dp;
+	margin-right: 1%;
+	vertical-align: top;
+	text-align: center;
+	background-color: rgba(0, 0, 0, 80);
+	color: #484848;
+	cursor: pointer;
+}
+
+slot.pad {
+	background-color: rgba(0, 12, 28, 90);
+}
+
+slot.shared kc {
+	color: #e06050;
+}
+
+row.focused slot.chosen {
+	background-color: rgba(128, 64, 0, 130);
+}
+
+slot.listening {
+	background-color: rgba(248, 128, 0, 160);
+	color: #ffffff;
+	line-height: 16dp;
+}
+
+/* a choice's open list, under its row */
+list {
+	display: block;
+	margin-left: 46%;
+	margin-bottom: 2dp;
+	padding: 2dp 0;
+	background-color: rgba(0, 8, 16, 200);
+	border-width: 1dp;
+	border-color: rgba(80, 88, 96, 255);
+}
+
+choice {
+	display: block;
+	position: relative;
+	height: 14dp;
+	padding-left: 4dp;
+	color: #909090;
+	cursor: pointer;
+}
+
+choice.lit {
+	color: #f0e8e0;
+}
+
+choice.taken {
+	color: #c48460;
+}
+
+/* ---- The help: the row's label, its sentence, a note -------------------------------------------------------------- */
+#help {
+	position: absolute;
+	right: 16dp;
+	width: 148dp;
+	top: 14dp;
+	bottom: 36dp;
+	padding-left: 8dp;
+	border-left-width: 1dp;
+	border-left-color: rgba(80, 88, 96, 255);
+	color: #a8a8a8;
+}
+
+#help h {
+	display: block;
+	color: #f88000;
+	margin-bottom: 6dp;
+}
+
+#help p {
+	display: block;
+}
+
+#help n {
+	display: block;
+	margin-top: 8dp;
+	color: #c06048;
+}
+
+#help {
+	overflow: hidden;
+}
+
+/* ---- The keys along the bottom ------------------------------------------------------------------------------------ */
+#prompts {
+	position: absolute;
+	left: 16dp;
+	right: 16dp;
+	bottom: 10dp;
+	height: 20dp;
+	padding-top: 3dp;
+	border-top-width: 1dp;
+	border-top-color: rgba(80, 88, 96, 255);
+	color: #909090;
+	text-align: center;
+	white-space: nowrap;
+}
+
+prompt {
+	display: inline-block;
+	margin: 0 6dp;
+	line-height: 14dp; /* (its word centred on the key face, above the key's base) */
+}
+
+prompt.wait {
+	color: #f0a060;
+}
+
+/* a key, mouse button or controller button as a picture (key_caps.h): its label written on the key's face */
+/* (every key on the line's top, by its box: a key with a letter on it would otherwise sit on its letter's baseline
+   and an arrow, which has none, on its bottom edge, so the two would not line up; the prompts' line is a key high) */
+kc {
+	display: inline-block;
+	font-family: st;
+	font-size: 12dp;
+	height: 16dp;
+	line-height: 13dp;
+	margin-right: 3dp;
+	text-align: center;
+	color: #e0e0e0;
+	vertical-align: top;
+}
+
+/* (a label of more than one letter, smaller, as a keyboard's legends are; inside the key so every key sits on the
+   same line) */
+kc t {
+	display: inline-block;
+	vertical-align: top;
+	font-size: 8dp;
+	line-height: 13dp;
+}
+
+slot kc {
+	display: block;
+	margin: 0 auto;
+}

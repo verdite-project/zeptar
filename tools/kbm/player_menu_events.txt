@@ -1,0 +1,26 @@
+# The player menu's input test (player_menu_input; --ui-open display, 1280x720): the keys move the focus, change
+# section and open and close a list; the mouse picks a section, opens a row's list and goes back. Nothing is changed.
+420 key down S
+422 key up S
+440 key down E
+442 key up E
+460 key down E
+462 key up E
+480 key down S
+482 key up S
+500 key down Return
+502 key up Return
+520 key down S
+522 key up S
+560 key down Escape
+562 key up Escape
+600 move 185 155
+610 button down Mouse Left
+612 button up Mouse Left
+630 move 400 296
+640 button down Mouse Left
+642 button up Mouse Left
+660 button down Mouse Right
+662 button up Mouse Right
+680 button down Mouse Right
+682 button up Mouse Right

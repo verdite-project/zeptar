@@ -2120,6 +2120,18 @@ const GuideTopic guide_topics[] = {
 
 } // namespace
 
+std::vector<StatsGuideTopic> stats_guide() {
+    std::vector<StatsGuideTopic> out;
+    for (const GuideTopic &t : guide_topics) {
+        StatsGuideTopic topic{t.title, {}};
+        for (int i = 0; i < t.count; i++) {
+            topic.lines.push_back(guide_expand(t.lines[i]));
+        }
+        out.push_back(std::move(topic));
+    }
+    return out;
+}
+
 void stats_guide_tab() {
     for (const GuideTopic &t : guide_topics) {
         if (ImGui::CollapsingHeader(t.title, &t == guide_topics ? ImGuiTreeNodeFlags_DefaultOpen : 0)) {

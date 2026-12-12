@@ -1,0 +1,16 @@
+# The player menu's sounds between two save states (state_player_menu_sounds; --ui-open audio): every sound is made
+# on a copy of the sound state, and the game's own state must come out the same. Nothing is changed.
+# Enter on Volume, a number (refused), three sections on to Gameplay (move), Enter on its first row's list (confirm),
+# Backspace (back).
+1150 key down Return
+1152 key up Return
+1200 key down E
+1202 key up E
+1210 key down E
+1212 key up E
+1220 key down E
+1222 key up E
+1250 key down Return
+1252 key up Return
+1300 key down Backspace
+1302 key up Backspace

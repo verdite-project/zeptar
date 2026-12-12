@@ -12,7 +12,7 @@ port/sdk/snd.c  LIBSND + LIBSPU (retail's code)           |
         |  register writes, once per vblank               v
 port/spu        the SPU: voices, envelopes, reverb, CD input  <- streams, resampled to 44.1 kHz
         |  44,100 Hz stereo, 737.24 samples per vblank
-port/audio      SDL3 device / --dump-audio WAV / nothing (--no-audio)
+port/audio      the volume sliders (in the mix; "Volume"); SDL3 device / --dump-audio WAV / nothing (--no-audio)
 ```
 
 ## LIBSND and LIBSPU (port/sdk/snd.c)
@@ -90,6 +90,102 @@ See port/audio/README.md: the contract, the options (`--no-audio`, `--dump-audio
 The SPU renders one vblank's worth of samples per simulated vblank: 263 lines of 3,413 clocks at
 53.693175 MHz, so 59.826 Hz and 737.24 samples (counted exactly). The WAV dump is therefore in step
 with the game's frames whatever the host does, headless included.
+
+## Volume
+
+The settings have four volumes (the F1 menu's Sound page, docs/F1_MENU.md), each 0..100%, default 100. Master is
+over the other three: what is heard of a sound is Master x its own slider.
+
+| Slider | Key | Option | What it scales | Where |
+| --- | --- | --- | --- | --- |
+| Master Volume | `volume` (the key of the earlier single Volume) | `--volume N` | everything, the player menu's own sounds too | the device's samples (`audio_device_vblank`), the menu's stream's gain; not in `--dump-audio` |
+| Music | `music_volume` | `--music-volume N` | the XA of TITLE.EXE (TITLE.XA), OPTXT.EXE (OPTXT.XA) and VS.EXE (VS_BGM.XA, once the versus mode is ported) | the CD input's heard samples |
+| Sound Effects | `sfx_volume` | `--sfx-volume N` | every SPU voice and the reverb: all the sounds the game keys on, the menus' and the player menu's | `spu_render`'s output |
+| Video and Voices | `video_volume` | `--video-volume N` | the XA of STR.EXE and END.EXE (the .STR movies' sound, the staff roll's music among them) and of ST.EXE (the spoken lines) | the CD input's heard samples |
+
+What is what in Shadow Tower (decomp paths under `decomp/`):
+
+- **No sequenced music, no CD-DA.** No program uses LIBSND's sequencer (no `SsSeq*`/`SsSep*` call), and none sends
+  `CdlPlay`. ST.EXE has no music in play at all: `game_settings.bgm_volume` is saved and loaded but never read
+  (`include/game/core/data.h`), and the options page edits only `sfx_volume`.
+- **The SPU voices are all sound effects.** ST.EXE keys every sound on through `sound_key_on`
+  (`src/game/sound/sound.c`: `SsUtKeyOn`, scaled by the game's own `sfx_volume`): footsteps, creatures, doors, the
+  menus' four sounds, and each area's own sounds from its bank (`sound_buffer_area`). The front-end programs' voices
+  are their menu sounds (TITLE.EXE's sound bank, VS.EXE's `sound_bank_open`). So one slider takes all 24 voices: no
+  voice needs telling apart by who keyed it on.
+- **XA is music, movies or speech, by program.** TITLE.XA (`src/frontend/title/main.c`), OPTXT.XA
+  (`src/frontend/opening/main.c`) and VS_BGM.XA (`src/versus/sound/xa.c`, `xa_cue_bgm`) are music. STR.EXE's and
+  END.EXE's XA are the movies' interleaved sound (AGETEC, OPEN, DEMO, END and STAFF.STR). ST.EXE's XA is
+  `xa_start_stream` (`src/game/sound/xa.c`) from the talk screens (`src/game/ui/talk.c`) and the four shops
+  (`src/maps/4[4-7]2_shop_*`): the characters' spoken lines (XA0\HAM.XA, SHOP0..3.XA and the numbered files,
+  `src/game/area/area_load.c`). Speech goes with the movies: it is neither music nor an effect, and turning the
+  music or the effects down should not lose it. `port/movie/xa_out.c` tags its stream by `port_program_current`
+  (`audio_stream_set_channel`).
+
+How it is applied: never to the SPU's state, so the state comparison with retail and the save states are the same
+at any volume (`state_volume0_combat`, `state_volume0_movies`). `spu_render` scales its dry voice sum and the
+reverb's output by the Sound Effects gain (`spu_set_voice_gain`) where they are summed for the output; the reverb's
+input, the capture buffers, the envelopes and ENDX are the SPU's own. The CD input gives two samples
+(`SpuCdSource`): what the SPU takes in (capture, CD reverb) and what is heard, each stream scaled by its slider in
+port/audio's `cd_source`. The CD reverb is not heard apart: no program sets SPUCNT bit 2 (`SsSetSerialAttr`'s
+`SS_REV`), so the reverb holds only the voices'. The slider values are the host's, outside the SPU's state and the
+save states. At 100% the output is the same sample for sample as without the sliders.
+
+A change of a slider is followed over 5 ms (`SPU_GAIN_RAMP`, 220 samples; `spu_gain_follow`), in a straight line from
+the old gain to the new, for each of the four: a click far along a bar (100 to 0) would otherwise cut an 8,000 peak
+to nothing between two samples, a click. The F1 menu's mouse moves a volume in 1% steps (docs/F1_MENU.md "The mouse on
+a slider"); a step alone is about 80 on such a peak, under a click, and is ramped too. `st_audio_test` drags the
+Music slider down a step a vblank and then jumps it to 0 over a sine: no click. A value set before any sound (the
+settings file, the command line) applies at once.
+
+The game's own options page still sets its sound effects level (0..63) under the slider, as on the PS1.
+
+### Mute Footsteps
+
+`mute_footsteps` (`--mute-footsteps 0|1`, default 0; the Sound page of both menus) leaves the player's own footsteps
+out of what is heard. Creatures' steps, the landing and every other sound stay.
+
+How a step is told apart, from the decomp:
+
+- `play_footstep_sound` (`src/game/sound/sound.c`) keys on sound 17, 18 or 19 (`SOUND_FOOTSTEP`, `_2`, `_3` in
+  `include/game/sound/sound_ids.h`, by the floor), and it is called from one place only: the walk's step timer in
+  `src/game/player/player_motion.c` (`footstep_timer` below 0, by `walk_speed`).
+- The landing is `play_landing_sound` (sound 20, `player_motion.c`), not a step. Creatures' sounds, their steps
+  among them, are `model_slot*10+48+n` (`src/maps/common/creature_actions.c`, `src/game/creature/creature_damage.c`);
+  objects are `type*3+208..210` and `+1108`, effects 28..36, the hands' swings and hits `viewer.slot_sounds` (22 and
+  up). None of them is 17..19.
+- Every `SsUtKeyOn` in ST.EXE goes through `sound_key_on` (`sound.c`), which writes the sound's id to
+  `sound_state.voices[voice]` right after the key-on. So the voice of a step is known from the game's own table: no
+  decomp hook is needed.
+
+`game/st_footsteps.c` (`st_voice_is_muted_footstep`) answers for one voice: the setting on, ST.EXE running
+(`port_program_current` 3) and the voice's id 17..19. LIBSND's `vm_flush` (`port/sdk/snd.c`, once a vblank) asks it
+for each voice it keys on and sets or clears that voice's bit in the SPU's silenced mask
+(`spu_set_voices_silenced`). The key-on itself happens as always: the voice plays in the SPU, its envelope, ENDX and
+everything the game reads are retail's.
+
+A silenced voice is left out of the output only. Its dry part is not summed into what is heard. Every voice has the
+reverb on, so a step's echo would still be heard: while any voice is silenced, a second reverb unit runs beside the
+SPU's own (`heard_reverb` in `port/spu/spu.c`), on its own copy of the reverb's work area taken when the mask turns
+nonzero, fed only the voices that are heard, and its output is what is heard of the reverb. The SPU's reverb runs
+unchanged on all the voices, into sound RAM as on retail. Two seconds after the last silenced voice the copy is
+dropped and the SPU's own reverb is heard again (its tail of the steps has died out by then). The mask and the copy
+are the host's, outside the SPU's state and the save states; a state load and the player menu's own sounds
+(`port/platform/menu_sound.c`, which renders them on a copied state) clear them.
+
+On exit the log says how many steps were left out (`[snd] Mute Footsteps: N of the player's steps not heard`).
+
+Tests: `st_spu_test` (`test_silenced_voice`: a silenced voice leaves the same sound RAM, voices and registers and
+is not heard, nor its echo), `mute_footsteps` (`cmake/footsteps_check.cmake`): the same walk in area 0 (`tools/kbm/footsteps_walk.txt`)
+off and on; on, the steps are counted, the SPU's event traces (`--spu-trace`) are the same byte for byte, the dumps
+differ, and from 14.6 s to 16.6 s, where only steps play, the dump is silent (RMS at most 3) on and not off.
+`state_mute_footsteps`: a state saved in the walk, loaded with it on, reaches the same game and SPU state as the walk
+without it. A sample by sample look at the two dumps: they differ only inside the steps' voices' spans.
+
+Tests: `st_spu_test` (`test_output_gain`: full, half and 0 leave the same sound RAM, voices and registers; half is
+half, 0 is silent), `st_audio_test` (a stream at its own slider's 0 is silent, the other slider leaves it alone, 50 is
+half, the capture buffer is the same), and the disc's `volume_*` dumps (CMakeLists.txt: the title music, the boot
+movies and area 0's sounds each silent at their slider's 0, as loud as at 100 with the other two at 0, half at 50).
 
 ## Clocks
 

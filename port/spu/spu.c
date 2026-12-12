@@ -79,10 +79,45 @@ unsigned char *spu_ram(void) {
 /* save states (port/include/port/savestate.h): all of the SPU, its sound RAM included */
 void port_spu_state(PortStateIo *io) {
     PORT_STATE(io, spu);
+    if (io->loading) {
+        spu_heard_reverb_stop(); /* (its work area was the SPU's before the load) */
+    }
 }
 
 void spu_set_cd_source(SpuCdSource source) {
     spu.cd_source = source;
+}
+
+/* the player's, outside the SPU's state (not saved, not reset): the gain asked for, and the one applied, which
+ * follows it over SPU_GAIN_RAMP samples so that a jump of the slider is not a click */
+static int voice_gain_target = SPU_GAIN_ONE, voice_gain = SPU_GAIN_ONE;
+
+void spu_set_voice_gain(int gain) {
+    voice_gain_target = gain < 0 ? 0 : gain > SPU_GAIN_ONE ? SPU_GAIN_ONE : gain;
+}
+
+int spu_gain_follow(int now, int target) {
+    int step = SPU_GAIN_ONE / SPU_GAIN_RAMP + 1;
+
+    if (now < target) {
+        return now + step < target ? now + step : target;
+    }
+    return now - step > target ? now - step : target;
+}
+
+static uint32_t voices_silenced;
+
+void spu_set_voices_silenced(uint32_t mask) {
+    voices_silenced = mask & 0xffffff;
+}
+
+uint32_t spu_voices_silenced(void) {
+    return voices_silenced;
+}
+
+/* x * gain / 65536, exact at SPU_GAIN_ONE */
+static int gain_apply(int x, int gain) {
+    return (int)(((long long)x * gain) >> 16);
 }
 
 void spu_reset(void) {
@@ -91,6 +126,7 @@ void spu_reset(void) {
     memset(&spu, 0, sizeof(spu));
     spu.cd_source = source;
     spu.noise_level = 1;
+    spu_heard_reverb_stop();
 }
 
 /* ---- ADPCM ---------------------------------------------------------------------------------- */
@@ -328,12 +364,57 @@ static void noise_tick(void) {
 
 /* ---- reverb --------------------------------------------------------------------------------- */
 
+/* A reverb unit's state: the SPU's own (its work area in sound RAM, in `spu`), or the heard reverb's (below) */
+typedef struct {
+    uint8_t *ram;
+    uint32_t *addr;
+    int16_t (*in)[64];
+    int16_t (*out)[64];
+    int *pos;
+    int *phase;
+} RevUnit;
+
+static const RevUnit spu_reverb = { spu.ram, &spu.rev_addr, spu.rev_in, spu.rev_out, &spu.rev_pos, &spu.rev_phase };
+
+/* The heard reverb (Mute Footsteps): while a voice is silenced, a second unit with a copy of the work area takes
+ * only the heard voices' input, and its output is what is heard of the reverb; the SPU's own unit runs as ever (its
+ * work area is sound RAM, state). Host state, not saved: started from the SPU's at the first silenced voice, let go
+ * once no voice has been silenced for HEARD_REVERB_QUIET samples (the silenced voices' tails have died away). */
+#define HEARD_REVERB_QUIET (2 * SPU_RATE)
+static struct {
+    int active;
+    int quiet; /* samples with no voice silenced */
+    uint8_t ram[SPU_RAM_SIZE];
+    uint32_t addr;
+    int16_t in[2][64];
+    int16_t out[2][64];
+    int pos, phase;
+} heard;
+static const RevUnit heard_reverb = { heard.ram, &heard.addr, heard.in, heard.out, &heard.pos, &heard.phase };
+
+static void heard_reverb_start(void) {
+    uint32_t base = (uint32_t)spu.regs[SPU_MBASE / 2] << 3;
+
+    memcpy(heard.ram + base, spu.ram + base, SPU_RAM_SIZE - base);
+    heard.addr = spu.rev_addr;
+    memcpy(heard.in, spu.rev_in, sizeof heard.in);
+    memcpy(heard.out, spu.rev_out, sizeof heard.out);
+    heard.pos = spu.rev_pos;
+    heard.phase = spu.rev_phase;
+    heard.active = 1;
+    heard.quiet = 0;
+}
+
+void spu_heard_reverb_stop(void) {
+    heard.active = 0;
+}
+
 static uint32_t rev_base(void) {
     return (uint32_t)spu.regs[SPU_MBASE / 2] << 3;
 }
 
 /* the work-area address `offset` bytes from the current position, wrapping inside mBASE..512K */
-static uint32_t rev_where(int32_t offset) {
+static uint32_t rev_where(const RevUnit *u, int32_t offset) {
     uint32_t base = rev_base();
     uint32_t size = SPU_RAM_SIZE - base;
     int32_t rel;
@@ -341,7 +422,7 @@ static uint32_t rev_where(int32_t offset) {
     if (size == 0) {
         return 0;
     }
-    rel = (int32_t)(spu.rev_addr - base) + offset;
+    rel = (int32_t)(*u->addr - base) + offset;
     rel %= (int32_t)size;
     if (rel < 0) {
         rel += (int32_t)size;
@@ -349,21 +430,21 @@ static uint32_t rev_where(int32_t offset) {
     return (base + (uint32_t)rel) & ~1u;
 }
 
-static int rev_rd(int32_t offset) {
-    uint32_t a = rev_where(offset);
+static int rev_rd(const RevUnit *u, int32_t offset) {
+    uint32_t a = rev_where(u, offset);
 
-    return (int16_t)(spu.ram[a] | spu.ram[a + 1] << 8);
+    return (int16_t)(u->ram[a] | u->ram[a + 1] << 8);
 }
 
-static void rev_wr(int32_t offset, int value) {
-    uint32_t a = rev_where(offset);
+static void rev_wr(const RevUnit *u, int32_t offset, int value) {
+    uint32_t a = rev_where(u, offset);
 
     if (!(spu.regs[SPU_CNT / 2] & 0x80)) {
         return; /* SPUCNT bit 7 off: no writes to the work area */
     }
     value = clamp16(value);
-    spu.ram[a] = (uint8_t)value;
-    spu.ram[a + 1] = (uint8_t)(value >> 8);
+    u->ram[a] = (uint8_t)value;
+    u->ram[a + 1] = (uint8_t)(value >> 8);
 }
 
 #define RR(i) ((int)(int16_t)spu.regs[(SPU_REVERB / 2) + (i)])
@@ -371,7 +452,7 @@ static void rev_wr(int32_t offset, int value) {
 #define MUL(a, b) (((a) * (b)) >> 15)
 
 /* psx-spx "SPU Reverb Formula", both sides in one 22.05 kHz step */
-static void reverb_step(int lin, int rin, int *lout, int *rout) {
+static void reverb_step(const RevUnit *u, int lin, int rin, int *lout, int *rout) {
     int d_apf1 = RA(0), d_apf2 = RA(1);
     int v_iir = RR(2), v_comb1 = RR(3), v_comb2 = RR(4), v_comb3 = RR(5), v_comb4 = RR(6);
     int v_wall = RR(7), v_apf1 = RR(8), v_apf2 = RR(9);
@@ -387,37 +468,37 @@ static void reverb_step(int lin, int rin, int *lout, int *rout) {
     rin = MUL(v_rin, rin);
 
     /* same side and different side reflections */
-    t = rev_rd(m_lsame - 2);
-    rev_wr(m_lsame, MUL(clamp16(lin + MUL(rev_rd(d_lsame), v_wall) - t), v_iir) + t);
-    t = rev_rd(m_rsame - 2);
-    rev_wr(m_rsame, MUL(clamp16(rin + MUL(rev_rd(d_rsame), v_wall) - t), v_iir) + t);
-    t = rev_rd(m_ldiff - 2);
-    rev_wr(m_ldiff, MUL(clamp16(lin + MUL(rev_rd(d_rdiff), v_wall) - t), v_iir) + t);
-    t = rev_rd(m_rdiff - 2);
-    rev_wr(m_rdiff, MUL(clamp16(rin + MUL(rev_rd(d_ldiff), v_wall) - t), v_iir) + t);
+    t = rev_rd(u, m_lsame - 2);
+    rev_wr(u, m_lsame, MUL(clamp16(lin + MUL(rev_rd(u, d_lsame), v_wall) - t), v_iir) + t);
+    t = rev_rd(u, m_rsame - 2);
+    rev_wr(u, m_rsame, MUL(clamp16(rin + MUL(rev_rd(u, d_rsame), v_wall) - t), v_iir) + t);
+    t = rev_rd(u, m_ldiff - 2);
+    rev_wr(u, m_ldiff, MUL(clamp16(lin + MUL(rev_rd(u, d_rdiff), v_wall) - t), v_iir) + t);
+    t = rev_rd(u, m_rdiff - 2);
+    rev_wr(u, m_rdiff, MUL(clamp16(rin + MUL(rev_rd(u, d_ldiff), v_wall) - t), v_iir) + t);
 
     /* early echo (comb filters) */
-    l = MUL(v_comb1, rev_rd(m_lcomb1)) + MUL(v_comb2, rev_rd(m_lcomb2)) + MUL(v_comb3, rev_rd(m_lcomb3)) +
-        MUL(v_comb4, rev_rd(m_lcomb4));
-    r = MUL(v_comb1, rev_rd(m_rcomb1)) + MUL(v_comb2, rev_rd(m_rcomb2)) + MUL(v_comb3, rev_rd(m_rcomb3)) +
-        MUL(v_comb4, rev_rd(m_rcomb4));
+    l = MUL(v_comb1, rev_rd(u, m_lcomb1)) + MUL(v_comb2, rev_rd(u, m_lcomb2)) + MUL(v_comb3, rev_rd(u, m_lcomb3)) +
+        MUL(v_comb4, rev_rd(u, m_lcomb4));
+    r = MUL(v_comb1, rev_rd(u, m_rcomb1)) + MUL(v_comb2, rev_rd(u, m_rcomb2)) + MUL(v_comb3, rev_rd(u, m_rcomb3)) +
+        MUL(v_comb4, rev_rd(u, m_rcomb4));
     l = clamp16(l);
     r = clamp16(r);
 
     /* late reverb all-pass filters */
-    l = clamp16(l - MUL(v_apf1, rev_rd(m_lapf1 - d_apf1)));
-    rev_wr(m_lapf1, l);
-    l = clamp16(MUL(l, v_apf1) + rev_rd(m_lapf1 - d_apf1));
-    r = clamp16(r - MUL(v_apf1, rev_rd(m_rapf1 - d_apf1)));
-    rev_wr(m_rapf1, r);
-    r = clamp16(MUL(r, v_apf1) + rev_rd(m_rapf1 - d_apf1));
+    l = clamp16(l - MUL(v_apf1, rev_rd(u, m_lapf1 - d_apf1)));
+    rev_wr(u, m_lapf1, l);
+    l = clamp16(MUL(l, v_apf1) + rev_rd(u, m_lapf1 - d_apf1));
+    r = clamp16(r - MUL(v_apf1, rev_rd(u, m_rapf1 - d_apf1)));
+    rev_wr(u, m_rapf1, r);
+    r = clamp16(MUL(r, v_apf1) + rev_rd(u, m_rapf1 - d_apf1));
 
-    l = clamp16(l - MUL(v_apf2, rev_rd(m_lapf2 - d_apf2)));
-    rev_wr(m_lapf2, l);
-    l = clamp16(MUL(l, v_apf2) + rev_rd(m_lapf2 - d_apf2));
-    r = clamp16(r - MUL(v_apf2, rev_rd(m_rapf2 - d_apf2)));
-    rev_wr(m_rapf2, r);
-    r = clamp16(MUL(r, v_apf2) + rev_rd(m_rapf2 - d_apf2));
+    l = clamp16(l - MUL(v_apf2, rev_rd(u, m_lapf2 - d_apf2)));
+    rev_wr(u, m_lapf2, l);
+    l = clamp16(MUL(l, v_apf2) + rev_rd(u, m_lapf2 - d_apf2));
+    r = clamp16(r - MUL(v_apf2, rev_rd(u, m_rapf2 - d_apf2)));
+    rev_wr(u, m_rapf2, r);
+    r = clamp16(MUL(r, v_apf2) + rev_rd(u, m_rapf2 - d_apf2));
 
     *lout = l;
     *rout = r;
@@ -425,9 +506,9 @@ static void reverb_step(int lin, int rin, int *lout, int *rout) {
     /* the buffer address moves one halfword per 22.05 kHz step */
     {
         uint32_t base = rev_base();
-        uint32_t next = (spu.rev_addr + 2) & (SPU_RAM_SIZE - 2);
+        uint32_t next = (*u->addr + 2) & (SPU_RAM_SIZE - 2);
 
-        spu.rev_addr = next < base ? base : next;
+        *u->addr = next < base ? base : next;
     }
 }
 
@@ -443,23 +524,23 @@ static int fir(const int16_t *ring, int pos) {
 
 /* the reverb unit for one 44.1 kHz sample: input downsampled to 22.05 kHz through the half-band
  * filter, output upsampled back through it */
-static void reverb_sample(int in_l, int in_r, int *out_l, int *out_r) {
-    int pos = spu.rev_pos = (spu.rev_pos + 1) & 63;
+static void reverb_sample(const RevUnit *u, int in_l, int in_r, int *out_l, int *out_r) {
+    int pos = *u->pos = (*u->pos + 1) & 63;
     int l = 0, r = 0;
 
-    spu.rev_in[0][pos] = (int16_t)clamp16(in_l);
-    spu.rev_in[1][pos] = (int16_t)clamp16(in_r);
-    if (spu.rev_phase) {
+    u->in[0][pos] = (int16_t)clamp16(in_l);
+    u->in[1][pos] = (int16_t)clamp16(in_r);
+    if (*u->phase) {
         if (spu.regs[SPU_MBASE / 2] != 0) {
-            reverb_step(fir(spu.rev_in[0], pos), fir(spu.rev_in[1], pos), &l, &r);
+            reverb_step(u, fir(u->in[0], pos), fir(u->in[1], pos), &l, &r);
         }
     }
     /* zero-stuffed 22.05 kHz output, filtered and doubled */
-    spu.rev_out[0][pos] = (int16_t)l;
-    spu.rev_out[1][pos] = (int16_t)r;
-    spu.rev_phase ^= 1;
-    *out_l = clamp16(fir(spu.rev_out[0], pos) * 2);
-    *out_r = clamp16(fir(spu.rev_out[1], pos) * 2);
+    u->out[0][pos] = (int16_t)l;
+    u->out[1][pos] = (int16_t)r;
+    *u->phase ^= 1;
+    *out_l = clamp16(fir(u->out[0], pos) * 2);
+    *out_r = clamp16(fir(u->out[1], pos) * 2);
 }
 
 /* ---- registers ------------------------------------------------------------------------------ */
@@ -622,15 +703,15 @@ void spu_render(int16_t *out, int frames) {
         uint32_t pmon = spu.regs[SPU_PMON / 2] | (uint32_t)spu.regs[SPU_PMON / 2 + 1] << 16;
         uint32_t non = spu.regs[SPU_NON / 2] | (uint32_t)spu.regs[SPU_NON / 2 + 1] << 16;
         uint32_t eon = spu.regs[SPU_EON / 2] | (uint32_t)spu.regs[SPU_EON / 2 + 1] << 16;
-        int dry_l = 0, dry_r = 0, wet_l = 0, wet_r = 0;
+        int dry_l = 0, dry_r = 0, wet_l = 0, wet_r = 0, heard_wet_l = 0, heard_wet_r = 0;
         int rev_l, rev_r, l, r;
-        int16_t cd_l = 0, cd_r = 0;
+        int16_t cd_l = 0, cd_r = 0, heard_l = 0, heard_r = 0;
         int n;
 
         if (!(cnt & 0x8000)) {
             /* SPU disabled: the CD audio still streams in at the drive's pace and is lost */
             if (spu.cd_source != NULL) {
-                spu.cd_source(&cd_l, &cd_r);
+                spu.cd_source(&cd_l, &cd_r, &heard_l, &heard_r);
             }
             out[f * 2] = out[f * 2 + 1] = 0;
             continue;
@@ -646,38 +727,65 @@ void spu_render(int16_t *out, int frames) {
             vr = volume_tick(v->volr, &v->vol_level[1], &v->vol_counter[1]);
             sl = (s * vl) >> 15;
             sr = (s * vr) >> 15;
-            dry_l += sl;
-            dry_r += sr;
+            if (!((voices_silenced >> n) & 1)) { /* (what is heard only) */
+                dry_l += sl;
+                dry_r += sr;
+            }
             if ((eon >> n) & 1) {
                 wet_l += sl;
                 wet_r += sr;
+                if (!((voices_silenced >> n) & 1)) {
+                    heard_wet_l += sl;
+                    heard_wet_r += sr;
+                }
             }
             if (n == 1) capture(0x800, s);
             if (n == 3) capture(0xc00, s);
         }
+        /* what is heard of the voices: at the player's Sound Effects volume (this sum feeds nothing else) */
+        if (voice_gain != voice_gain_target) {
+            voice_gain = spu_gain_follow(voice_gain, voice_gain_target);
+        }
+        dry_l = gain_apply(dry_l, voice_gain);
+        dry_r = gain_apply(dry_r, voice_gain);
         if (spu.cd_source != NULL) {
-            spu.cd_source(&cd_l, &cd_r);
+            spu.cd_source(&cd_l, &cd_r, &heard_l, &heard_r);
         }
         capture(0x000, cd_l);
         capture(0x400, cd_r);
         if (cnt & 1) {
-            int cl = (cd_l * (int16_t)spu.regs[SPU_CDVOLL / 2]) >> 15;
-            int cr = (cd_r * (int16_t)spu.regs[SPU_CDVOLR / 2]) >> 15;
+            int cdvol_l = (int16_t)spu.regs[SPU_CDVOLL / 2], cdvol_r = (int16_t)spu.regs[SPU_CDVOLR / 2];
 
-            dry_l += cl;
-            dry_r += cr;
+            /* heard at the player's volume for its stream; the reverb takes the SPU's own input */
+            dry_l += (heard_l * cdvol_l) >> 15;
+            dry_r += (heard_r * cdvol_r) >> 15;
             if (cnt & 4) {
-                wet_l += cl;
-                wet_r += cr;
+                wet_l += (cd_l * cdvol_l) >> 15;
+                wet_r += (cd_r * cdvol_r) >> 15;
+                heard_wet_l += (cd_l * cdvol_l) >> 15;
+                heard_wet_r += (cd_r * cdvol_r) >> 15;
             }
         }
         spu.capture_pos = (spu.capture_pos + 1) & 0x1ff;
 
-        reverb_sample(clamp16(wet_l), clamp16(wet_r), &rev_l, &rev_r);
+        if (voices_silenced != 0 && !heard.active) {
+            heard_reverb_start();
+        }
+        reverb_sample(&spu_reverb, clamp16(wet_l), clamp16(wet_r), &rev_l, &rev_r);
+        if (heard.active) {
+            /* what is heard of the reverb: the heard voices' alone (Mute Footsteps) */
+            reverb_sample(&heard_reverb, clamp16(heard_wet_l), clamp16(heard_wet_r), &rev_l, &rev_r);
+            heard.quiet = voices_silenced != 0 ? 0 : heard.quiet + 1;
+            if (heard.quiet >= HEARD_REVERB_QUIET) {
+                heard.active = 0; /* (the two units hold the same sound again, give or take the clamps) */
+            }
+        }
         l = (clamp16(dry_l) * volume_tick(spu.regs[SPU_MVOLL / 2], &spu.mvol_level[0], &spu.mvol_counter[0])) >> 15;
         r = (clamp16(dry_r) * volume_tick(spu.regs[SPU_MVOLR / 2], &spu.mvol_level[1], &spu.mvol_counter[1])) >> 15;
-        l += (rev_l * (int16_t)spu.regs[SPU_RVOLL / 2]) >> 15;
-        r += (rev_r * (int16_t)spu.regs[SPU_RVOLR / 2]) >> 15;
+        /* the reverb at the voices' volume: it holds only theirs, as no program turns the CD's reverb on
+         * (SsSetSerialAttr's SS_REV is never called; CdInit and SsInit leave SPUCNT bit 2 off) */
+        l += (gain_apply(rev_l, voice_gain) * (int16_t)spu.regs[SPU_RVOLL / 2]) >> 15;
+        r += (gain_apply(rev_r, voice_gain) * (int16_t)spu.regs[SPU_RVOLR / 2]) >> 15;
         if (!(cnt & 0x4000)) {
             l = r = 0; /* muted */
         }

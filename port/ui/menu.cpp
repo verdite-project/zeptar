@@ -32,6 +32,7 @@
 #include "status_view.h"
 #include "menu_gpu.h"
 #include "menu_rows.h"
+#include "player_menu.h"
 #include "stats_view.h"
 
 #include <port/automap.h>
@@ -52,6 +53,7 @@ void port_state_slot_file(int slot, char *out, int size);
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 extern unsigned int port_vblank_count;
 #include <port/overlays.h>
+int port_controls_synthetic(void); // (port/include/port/controls.h)
 // port/render/render.h's settings side (render.h itself is C only)
 int render_set_option(const char *key, const char *value);
 int render_get_option(const char *key, char *out, int size);
@@ -94,7 +96,8 @@ Uint64 last_draw_ns;
 
 // ---- --ui-open, --ui-shot, --ui-set -------------------------------------------------------------------------------
 const char *open_tab_at_start;
-enum ShotKind { SHOT_MENU, SHOT_MAP_FULL, SHOT_MAP_MINI, SHOT_MAP_TOWER }; // --ui-shot's, --automap-shot's three
+// --ui-shot's two (a menu's page, the hint), --automap-shot's three
+enum ShotKind { SHOT_MENU, SHOT_HINT, SHOT_MAP_FULL, SHOT_MAP_MINI, SHOT_MAP_TOWER };
 struct Shot {
     char tab[32];
     unsigned int vblank;
@@ -133,11 +136,6 @@ const char *value_of(const char *key, char *buf, int size) {
     return buf;
 }
 
-bool is(const char *key, const char *value) {
-    char buf[64];
-    return std::strcmp(value_of(key, buf, sizeof buf), value) == 0;
-}
-
 int int_of(const char *key) {
     char buf[64];
     return std::atoi(value_of(key, buf, sizeof buf));
@@ -148,312 +146,49 @@ void set_status(const char *text) {
     status_until = now_s() + 4.0;
 }
 
-// ---- The settings' tables -----------------------------------------------------------------------------------------
+// ---- The settings' tables: shared with the player menu (menu_tables.cpp) -------------------------------------------
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
-const Choice renderers[] = {{"Native (the PC renderer)", "native"}, {"Oracle (the PS1 reference)", "oracle"}};
-const Choice gpus[] = {{"OpenGL", "gl"}, {"Vulkan", "vulkan"}};
-const Choice windows[] = {{"960 x 720", "960x720"},     {"1280 x 720", "1280x720"},   {"1280 x 960", "1280x960"},
-                          {"1600 x 900", "1600x900"},   {"1920 x 1080", "1920x1080"}, {"2560 x 1080", "2560x1080"},
-                          {"2560 x 1440", "2560x1440"}, {"3440 x 1440", "3440x1440"}, {"3840 x 2160", "3840x2160"}};
-const Choice aspects[] = {{"Auto (the window's)", "auto"}, {"4:3 (the PS1's)", "4:3"}, {"16:10", "16:10"},
-                          {"16:9", "16:9"},                {"21:9", "21:9"},          {"32:9", "32:9"}};
-const Choice scales[] = {{"The window's", "0"},  {"1x (240 lines)", "1"},  {"2x (480)", "2"},
-                         {"3x (720)", "3"},      {"4x (960)", "4"},        {"5x (1200)", "5"},
-                         {"6x (1440)", "6"},     {"8x (1920)", "8"},       {"9x (2160)", "9"}};
-const Choice msaas[] = {{"Off", "0"}, {"2x", "2"}, {"4x", "4"}, {"8x", "8"}};
-const Choice supersamples[] = {{"Off", "1"}, {"2x", "2"}, {"3x", "3"}, {"4x", "4"}};
-const Choice filters_3d[] = {{"Bicubic (crisp, smooth)", "bicubic"}, {"Sharp (crisp texels, soft edges)", "sharp"},
-                             {"Bilinear (soft)", "bilinear"}, {"3-point (the N64's)", "3point"},
-                             {"Nearest (blocky texels)", "nearest"}};
-const Choice texture_aas[] = {{"Off", "1"}, {"2", "2"}, {"4", "4"}, {"8", "8"}, {"16", "16"}};
-const Choice fog_shapes[] = {{"Planar (the PS1's)", "planar"}, {"Radial (a sphere around you)", "radial"}};
-const Choice filters_2d[] = {{"Nearest", "nearest"}, {"Bilinear", "bilinear"}};
-const Choice filters_picture[] = {{"Nearest", "nearest"}, {"Bilinear", "bilinear"}, {"Sharp bilinear", "sharp"}};
-const Choice distances[] = {{"1x (the PS1's fog and range)", "1"}, {"1.5x", "1.5"}, {"2x", "2"}, {"3x", "3"},
-                            {"4x", "4"},  {"6x", "6"},  {"8x", "8"}, {"12x", "12"}, {"16x", "16"}};
-const Choice frame_caps[] = {{"None", "0"},  {"30", "30"},   {"60", "60"},   {"120", "120"},
-                             {"144", "144"}, {"165", "165"}, {"240", "240"}, {"360", "360"}};
+int tab_count() {
+    int count = 0;
+    settings_tabs(&count);
+    return count;
+}
 
-const Row display_rows[] = {
-    {nullptr, "Renderer", "", RowKind::heading},
-    {"renderer", "Renderer",
-     "Native: the PC renderer (widescreen, MSAA, high frame rate). Oracle: the PS1's GPU in software, the "
-     "comparison's reference. Switches at once; the screen shown may be off until the next one.",
-     RowKind::choice, renderers, COUNT(renderers)},
-    {"gpu", "Graphics API",
-     "OpenGL 3.3 or Vulkan 1.1. The picture is the same; Vulkan may run better on some drivers. Switches at once "
-     "(the window opens again); OpenGL is used when Vulkan does not start.",
-     RowKind::choice, gpus, COUNT(gpus)},
-    {"ps1_look", "PS1 Look",
-     "The PS1's own picture: 320x240, wobble, dither, 20 fps, 4:3. Turns every picture feature off.", RowKind::toggle,
-     nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE},
-    {nullptr, "Window", "", RowKind::heading},
-    {"fullscreen", "Fullscreen", "Borderless at the screen's resolution. F11 or Alt+Enter also switch it.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_WINDOW},
-    {"window", "Window Size", "The window's size (and its size at the next start).", RowKind::choice, windows,
-     COUNT(windows), 0, 0, 1, "%d", NEEDS_WINDOW},
-    {"aspect", "Aspect Ratio",
-     "Auto: the window's shape when wider than 4:3 (widescreen, Hor+: more to the sides). Menus and movies stay "
-     "4:3.",
-     RowKind::choice, aspects, COUNT(aspects), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"scale", "Internal Resolution",
-     "The 3D's resolution: the window's, or N times the PS1's 240 lines (sharp, large pixels at low N).",
-     RowKind::choice, scales, COUNT(scales), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-};
-
-const Row graphics_rows[] = {
-    {nullptr, "Anti-Aliasing", "", RowKind::heading},
-    {"msaa", "MSAA", "Multisampling of the 3D's edges. The 2D (text, HUD, menus) stays sharp.", RowKind::choice,
-     msaas, COUNT(msaas), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"supersample", "Supersampling",
-     "Draws at N times the window and filters down: smooths everything, costs N x N the pixels.", RowKind::choice,
-     supersamples, COUNT(supersamples), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {nullptr, "Filtering", "", RowKind::heading},
-    {"filter", "3D Textures", "Bicubic: crisper than bilinear, still smooth. Sharp: each texel a crisp square, blended only at its edges. Bilinear: the softest.",
-     RowKind::choice, filters_3d, COUNT(filters_3d), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"sharpness", "Sharpness", "With Sharp: 100 is crispest, 0 is bilinear.", RowKind::slider, nullptr, 0, 0, 100,
-     1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"texture_aa", "Texture Anti-Aliasing",
-     "Smooths distant and angled floors and walls (no grain or shimmer). 4 is plenty; Off is the old look.",
-     RowKind::choice, texture_aas, COUNT(texture_aas), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"filter_2d", "2D (Text, HUD, Menus)", "Nearest keeps the pixel art sharp.", RowKind::choice, filters_2d,
-     COUNT(filters_2d), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"filter_picture", "Pictures and Movies",
-     "The movies, the title and the loading picture scaled to the window. Sharp bilinear: whole pixels, no blur.",
-     RowKind::choice, filters_picture, COUNT(filters_picture), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {nullptr, "World", "", RowKind::heading},
-    {"draw_distance", "Draw Distance and Fog",
-     "How far the world is drawn; the fog moves out with it. 1x is the PS1's (the fog is part of the "
-     "atmosphere). Creatures and objects keep the game's own range.",
-     RowKind::choice, distances, COUNT(distances), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"fov", "Field of View",
-     "How wide the view is, in degrees, measured at 4:3. Wider screens also see more at the sides. 56 is the "
-     "PS1's.",
-     RowKind::slider, nullptr, 0, 40, 110, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN, true}, // (render.h: FOV_MIN, FOV_MAX)
-    // lighting (docs/M2_LIGHTING.md)
-    {nullptr, "Lighting and Shadows", "", RowKind::heading},
-    {"smooth_shading", "Smooth Shading",
-     "Round pillars and cave walls lit smoothly instead of in flat facets. Sharp corners stay sharp.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"texture_deband", "Smooth Painted Shadows",
-     "With Sharp or Nearest textures: the shadows painted into the textures ramp smoothly instead of in "
-     "steps; every texel stays crisp.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"dither", "Dither", "The 3D at 10 bits, dithered to the screen: no bands in dark gradients and fog.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"ssao", "Ambient Occlusion",
-     "Soft shadows in corners and at the foot of walls, pillars and creatures. 0 is off (the PS1's look).",
-     RowKind::slider, nullptr, 0, 0, 100, 5, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"darkness", "Deeper Shadows", "Darkens the shadows; black stays black, bright parts barely change. 0 is the PS1's.",
-     RowKind::slider, nullptr, 0, 0, 100, 5, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"fog_shape", "Darkness Shape",
-     "Planar: the PS1's darkness by depth. Radial: by distance from you, a sphere of light (darker at the "
-     "screen's edges).",
-     RowKind::choice, fog_shapes, COUNT(fog_shapes), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"vignette", "Vignette", "Darker corners of the picture. 0 is off.", RowKind::slider, nullptr, 0, 0, 100, 5, "%d",
-     NEEDS_NATIVE | NEEDS_MODERN},
-    {"film_grain", "Film Grain", "Moving grain over the 3D. 0 is off.", RowKind::slider, nullptr, 0, 0, 100, 5, "%d",
-     NEEDS_NATIVE | NEEDS_MODERN, true},
-    {nullptr, "HUD", "", RowKind::heading},
-    {"status_display", "Status Timers",
-     "Poison, the other ailments and the items' timed effects as a list by the minimap: each one's icon, the seconds "
-     "left and a bar of the time left. Off: the PS1's icons at the screen's edges.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {nullptr, "PS1 Quirks", "", RowKind::heading},
-    {"message_dim", "Dim Behind Inscriptions",
-     "The screen stays dimmed while a wall's inscription is read, as it does behind spoken lines. Off: the PS1's, "
-     "where the screen brightens behind the text and flashes dark as it closes.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-};
-
-const Row frame_rows[] = {
-    {nullptr, "High Frame Rate", "", RowKind::heading},
-    {"interpolate", "Interpolate",
-     "Pictures between the game's 20 ticks a second, moved smoothly (one tick behind). Off: 20 fps as the PS1.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"vsync", "Vertical Sync", "One picture per display refresh. Off: as many as the frame cap allows.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_WINDOW},
-    {"frame_cap", "Frame Cap", "At most this many pictures a second (with vertical sync off, or under it).",
-     RowKind::choice, frame_caps, COUNT(frame_caps), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_HIGH_RATE},
-    {"extrapolate_camera", "Extrapolate Camera",
-     "The camera a tick ahead: no latency on turns, but it may overshoot a little when a turn stops.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_HIGH_RATE},
-    {"smooth_texture_anim", "Smooth Texture Animation",
-     "The flowing lava moves smoothly between the game's ticks too. Only the picture "
-     "changes. Off: it moves in the game's steps, as on the PS1.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_HIGH_RATE},
-    {nullptr, "Counter", "", RowKind::heading},
-    {"show_fps", "FPS Counter", "Pictures a second and the frame time, in the window's top right corner.",
-     RowKind::toggle},
-};
-
-const Row audio_rows[] = {
-    {nullptr, "Sound", "", RowKind::heading},
-    {"volume", "Volume", "The sound's volume (music, effects, voices, movies).", RowKind::slider, nullptr, 0, 0, 100,
-     5, "%d%%", 0, true},
-};
-
-// the extended stats (port/stats/stats_options.c's keys, docs/STATS.md)
-const Choice stats_spoilers[] = {{"Figures only", "0"}, {"Hidden effects", "1"}, {"Everything", "2"}};
-const Choice stats_sides[] = {{"Both margins", "auto"}, {"Left", "left"}, {"Right", "right"}};
-const Choice tick_rates[] = {{"30 a second (fast)", "30"}, {"20 a second (the PS1's limit)", "20"},
-                             {"15 a second (default, a typical PS1)", "15"}, {"12 a second (slower)", "12"}};
-
-const Row gameplay_rows[] = {
-    {nullptr, "World", "", RowKind::heading},
-    {"tick_rate", "Tick Rate",
-     "How fast the game runs. Walking, turning, enemies and timers all speed up or slow down with it; the music "
-     "does not. The PS1 caps it at 20 and fell below that wherever a scene was heavy: 15 is a typical rate there.",
-     RowKind::choice, tick_rates, COUNT(tick_rates)},
-    {nullptr, "Conveniences", "", RowKind::heading},
-    {"skip_area_blackout", "No Blackout Between Areas",
-     "The world stays in view on entering an area, instead of 2 seconds of black screen before its name shows "
-     "(the game runs and you can walk under the black either way). Only the picture changes. Off: the black "
-     "screen, as on the PS1.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {"auto_key", "Unlock With Keys You Carry",
-     "Examining a locked door or gate whose key is in your bag unlocks and opens it, as using the key from the "
-     "item menu would (a key the menu uses up is used up). Off: use the key from the menu, as on the PS1.",
-     RowKind::toggle},
-    {"potions_first", "Potion Items First",
-     "The item use list begins with your potions. Off: the PS1's order.",
-     RowKind::toggle},
-    {"two_handed_note", "Two-Handed Weapon Note",
-     "The equip screen says when a weapon takes both hands, leaving none for a shield. Off: the PS1's screen.",
-     RowKind::toggle},
-    {"fast_menu_loads", "No Loading Screens In Menus",
-     "ARRANGE ITEMS, CREATURE BOOK and EQUIP INFO open and close at once, with no loading picture and no wait "
-     "(the game still runs every frame of the load). Off: the loading picture and the wait, as on the PS1.",
-     RowKind::toggle},
-    {nullptr, "Shield", "", RowKind::heading},
-    {"shield_size", "Shield Size",
-     "How big your shield looks when raised, in percent of the PS1's. Smaller covers less of the screen.",
-     RowKind::slider, nullptr, 0, 60, 100, 5, "%d%%", NEEDS_NATIVE | NEEDS_MODERN, true},
-    {"shield_ghost", "Transparent Shield",
-     "Draws your shield see-through (65% opaque) when raised.", RowKind::toggle, nullptr, 0, 0, 0,
-     1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
-    {nullptr, "Extended Stats", "", RowKind::heading},
-    {"stats_overlay", "Stats Panels",
-     "Panels beside the item screens with what the game works out but never shows: what an item would change if "
-     "you wore it, its hidden effects, its repair price. In 4:3 the Stats key (I) shows them. Off: the PS1's "
-     "screens alone.",
-     RowKind::toggle},
-    {"stats_compare", "Compare", "The item against what you wear in its slot: max HP and MP, attacks, defences, "
-     "weight, the attributes that change.", RowKind::toggle},
-    {"stats_special", "Special", "The item's hidden effects (regeneration, double damage, drain, light, seal, its "
-     "element), its durability and repair price.", RowKind::toggle},
-    {"stats_spoilers", "Spoilers", "How much the panels tell: the item's own figures and the compare; then also its "
-     "hidden effects; then also the weaknesses of creatures you have not met.", RowKind::choice, stats_spoilers,
-     COUNT(stats_spoilers)},
-    {"stats_side", "Panel Side", "Where the panels sit in a wide picture: the compare right and the rest left, or "
-     "both on one side.", RowKind::choice, stats_sides, COUNT(stats_sides)},
-    {"stats_scale", "Panel Text Size", "The panels' text size.", RowKind::slider, nullptr, 0, 50, 200, 10, "%d%%"},
-    {nullptr, "Gameplay Fixes", "", RowKind::heading},
-    {"fix_weapon_element", "Weapon Elements", "Changes play. A weapon's element hits as that element; the game as it "
-     "is counts every weapon element as the first one.", RowKind::toggle},
-    {"fix_focus_speed", "Focus and Speed Gauges", "Changes play. FOCUS refills the magic gauge faster and SPEED the "
-     "weapon gauge; the game as it is drops both parts.", RowKind::toggle},
-    {"fix_magic_attack_display", "Magic Attack Figure", "The equip info's magic attack shows the level a spell hits "
-     "with (its own attribute, x3 against creatures). Changes nothing in play.", RowKind::toggle},
-};
-
-const Row menu_rows[] = {
-    {nullptr, "This Menu", "", RowKind::heading},
-    {"menu_pause", "Pause While Open", "The game holds still while this menu is open.", RowKind::toggle},
-    {"ui_scale", "Menu Size", "The menu's size, over the display's own scaling.", RowKind::slider, nullptr, 0, 50,
-     200, 10, "%d%%"},
-};
-
-// the automap (port/automap/automap.c's keys, docs/AUTOMAP.md)
-const Choice map_corners[] = {{"Top right", "0"}, {"Bottom right", "1"}, {"Top left", "2"}, {"Bottom left", "3"}};
-const Choice map_trails[] = {{"Off", "off"}, {"Recent", "recent"}, {"Full", "full"}};
-
-const Row map_rows[] = {
-    {nullptr, "Automap", "", RowKind::heading},
-    {"automap", "Automap",
-     "A map of the areas as you walk them: the full map on the Map key (M, Controls tab), and a minimap in a "
-     "corner. Off: the PS1's game, no map.",
-     RowKind::toggle},
-    {"automap_pause", "Pause While Open", "The game holds still while the full map is open.", RowKind::toggle},
-    {"automap_full_opacity", "Full Map Opacity", "How much of the game shows through the full map (100: none).",
-     RowKind::slider, nullptr, 0, 40, 100, 5, "%d%%"},
-    {"automap_fog_reach", "Fog Reach",
-     "How far around you the fog of war clears as you go, in the game's blocks (16 m each). Walls stop it.",
-     RowKind::slider, nullptr, 0, 1, 6, 1, "%d"},
-    {"automap_trail", "Trail",
-     "The trail your walking leaves on the map, a lighter, warmer floor. Full: everywhere you have walked. Recent: "
-     "only your last steps, fading behind you. Off: none. The map keeps the whole trail either way.",
-     RowKind::choice, map_trails, COUNT(map_trails)},
-    {"automap_trail_steps", "Recent Trail Length",
-     "How many steps the Recent trail keeps, each half a block (about two a second of walking: 60 is about 30 "
-     "seconds). Standing still erases nothing.",
-     RowKind::slider, nullptr, 0, 10, 400, 10, "%d"},
-    {nullptr, "Minimap", "", RowKind::heading},
-    {"automap_minimap", "Minimap", "The map around you in a corner while you play (with the automap on).",
-     RowKind::toggle},
-    {"automap_minimap_corner", "Corner", "Where the minimap sits; the top corners keep clear of the game's gauges.",
-     RowKind::choice, map_corners, COUNT(map_corners)},
-    {"automap_minimap_size", "Size", "The minimap's side, in hundredths of the picture's height.", RowKind::slider,
-     nullptr, 0, 10, 45, 1, "%d%%"},
-    {"automap_minimap_zoom", "Range", "How far the minimap reaches from you, in the game's blocks (16 m each).",
-     RowKind::slider, nullptr, 0, 1, 8, 1, "%d"},
-    {"automap_minimap_opacity", "Opacity", "How much of the game shows through the minimap (100: none).",
-     RowKind::slider, nullptr, 0, 20, 100, 5, "%d%%"},
-    {"automap_minimap_area_name", "Area Name",
-     "The area's world and name over the minimap's top and bottom edges, in the game's own font; a long name is "
-     "shortened to the minimap's width. "
-     "Hidden with the minimap and while the area's own title shows.",
-     RowKind::toggle},
-    {nullptr, "Cheats", "", RowKind::heading},
-    {nullptr,
-     "In place of an online guide: they show what the game keeps from you. All off by default; on, they spoil the "
-     "exploring.",
-     "", RowKind::note},
-    {"automap_cheat_reveal", "Reveal Map", "The whole map of every area, explored or not, with everything on it.",
-     RowKind::toggle},
-    {"automap_cheat_items", "Items",
-     "Items hidden until their gate opens (faint), what each such gate hides, and what each creature may drop.",
-     RowKind::toggle},
-    {"automap_cheat_creatures", "Creatures",
-     "The creatures there now, named even before your creature book has them, and where waiting ones may appear "
-     "(faint).",
-     RowKind::toggle},
-    {"automap_cheat_secrets", "Secrets",
-     "What the areas' scripts change: doors they open, things they hide or take out (faint), map blocks they swap, "
-     "and the doors a switch opens (linked).",
-     RowKind::toggle},
-    {"automap_cheat_hints", "Hints",
-     "The guide's hand-written hints for puzzles, locks and secrets: a small ? on the marker, the hint on hover.",
-     RowKind::toggle},
-    {"automap_cheat_ids", "Object Ids",
-     "Each marker's table entry on hover, \"(object #N in area A)\": what a hint is written for (docs/AUTOMAP.md).",
-     RowKind::toggle},
-};
-
-void tools_tab();
-
-const Tab tabs[] = {
-    {"display", "Display", display_rows, COUNT(display_rows), nullptr},
-    {"graphics", "Graphics", graphics_rows, COUNT(graphics_rows), nullptr},
-    {"framerate", "Frame Rate", frame_rows, COUNT(frame_rows), nullptr},
-    {"audio", "Audio", audio_rows, COUNT(audio_rows), nullptr},
-    {"gameplay", "Gameplay", gameplay_rows, COUNT(gameplay_rows), nullptr},
-    {"controls", "Controls", nullptr, 0, controls_tab},
-    {"map", "Map", map_rows, COUNT(map_rows), nullptr},
-    {"guide", "Guide", nullptr, 0, stats_guide_tab},
-    {"tools", "Tools", nullptr, 0, tools_tab},
-};
-const int TAB_COUNT = COUNT(tabs);
+const Tab &tab_at(int i) {
+    int count = 0;
+    return settings_tabs(&count)[i];
+}
 
 int tab_index(const char *id) {
-    for (int i = 0; i < TAB_COUNT; i++) {
-        if (std::strcmp(tabs[i].id, id) == 0) {
+    for (int i = 0; i < tab_count(); i++) {
+        if (std::strcmp(tab_at(i).id, id) == 0) {
             return i;
         }
     }
     return -1;
 }
+
+// --ui-open's and --ui-shot's names: a player menu section ("display"), else a developers' menu tab ("tools", or
+// "dev-display" for the developers' tab of a name the player menu also has)
+int dev_tab_of(const char *id) {
+    return tab_index(std::strncmp(id, "dev-", 4) == 0 ? id + 4 : id);
+}
+
+bool is_player_section(const char *id) {
+    return std::strncmp(id, "dev-", 4) != 0 && player_menu::has_section(id);
+}
+
+bool known_tab(const char *id) {
+    return is_player_section(id) || dev_tab_of(id) >= 0;
+}
+
+void unknown_tab(const char *option, const char *id) {
+    std::fprintf(stderr, "%s: no menu page %s (the player menu's %s; the developers' menu's dev-TAB or tools)\n",
+                 option, id, player_menu::section_ids());
+    std::exit(1);
+}
+
 
 // ---- Looks ------------------------------------------------------------------------------------------------------
 void load_font() {
@@ -508,30 +243,28 @@ void apply_style(float scale) {
 }
 
 // ---- Opening and closing ------------------------------------------------------------------------------------------
-void set_open(bool want) {
-    if (want == is_open || !ready) {
+// Either menu has the input while it is open: the game sees no buttons, the mouse is let go and its cursor shown
+bool input_held;
+
+void hold_input(bool hold) {
+    if (hold == input_held) {
         return;
     }
-    is_open = want;
-    ImGuiIO &io = ImGui::GetIO();
-    if (is_open) {
-        port_automap_set_full_open(0); // (the menu over the full map: the map closes)
+    input_held = hold;
+    if (hold) {
+        player_menu::hint_done(); // (the player found a menu: no more hint this run)
+        port_automap_set_full_open(0); // (a menu over the full map: the map closes)
         st_automap_read(&at_open);
-        io.ClearInputKeys();
-        io.ClearInputMouse();
-        focus_request = true;
         if (window != nullptr && !headless) {
             cursor_was_shown = SDL_CursorVisible();
             relative_was_on = SDL_GetWindowRelativeMouseMode(window);
             SDL_SetWindowRelativeMouseMode(window, false);
             SDL_ShowCursor();
         }
-        io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
         port_log("[menu] open (vblank %u)\n", port_vblank_count);
     } else {
         held_at_close = 0; // (so platform_pad_buttons, through menu_pad_filter, gives what is held now)
         held_at_close = platform_pad_buttons(0);
-        io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
         if (window != nullptr && !headless) {
             SDL_SetCursor(SDL_GetDefaultCursor());
             if (!cursor_was_shown) {
@@ -541,6 +274,102 @@ void set_open(bool want) {
         }
         port_log("[menu] closed (vblank %u)\n", port_vblank_count);
     }
+}
+
+// the input follows the menus: held while either is open (the player menu closes itself on Back)
+void sync_input() {
+    hold_input(is_open || player_menu::is_open());
+}
+
+// ---- The player menu's hint (player_menu::show_hint) ----------------------------------------------------------------
+const int HINT_S = 8;            // at the start of play
+const int HINT_AGAIN_S = 5;      // when a controller is connected
+const unsigned HINT_AFTER = 40;  // main-loop frames into play first (two seconds: the area's first pictures settle)
+bool hint_started;               // the start of play's hint was shown
+
+// a player plays: not headless, not a test's synthetic input (the test pictures stay as they were)
+bool hint_wanted() {
+    return ready && !headless && !port_controls_synthetic() && player_menu::started();
+}
+
+// each vblank: the hint once play has started (the area's frame hook running for a second)
+void hint_at_start_of_play() {
+    if (hint_started || port_frame_hook_calls < HINT_AFTER || port_vblank_count - port_frame_hook_vblank > 2) {
+        return;
+    }
+    hint_started = true;
+    if (hint_wanted()) {
+        if (SDL_HasGamepad()) {
+            player_menu::note_device(true); // (a controller connected: its keys, as the other ports' hints)
+        }
+        player_menu::show_hint(HINT_S);
+    } else {
+        port_log("[menu] play started (vblank %u): no hint (headless, or synthetic input)\n", port_vblank_count);
+    }
+}
+
+// the developers' menu (Shift+F1)
+void set_open(bool want) {
+    if (want == is_open || !ready) {
+        return;
+    }
+    if (want) {
+        player_menu::close();
+    }
+    is_open = want;
+    ImGuiIO &io = ImGui::GetIO();
+    if (is_open) {
+        io.ClearInputKeys();
+        io.ClearInputMouse();
+        focus_request = true;
+        io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
+    } else {
+        io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
+    }
+    sync_input();
+}
+
+// the player menu (F1), on the section of that id (nullptr: where it was); false when it has no such section or did
+// not start
+bool set_player_open(bool want, const char *section = nullptr) {
+    if (!ready || !player_menu::started()) {
+        return false;
+    }
+    bool done = true;
+    if (want) {
+        set_open(false);
+        done = player_menu::open(section);
+    } else {
+        player_menu::close();
+    }
+    sync_input();
+    return done;
+}
+
+// F1, or L3 + R3: the player menu opens or closes (the developers' menu, if it is open, closes; it opens in the
+// player menu's place when the player menu did not start)
+void toggle_menus() {
+    if (is_open) {
+        set_open(false);
+    } else if (player_menu::started()) {
+        set_player_open(!player_menu::is_open());
+    } else {
+        set_open(true);
+    }
+}
+
+void close_menus() {
+    set_open(false);
+    set_player_open(false);
+}
+
+// opens the menu a --ui-open or --ui-shot names on its page (the player menu's when it has it and started)
+void open_named(const char *id) {
+    if (is_player_section(id) && set_player_open(true, id)) {
+        return;
+    }
+    tab_request = dev_tab_of(id);
+    set_open(true);
 }
 
 bool is_input_event(Uint32 type) {
@@ -563,23 +392,6 @@ bool is_input_event(Uint32 type) {
 }
 
 // ---- Rows -------------------------------------------------------------------------------------------------------
-// why a row cannot apply now (NULL: it can)
-const char *row_blocked(const Row &row) {
-    if ((row.needs & NEEDS_WINDOW) && headless) {
-        return "Only with a window.";
-    }
-    if ((row.needs & NEEDS_NATIVE) && !is("renderer", "native")) {
-        return "The native renderer only (Display > Renderer).";
-    }
-    if ((row.needs & NEEDS_MODERN) && is("ps1_look", "1")) {
-        return "Off in the PS1 look (Display > PS1 Look).";
-    }
-    if ((row.needs & NEEDS_HIGH_RATE) && (is("interpolate", "0") || is("ps1_look", "1"))) {
-        return "Needs Interpolate on.";
-    }
-    return nullptr;
-}
-
 void row_help(const Row &row, const char *blocked) {
     static char text[640];
     if (!(ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) || ImGui::IsItemFocused())) {
@@ -607,7 +419,7 @@ void draw_row(const Row &row) {
         ImGui::PopStyleColor();
         return;
     }
-    const char *blocked = row_blocked(row);
+    const char *blocked = row_blocked(row, headless);
     value_of(row.key, value, sizeof value);
     std::snprintf(id, sizeof id, "##%s", row.key);
 
@@ -961,18 +773,24 @@ const Row debug_rows[] = {
      RowKind::choice, debugs, COUNT(debugs), 0, 0, 1, "%d", NEEDS_NATIVE},
 };
 
+} // namespace
+
 void tools_tab() {
     states_section();
     teleport_section();
     performance_section();
     menu_draw_rows(debug_rows, COUNT(debug_rows));
-    menu_draw_rows(menu_rows, COUNT(menu_rows));
+    int option_count = 0;
+    const Row *option_rows = menu_option_rows(&option_count);
+    menu_draw_rows(option_rows, option_count);
     const char *message = port_state_message();
     if (message != nullptr && message[0] != 0) {
         ImGui::Spacing();
         ImGui::TextColored(colour_dim, "Last: %s", message);
     }
 }
+
+namespace {
 
 // ---- The window -------------------------------------------------------------------------------------------------
 void draw_menu(int w, int h) {
@@ -1003,7 +821,7 @@ void draw_menu(int w, int h) {
         }
     }
     if (step != 0) {
-        tab_request = (tab_now + step + TAB_COUNT) % TAB_COUNT;
+        tab_request = (tab_now + step + tab_count()) % tab_count();
     }
 
     ImVec2 size(em * 40.0f, em * 30.0f);
@@ -1022,14 +840,15 @@ void draw_menu(int w, int h) {
     }
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings;
     bool keep = true;
-    if (!ImGui::Begin("Shadow Tower  -  Settings (F1)", &keep, flags)) {
+    if (!ImGui::Begin("Shadow Tower  -  Developers (Shift+F1)", &keep, flags)) {
         ImGui::End();
         return;
     }
     if (ImGui::BeginTabBar("tabs", ImGuiTabBarFlags_FittingPolicyScroll)) {
-        for (int i = 0; i < TAB_COUNT; i++) {
+        for (int i = 0; i < tab_count(); i++) {
+            const Tab &tab = tab_at(i);
             ImGuiTabItemFlags tab_flags = tab_request == i ? ImGuiTabItemFlags_SetSelected : 0;
-            if (ImGui::BeginTabItem(tabs[i].name, nullptr, tab_flags)) {
+            if (ImGui::BeginTabItem(tab.name, nullptr, tab_flags)) {
                 // a tab opened or changed to: the keyboard's and controller's focus on its first row
                 static int tab_last = -1;
                 bool tab_changed = tab_last != i || focus_request;
@@ -1040,11 +859,11 @@ void draw_menu(int w, int h) {
                     if (tab_changed) {
                         ImGui::NavInitWindow(ImGui::GetCurrentWindow(), true);
                     }
-                    if (tabs[i].rows != nullptr) {
-                        menu_draw_rows(tabs[i].rows, tabs[i].row_count);
+                    if (tab.rows != nullptr) {
+                        menu_draw_rows(tab.rows, tab.row_count);
                     }
-                    if (tabs[i].draw != nullptr) {
-                        tabs[i].draw();
+                    if (tab.draw != nullptr) {
+                        tab.draw();
                     }
                     if (shot_opened && shot_next < shot_count && shots[shot_next].end) {
                         ImGui::SetScrollY(ImGui::GetScrollMaxY());
@@ -1102,7 +921,7 @@ void shot_write_named(unsigned int fbo, int w, int h, const char *name);
 
 void shot_write(unsigned int fbo, int w, int h) {
     char name[64];
-    std::snprintf(name, sizeof name, "%s_%s%s_%06u", shots[shot_next].kind == SHOT_MENU ? "ui" : "amap",
+    std::snprintf(name, sizeof name, "%s_%s%s_%06u", shots[shot_next].kind == SHOT_MENU || shots[shot_next].kind == SHOT_HINT ? "ui" : "amap",
                   shots[shot_next].tab, shots[shot_next].end ? "_end" : "", shots[shot_next].vblank);
     shot_write_named(fbo, w, h, name);
 }
@@ -1162,6 +981,10 @@ void menu_set_help(const char *text) {
     help_text = text;
 }
 
+const char *menu_status_now() {
+    return status[0] != 0 && now_s() < status_until ? status : nullptr;
+}
+
 } // namespace menu
 
 // ---- The platform's side (port/include/port/menu.h) -----------------------------------------------------------------
@@ -1178,9 +1001,8 @@ extern "C" int menu_parse_option(int argc, char **argv, int *i) {
         return 1; // (--stats-shot: port/ui/stats_view.cpp)
     }
     if (std::strcmp(arg, "--ui-open") == 0) {
-        if (tab_index(next) < 0) {
-            std::fprintf(stderr, "--ui-open: no tab %s (display, graphics, framerate, audio, controls, map, guide, tools)\n", next);
-            std::exit(1);
+        if (!known_tab(next)) {
+            unknown_tab("--ui-open", next);
         }
         open_tab_at_start = next;
     } else if (std::strcmp(arg, "--ui-shot") == 0) {
@@ -1198,14 +1020,13 @@ extern "C" int menu_parse_option(int argc, char **argv, int *i) {
             if (shots[shot_count].end) {
                 *end = 0;
             }
-            if (tab_index(item) < 0) {
-                std::fprintf(stderr, "--ui-shot: no tab %s (display, graphics, framerate, audio, controls, map, guide, tools)\n",
-                             item);
-                std::exit(1);
+            bool hint = std::strcmp(item, "hint") == 0; // (the player menu's hint, over the game)
+            if (!hint && !known_tab(item)) {
+                unknown_tab("--ui-shot", item);
             }
             std::snprintf(shots[shot_count].tab, sizeof shots[shot_count].tab, "%s", item);
             shots[shot_count].vblank = (unsigned int)std::strtoul(at + 1, nullptr, 10);
-            shots[shot_count].kind = SHOT_MENU;
+            shots[shot_count].kind = hint ? SHOT_HINT : SHOT_MENU;
             shot_count++;
         }
     } else if (std::strcmp(arg, "--automap-shot") == 0) {
@@ -1264,12 +1085,14 @@ extern "C" int menu_parse_option(int argc, char **argv, int *i) {
 }
 
 extern "C" const char *menu_usage(void) {
-    return "the F1 menu (docs/F1_MENU.md):\n"
-           "  --ui-open TAB     open the menu at the start on TAB (display, graphics, framerate, audio, controls,\n"
-           "                    map, tools)\n"
-           "  --ui-shot TAB@VBLANK[,...]  open the menu on TAB at that vblank and write the window's picture, the menu\n"
+    return "the menus (docs/F1_MENU.md): F1 the player menu, Shift+F1 the developers' menu\n"
+           "  --ui-open TAB     open a menu at the start on TAB: a player menu section (display, graphics,\n"
+           "                    framerate, audio, gameplay, controls, map, guide, menu), or a developers' menu tab\n"
+           "                    (tools, or dev-TAB for one the player menu also has: dev-display)\n"
+           "  --ui-shot TAB@VBLANK[,...]  open a menu on TAB at that vblank and write the window's picture, the menu\n"
            "                    over the game, as DIR/ui_TAB_VBLANK.png a few pictures later (headless too;\n"
-           "                    TAB:end@VBLANK: the tab scrolled to its end, DIR/ui_TAB_end_VBLANK.png)\n"
+           "                    TAB:end@VBLANK: the page scrolled to its end, DIR/ui_TAB_end_VBLANK.png;\n"
+           "                    hint@VBLANK: the player menu's hint of its keys, DIR/ui_hint_VBLANK.png)\n"
            "  --ui-shot-dir DIR where --ui-shot writes (default .)\n"
            "  --ui-set VBLANK:KEY=VALUE[,...]  change a setting at that vblank as the menu does (tests);\n"
            "                    controls.KEY: a [controls] key as the Controls tab changes it\n"
@@ -1326,6 +1149,11 @@ extern "C" int menu_init(void *sdl_window, int menu_gpu, int is_headless) {
     }
     gpu = gpus[menu_gpu];
     ready = true;
+    if (player_menu::started()) {
+        player_menu::context_ready(); // (the graphics API switched: RmlUi lives on, its textures move over)
+    } else if (!player_menu::start(headless)) {
+        port_log("[menu] the player menu did not start: F1 opens the developers' menu\n");
+    }
     static bool started; // (menu_init comes again when the Graphics API switches: the menu stays as it was)
     if (is_open) {
         if (tab_request < 0) {
@@ -1335,8 +1163,7 @@ extern "C" int menu_init(void *sdl_window, int menu_gpu, int is_headless) {
         io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange; // (as set_open leaves it while open)
         shot_draws = 0; // (a --ui-shot due waits for the new context's pictures to settle)
     } else if (open_tab_at_start != nullptr && !started) {
-        tab_request = tab_index(open_tab_at_start);
-        set_open(true);
+        open_named(open_tab_at_start);
     }
     started = true;
     return 0;
@@ -1347,6 +1174,7 @@ extern "C" void menu_shutdown(void) {
         return;
     }
     gpu->shutdown();
+    player_menu::context_lost(); // (before the context goes: the player menu's textures are taken back from it)
     ImGui::DestroyContext();
     gpu = nullptr;
     ready = false;
@@ -1361,12 +1189,27 @@ extern "C" int menu_event(const void *sdl_event) {
     // (ImGui keeps its own list of controllers)
     if (e->type == SDL_EVENT_GAMEPAD_ADDED || e->type == SDL_EVENT_GAMEPAD_REMOVED) {
         ImGui_ImplSDL3_ProcessEvent(e);
+        if (e->type == SDL_EVENT_GAMEPAD_ADDED && hint_wanted()) {
+            player_menu::note_device(true);
+            player_menu::show_hint(HINT_AGAIN_S); // (a controller: the hint shows its keys)
+        }
         return 0;
     }
-    // F1, or L3 + R3 together: open or close
+    if (!player_menu::is_open() && player_menu::started()) {
+        if (e->type == SDL_EVENT_KEY_DOWN) {
+            player_menu::note_device(false); // (the hint and the menu's prompts follow the input in use)
+        } else if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+            player_menu::note_device(true);
+        }
+    }
+    // F1, or L3 + R3 together: the player menu opens or closes; Shift+F1 the developers' menu
     if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_F1) {
         if (!e->key.repeat) {
-            set_open(!is_open);
+            if (e->key.mod & SDL_KMOD_SHIFT) {
+                set_open(!is_open);
+            } else {
+                toggle_menus();
+            }
         }
         return 1;
     }
@@ -1379,9 +1222,20 @@ extern "C" int menu_event(const void *sdl_event) {
         SDL_GamepadButton other = e->gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_STICK ? SDL_GAMEPAD_BUTTON_RIGHT_STICK
                                                                                      : SDL_GAMEPAD_BUTTON_LEFT_STICK;
         if (pad != nullptr && SDL_GetGamepadButton(pad, other)) {
-            set_open(!is_open);
+            toggle_menus();
             return 1;
         }
+    }
+    bool fullscreen_key = (e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_KEY_UP) &&
+                          (e->key.scancode == SDL_SCANCODE_F11 ||
+                           (e->key.scancode == SDL_SCANCODE_RETURN && (e->key.mod & SDL_KMOD_ALT)));
+    if (player_menu::is_open()) {
+        if (fullscreen_key) {
+            return 0; // (F11 / Alt+Enter still switch fullscreen: platform_sdl.c's)
+        }
+        bool taken = player_menu::event(*e);
+        sync_input(); // (Back may have closed it)
+        return taken ? 1 : 0;
     }
     if (!is_open) {
         if (!port_automap_full_open()) {
@@ -1400,11 +1254,8 @@ extern "C" int menu_event(const void *sdl_event) {
         }
         return taken ? 1 : 0;
     }
-    // F11 / Alt+Enter still switch fullscreen (platform_sdl.c's)
-    if ((e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_KEY_UP) &&
-        (e->key.scancode == SDL_SCANCODE_F11 ||
-         (e->key.scancode == SDL_SCANCODE_RETURN && (e->key.mod & SDL_KMOD_ALT)))) {
-        return 0;
+    if (fullscreen_key) {
+        return 0; // (F11 / Alt+Enter still switch fullscreen: platform_sdl.c's)
     }
     ImGui_ImplSDL3_ProcessEvent(e);
     return is_input_event(e->type) ? 1 : 0;
@@ -1412,7 +1263,7 @@ extern "C" int menu_event(const void *sdl_event) {
 
 extern "C" unsigned int menu_pad_filter(unsigned int held) {
     static bool map_was_open;
-    if (is_open) {
+    if (is_open || player_menu::is_open()) {
         return 0;
     }
     if (port_automap_full_open()) {
@@ -1428,15 +1279,17 @@ extern "C" unsigned int menu_pad_filter(unsigned int held) {
 }
 
 extern "C" int menu_holds_input(void) {
-    return is_open || port_automap_full_open() ? 1 : 0;
+    return is_open || player_menu::is_open() || port_automap_full_open() ? 1 : 0;
 }
 
 extern "C" int menu_paused(void) {
-    bool held = (is_open && int_of("menu_pause") != 0) || (port_automap_full_open() && port_automap.pause);
+    bool held = ((is_open || player_menu::is_open()) && int_of("menu_pause") != 0) ||
+                (port_automap_full_open() && port_automap.pause);
     return held && !headless && shot_count == 0 && !port_state_pending() && port_quick_wanted() == PORT_QUICK_NONE;
 }
 
 extern "C" void menu_vblank(void) {
+    hint_at_start_of_play();
     while (set_next < set_count && sets[set_next].vblank <= port_vblank_count) {
         const char *key = sets[set_next].key;
         if (std::strncmp(key, "controls.", 9) == 0) {
@@ -1460,10 +1313,14 @@ extern "C" void menu_vblank(void) {
         if (!automap_view_visible()) {
             return;
         }
+    } else if (shots[shot_next].kind == SHOT_HINT) {
+        player_menu::show_hint(HINT_S); // (the picture once it has faded in: menu_draw)
     } else {
-        tab_request = tab_index(shots[shot_next].tab);
         help_shown = help_text = nullptr;
-        set_open(true);
+        open_named(shots[shot_next].tab);
+        if (shots[shot_next].end && player_menu::is_open()) {
+            player_menu::show_end();
+        }
     }
     if (shots[shot_next].kind == SHOT_MAP_FULL || shots[shot_next].kind == SHOT_MAP_MINI) {
         port_automap_trail_log(); // (what the picture's trail shows: docs/AUTOMAP.md "The trail")
@@ -1490,7 +1347,8 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     bool stats = stats_view_wanted(); // (the extended stats' panels: port/ui/stats_view.cpp)
     bool map = automap_view_visible();
     bool status = status_view_wanted() && !port_automap_full_open(); // (the status timers: port/ui/status_view.cpp)
-    if (!is_open && !fps && !map && !stats && !status && !shot_opened) {
+    bool player = player_menu::is_open() || player_menu::hint_opacity() > 0.0f; // (the menu, or its hint)
+    if (!is_open && !player && !fps && !map && !stats && !status && !shot_opened) {
         return;
     }
     float scale = wanted_scale(h);
@@ -1518,6 +1376,10 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     if (is_open) {
         draw_menu(w, h);
     }
+    if (player) {
+        player_menu::draw(w, h, (float)int_of("ui_scale") / 100.0f); // (over everything but the FPS counter)
+        sync_input(); // (an action may have closed it)
+    }
     if (help_text != nullptr || !is_open) {
         help_shown = help_text;
     }
@@ -1530,7 +1392,8 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
         shot_write_named(fbo, w, h, name); // (--stats-shot: the picture with the panels as they are)
         stats_view_shot_done();
     }
-    if (shot_opened && ++shot_draws >= SHOT_SETTLE) {
+    bool hint_settling = shot_opened && shots[shot_next].kind == SHOT_HINT && player_menu::hint_opacity() < 1.0f;
+    if (shot_opened && !hint_settling && ++shot_draws >= SHOT_SETTLE) {
         shot_write(fbo, w, h);
         shot_opened = false;
         if (shots[shot_next].kind == SHOT_MAP_FULL || shots[shot_next].kind == SHOT_MAP_TOWER) {
@@ -1538,7 +1401,7 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
         }
         shot_next++;
         if (shot_next >= shot_count || shots[shot_next].vblank > port_vblank_count + 1) {
-            set_open(false);
+            close_menus();
         }
     }
 }

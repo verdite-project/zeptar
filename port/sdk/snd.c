@@ -25,6 +25,7 @@
 #include <port/overlays.h>
 #include <port/stubs.h>
 #include <port/savestate.h>
+#include <port/gameplay.h>
 #include <spu.h>
 
 typedef unsigned char u8;
@@ -89,6 +90,17 @@ static struct {
     /* the trace */
     unsigned int trace_frames;
 } snd = { .tbp_vab = -1, .max_voice = 24, .max_programs = 128, .tick_code = 60, .tick_manual = 1 };
+
+/* (port_snd_key_on_flushed) the flush leaves the voices' Mute Footsteps tags alone; the host's, not in snd (saved) */
+static int untagged;
+/* the player's steps left out of the output this run, logged at the end (the tests) */
+static unsigned int footsteps_silenced;
+
+void port_snd_footsteps_report(void) {
+    if (footsteps_silenced > 0) {
+        port_log("[snd] Mute Footsteps: %u of the player's steps not heard\n", footsteps_silenced);
+    }
+}
 
 /* ---- the SPU, through LIBSPU's register writes ------------------------------------------------ */
 
@@ -276,6 +288,24 @@ static void vm_flush(void) {
     }
     spu_set_key(0, snd.okof);
     spu_set_key(1, snd.okon);
+    if (snd.okon != 0 && !untagged) {
+        /* Mute Footsteps: each voice keyed on is heard, or not when it is one of the player's steps
+         * (game/st_footsteps.c); the SPU runs it either way */
+        u32 silenced = spu_voices_silenced();
+
+        for (v = 0; v < VOICES; v++) {
+            if (!(snd.okon & (1u << v))) {
+                continue;
+            }
+            if (st_voice_is_muted_footstep(v)) {
+                silenced |= 1u << v;
+                footsteps_silenced++;
+            } else {
+                silenced &= ~(1u << v);
+            }
+        }
+        spu_set_voices_silenced(silenced);
+    }
     reg_w(SPU_EON, (u16)snd.rev);
     reg_w(SPU_EON + 2, (u16)((snd.rev >> 16) & 0xff));
     reg_w(SPU_NON, (u16)snd.noise);
@@ -522,6 +552,20 @@ short SsUtKeyOn(short vab, short prog, short tone, short note, short fine, short
 
     v = key_on(vab, prog, tone, note, fine, voll, volr);
     TRACE("U %d %d %d %d %d %d %d = %d\n", vab, prog, tone, note, fine, voll, volr, v);
+    return v;
+}
+
+/* The player menu's sounds (port/include/port/menu_sounds.h, port/platform/menu_sound.c): SsUtKeyOn's key-on with
+ * the flush the next vblank would run, so the voice plays at once. Only ever run between a save and a load of this
+ * file's and the SPU's state: the game never sees it. */
+short port_snd_key_on_flushed(short vab, short prog, short tone, short note, short voll, short volr) {
+    short v = key_on(vab, prog, tone, note, 0, voll, volr);
+
+    if (v >= 0) {
+        untagged = 1; /* (the player menu's sound on a copy: heard, and the game's voices' tags kept) */
+        vm_flush();
+        untagged = 0;
+    }
     return v;
 }
 

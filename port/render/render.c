@@ -103,7 +103,9 @@ RenderSettings render_settings = {
     0,             /* extrapolate_camera: off */
     0,             /* display_hz: headless, one picture per frame shown */
     0,             /* realtime: headless, simulated time */
-    100,           /* volume */
+    100,           /* volume (Master) */
+    100, 100, 100, /* music_volume, sfx_volume, video_volume */
+    0,             /* mute_footsteps: heard */
     1,             /* menu_pause: the game holds still while the F1 menu is open */
     0,             /* show_fps */
     100,           /* ui_scale: percent */
@@ -341,6 +343,23 @@ static int set_option(const char *key, const char *value) {
         }
         render_settings.volume = n;
         audio_set_volume(n);
+    } else if (strcmp(key, "music_volume") == 0 || strcmp(key, "sfx_volume") == 0 ||
+               strcmp(key, "video_volume") == 0) {
+        int n = atoi(value);
+
+        if (n < 0 || n > 100 || (n == 0 && strcmp(value, "0") != 0)) {
+            return -1;
+        }
+        if (key[0] == 'm') {
+            render_settings.music_volume = n;
+            audio_set_channel_volume(AUDIO_MUSIC, n);
+        } else if (key[0] == 's') {
+            render_settings.sfx_volume = n;
+            audio_set_channel_volume(AUDIO_SFX, n);
+        } else {
+            render_settings.video_volume = n;
+            audio_set_channel_volume(AUDIO_VIDEO, n);
+        }
     } else if (strcmp(key, "menu_pause") == 0) {
         render_settings.menu_pause = atoi(value) != 0;
     } else if (strcmp(key, "show_fps") == 0) {
@@ -421,6 +440,8 @@ static int set_option(const char *key, const char *value) {
         return on_off(value, &render_settings.message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         return on_off(value, &render_settings.auto_key);
+    } else if (strcmp(key, "mute_footsteps") == 0) {
+        return on_off(value, &render_settings.mute_footsteps);
     } else if (strcmp(key, "fast_menu_loads") == 0) {
         return on_off(value, &render_settings.fast_menu_loads);
     } else if (strcmp(key, "tick_rate") == 0) {
@@ -469,7 +490,7 @@ static int set_option(const char *key, const char *value) {
 static const char *const option_names[] = {
     "renderer", "ps1_look", "window", "fullscreen", "aspect", "scale", "msaa", "supersample", "filter", "filter_2d",
     "filter_picture", "draw_distance", "debug", "interpolate", "vsync", "frame_cap", "extrapolate_camera",
-    "display_hz", "volume", "menu_pause", "show_fps", "ui_scale", "texture_aa", "shield_size", "shield_ghost", "sharpness",
+    "display_hz", "volume", "music_volume", "sfx_volume", "video_volume", "mute_footsteps", "menu_pause", "show_fps", "ui_scale", "texture_aa", "shield_size", "shield_ghost", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "fov", "message_dim", "auto_key", "fast_menu_loads", "skip_area_blackout", "status_display", "tick_rate", "gpu",
     "smooth_texture_anim", "potions_first",
@@ -544,6 +565,11 @@ int port_auto_key_enabled(void) {
     return render_settings.auto_key;
 }
 
+/* Mute Footsteps (game/st_footsteps.c): the sound only, not the PS1 look's business */
+int port_mute_footsteps_enabled(void) {
+    return render_settings.mute_footsteps;
+}
+
 static const char *filter_name(int f) {
     return f == RF_NEAREST ? "nearest" : f == RF_3POINT ? "3point" : f == RF_SHARP ? "sharp" : f == RF_BICUBIC ? "bicubic" : "bilinear";
 }
@@ -604,6 +630,12 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->display_hz);
     } else if (strcmp(key, "volume") == 0) {
         snprintf(out, (size_t)size, "%d", s->volume);
+    } else if (strcmp(key, "music_volume") == 0) {
+        snprintf(out, (size_t)size, "%d", s->music_volume);
+    } else if (strcmp(key, "sfx_volume") == 0) {
+        snprintf(out, (size_t)size, "%d", s->sfx_volume);
+    } else if (strcmp(key, "video_volume") == 0) {
+        snprintf(out, (size_t)size, "%d", s->video_volume);
     } else if (strcmp(key, "menu_pause") == 0) {
         snprintf(out, (size_t)size, "%d", s->menu_pause);
     } else if (strcmp(key, "show_fps") == 0) {
@@ -652,6 +684,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         snprintf(out, (size_t)size, "%d", s->auto_key);
+    } else if (strcmp(key, "mute_footsteps") == 0) {
+        snprintf(out, (size_t)size, "%d", s->mute_footsteps);
     } else if (strcmp(key, "fast_menu_loads") == 0) {
         snprintf(out, (size_t)size, "%d", s->fast_menu_loads);
     } else if (strcmp(key, "tick_rate") == 0) {
@@ -708,6 +742,8 @@ static const struct {
     { "--potions-first", "potions_first" },
     { "--two-handed-note", "two_handed_note" },
     { "--gpu", "gpu" },
+    { "--volume", "volume" }, { "--music-volume", "music_volume" }, { "--sfx-volume", "sfx_volume" },
+    { "--video-volume", "video_volume" }, { "--mute-footsteps", "mute_footsteps" },
 };
 
 static void cmdline_set(const char *key, const char *value) {
@@ -890,6 +926,10 @@ const char *render_usage(void) {
            "  --realtime        headless: paced at real time, pictures capped by --frame-cap (timing harness)\n"
            "  --picture-log FILE  native: one line per picture (times, the factor, the camera, a creature)\n"
            "  --dump-pictures DIR, --dump-pictures-at A:B  native: every picture presented in vblanks A..B\n"
+           "  --volume N, --music-volume N, --sfx-volume N, --video-volume N  the sound's volume, 0..100 percent\n"
+           "                    (default 100): Master, and under it the music, the sound effects, and the movies'\n"
+           "                    sound with the spoken lines (docs/AUDIO.md \"Volume\"); --dump-audio has all but Master\n"
+           "  --mute-footsteps 0|1  your own footsteps not heard (default 0; creatures' steps stay; docs/AUDIO.md)\n"
            "  --render-settings FILE|none  the settings file (default: settings.ini in the data folder,\n"
            "                    read with a window; written with the defaults when missing): key = value\n"
            "                    lines of the options above (docs/M2_FEATURES.md); the command line wins\n"
@@ -1017,8 +1057,16 @@ static const char settings_template[] =
     "# the game's ticks a second, and so its speed (walking, turning, enemies, timers; not the music): 12, 15, 20 or\n"
     "# 30. The PS1 caps it at 20 and fell below wherever a frame took longer than 50 ms; 15 is a typical rate there\n"
     "tick_rate = 15\n"
-    "# the sound's volume, 0..100\n"
+    "# the sound's volume in percent (Master), over the three below\n"
     "volume = 100\n"
+    "# the music's volume in percent (the title's, the opening text's)\n"
+    "music_volume = 100\n"
+    "# the sound effects' volume in percent\n"
+    "sfx_volume = 100\n"
+    "# the volume of the movies' sound and the spoken lines, in percent\n"
+    "video_volume = 100\n"
+    "# your own footsteps not heard (1); creatures' steps and every other sound stay. 0: heard, as on the PS1\n"
+    "mute_footsteps = 0\n"
     "# the F1 menu: the game holds still while it is open (1), a pictures-a-second counter (show_fps), its size\n"
     "# in percent (ui_scale)\n"
     "menu_pause = 1\n"

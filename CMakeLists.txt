@@ -404,6 +404,8 @@ add_library(st_sdk STATIC
     game/st_fx_test.c
     game/st_void_hall.c
     game/st_stats.c
+    game/st_menu_sounds.c
+    game/st_footsteps.c
     port/stats/stats_model.c
     game/render/st_render_world.c
     game/render/st_render_model.c
@@ -546,6 +548,8 @@ if(ST_VULKAN)
 endif()
 
 add_library(st_platform STATIC
+    port/platform/menu_sound.c
+    port/platform/menu_sound_finish.c
     port/automap/automap.c
     port/automap/automap_fog.c
     port/automap/automap_guide.c
@@ -604,6 +608,28 @@ if(ST_SDL3)
         PROPERTIES
         COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
     target_link_libraries(st_platform PUBLIC st_imgui)
+    # The player menu (port/ui/player_menu.h): RmlUi drawn through Dear ImGui, in the game's own art and font
+    include(cmake/rmlui.cmake)
+    st_ui_files(${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
+    set(ST_PLAYER_MENU_SOURCES port/ui/player_menu.cpp port/ui/player_rows.cpp port/ui/menu_model.cpp
+        port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/key_caps.cpp port/ui/rml_imgui.cpp
+        ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
+    # the build, as the sidebar's foot shows it (git describe at configure time: the commit, -dirty with changes)
+    execute_process(COMMAND git describe --always --dirty --abbrev=7 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        OUTPUT_VARIABLE ST_BUILD_ID OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(NOT ST_BUILD_ID MATCHES "^[0-9A-Za-z._-]+$")
+        set(ST_BUILD_ID unknown)
+    endif()
+    set_property(SOURCE port/ui/player_menu.cpp APPEND PROPERTY COMPILE_DEFINITIONS ZEPTAR_BUILD=${ST_BUILD_ID})
+    target_sources(st_platform PRIVATE port/ui/menu_tables.cpp ${ST_PLAYER_MENU_SOURCES})
+    set_source_files_properties(port/ui/menu_tables.cpp PROPERTIES COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
+    set_source_files_properties(${ST_PLAYER_MENU_SOURCES} PROPERTIES
+        COMPILE_OPTIONS "-std=c++20;-Wall;-Wextra"
+        INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/port/ui")
+    # (menu_fonts.cpp makes RmlUi's FreeType font engine itself, from its source folder)
+    set_property(SOURCE port/ui/menu_fonts.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+        "${CMAKE_SOURCE_DIR}/third_party/rmlui/Source/Core")
+    target_link_libraries(st_platform PUBLIC st_rmlui)
     if(ST_VULKAN)
         # gpu = vulkan (docs/VULKAN.md): the window on Vulkan, and the menu through Dear ImGui's Vulkan backend
         target_sources(st_imgui PRIVATE third_party/imgui/backends/imgui_impl_vulkan.cpp)
@@ -711,6 +737,17 @@ target_compile_options(st_names_test PRIVATE -Wall -Wextra)
 add_test(NAME st_names_test COMMAND st_names_test)
 # the extended stats' model (port/stats, docs/STATS.md): hand-worked figures for each formula, the slot rules, the
 # retail quirks; the equivalence with the game's own functions is the disc test stats_equiv below
+# The player menu's parts that need no window (port/ui/tests/test_player_menu.cpp): its rows' navigation, the
+# disc's art read from a made-up image stream, the drawn key pictures and how each binding is drawn
+if(ST_SDL3)
+    add_executable(st_player_menu_test port/ui/tests/test_player_menu.cpp port/ui/menu_model.cpp port/ui/game_art.cpp
+        port/ui/key_caps.cpp port/platform/disc.c port/platform/menu_sound_finish.c)
+    target_include_directories(st_player_menu_test PRIVATE port/include port/ui)
+    set_target_properties(st_player_menu_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_compile_options(st_player_menu_test PRIVATE -Wall -Wextra)
+    add_test(NAME st_player_menu_test COMMAND st_player_menu_test)
+endif()
+
 add_executable(st_stats_test port/stats/tests/test_stats_model.c port/stats/stats_model.c)
 target_include_directories(st_stats_test PRIVATE port/include port/stats)
 target_compile_options(st_stats_test PRIVATE -Wall -Wextra)
@@ -1022,6 +1059,45 @@ if(ST_SDL3)
         "1280x720, [^
 ]*ui_display_000500.png.*1280x720, [^
 ]*ui_tools_000560.png")
+    # the player menu (F1, port/ui/player_menu.h): its pages in the game's art and its two fonts (Cabin loaded:
+    # port/ui/menu_fonts.h), the developers' menu beside it (dev-TAB), and its keys and mouse
+    # (tools/kbm/player_menu_events.txt)
+    st_disc_test(player_menu_shot COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 820 --renderer native --window 1280x720
+        --ui-shot hint@440,display@500,controls@560,bindings@620,bindings:end@680,guide@720,audio@740,dev-display@760
+        --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
+    set_tests_properties(player_menu_shot PROPERTIES PASS_REGULAR_EXPRESSION
+        "ui_hint_000440.png.*ui_display_000500.png.*ui_controls_000560.png.*ui_bindings_000620.png.*ui_bindings_end_000680.png.*ui_guide_000720.png.*ui_audio_000740.png.*ui_dev-display_000760.png"
+        FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art|did not load")
+    # the same at 4:3 (the window fitted to the width, the help still a column), and an old section id (menu: now in
+    # Gameplay)
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_render/4x3)
+    st_disc_test(player_menu_shot_4x3 COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 640 --renderer native --window 960x720 --ui-shot graphics@500,bindings@540,menu@580
+        --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/4x3)
+    set_tests_properties(player_menu_shot_4x3 PROPERTIES PASS_REGULAR_EXPRESSION
+        "960x720, [^\n]*ui_graphics_000500.png.*ui_bindings_000540.png.*ui_menu_000580.png"
+        FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art|did not load")
+    # Key Bindings (tools/kbm/player_menu_bindings.txt): a key slot takes a key, a controller slot ignores a key and
+    # takes a button, Delete while waiting empties, F1 gives up (the menu stays open), Delete empties a slot, the
+    # wait gives up after 5 s; nothing saved
+    st_disc_test(player_menu_bindings COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 1040 --renderer native --window 1280x720 --render-settings none --ui-open bindings
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_bindings.txt)
+    set_tests_properties(player_menu_bindings PROPERTIES PASS_REGULAR_EXPRESSION
+        "bindings, row 5 .Walk Forward.*forward slot 0 = K\n.*forward slot 2 = Pad a\n.*forward slot 2 emptied\n.*rebinding cancelled\n.*bindings, row 5 .Walk Forward.\n.*forward slot 0 emptied\n.*rebinding gave up.*Walk Forward., closed"
+        FAIL_REGULAR_EXPRESSION "RmlUi:|slot [0-9] = J")
+    st_disc_test(player_menu_input COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 720 --renderer native --window 1280x720 --render-settings none --ui-open display
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_events.txt)
+    set_tests_properties(player_menu_input PROPERTIES PASS_REGULAR_EXPRESSION
+        "display, row 2 .*graphics, row 1 .*framerate, row 1 .*framerate, row 3 .Frame Cap., its list open.*framerate, row 3 .Frame Cap.\n.*display, row 1 .*display, row 6 .Aspect Ratio., its list open.*display, row 6 .Aspect Ratio.\n.*closed\n"
+        FAIL_REGULAR_EXPRESSION "RmlUi:|\\[menu\\] [a-z_]+ = ")
+    # the sliders and the mouse: a press on a bar sets it, a drag follows the pointer anywhere, the release saves once
+    # (tools/kbm/player_menu_slider.txt, cmake/player_menu_slider_check.cmake)
+    st_disc_test(player_menu_slider COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
+        -DDIR=${CMAKE_BINARY_DIR}/test_render/player_menu_slider -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_slider.txt
+        -P ${CMAKE_SOURCE_DIR}/cmake/player_menu_slider_check.cmake)
     st_disc_test(menu_shot_oracle COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --max-vblanks 700 --window 800x600 --ui-shot graphics@500 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(menu_shot_oracle PROPERTIES PASS_REGULAR_EXPRESSION "800x600, [^
@@ -1342,6 +1418,34 @@ foreach(t str title optxt)
     set_tests_properties(frontend_${t}_audio_run PROPERTIES FIXTURES_SETUP audio_${t})
     set_tests_properties(frontend_${t}_audio PROPERTIES FIXTURES_REQUIRED audio_${t})
 endforeach()
+# the volume sliders (docs/AUDIO.md "Volume"), applied in the mix, so the dump has them: each sound is silent at its
+# own slider's 0 (st_wav_check's RMS at most 1) and as loud as above at the others' 0; at 50 it is half as loud.
+# Music: the title's XA; Video: the boot movies; Sound Effects: area 0 from a new game (its sounds from 7 s)
+function(st_volume_test name check)
+    st_disc_test(volume_${name}_run COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+        ${ARGN} --dump-audio ${audio_dir}/volume_${name}.wav)
+    st_disc_test(volume_${name} COMMAND st_wav_check ${audio_dir}/volume_${name}.wav ${check})
+    if(ST_HAVE_DISC)
+        set_tests_properties(volume_${name}_run PROPERTIES FIXTURES_SETUP volume_${name})
+        set_tests_properties(volume_${name} PROPERTIES FIXTURES_REQUIRED volume_${name})
+    endif()
+endfunction()
+set(volume_title --start title --until-program str --max-vblanks 3000)
+set(volume_str --until-program title --max-vblanks 12000)
+set(volume_st --skip-frontend --frames 300)
+st_volume_test(music0 "0.1;12;0;1" ${volume_title} --music-volume 0)
+st_volume_test(music_others0 "0.1;12;1500;6000" ${volume_title} --sfx-volume 0 --video-volume 0)
+st_volume_test(music50 "0.1;12;750;3000" ${volume_title} --music-volume 50)
+st_volume_test(video0 "12;80;0;1" ${volume_str} --video-volume 0)
+st_volume_test(video_others0 "12;80;2000;6000" ${volume_str} --music-volume 0 --sfx-volume 0)
+st_volume_test(sfx0 "2;17;0;1" ${volume_st} --sfx-volume 0)
+st_volume_test(sfx_others0 "8;17;7000;11000" ${volume_st} --music-volume 0 --video-volume 0)
+st_volume_test(sfx50 "8;17;3500;5500" ${volume_st} --sfx-volume 50)
+# Mute Footsteps (docs/AUDIO.md): a walk with it off and on (cmake/footsteps_check.cmake); and from the same state,
+# the walk on with it reaches the same game and SPU
+st_disc_test(mute_footsteps COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DWAV_CHECK=$<TARGET_FILE:st_wav_check>
+    -DDISC=${ST_TEST_DISC} -DDIR=${CMAKE_BINARY_DIR}/test_audio/footsteps
+    -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/footsteps_walk.txt -P ${CMAKE_SOURCE_DIR}/cmake/footsteps_check.cmake)
 
 # save state round trips (docs/SAVE_STATES.md, "Tests"): run, save at A and B; load A, save at B;
 # the two B states hold the same game. NAME, then SAVE_AT, CHECK_AT, the runs' options, and
@@ -1377,6 +1481,13 @@ st_state_test(area_changed 300 900 "--skip-frontend;--teleport;3:2" start "--ski
 st_state_test(combat 400 1000 "--skip-frontend;--teleport;20" start "--skip-frontend")
 # across an overlay switch: saved in area 4, loaded while area 0's overlay is in
 st_state_test(overlay_switch 280 900 "--skip-frontend;--teleport;4" 150 "--skip-frontend")
+# the volume sliders change only what is heard (docs/AUDIO.md "Volume"): from the same state, a fight (its sounds)
+# and the boot movies (their XA through the CD input) played with every slider at 0 reach the same game and SPU
+set(volume0 "--volume;0;--music-volume;0;--sfx-volume;0;--video-volume;0")
+st_state_test(volume0_combat 400 1000 "--skip-frontend;--teleport;20" start "--skip-frontend;${volume0}")
+st_state_test(volume0_movies 400 900 "--start;str" start "--start;str;${volume0}")
+set(footsteps_walk "--skip-frontend;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/footsteps_walk.txt")
+st_state_test(mute_footsteps 300 1200 "${footsteps_walk}" start "${footsteps_walk};--mute-footsteps;1")
 # the front end: the boot movies (MDEC, XA), the title music, the opening text's XA
 st_state_test(movies 400 900 "--start;str")
 st_state_test(title 300 800 "--start;title")
@@ -1409,6 +1520,11 @@ if(ST_SDL3)
         "--skip-frontend;--renderer;native")
     st_state_test(menu_oracle 1000 2000 "--skip-frontend;--ui-shot;graphics@1100;--ui-shot-dir;${state_dir}" start
         "--skip-frontend")
+    # the player menu's sounds (port/include/port/menu_sounds.h) are made on a copy of the sound state: all four,
+    # between the states, change nothing
+    st_state_test(player_menu_sounds 1000 2000
+        "--skip-frontend;--renderer;native;--ui-open;audio;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_sounds.txt"
+        start "--skip-frontend;--renderer;native")
 endif()
 # the automap open (its full map and minimap, with every cheat shown: host reads only) changes nothing in the game:
 # the run that loads the first state without it reaches the same second state
@@ -1659,7 +1775,7 @@ st_disc_test(kbm_swap
 st_disc_test(kbm_menu_mouse COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-window 1280x720 --kbm-log --max-vblanks 2700)
 set_tests_properties(kbm_menu_mouse PROPERTIES
-    PASS_REGULAR_EXPRESSION "vblank 40[12] screen main cursor 4 scroll 0 target 4 .*screen main cursor 1 scroll 0 target 1 .*screen main cursor 1 scroll 0 target -1 kind 0 at 166 200.*press 4000 confirm.*screen equip cursor 0 .*screen equip cursor 2 scroll 0 target 2 .*screen equip cursor 4 scroll 1 .*screen equip cursor 4 scroll 7 .*pad 2000 menu.*screen main cursor 1 scroll 0 target 5 .*screen main cursor 5 scroll 0 target 5 .*press 4000 confirm.*screen options cursor 2 scroll 0 target 2 .*vblank 180[12] screen equip_info cursor 8 scroll 0 target 8 .*screen area_info cursor 0 .*press 0800 button.*screen area_info cursor 1 scroll 6 .*press 0400 button.*screen area_info cursor 0 scroll 6 .*pad 0000 play"
+    PASS_REGULAR_EXPRESSION "vblank 40[12] screen main cursor 4 scroll 0 target 4 .*screen main cursor 1 scroll 0 target 1 .*screen main cursor 1 scroll 0 target -1 kind 0 at 166 200.*press 4000 confirm.*screen equip cursor 0 .*screen equip cursor 2 scroll 0 target 2 .*screen equip cursor 3 scroll 0 .*screen equip cursor 4 scroll 0 .*screen equip cursor 4 scroll 1 .*pad 2000 menu.*screen main cursor 1 scroll 0 target 5 .*screen main cursor 5 scroll 0 target 5 .*press 4000 confirm.*screen options cursor 2 scroll 0 target 2 .*vblank 180[12] screen equip_info cursor 8 scroll 0 target 8 .*screen area_info cursor 0 .*press 0800 button.*screen area_info cursor 1 scroll 2 .*press 0400 button.*screen area_info cursor 0 scroll 2 .*pad 0000 play"
     FAIL_REGULAR_EXPRESSION "vblank 6[0-5][0-9] press")
 st_disc_test(kbm_menu_mouse_off COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-log --menu-mouse 0 --max-vblanks 700)
