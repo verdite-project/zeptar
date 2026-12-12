@@ -106,10 +106,11 @@ void audio_no_device(void);
 /* one simulated vertical blank: renders the samples of the vblank that ends now (port_vblank) */
 void audio_vblank(void);
 /* (host) sends what audio_vblank rendered to the device: port/platform/savestate.c runs it on the
- * host's stack at the end of each vblank. `ahead`: the host will not pace this vblank to real time and shows
+ * host's stack at the end of each vblank. `speed`: how many times real time the game runs, at most (fast forward;
+ * else 1): above 1 its sounds are played at their own speed, over one another (port/spu/spu.h). `ahead`: the host will not pace this vblank to real time and shows
  * no picture of it (a hidden pause-menu load, port/sdk/menu_load.c): its samples are mixed into the sound to come
  * (from the play position at the load's start) and played out in real time under the next vblanks' (port/audio/rate.h), instead of overfilling the device */
-void audio_device_vblank(int ahead);
+void audio_device_vblank(int ahead, int speed);
 /* (host) the Master volume at the device, 0..100 (the settings' volume key), over the sliders above: applied to the
  * device's samples (ramped, as the sliders are) and the menu's own stream; the WAV file of --dump-audio keeps the
  * full level of it */

@@ -132,6 +132,7 @@ static const struct {
     [PORT_ACT_RELEASE_MOUSE] = { "release_mouse", "Let the mouse go / take it back", GAME_NONE, 0, 0, "F8" },
     [PORT_ACT_STATS] = { "stats", "Stats panels in 4:3 (show / hide)", GAME_NONE, 0, 0, "I" },
     [PORT_ACT_MAP] = { "map", "Map (the automap; on in the Map tab)", GAME_NONE, 0, 0, "M" },
+    [PORT_ACT_FAST_FORWARD] = { "fast_forward", "Fast forward (held)", GAME_NONE, 0, 0, "`, Pad rightstick" },
 };
 
 #define DEFAULT_SENSITIVITY 1.0
@@ -300,18 +301,32 @@ static int code_of(const char *name) {
     return i > 0 ? i : CODE_NONE;
 }
 
+/* an empty slot for the code: a key's among the first PORT_CONTROLS_KEY_BINDS, a controller button's among the rest,
+ * or any when those are taken; -1 when all are */
+static int free_slot(int action, int code) {
+    int first = code >= CODE_PAD ? PORT_CONTROLS_KEY_BINDS : 0, i;
+
+    for (i = 0; i < PORT_CONTROLS_MAX_BINDS; i++) {
+        int slot = (first + i) % PORT_CONTROLS_MAX_BINDS;
+
+        if (binds[action][slot] == CODE_NONE) {
+            return slot;
+        }
+    }
+    return -1;
+}
+
 /* "W, Up" into the action's slots; -1 when a name is not a key or button (the others are kept) */
 static int parse_binds(int action, const char *text) {
     char buf[256];
     char *p, *item;
-    int slot = 0, bad = 0;
+    int slot, bad = 0;
 
     for (slot = 0; slot < PORT_CONTROLS_MAX_BINDS; slot++) {
         binds[action][slot] = CODE_NONE;
     }
-    slot = 0;
     snprintf(buf, sizeof buf, "%s", text);
-    for (item = buf; item != NULL && slot < PORT_CONTROLS_MAX_BINDS; item = p) {
+    for (item = buf; item != NULL; item = p) {
         char *end;
         int code;
 
@@ -335,7 +350,11 @@ static int parse_binds(int action, const char *text) {
             bad = 1;
             continue;
         }
-        binds[action][slot++] = code;
+        slot = free_slot(action, code);
+        if (slot < 0) {
+            break;
+        }
+        binds[action][slot] = code;
     }
     return bad ? -1 : 0;
 }
@@ -893,6 +912,10 @@ static int action_held(int action) {
         }
     }
     return 0;
+}
+
+int port_controls_fast_forward(void) {
+    return !blocked && listen_action < 0 && action_held(PORT_ACT_FAST_FORWARD);
 }
 
 /* the combination keys. pad_read (src/game/input/pad.c) makes a combination of two presses of the hand, event and

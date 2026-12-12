@@ -248,8 +248,10 @@ int port_menu_sound(PortMenuSound sound) {
         free(saved);
         return 0;
     }
+    spu_overlap_hold(1); /* (fast forward's copies of the game's sounds play on) */
     count = from_disc && open_disc_tone(sound, &tone) != 0 ? -1 : render_alone(&tone, frames);
     load_sound(saved);
+    spu_overlap_hold(0);
     free(saved);
     count = count > 0 ? menu_sound_finish(frames, count, FADE_SAMPLES) : 0;
     for (i = 0; i < count * 2; i++) {

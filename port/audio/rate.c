@@ -25,7 +25,7 @@ double audio_rate_update(AudioRate *r, int queued, int frames, int *silence, int
         return 1.0;
     }
     if (queued > r->rate * AUDIO_RATE_DROP_MS / 1000) {
-        *drop = 1; /* far ahead of the device (fast forward): only then is anything dropped */
+        *drop = 1; /* far ahead of the device: only then is anything dropped */
         r->average = (double)queued;
         return 1.0 + AUDIO_RATE_MAX_ADJUST;
     }

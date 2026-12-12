@@ -60,7 +60,7 @@ and every comparison run, which port/platform makes headless) never opens the de
 SDL built from source has the audio drivers whose development files are installed (PipeWire,
 PulseAudio, ALSA); with none, there is no device. The device stream's playback ratio keeps its queue
 at 50 ms (`rate.c`, at most 0.5% off the nominal speed), so the device's own clock never makes it
-drop or run dry; only past 250 ms (fast forward) are a vblank's samples dropped. The vblanks of a hidden
+drop or run dry; only past 250 ms are a vblank's samples dropped. The vblanks of a hidden
 pause-menu load (`fast_menu_loads`) are mixed into a buffer of the sound to come instead, from the play position at
 the load's start, and played out in real time under the next ones (`AudioFeed`,
 rate.h; docs/AUDIO.md, "Clocks").

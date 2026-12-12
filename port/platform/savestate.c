@@ -640,7 +640,7 @@ static void service(void) {
 /* the host's work at the end of each vblank */
 static void host_vblank(void) {
     /* a hidden pause-menu load's vblank (platform_vblank does not pace it): its sound is kept for real time */
-    audio_device_vblank(menu_load_hiding(port_vblank_count));
+    audio_device_vblank(menu_load_hiding(port_vblank_count), platform_speed());
     port_automap_vblank(); /* the automap's poll: reads the game, before the picture (port/automap/automap.c) */
     port_status_hud_vblank(); /* the status icons' poll, the minimap's place (port/automap/status_hud.c) */
     platform_vblank();

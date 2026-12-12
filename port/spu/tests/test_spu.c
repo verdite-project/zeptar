@@ -442,6 +442,173 @@ static void test_gain_ramp(void) {
     CHECK(spu_gain_follow(1000, 1000) == 1000 && spu_gain_follow(1000, 1100) == 1100, "near the target");
 }
 
+/* ---- fast forward: the sounds over one another ---- */
+
+/* a tone (a square wave, 28 samples a period) of `blocks` blocks at `addr`, ended as the discs' samples are: by a block
+ * of silence that loops on itself */
+static void put_one_shot(uint32_t addr, int blocks) {
+    unsigned char *ram = spu_ram() + addr;
+    int b;
+
+    memset(ram, 0, (size_t)(blocks + 1) * 16);
+    for (b = 0; b < blocks; b++) {
+        ram[b * 16] = 0x02; /* shift 2, filter 0 */
+        memset(ram + b * 16 + 2, 0x77, 7);
+        memset(ram + b * 16 + 9, 0x99, 7);
+    }
+    ram[blocks * 16 + 1] = 7;
+}
+
+static void overlap_setup(uint16_t vol) {
+    spu_reset();
+    spu_set_voices_silenced(0);
+    spu_set_cd_source(NULL);
+    spu_write(SPU_CNT, 0xc000);
+    spu_write(SPU_MVOLL, 0x3fff);
+    spu_write(SPU_MVOLR, 0x3fff);
+    spu_write(SPU_V_VOLL, vol);
+    spu_write(SPU_V_VOLR, vol);
+    spu_write(SPU_V_PITCH, 0x1000);
+    spu_write(SPU_V_START, 0x2000 >> 3);
+    spu_write(SPU_V_ADSR1, 0x00ff);
+    spu_write(SPU_V_ADSR2, 0);
+}
+
+/* the copies at real time are the SPU's own sound: started in the middle of a note with reverb and the CD input, through
+ * a volume change, a key-off and a key-on; and the SPU's state is the same with them as without */
+static void test_overlap_same(void) {
+    enum { FRAMES = 7370 };
+    static int16_t out[2 * FRAMES], plain[2 * FRAMES], copy[2 * FRAMES];
+    static unsigned char ram[2][SPU_RAM_SIZE];
+    static SpuVoiceState voices[2][SPU_VOICES];
+    static uint16_t regs[0x200];
+    int k, v, i, got = 0, worst = 0;
+
+    for (k = 0; k < 2; k++) {
+        output_gain_run(SPU_GAIN_ONE, SPU_GAIN_ONE, out, 3000, ram[k], voices[k], regs);
+        spu_set_cd_source(cd_source);
+        cd_heard = SPU_GAIN_ONE;
+        if (k) {
+            spu_overlap_start();
+        }
+        for (v = 0; v < 10; v++) {
+            if (v == 3) spu_write(SPU_V_VOLL, 0x1000);
+            if (v == 5) spu_write(SPU_KOFF, 1);
+            if (v == 7) spu_write(SPU_KON, 1);
+            spu_render(plain + v * 737 * 2, 737);
+            if (k) {
+                got += spu_overlap_render(copy + v * 737 * 2, 737, 1);
+            }
+        }
+        memcpy(ram[k], spu_ram(), SPU_RAM_SIZE);
+        for (i = 0; i < SPU_VOICES; i++) {
+            spu_voice_state(i, &voices[k][i]);
+        }
+        spu_set_cd_source(NULL);
+    }
+    CHECK(got == FRAMES, "%d frames", got);
+    for (i = 0; i < 2 * FRAMES; i++) {
+        int d = abs(copy[i] - plain[i]);
+
+        worst = d > worst ? d : worst;
+    }
+    CHECK(worst <= 2, "the copies differ from the SPU's sound by %d", worst);
+    CHECK(!spu_overlap_late(), "late at real time");
+    CHECK(memcmp(ram[0], ram[1], SPU_RAM_SIZE) == 0 && memcmp(voices[0], voices[1], sizeof voices[0]) == 0,
+        "the copies changed the SPU");
+    spu_overlap_stop();
+}
+
+/* a footstep keyed on the same voice every 20 vblanks at `speed`: where it is heard, its pitch and how many at once */
+static void test_overlap_steps(void) {
+    enum { BLOCKS = 500, LENGTH = BLOCKS * 28, SPEED = 5, VBLANKS = 200, SPAN = 737 * VBLANKS };
+    static int16_t out[2 * 737], heard_out[2 * SPAN];
+    int v, i, n = 0, first = -1, last = 0, crossings = 0, peak = 0, steps;
+
+    /* one, then keyed off and on again silent by the game long before it has played out */
+    overlap_setup(0x1000);
+    put_one_shot(0x2000, BLOCKS);
+    put_one_shot(0x8000, 1);
+    spu_overlap_start();
+    for (v = 0; v < VBLANKS; v++) {
+        if (v == 0) spu_write(SPU_KON, 1);
+        if (v == 25) {
+            spu_write(SPU_V_START, 0x8000 >> 3);
+            spu_write(SPU_V_VOLL, 0);
+            spu_write(SPU_KON, 1);
+        }
+        spu_render(out, 737);
+        n += spu_overlap_render(heard_out + n * 2, 147, 0);
+    }
+    for (i = 1; i < n; i++) {
+        if (heard_out[i * 2] > 200 || heard_out[i * 2] < -200) {
+            first = first < 0 ? i : first;
+            last = i;
+        }
+        crossings += heard_out[i * 2 - 2] < 0 && heard_out[i * 2] >= 0;
+    }
+    CHECK(first >= 0 && first < 50 && last > LENGTH - 60 && last < LENGTH + 60, "one step heard from %d to %d of %d",
+        first, last, LENGTH);
+    CHECK(crossings >= BLOCKS - 2 && crossings <= BLOCKS + 2, "%d periods of %d: not its own pitch", crossings, BLOCKS);
+    CHECK(!spu_overlap_late(), "late after it has played out");
+    for (i = first; i < LENGTH; i++) {
+        int a = abs(heard_out[i * 2]);
+        peak = a > peak ? a : peak;
+    }
+
+    /* four of them, one every 20 vblanks of the game (4 real ones): each starts over the ones before */
+    overlap_setup(0x1000);
+    put_one_shot(0x2000, BLOCKS);
+    spu_overlap_start();
+    for (v = n = 0; v < VBLANKS; v++) {
+        if (v % 20 == 0 && v < 80) spu_write(SPU_KON, 1);
+        spu_render(out, 737);
+        n += spu_overlap_render(heard_out + n * 2, 147, 0);
+    }
+    for (steps = 0, i = 0; i < n; i++) {
+        int a = abs(heard_out[i * 2]);
+        steps = a > steps ? a : steps;
+        last = a > 200 ? i : last;
+    }
+    CHECK(steps > peak * 2, "four steps: at most %d, one is %d: not over one another", steps, peak);
+    CHECK(last > 3 * 20 * 147 + LENGTH - 60, "the last step ends at %d", last);
+    spu_overlap_stop();
+
+    /* a loop stops soon after the game stops it, however long it had played */
+    overlap_setup(0x1000);
+    put_sample(0x2000, 8, 3, 4);
+    spu_overlap_start();
+    for (v = n = 0; v < 600; v++) {
+        if (v == 0) spu_write(SPU_KON, 1);
+        if (v == 200) spu_write(SPU_KOFF, 1);
+        spu_render(out, 737);
+        n = spu_overlap_render(heard_out, 147, 0);
+        if (v == 199) {
+            CHECK(abs(heard_out[0]) > 200, "the loop is not heard: %d", heard_out[0]);
+        }
+    }
+    for (i = peak = 0; i < n; i++) {
+        peak |= heard_out[i * 2];
+    }
+    CHECK(peak == 0 && !spu_overlap_late(), "the loop plays on");
+
+    /* other sounds loaded over one that is playing: silent, without a cut */
+    overlap_setup(0x1000);
+    put_one_shot(0x2000, BLOCKS);
+    spu_overlap_start();
+    spu_write(SPU_KON, 1);
+    for (v = 0; v < 8; v++) {
+        static const unsigned char other[BLOCKS * 16];
+
+        if (v == 4) spu_dma_write(0x2000, other, sizeof other);
+        spu_render(out, 737);
+        n = spu_overlap_render(heard_out, 147, 0);
+    }
+    CHECK(abs(heard_out[(n - 1) * 2]) < 200, "sound RAM replaced: still %d", heard_out[(n - 1) * 2]);
+    spu_overlap_stop();
+    spu_reset();
+}
+
 int main(void) {
     test_adpcm();
     test_envelope();
@@ -452,6 +619,8 @@ int main(void) {
     test_output_gain();
     test_gain_ramp();
     test_silenced_voice();
+    test_overlap_same();
+    test_overlap_steps();
     if (failures) {
         printf("%d failures\n", failures);
         return 1;

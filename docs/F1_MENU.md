@@ -26,7 +26,7 @@ picture in both renderers.
 | F11, Alt+Enter | fullscreen, as always |
 
 While the menu is open the game sees no input (`menu_pad_filter`: no buttons; a button still held when it closes is
-the game's again only once let go), the backtick does not fast forward, and the F2..F10 keys are the menu's (its Tools tab has
+the game's again only once let go), fast forward does nothing, and the F2..F10 keys are the menu's (its Tools tab has
 them). The help of the row under the mouse or the keyboard / controller focus is shown under the tabs; a row that
 cannot apply now is greyed with the reason in its help.
 

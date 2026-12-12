@@ -96,6 +96,7 @@ const struct {
     {PORT_ACT_RELEASE_MOUSE, "Free the Mouse"},
     {PORT_ACT_STATS, "Stats Panels"},
     {PORT_ACT_MAP, "Map"},
+    {PORT_ACT_FAST_FORWARD, "Fast Forward (Hold)"},
 };
 
 const char *action_label(int action) {
@@ -301,7 +302,6 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
             words(RowKind::note, "A controller works as the PS1's pad; the left stick is the d-pad.");
             words(RowKind::note, "The game's own option page sets what its buttons do.");
             words(RowKind::heading, "Fixed Keys");
-            words(RowKind::note, "Hold ` (backtick) to fast forward.");
             words(RowKind::note, "In the game's menus, W, S, A, D and the arrows move, F or a click confirms, Escape "
                                  "or Tab goes back and Space is TRIANGLE.");
             break;

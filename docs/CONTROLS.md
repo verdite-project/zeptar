@@ -45,6 +45,7 @@ front end, dialogue and door scenes.
 | `release_mouse` | F8 | let the mouse go, or take it back | same |
 | `stats` | I | nothing in a wide picture; in 4:3 show or hide the extended stats' panels ([STATS.md](STATS.md)) | same (the game sees nothing) |
 | `map` | M | the automap's full map, with the automap on ([AUTOMAP.md](AUTOMAP.md)); M, Escape or B close it | nothing |
+| `fast_forward` | `` ` `` (backtick), Pad rightstick (R3) | the game at 5 times its speed while held | same |
 | (mouse) | moving | turn and look | nothing |
 
 - **The game's own button configuration.** In play, the game's actions press whatever button the in-game button
@@ -68,7 +69,7 @@ front end, dialogue and door scenes.
   most), and a swap also waits for the hands' action to end (a swing) and for the game to hold neither CROSS nor
   the hand, giving up after 90 vblanks (1.5 seconds). Press swap during an attack, and the swap comes when the
   swing is over.
-- **Why G, T and the wheel.** They were free: no default binding, host key (F1, F2, F4 to F11, the backtick) or Alt+Enter
+- **Why G, T and the wheel.** They were free: no default binding, host key (F1, F2, F4 to F11) or Alt+Enter
   uses them. G and T sit next to F (interact) and R (look up) under the left hand's index finger, G for the hand
   swapped more often. The wheel was unbound, and weapon switching on the wheel is the PC habit; up is the right
   hand, down the left. Out of play the swap keys press nothing; in the menus the wheel scrolls (section 4).
@@ -97,13 +98,12 @@ front end, dialogue and door scenes.
   door keeps walking, since it is UP either way.
 - **Unchanged.** Gamepads work as before (SDL's standard layout as the PS1 pad, the left stick as the d-pad), and
   their buttons are ORed with the keyboard's. These keys also stay as they were: F2/F4/F5/F6/F7/F9/F10 (save
-  states, quick saves, teleport), F11 and Alt+Enter (full screen), and the backtick (fast forward). Alt+Enter never presses
+  states, quick saves, teleport), and F11 and Alt+Enter (full screen). Alt+Enter never presses
   START, and Alt+Tab never opens the menu.
-- **The backtick (`` ` ``, left of 1), fast forward.** Held, the game runs as fast as it can, showing a picture every 8th vblank, and pacing
-  starts again from the moment it is let go. It was barely faster than normal before (pace() set the vblank count
-  the every-8th test read back to 0 at each fast vblank, so every picture was shown and the swap held the game to
-  the display's rate), which is why a tap only made the picture stutter; it now counts its own vblanks. The
-  Controls tab's help text mentions it. It is not rebindable.
+- **Fast forward** (`fast_forward`: the backtick `` ` ``, left of 1, or a controller's right stick pressed, R3). Held,
+  the game runs at 5 times its speed (or as fast as the machine can, when that is less), showing a picture per refresh
+  of the display (or per `frame_cap` period), and pacing starts again from the moment it is let go. A picture every
+  vblank would hold the game to the display's rate (the swap waits for it). L3 with R3 opens the player menu, as before.
 - **The Controls tab** highlights a key or button bound to more than one action (each press does both, e.g.
   interact = E with turn_right = E), with a tooltip naming the other actions.
 
@@ -153,6 +153,8 @@ right_hand = Space, Mouse Left
   `Pad ` and SDL's name (`Pad a`, `Pad b`, `Pad x`, `Pad y`, `Pad back`, `Pad start`, `Pad leftshoulder`,
   `Pad rightstick`, ...). A controller button bound to an action is that action's only: the game no longer sees it
   as its PS1 button (`port_controls_pad_reserved`, used by `platform_sdl.c`'s pad mapping).
+- **Slots.** The first two of an action's four slots take the file's keys and mouse buttons first, the last two a
+  controller's buttons, as the player menu's Key Bindings shows them.
 - **Empty or unknown.** An empty value unbinds the action. An unknown name is logged and skipped.
 - **Command line.** The command line wins over the file: `--mouse-sensitivity S`, `--mouse-invert-y 0|1`,
   `--mouse-look 0|1`, `--mouse-lead 0|1`, `--menu-mouse 0|1`.
