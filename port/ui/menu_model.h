@@ -12,7 +12,8 @@
 //   Back            closes the open list, else asks to close the menu
 //   Next / previous section   the one after / before (round), on its first row that can be used
 // The pointer: over a row gives it the focus, a click on it is Confirm, a click on a row's arrow is Left or Right,
-// a click on a list's choice chooses it, a click on a section shows it, a click on a binding's slot listens there.
+// a click on a list's choice chooses it, a click on a section shows it, a click on a binding's slot listens there,
+// a press on a number's bar sets it there and a drag moves it (number_at's steps), saved once on release.
 //
 // Each input leaves a cue, the sound the game's own menus would make for it (take_cue): a move for the focus, a
 // value or a section that changed; a confirm for a choice made, a list opened, an action; a back for a list or the
@@ -54,7 +55,19 @@ public:
     // a binding: the next key or button pressed goes into the slot
     virtual void listen(int section, int row, int slot) = 0;
     virtual void clear(int section, int row, int slot) = 0;
+    // a number held by the mouse on its bar: its value at `fraction` of the bar (0 to 1), shown, and applied at once
+    // where the row applies while dragged; true when the value changed. drag_end: let go, the value is kept (saved
+    // once)
+    virtual bool drag(int /*section*/, int /*row*/, float /*fraction*/) {
+        return false;
+    }
+    virtual void drag_end(int /*section*/, int /*row*/) {
+    }
 };
+
+// A number's value at `fraction` (0 to 1) of its bar, from lo to hi: in whole units when the range is 100 or less,
+// else in hundredths of the range (rounded to whole units)
+int number_at(int lo, int hi, float fraction);
 
 enum class MenuInput { up, down, left, right, confirm, back, next_section, previous_section, clear };
 
@@ -83,6 +96,15 @@ public:
     void click_choice(int choice);
     void click_section(int section);
     void click_slot(int row, int slot);
+    // The mouse on a number's bar: the press gives the row the focus and the value where it is (a move cue when it
+    // changed), the moves while held follow the pointer wherever it goes, the release ends it
+    void press_number(int row, float fraction);
+    void drag_number(float fraction);
+    void release_number();
+    // a number's bar is held (its row)
+    bool dragging() const {
+        return drag_row_ >= 0;
+    }
 
     int section() const {
         return section_;
@@ -120,6 +142,7 @@ private:
     bool list_open_ = false;
     int list_choice_ = 0;
     int slot_ = 0;
+    int drag_row_ = -1;
     MenuCue cue_ = MenuCue::none;
 };
 

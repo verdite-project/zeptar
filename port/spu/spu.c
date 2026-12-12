@@ -85,11 +85,21 @@ void spu_set_cd_source(SpuCdSource source) {
     spu.cd_source = source;
 }
 
-/* the player's, outside the SPU's state (not saved, not reset) */
-static int voice_gain = SPU_GAIN_ONE;
+/* the player's, outside the SPU's state (not saved, not reset): the gain asked for, and the one applied, which
+ * follows it over SPU_GAIN_RAMP samples so that a jump of the slider is not a click */
+static int voice_gain_target = SPU_GAIN_ONE, voice_gain = SPU_GAIN_ONE;
 
 void spu_set_voice_gain(int gain) {
-    voice_gain = gain < 0 ? 0 : gain > SPU_GAIN_ONE ? SPU_GAIN_ONE : gain;
+    voice_gain_target = gain < 0 ? 0 : gain > SPU_GAIN_ONE ? SPU_GAIN_ONE : gain;
+}
+
+int spu_gain_follow(int now, int target) {
+    int step = SPU_GAIN_ONE / SPU_GAIN_RAMP + 1;
+
+    if (now < target) {
+        return now + step < target ? now + step : target;
+    }
+    return now - step > target ? now - step : target;
 }
 
 /* x * gain / 65536, exact at SPU_GAIN_ONE */
@@ -668,6 +678,9 @@ void spu_render(int16_t *out, int frames) {
             if (n == 3) capture(0xc00, s);
         }
         /* what is heard of the voices: at the player's Sound Effects volume (this sum feeds nothing else) */
+        if (voice_gain != voice_gain_target) {
+            voice_gain = spu_gain_follow(voice_gain, voice_gain_target);
+        }
         dry_l = gain_apply(dry_l, voice_gain);
         dry_r = gain_apply(dry_r, voice_gain);
         if (spu.cd_source != NULL) {

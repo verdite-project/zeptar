@@ -71,7 +71,7 @@ live; none needs a restart.
 | | Extrapolate Camera | `extrapolate_camera` | 0, 1 | yes (native, interpolating) |
 | | Smooth Texture Animation | `smooth_texture_anim` (new) | 0, 1 | yes (native, interpolating; display only; [M2_HIGHFPS.md](M2_HIGHFPS.md) section 9) |
 | | FPS Counter | `show_fps` (new) | 0, 1 | yes: top right, also with the menu closed |
-| Audio | Master Volume | `volume` (new) | 0..100 % | yes: heard while dragging (`SDL_SetAudioStreamGain`; `--dump-audio` keeps the full level) |
+| Audio | Master Volume | `volume` (new) | 0..100 % | yes: heard while dragging (on the device's samples; `--dump-audio` keeps the full level) |
 | | Music | `music_volume` (new) | 0..100 % | yes: heard while dragging (in the mix: [AUDIO.md](AUDIO.md) "Volume") |
 | | Sound Effects | `sfx_volume` (new) | 0..100 % | yes: heard while dragging (in the mix) |
 | | Video and Voices | `video_volume` (new) | 0..100 % | yes: heard while dragging (in the mix) |
@@ -154,7 +154,39 @@ bottom edge, so Q, E, Enter and Esc sat a few pixels below the arrows.)
 | Delete / X (square), a right click on a slot | empties a binding's slot |
 | Q / E, Page Up / Down, Tab / Shift+Tab, L1 / R1 | the previous / next section |
 | Escape, Backspace / B (circle), a right click | closes the open list, else the menu; Start closes it |
-| the mouse | hover moves the focus, a click confirms (on a row's arrow: steps), the wheel scrolls |
+| the mouse | hover moves the focus, a click confirms (on a row's arrow: steps), the wheel scrolls; on a number's bar, see below |
+
+### The mouse on a slider
+
+Every number row's bar takes the mouse (`MenuModel::press_number`, `drag_number`, `release_number`;
+`PlayerRows::drag`, `drag_end`): a press on the bar gives the row the focus and sets the value under the pointer (one
+cursor sound when it changed); while the button is held the value follows the pointer's x wherever it goes, off the
+bar and over other rows (the focus stays, the bar's ends hold beyond them); the release, anywhere, keeps it. A live
+row (the volumes, Field of View, Film Grain, Shield Size) applies at each move without saving (`render_set_option`);
+every row is applied and saved once, on the release (`menu_apply`), and a drag that ends where it started saves
+nothing. The player menu's own Mouse Sensitivity is shown while held and set on the release. A click on a row's name
+picks the row as before (a number refuses Confirm); the wheel scrolls the page, as in the other ports' menus
+(holyland, citadel: RmlUi's scrolling), and never changes a value. The keys and the pad keep each row's step.
+
+The mouse's steps (`number_at`): whole units on a range of 100 or less, else hundredths of the range:
+
+| Rows | Range | Mouse step | Keys' step |
+| --- | --- | --- | --- |
+| the four volumes, Ambient Occlusion, Deeper Shadows, Vignette, Film Grain | 0..100 | 1 (1%) | 5 |
+| Sharpness | 0..100 | 1 | 1 |
+| Field of View | 40..110 degrees | 1 degree (coarser than 1% of 70 by nature) | 1 |
+| Shield Size | 60..100% | 1 | 5 |
+| Map: Full Map Opacity, Opacity (minimap) | 40..100, 20..100% | 1 | 5 |
+| Map: Size (minimap) | 10..45% | 1 | 1 |
+| Map: Fog Reach, Range (minimap) | 1..6, 1..8 blocks | 1 block | 1 |
+| Panel Text Size, Menu Size | 50..200% | 1.5, rounded (hundredths of 150) | 10 |
+| Map: Recent Trail Length | 10..400 steps | 3.9, rounded | 10 |
+| Mouse Sensitivity (Controls) | 0.05..5.00 | 0.05 (hundredths of 4.95, rounded) | 0.05 |
+
+The number rows' arrows keep their place without the focus (drawn hidden), so the bar does not move when its row
+takes the focus under the pointer. A volume that jumps (a click far along the bar) is followed over 5 ms
+(`SPU_GAIN_RAMP`, docs/AUDIO.md "Volume"): no click. A 1% step alone is about 80 on the title music's 8,000 peak,
+well under a click, and is ramped all the same.
 
 The keys along the bottom say what can be done now (MOVE, CHANGE, CONFIRM, CLEAR, SECTIONS, CLOSE; in an open list
 CHOOSE, PICK, CANCEL; while a binding waits PRESS A KEY / PRESS A BUTTON, CLEAR, CANCEL), as the keyboard's keys or,
@@ -301,7 +333,11 @@ and takes a button, Delete while waiting empties, F1 gives up and leaves the men
 with no press gives up after its 300 vblanks; nothing saved), `state_player_menu_sounds` (the menu's four sounds between two
 save states change nothing in the game), `player_menu_input` (`tools/kbm/player_menu_events.txt`: keys and
 the mouse move the focus, change section, open and close a list and close the menu, changing nothing; each press logs
-`[menu] player menu: SECTION, row N (LABEL)`), `vulkan_gpu_switch` (the player menu open across API switches),
+`[menu] player menu: SECTION, row N (LABEL)`), `player_menu_slider` (`tools/kbm/player_menu_slider.txt`,
+`cmake/player_menu_slider_check.cmake`, with a settings file of its own: Sound Effects' bar pressed at 50%, dragged off
+the bar and over other rows, let go away from it at 31%; Music's bar clicked at 7%; Video and Voices' name clicked:
+exactly one save for each slider, the file holding both values, the focus on Sound Effects through the drag),
+`vulkan_gpu_switch` (the player menu open across API switches),
 `menu_shot_native` (two tabs over play at 1280x720, native), `menu_shot_oracle` (800x600, the oracle),
 `menu_settings` (`cmake/menu_settings.cmake`: a copy of `tools/state_tests/menu_settings.ini`, which has general keys
 after its `[controls]` section as earlier builds wrote them, read as it is (`--print-settings 1`), then `--ui-set` over it

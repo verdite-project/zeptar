@@ -34,6 +34,8 @@ public:
     void activate(int section, int row) override;
     void listen(int section, int row, int slot) override;
     void clear(int section, int row, int slot) override;
+    bool drag(int section, int row, float fraction) override;
+    void drag_end(int section, int row) override;
 
     // ---- What the view writes ----
     // the section's id (--ui-open's, --ui-shot's: "display") and its title ("Display")
@@ -82,10 +84,15 @@ private:
     };
     const Line &line(int section, int row) const;
     bool blocked(const Line &line) const;
+    // a number's value: the one a held bar shows, else the setting's
+    int number_now(int section, int row, const Line &line) const;
 
     bool headless_;
     std::vector<Section> sections_;
     int listen_action_ = -1, listen_slot_ = -1; // the binding slot waiting for its key
+    // the number held by the mouse (drag): its row, the value it shows, the value it had at the press
+    int drag_section_ = -1, drag_row_ = -1, drag_value_ = 0, drag_start_ = 0;
+    bool drag_applied_ = false; // a live row was applied while held
 };
 
 // The sections' ids in order ("display, graphics, ..."), and whether one is a section; known before the menu starts

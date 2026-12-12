@@ -98,7 +98,7 @@ over the other three: what is heard of a sound is Master x its own slider.
 
 | Slider | Key | Option | What it scales | Where |
 | --- | --- | --- | --- | --- |
-| Master Volume | `volume` (the key of the earlier single Volume) | `--volume N` | everything, the player menu's own sounds too | the device streams' gain (`audio_set_volume`); not in `--dump-audio` |
+| Master Volume | `volume` (the key of the earlier single Volume) | `--volume N` | everything, the player menu's own sounds too | the device's samples (`audio_device_vblank`), the menu's stream's gain; not in `--dump-audio` |
 | Music | `music_volume` | `--music-volume N` | the XA of TITLE.EXE (TITLE.XA), OPTXT.EXE (OPTXT.XA) and VS.EXE (VS_BGM.XA, once the versus mode is ported) | the CD input's heard samples |
 | Sound Effects | `sfx_volume` | `--sfx-volume N` | every SPU voice and the reverb: all the sounds the game keys on, the menus' and the player menu's | `spu_render`'s output |
 | Video and Voices | `video_volume` | `--video-volume N` | the XA of STR.EXE and END.EXE (the .STR movies' sound, the staff roll's music among them) and of ST.EXE (the spoken lines) | the CD input's heard samples |
@@ -130,6 +130,13 @@ input, the capture buffers, the envelopes and ENDX are the SPU's own. The CD inp
 port/audio's `cd_source`. The CD reverb is not heard apart: no program sets SPUCNT bit 2 (`SsSetSerialAttr`'s
 `SS_REV`), so the reverb holds only the voices'. The slider values are the host's, outside the SPU's state and the
 save states. At 100% the output is the same sample for sample as without the sliders.
+
+A change of a slider is followed over 5 ms (`SPU_GAIN_RAMP`, 220 samples; `spu_gain_follow`), in a straight line from
+the old gain to the new, for each of the four: a click far along a bar (100 to 0) would otherwise cut an 8,000 peak
+to nothing between two samples, a click. The F1 menu's mouse moves a volume in 1% steps (docs/F1_MENU.md "The mouse on
+a slider"); a step alone is about 80 on such a peak, under a click, and is ramped too. `st_audio_test` drags the
+Music slider down a step a vblank and then jumps it to 0 over a sine: no click. A value set before any sound (the
+settings file, the command line) applies at once.
 
 The game's own options page still sets its sound effects level (0..63) under the slider, as on the PS1.
 

@@ -92,6 +92,21 @@ public:
     void clear(int, int, int slot) override {
         cleared_slot = slot;
     }
+    // the number on a 0..100 bar held by the mouse: shown at once, kept on release (counted: one save each)
+    int dragged = -1, saves = 0;
+    bool drag(int, int, float fraction) override {
+        int next = number_at(0, 100, fraction);
+        bool changed = next != (dragged >= 0 ? dragged : number);
+        dragged = next;
+        return changed;
+    }
+    void drag_end(int, int) override {
+        if (dragged >= 0 && dragged != number) {
+            number = dragged;
+            saves++;
+        }
+        dragged = -1;
+    }
 };
 
 void test_navigation() {
@@ -270,6 +285,35 @@ void test_pointer() {
     CHECK(model.section() == 1);
 }
 
+// A number's bar and the mouse: number_at's steps; a press sets it, the drag follows, the release keeps it once
+void test_number_drag() {
+    CHECK(number_at(0, 100, 0.0f) == 0 && number_at(0, 100, 1.0f) == 100 && number_at(0, 100, 0.314f) == 31);
+    CHECK(number_at(0, 100, -0.5f) == 0 && number_at(0, 100, 7.0f) == 100); // (off the bar: its ends)
+    CHECK(number_at(40, 110, 0.5f) == 75);                                    // (whole degrees: finer than 1%)
+    CHECK(number_at(5, 500, 0.5f) == 253 && number_at(5, 500, 0.01f) == 10); // (hundredths of a 495 range)
+    CHECK(number_at(1, 6, 0.33f) == 3);
+    TestRows rows;
+    MenuModel model(rows);
+    model.open_at(0);
+    model.press_number(3, 0.5f); // (the number is dim)
+    CHECK(!model.dragging() && rows.dragged == -1);
+    rows.number_enabled = true;
+    model.press_number(3, 0.5f);
+    CHECK(model.dragging() && model.row() == 3 && rows.dragged == 50 && model.take_cue() == MenuCue::move);
+    model.drag_number(0.8f);
+    model.drag_number(1.4f);
+    CHECK(rows.dragged == 100 && rows.number == 0 && model.take_cue() == MenuCue::none); // (silent while held)
+    model.point_at_row(1); // (the view ignores the pointer's rows while a bar is held; the model keeps the focus)
+    model.drag_number(0.25f);
+    model.release_number();
+    CHECK(!model.dragging() && rows.number == 25 && rows.saves == 1);
+    model.release_number(); // (nothing held: nothing)
+    CHECK(rows.saves == 1);
+    model.press_number(3, 0.6f);
+    model.click_section(1); // (another section lets go, the value kept)
+    CHECK(!model.dragging() && rows.number == 60 && rows.saves == 2);
+}
+
 // Each input's sound: the game's menus' cursor, confirm, cancel and refuse sounds
 void test_cues() {
     TestRows rows;
@@ -418,6 +462,7 @@ int main() {
     test_key_caps();
     test_drawn_art();
     test_pointer();
+    test_number_drag();
     test_cues();
     test_sound_finish();
     test_image_stream();

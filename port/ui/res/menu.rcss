@@ -392,6 +392,12 @@ arrow {
 	cursor: pointer;
 }
 
+/* a number's arrows hold their place on the rows without the focus, so its bar stays where the pointer took it */
+arrow.unlit {
+	visibility: hidden;
+	cursor: auto;
+}
+
 /* the option page's sound bar and its knob (its place: knob x = bar + 4 + volume * 83 / 63, y + 5) */
 slider {
 	display: inline-block;

@@ -1092,6 +1092,11 @@ if(ST_SDL3)
     set_tests_properties(player_menu_input PROPERTIES PASS_REGULAR_EXPRESSION
         "display, row 2 .*graphics, row 1 .*framerate, row 1 .*framerate, row 3 .Frame Cap., its list open.*framerate, row 3 .Frame Cap.\n.*display, row 1 .*display, row 6 .Aspect Ratio., its list open.*display, row 6 .Aspect Ratio.\n.*closed\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|\\[menu\\] [a-z_]+ = ")
+    # the sliders and the mouse: a press on a bar sets it, a drag follows the pointer anywhere, the release saves once
+    # (tools/kbm/player_menu_slider.txt, cmake/player_menu_slider_check.cmake)
+    st_disc_test(player_menu_slider COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
+        -DDIR=${CMAKE_BINARY_DIR}/test_render/player_menu_slider -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_slider.txt
+        -P ${CMAKE_SOURCE_DIR}/cmake/player_menu_slider_check.cmake)
     st_disc_test(menu_shot_oracle COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --max-vblanks 700 --window 800x600 --ui-shot graphics@500 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(menu_shot_oracle PROPERTIES PASS_REGULAR_EXPRESSION "800x600, [^

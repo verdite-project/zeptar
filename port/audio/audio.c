@@ -79,8 +79,12 @@ static struct {
     int gain_set;
 } au;
 
-/* audio_set_channel_volume's, in 1/SPU_GAIN_ONE */
+/* audio_set_channel_volume's, in 1/SPU_GAIN_ONE: asked for, and applied (following it over SPU_GAIN_RAMP samples:
+ * a slider's jump is not a click); Master's too (audio_set_volume), applied to the device's samples */
+static int channel_target[AUDIO_CHANNELS] = { SPU_GAIN_ONE, SPU_GAIN_ONE, SPU_GAIN_ONE };
 static int channel_gain[AUDIO_CHANNELS] = { SPU_GAIN_ONE, SPU_GAIN_ONE, SPU_GAIN_ONE };
+static int master_target = SPU_GAIN_ONE, master_gain = SPU_GAIN_ONE;
+static int cd_heard_yet; /* cd_source has run: a stream's gain changes from here on follow in a ramp */
 
 /* ---- options ---------------------------------------------------------------------------- */
 
@@ -197,6 +201,12 @@ static void cd_source(audio_s16 *left, audio_s16 *right, audio_s16 *heard_left, 
     long long hl = 0, hr = 0;
     int i;
 
+    cd_heard_yet = 1;
+    for (i = 0; i < AUDIO_CHANNELS; i++) {
+        if (channel_gain[i] != channel_target[i]) {
+            channel_gain[i] = spu_gain_follow(channel_gain[i], channel_target[i]);
+        }
+    }
     for (i = 0; i < STREAMS; i++) {
         Stream *s = &au.streams[i];
         int l0, r0, l1, r1, l2, r2, l3, r3;
@@ -329,7 +339,10 @@ void audio_set_channel_volume(int channel, int percent) {
     if (channel < 0 || channel >= AUDIO_CHANNELS) {
         return;
     }
-    channel_gain[channel] = gain;
+    channel_target[channel] = gain;
+    if (!cd_heard_yet) {
+        channel_gain[channel] = gain; /* (the settings file's, before any sound: no ramp from 100) */
+    }
     if (channel == AUDIO_SFX) {
         spu_set_voice_gain(gain);
     }
@@ -382,9 +395,6 @@ int audio_init(int sample_rate) {
             port_log("[audio] no memory for the ahead buffer: a hidden menu load's sound is cut short\n");
         }
         au.device = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &src, NULL, NULL);
-        if (au.device != NULL && au.gain_set) {
-            SDL_SetAudioStreamGain(au.device, au.gain);
-        }
         if (au.device == NULL || !SDL_ResumeAudioStreamDevice(au.device)) {
             port_log("[audio] no audio device: %s\n", SDL_GetError());
             if (au.device != NULL) {
@@ -448,6 +458,18 @@ void audio_device_vblank(int ahead) {
     (void)ahead;
 #ifdef ST_AUDIO_SDL
     if (au.device != NULL) {
+        unsigned int i;
+
+        /* Master, here and not in the SPU's output: --dump-audio keeps its full level */
+        for (i = 0; i < n; i++) {
+            if (master_gain != master_target) {
+                master_gain = spu_gain_follow(master_gain, master_target);
+            }
+            if (master_gain != SPU_GAIN_ONE) {
+                au.pending[i * 2] = (audio_s16)(((long long)au.pending[i * 2] * master_gain) >> 16);
+                au.pending[i * 2 + 1] = (audio_s16)(((long long)au.pending[i * 2 + 1] * master_gain) >> 16);
+            }
+        }
         /* the device plays by its own clock: its stream's playback ratio keeps the queue at the
          * target (rate.c), so nothing is dropped and no gap is played while the game keeps time */
         int queued = SDL_GetAudioStreamQueued(au.device);
@@ -478,12 +500,14 @@ void audio_device_vblank(int ahead) {
 }
 
 void audio_set_volume(int percent) {
-    au.gain = (float)(percent < 0 ? 0 : percent > 100 ? 100 : percent) / 100.0f;
+    percent = percent < 0 ? 0 : percent > 100 ? 100 : percent;
+    au.gain = (float)percent / 100.0f;
     au.gain_set = 1;
-#ifdef ST_AUDIO_SDL
-    if (au.device != NULL) {
-        SDL_SetAudioStreamGain(au.device, au.gain);
+    master_target = percent * SPU_GAIN_ONE / 100;
+    if (!au.initialised) {
+        master_gain = master_target; /* (the settings file's, before any sound: no ramp from 100) */
     }
+#ifdef ST_AUDIO_SDL
     if (au.menu != NULL) {
         SDL_SetAudioStreamGain(au.menu, au.gain);
     }

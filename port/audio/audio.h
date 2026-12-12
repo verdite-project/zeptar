@@ -110,8 +110,9 @@ void audio_vblank(void);
  * no picture of it (a hidden pause-menu load, port/sdk/menu_load.c): its samples are mixed into the sound to come
  * (from the play position at the load's start) and played out in real time under the next vblanks' (port/audio/rate.h), instead of overfilling the device */
 void audio_device_vblank(int ahead);
-/* (host) the Master volume at the device, 0..100 (the settings' volume key), over the sliders above; the WAV file
- * of --dump-audio keeps the full level of it */
+/* (host) the Master volume at the device, 0..100 (the settings' volume key), over the sliders above: applied to the
+ * device's samples (ramped, as the sliders are) and the menu's own stream; the WAV file of --dump-audio keeps the
+ * full level of it */
 void audio_set_volume(int percent);
 /* (host) stops the device (1) while the F1 menu holds the game still, and starts it again (0): the queue is kept,
  * so the sound goes on where it stopped */

@@ -816,8 +816,62 @@ static void test_channels(void) {
     }
 }
 
+/* A slider dragged in 1% steps, one a vblank, then a click that jumps it from 100 to 0: the music stream has no
+ * click (the gain follows each change over SPU_GAIN_RAMP samples) */
+static void test_slider_clicks(void) {
+    static audio_s16 pcm[2 * 44100], out[2 * 800];
+    unsigned long long frac = 0;
+    int handle, i, vblank, prev[2] = { 0, 0 }, have = 0, clicks = 0, worst = 0;
+
+    spu_reset();
+    spu_write(SPU_CNT, 0xc001);
+    spu_write(SPU_MVOLL, 0x3fff);
+    spu_write(SPU_MVOLR, 0x3fff);
+    spu_write(SPU_CDVOLL, 0x7fff);
+    spu_write(SPU_CDVOLR, 0x7fff);
+    handle = audio_stream_open(SPU_RATE, 2);
+    audio_stream_set_channel(handle, AUDIO_MUSIC);
+    for (i = 0; i < 44100; i++) {
+        pcm[i * 2] = pcm[i * 2 + 1] = (audio_s16)lround(SINE_AMP * sin(2 * PI * SINE_HZ * i / SPU_RATE));
+    }
+    audio_stream_push(handle, pcm, 44100);
+    for (vblank = 0; vblank < 50; vblank++) {
+        unsigned int n;
+
+        if (vblank >= 10 && vblank < 40) {
+            audio_set_channel_volume(AUDIO_MUSIC, 100 - (vblank - 9)); /* down to 70, a step a vblank */
+        } else if (vblank == 40) {
+            audio_set_channel_volume(AUDIO_MUSIC, 0); /* a click on the bar's start */
+        }
+        frac += AUDIO_VBLANK_NUM;
+        n = (unsigned int)(frac / AUDIO_VBLANK_DEN);
+        frac %= AUDIO_VBLANK_DEN;
+        spu_render(out, (int)n);
+        for (i = 0; i < (int)n; i++) {
+            int s = out[i * 2];
+
+            if (have >= 2 && vblank >= 5) {
+                int d2 = s - 2 * prev[1] + prev[0];
+
+                d2 = d2 < 0 ? -d2 : d2;
+                worst = d2 > worst ? d2 : worst;
+                clicks += d2 > CLICK_D2;
+            }
+            prev[0] = prev[1];
+            prev[1] = s;
+            have++;
+        }
+    }
+    audio_stream_close(handle);
+    audio_set_channel_volume(AUDIO_MUSIC, 100);
+    printf("slider steps and a jump to 0: %d clicks, largest second difference %d\n", clicks, worst);
+    CHECK(clicks == 0, "%d clicks (largest second difference %d)", clicks, worst);
+    CHECK(prev[1] == 0, "not silent after the jump to 0: %d", prev[1]);
+}
+
 int main(void) {
     test_cd_clock();
+    test_slider_clicks();
     test_channels();
     test_xa();
     test_device();

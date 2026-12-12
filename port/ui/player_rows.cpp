@@ -13,6 +13,7 @@
 extern "C" {
 #include <port/controls.h>
 int render_get_option(const char *key, char *out, int size);
+int render_set_option(const char *key, const char *value);
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 }
 
@@ -139,6 +140,12 @@ int choice_index(const menu::Row &row) {
         }
     }
     return -1;
+}
+
+void apply_int_quiet(const menu::Row &row, int value) {
+    char text[16];
+    std::snprintf(text, sizeof text, "%d", value);
+    render_set_option(row.key, text);
 }
 
 void apply_int(const menu::Row &row, int value) {
@@ -370,6 +377,63 @@ void PlayerRows::step(int section, int row, int delta) {
     }
 }
 
+int PlayerRows::number_now(int section, int row, const Line &l) const {
+    if (section == drag_section_ && row == drag_row_) {
+        return drag_value_;
+    }
+    return l.setting != nullptr ? int_of(l.setting->key) : l.own->get();
+}
+
+bool PlayerRows::drag(int section, int row, float fraction) {
+    const Line &l = line(section, row);
+    if (l.kind != RowKind::number || blocked(l)) {
+        return false;
+    }
+    int lo = l.setting != nullptr ? l.setting->min : l.own->min;
+    int hi = l.setting != nullptr ? l.setting->max : l.own->max;
+    int now = number_now(section, row, l);
+    if (section != drag_section_ || row != drag_row_) {
+        drag_section_ = section;
+        drag_row_ = row;
+        drag_start_ = now;
+        drag_applied_ = false;
+    }
+    int next = number_at(lo, hi, fraction);
+    drag_value_ = next;
+    if (next == now) {
+        return false;
+    }
+    // a live row applies while it moves (render_set_option: not saved); the others, and the player menu's own rows
+    // (whose setters save), when let go
+    if (l.setting != nullptr && l.setting->live) {
+        char text[16];
+        std::snprintf(text, sizeof text, "%d", next);
+        render_set_option(l.setting->key, text);
+        drag_applied_ = true;
+    }
+    return true;
+}
+
+void PlayerRows::drag_end(int section, int row) {
+    if (section != drag_section_ || row != drag_row_) {
+        return;
+    }
+    int value = drag_value_, start = drag_start_;
+    drag_section_ = drag_row_ = -1;
+    const Line &l = line(section, row);
+    if (l.kind != RowKind::number || value == start) {
+        if (l.setting != nullptr && drag_applied_ && value == start) {
+            apply_int_quiet(*l.setting, start); // (a live row moved and brought back: as it was, nothing saved)
+        }
+        return;
+    }
+    if (l.setting != nullptr) {
+        apply_int(*l.setting, value); // applied and saved once
+    } else {
+        l.own->set(value);
+    }
+}
+
 void PlayerRows::activate(int section, int row) {
     const Line &l = line(section, row);
     if (l.kind == RowKind::action && l.own != nullptr && l.own->act != nullptr) {
@@ -438,11 +502,11 @@ std::string PlayerRows::value_text(int section, int row) const {
     }
     case RowKind::number:
         if (l.setting != nullptr) {
-            std::snprintf(text, sizeof text, l.setting->format, int_of(l.setting->key));
+            std::snprintf(text, sizeof text, l.setting->format, number_now(section, row, l));
         } else if (l.own->describe != nullptr) {
-            l.own->describe(l.own->get(), text, sizeof text);
+            l.own->describe(number_now(section, row, l), text, sizeof text);
         } else {
-            std::snprintf(text, sizeof text, "%d", l.own->get());
+            std::snprintf(text, sizeof text, "%d", number_now(section, row, l));
         }
         return text;
     case RowKind::heading:
@@ -513,7 +577,7 @@ float PlayerRows::number_fraction(int section, int row) const {
     }
     int lo = l.setting != nullptr ? l.setting->min : l.own->min;
     int hi = l.setting != nullptr ? l.setting->max : l.own->max;
-    int now = l.setting != nullptr ? int_of(l.setting->key) : l.own->get();
+    int now = number_now(section, row, l);
     float f = hi > lo ? float(now - lo) / float(hi - lo) : 0.0f;
     return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
 }

@@ -96,6 +96,11 @@ void spu_set_cd_source(SpuCdSource source);
  * is the same at any value, and the value is not part of a save state. */
 #define SPU_GAIN_ONE 65536
 void spu_set_voice_gain(int gain);
+/* A volume change is followed over this many samples (5 ms), a straight line from the old gain to the new: a
+ * slider's jump is not a click. spu_gain_follow: one sample's move of `now` towards `target` (port/audio's gains use
+ * it too) */
+#define SPU_GAIN_RAMP 220
+int spu_gain_follow(int now, int target);
 
 /* a voice's state for traces and tests */
 typedef struct {

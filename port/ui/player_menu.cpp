@@ -157,6 +157,8 @@ struct Menu {
     bool no_help = false;
     float text_size = 0.0f; // the reading text's Menu Size (size_context)
     int hover_row = -1; // a dimmed row under the pointer: its help shows (why it is dimmed)
+    // a number's bar held by the mouse (MenuModel::dragging): the pointer's x at the bar's 0 and 1, as at the press
+    float bar_x0 = 0.0f, bar_x1 = 1.0f;
     bool scroll_wanted = false; // the focus moved by a key: the focused row into view
     bool end_wanted = false;    // (show_end) the rows scrolled to their end
     Device device = Device::keyboard;
@@ -214,6 +216,22 @@ void log_focus() {
              m.list_open() ? ", its list open" : "", menu.open ? "" : ", closed");
 }
 
+// the number's bar (a <slider> with data-bar) the element is or is in, or nullptr
+Rml::Element *bar_of(Rml::Element *element) {
+    for (; element != nullptr; element = element->GetParentNode()) {
+        if (element->HasAttribute("data-bar")) {
+            return element;
+        }
+    }
+    return nullptr;
+}
+
+// the pointer's x as a place on the held bar, 0 to 1 (beyond its ends: its ends)
+float bar_fraction(float x) {
+    float f = (x - menu.bar_x0) / (menu.bar_x1 - menu.bar_x0);
+    return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+}
+
 bool find_attribute(Rml::Element *element, const char *name, int &out) {
     for (; element != nullptr; element = element->GetParentNode()) {
         if (Rml::Variant *value = element->GetAttribute(name)) {
@@ -228,6 +246,9 @@ void PointerEvents::ProcessEvent(Rml::Event &event) {
     Rml::Element *target = event.GetTargetElement();
     int value = 0, row = 0;
     menu.device = Device::keyboard; // (the mouse's prompts are the keyboard's)
+    if (menu.model->dragging()) {
+        return; // (a held bar keeps the focus and takes the pointer until the release)
+    }
     if (event.GetId() == Rml::EventId::Mouseover) {
         menu.hover_row = -1;
         if (find_attribute(target, "data-row", value)) {
@@ -240,7 +261,13 @@ void PointerEvents::ProcessEvent(Rml::Event &event) {
     if (event.GetId() != Rml::EventId::Mousedown || event.GetParameter<int>("button", 0) != 0) {
         return;
     }
-    if (find_attribute(target, "data-section", value)) {
+    if (Rml::Element *bar = bar_of(target); bar != nullptr && find_attribute(bar, "data-row", row)) {
+        // the knob's centre runs from 6.5dp to 89.5dp of the bar (menu.rcss: knob x = bar + 4 + f * 83, 5dp wide)
+        float dp = menu.context->GetDensityIndependentPixelRatio();
+        menu.bar_x0 = bar->GetAbsoluteOffset(Rml::BoxArea::Border).x + 6.5f * dp;
+        menu.bar_x1 = menu.bar_x0 + 83.0f * dp;
+        menu.model->press_number(row, bar_fraction(event.GetParameter<float>("mouse_x", 0.0f)));
+    } else if (find_attribute(target, "data-section", value)) {
         menu.hover_row = -1;
         menu.model->click_section(value);
     } else if (find_attribute(target, "data-slot", value) && find_attribute(target, "data-row", row)) {
@@ -471,15 +498,12 @@ void value_rml(std::string &out, const PlayerRows &rows, int s, int r, const Row
         char knob[96];
         std::snprintf(knob, sizeof knob, "<img class=\"knob\" src=\"game-art:knob\" style=\"left: %.1fdp;\"/>",
                       4.0f + rows.number_fraction(s, r) * 83.0f);
-        if (focused) {
-            out += arrow_left;
-        }
-        out += "<slider><img class=\"bar\" src=\"game-art:slider\"/>" + std::string(knob) + "</slider><number>";
+        out += focused ? arrow_left : "<arrow class=\"unlit\">&lt;</arrow>";
+        out += "<slider" + attr("data-row", r) + attr("data-bar", 1) + "><img class=\"bar\" src=\"game-art:slider\"/>" +
+               std::string(knob) + "</slider><number>";
         escaped(out, rows.value_text(s, r));
         out += "</number>";
-        if (focused) {
-            out += arrow_right;
-        }
+        out += focused ? arrow_right : "<arrow class=\"unlit\">&gt;</arrow>";
         break;
     }
     case RowKind::binding:
@@ -825,6 +849,7 @@ void close() {
     }
     menu.open = false;
     menu.end_wanted = false;
+    menu.model->release_number(); // (a held bar: its value kept)
     if (menu.model->list_open()) {
         menu.model->press(MenuInput::back);
         menu.model->take_cue(); // (closed by F1 or a shot: no sound for the list)
@@ -907,6 +932,10 @@ bool event(const SDL_Event &e) {
         }
         break;
     case SDL_EVENT_MOUSE_MOTION:
+        if (menu.model->dragging()) {
+            menu.device = Device::keyboard;
+            menu.model->drag_number(bar_fraction(e.motion.x)); // (wherever the pointer goes, until the release)
+        }
         menu.context->ProcessMouseMove(int(e.motion.x), int(e.motion.y), 0);
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN: // (where the pointer is: the last move's, as RmlUi keeps it)
@@ -918,6 +947,10 @@ bool event(const SDL_Event &e) {
         break;
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (e.button.button == SDL_BUTTON_LEFT) {
+            if (menu.model->dragging()) {
+                menu.model->release_number(); // (anywhere: the value kept and saved once)
+                log_focus();
+            }
             menu.context->ProcessMouseButtonUp(0, 0);
         }
         break;

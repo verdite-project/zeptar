@@ -1,0 +1,17 @@
+# The player menu's sliders and the mouse (player_menu_slider; --ui-open audio, 1280x720, Sound Effects' bar at
+# x 576..766, its knob's centre from x 589 at 0% to x 753 at 100%): a press on the bar sets it there, the drag follows
+# the pointer off the bar and over other rows (the focus stays), the release anywhere saves it once; a click on a bar
+# sets it at once; a click on a row's name only picks the row.
+600 move 671 198
+610 button down Mouse Left
+620 move 700 198
+630 move 720 300
+640 move 1000 400
+650 move 640 120
+660 button up Mouse Left
+700 move 600 170
+710 button down Mouse Left
+712 button up Mouse Left
+740 move 330 226
+750 button down Mouse Left
+752 button up Mouse Left

@@ -54,6 +54,7 @@ void MenuModel::settle() {
 }
 
 void MenuModel::open_at(int section) {
+    release_number(); // (a held bar is let go: its value kept)
     section_ = section >= 0 && section < rows_.section_count() ? section : 0;
     list_open_ = false;
     row_ = first_usable();
@@ -268,6 +269,45 @@ void MenuModel::click_slot(int row, int slot) {
         cue(MenuCue::confirm);
     }
     settle();
+}
+
+int number_at(int lo, int hi, float fraction) {
+    float f = fraction < 0.0f ? 0.0f : fraction > 1.0f ? 1.0f : fraction;
+    int range = hi - lo;
+    if (range <= 0) {
+        return lo;
+    }
+    if (range <= 100) {
+        return lo + int(f * float(range) + 0.5f);
+    }
+    int hundredths = int(f * 100.0f + 0.5f);
+    return lo + (hundredths * range + 50) / 100;
+}
+
+void MenuModel::press_number(int row, float fraction) {
+    settle();
+    list_open_ = false;
+    if (!usable(row) || rows_.shape(section_, row).kind != RowKind::number) {
+        return;
+    }
+    row_ = row;
+    drag_row_ = row;
+    cue(rows_.drag(section_, row, fraction) ? MenuCue::move : MenuCue::none);
+}
+
+void MenuModel::drag_number(float fraction) {
+    if (drag_row_ >= 0) {
+        rows_.drag(section_, drag_row_, fraction); // (silent: the press made the sound)
+    }
+}
+
+void MenuModel::release_number() {
+    if (drag_row_ >= 0) {
+        int row = drag_row_;
+        drag_row_ = -1;
+        rows_.drag_end(section_, row);
+        settle();
+    }
 }
 
 void MenuModel::click_section(int section) {

@@ -387,7 +387,7 @@ static void test_output_gain(void) {
         CHECK(memcmp(voices[k], voices[0], sizeof(voices[0])) == 0, "volume %d: a voice differs", gains[k]);
         CHECK(memcmp(regs[k], regs[0], sizeof(regs[0])) == 0, "volume %d: a register differs", gains[k]);
     }
-    for (i = 0; i < 2 * FRAMES; i++) {
+    for (i = 2 * 512; i < 2 * FRAMES; i++) { /* (after the gain's ramp from full, SPU_GAIN_RAMP samples) */
         int full = out[0][i], h = out[1][i];
 
         loud += full > 0x400 || full < -0x400;
@@ -399,6 +399,22 @@ static void test_output_gain(void) {
     CHECK(half, "half volume: not half the full one");
 }
 
+/* a slider's jump is followed in a straight line over SPU_GAIN_RAMP samples */
+static void test_gain_ramp(void) {
+    int g = SPU_GAIN_ONE, n = 0, biggest = 0;
+
+    while (g != 0 && n < 10000) {
+        int next = spu_gain_follow(g, 0);
+
+        biggest = g - next > biggest ? g - next : biggest;
+        g = next;
+        n++;
+    }
+    CHECK(n >= SPU_GAIN_RAMP - 2 && n <= SPU_GAIN_RAMP, "full to 0 in %d samples", n);
+    CHECK(biggest <= SPU_GAIN_ONE / SPU_GAIN_RAMP + 1, "a step of %d", biggest);
+    CHECK(spu_gain_follow(1000, 1000) == 1000 && spu_gain_follow(1000, 1100) == 1100, "near the target");
+}
+
 int main(void) {
     test_adpcm();
     test_envelope();
@@ -407,6 +423,7 @@ int main(void) {
     test_cd_and_mute();
     test_reverb();
     test_output_gain();
+    test_gain_ramp();
     if (failures) {
         printf("%d failures\n", failures);
         return 1;
