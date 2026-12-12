@@ -40,6 +40,7 @@ body.closed #shade, body.closed #window {
 	white-space: nowrap;
 	background-color: rgba(0, 0, 0, 150);
 	color: #b0b0b8;
+	line-height: 16dp; /* (a key's height, as the prompts') */
 }
 
 body.closed #hint {
@@ -293,7 +294,7 @@ note {
 row {
 	display: block;
 	position: relative;
-	min-height: 16dp;
+	min-height: 14dp;
 	cursor: pointer;
 }
 
@@ -397,7 +398,8 @@ slider {
 	position: relative;
 	width: 96dp;
 	height: 14dp;
-	vertical-align: -3dp;
+	margin-top: -1dp; /* (on the row's top, over the value's 1dp padding: the bar as tall as the row) */
+	vertical-align: top;
 }
 
 slider img.bar {
@@ -532,6 +534,7 @@ choice.taken {
 prompt {
 	display: inline-block;
 	margin: 0 6dp;
+	line-height: 14dp; /* (its word centred on the key face, above the key's base) */
 }
 
 prompt.wait {
@@ -539,6 +542,8 @@ prompt.wait {
 }
 
 /* a key, mouse button or controller button as a picture (key_caps.h): its label written on the key's face */
+/* (every key on the line's top, by its box: a key with a letter on it would otherwise sit on its letter's baseline
+   and an arrow, which has none, on its bottom edge, so the two would not line up; the prompts' line is a key high) */
 kc {
 	display: inline-block;
 	font-family: st;
@@ -548,7 +553,7 @@ kc {
 	margin-right: 3dp;
 	text-align: center;
 	color: #e0e0e0;
-	vertical-align: -3dp;
+	vertical-align: top;
 }
 
 /* (a label of more than one letter, smaller, as a keyboard's legends are; inside the key so every key sits on the

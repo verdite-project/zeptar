@@ -133,10 +133,15 @@ The help column shows the focused row's label, its whole help from the shared ta
 shows; a row of the player menu's own has its own), and a note: why the row is dimmed now, that it takes effect at the
 next start, or which of its keys another action also has.
 
-The rows' and the help's text (Cabin) is 8dp at Menu Size 100%, half a 16dp row, the proportion of verdite1's and
-holyland's 17dp text in 34dp rows: at 2560x1440 that is 32 pixels of text in 64-pixel rows (verdite1: 31 in 61,
-holyland: 31 in 63). Menu Size scales this text alone (`size_text` in `player_menu.cpp`: 10.4dp at 130%), not the
-window, which already fills the picture; the game font's title, sections, headings and keys keep their sizes.
+The rows' and the help's text (Cabin) is 6.25dp at Menu Size 100%, in 14dp rows: at 2560x1440 that is 25 pixels of
+text in 56-pixel rows (the size the owner chose in play; verdite1 and holyland draw 31 in about 62). Menu Size scales
+this text alone (`size_text` in `player_menu.cpp`: 8.1dp, 32 pixels at 1440 lines, at 130%), not the window, which
+already fills the picture; the game font's title, sections, headings and keys keep their sizes.
+
+Every key picture (the key bar, the hint, the binding slots) sits on its line's top (`vertical-align: top` on `kc`),
+and the words beside it are on a 14dp line, so they are centred on the key's face above its base. (With the default
+baseline alignment a key with a letter on it sat on its letter's baseline and an arrow key, which has no text, on its
+bottom edge, so Q, E, Enter and Esc sat a few pixels below the arrows.)
 
 | Input | Does |
 | --- | --- |

@@ -132,10 +132,10 @@ enum class Device { keyboard, pad };
 // picture, and the width's 600th on a 4:3 one (the window then centred with room above and below)
 constexpr int window_dp_w = 576, window_dp_h = 336;
 constexpr float fit_dp_w = 600.0f, fit_dp_h = 360.0f;
-// The reading text's size (the rows, their lists and the help, menu_fonts.h's `text`) at Menu Size 100%, and its
-// row's line: the text half a row, as verdite1's and holyland's are (17dp text in 34dp rows); Menu Size scales the
-// text alone
-constexpr float text_dp = 8.0f, text_line_dp = 14.0f;
+// The reading text's size (the rows, their lists and the help, menu_fonts.h's `text`) at Menu Size 100%: 25 pixels
+// at 1440 lines (4 a dp), the size the owner chose in play; and a row's line at least, 12dp, so a one-line row's text
+// sits centred in its 14dp row. Menu Size scales the text alone
+constexpr float text_dp = 6.25f, text_line_dp = 12.0f;
 constexpr uint64_t pad_delay_ms = 350, pad_repeat_ms = 85;
 
 struct Menu {
@@ -940,8 +940,8 @@ void size_text(float size) {
         return;
     }
     menu.text_size = size;
-    // (a row's line at least the game font's 14dp, so rows keep their height; the help's paragraphs closer, as
-    // holyland's are)
+    // (a row's line at least text_line_dp, so rows keep their height; the help's paragraphs closer, as holyland's
+    // are)
     float px = text_dp * size;
     char style[96];
     if (Rml::Element *rows = menu.document->GetElementById("rows")) {
