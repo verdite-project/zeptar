@@ -10,6 +10,7 @@
 #include <port/replay.h>
 #include <port/stubs.h>
 #include <port/savestate.h>
+#include <port/title.h>
 #include "sdk.h"
 #include "intro_skip.h"
 
@@ -49,7 +50,7 @@ void port_pad_vblank(void) {
          * not the newer ones (s_combat frame 318). */
         unsigned int held = port_options.input != NULL
                                 ? port_input_buttons(last_poll != 0 ? last_poll + 1 : port_vblank_count)
-                                : intro_skip_buttons(platform_pad_buttons(0));
+                                : st_title_buttons(intro_skip_buttons(platform_pad_buttons(0)));
 
         last_poll = port_vblank_count;
 

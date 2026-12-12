@@ -406,6 +406,7 @@ add_library(st_sdk STATIC
     game/st_stats.c
     game/st_menu_sounds.c
     game/st_footsteps.c
+    game/st_title.c
     port/stats/stats_model.c
     game/render/st_render_world.c
     game/render/st_render_model.c
@@ -1432,6 +1433,12 @@ set_tests_properties(render_native_lighting_defaults PROPERTIES PASS_REGULAR_EXP
 st_disc_test(frontend_str COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --until-program title --max-vblanks 12000)
 st_disc_test(frontend_title COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start title --until-program str
     --max-vblanks 3000)
+# the title's PRESS START taken by the interact key, then NEW GAME (game/st_title.c); it needs SDL's events
+if(ST_SDL3)
+    st_disc_test(frontend_title_interact COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+        --start title --until-program optxt --max-vblanks 1200
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/title_interact_events.txt)
+endif()
 st_disc_test(frontend_optxt COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start optxt --until-program st
     --max-vblanks 4000)
 st_disc_test(frontend_end COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start end --until-program title
