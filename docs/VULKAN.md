@@ -2,16 +2,18 @@
 
 A second GPU backend for the native renderer, on Vulkan 1.1, beside the OpenGL 3.3 / GLES 3.0 one. It draws the same
 pictures: the renderer core (records, ordering, batching) is shared, and only `RenderBackend`
-(`port/render/render_backend.h`) is implemented again. OpenGL stays the default.
+(`port/render/render_backend.h`) is implemented again. Vulkan is the default with a window, OpenGL where it does not
+start and headless (the tests).
 
 ## 1. Use
 
 | Setting | Values |
 | --- | --- |
-| `gpu` (settings file), `--gpu` | `gl` (default) or `vulkan`. Read when the window opens. The F1 menu's Display tab has it as *Graphics API*: a change there switches at once (below) |
+| `gpu` (settings file), `--gpu` | `vulkan` (the default with a window) or `gl` (headless the default). Read when the window opens. The F1 menu's Display tab has it as *Graphics API*: a change there switches at once (below) |
 
-When Vulkan does not start (no Vulkan 1.1 driver, no surface, a backend error), the window opens on OpenGL instead and
-the log says why.
+When Vulkan does not start (no loader, no Vulkan 1.1 driver, no surface, only a CPU driver, a backend error), the window
+opens on OpenGL instead and the log says why. The setting stays `vulkan`, and the next start tries it again. A settings
+file written while `gl` was the default says `gpu = gl` and keeps OpenGL.
 
 **Switching while playing.** A change of `gpu` in the F1 menu (or `--ui-set N:gpu=...`) opens the window again on the
 other API before the next picture (`switch_display` in `platform_sdl.c`, never inside a picture: the menu changes the
@@ -31,7 +33,7 @@ Environment:
 | Variable | Does |
 | --- | --- |
 | `ST_VK_VALIDATION=1` | turns the Khronos validation layer on; its errors are printed as `[vulkan] error: ...` and counted (the tests fail on any) |
-| `ST_VK_DEVICE=<text>` | picks the GPU whose name contains the text (`llvmpipe`: Mesa's CPU driver). Default: discrete, then integrated, virtual, CPU |
+| `ST_VK_DEVICE=<text>` | picks the GPU whose name contains the text (`llvmpipe`: Mesa's CPU driver). Default: discrete, then integrated, virtual, CPU (with a window a CPU driver only when named here) |
 
 ## 2. Building
 

@@ -20,7 +20,8 @@ typedef enum {
 
 /* the graphics API the window and the native renderer use (port/platform/display.h) */
 enum {
-    RENDER_GPU_GL = 0,     /* OpenGL 3.3 core, or GLES 3.0 (default) */
+    RENDER_GPU_UNSET = -1, /* not given: Vulkan with a window, GL headless (render_options_done) */
+    RENDER_GPU_GL = 0,     /* OpenGL 3.3 core, or GLES 3.0 */
     RENDER_GPU_VULKAN = 1, /* Vulkan 1.1 (docs/VULKAN.md); GL when it does not start */
 };
 

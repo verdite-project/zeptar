@@ -137,7 +137,7 @@ RenderSettings render_settings = {
     1,             /* skip_area_blackout: on */
     1,             /* status_display: on */
     0,             /* tick_rate: 15 with a window, 20 headless (render_options_done) */
-    RENDER_GPU_GL, /* gpu */
+    RENDER_GPU_UNSET, /* gpu: vulkan with a window, gl headless (render_options_done) */
     1,             /* smooth_texture_anim: on */
     1,             /* potions_first: on */
     1,             /* two_handed_note: on */
@@ -928,8 +928,8 @@ const char *render_usage(void) {
     return "the renderer (docs/M2_CORE.md):\n"
            "  --renderer native|oracle  what is shown (default native; oracle: the M1 reference renderer, for\n"
            "                    the tests and comparisons, and shown when the native renderer cannot start)\n"
-           "  --gpu gl|vulkan   the graphics API of the window and the native renderer (default gl; vulkan:\n"
-           "                    Vulkan 1.1, docs/VULKAN.md; GL when it does not start)\n"
+           "  --gpu gl|vulkan   the graphics API of the window and the native renderer (default vulkan, headless\n"
+           "                    gl; vulkan: Vulkan 1.1, docs/VULKAN.md; GL when it does not start)\n"
            "  --render-scale N  native internal resolution N x 240 (default 0: the window's size)\n"
            "  --preset classic|visuals|remake  apply a preset (docs/PRESETS.md) over the settings file, once,\n"
            "                    and save it there as the first-start setup's cards do (no setup then)\n"
@@ -1022,8 +1022,9 @@ static const char settings_template[] =
     "settings_version = " SETTINGS_VERSION_NAME "\n"
     "# native (the PC renderer) or oracle (the M1 reference renderer, kept for comparisons)\n"
     "renderer = native\n"
-    "# the graphics API: gl (OpenGL 3.3 / GLES 3.0) or vulkan (Vulkan 1.1); the F1 menu switches it live\n"
-    "gpu = gl\n"
+    "# the graphics API: vulkan (Vulkan 1.1; OpenGL when it does not start) or gl (OpenGL 3.3 / GLES 3.0); the F1\n"
+    "# menu switches it live\n"
+    "gpu = vulkan\n"
     "# the PS1's own picture: 320x240, wobble, dither, 20 fps, 4:3; turns every feature below off\n"
     "ps1_look = 0\n"
     "# the window at start: maximized, or its size (1280x720); and fullscreen at start (F11 or Alt+Enter toggles)\n"
@@ -1708,6 +1709,9 @@ int render_options_done(void) {
                      "it draws every path\n");
 #endif
         }
+    }
+    if (render_settings.gpu == RENDER_GPU_UNSET) {
+        render_settings.gpu = port_options.headless ? RENDER_GPU_GL : RENDER_GPU_VULKAN;
     }
     if (render_settings.tick_rate == 0) {
         render_settings.tick_rate = port_options.headless ? 20 : 15;
