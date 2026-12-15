@@ -1,48 +1,125 @@
 # Zeptar
 
-Zeptar is a native PC port of **Shadow Tower** (PS1, SLUS-00863), built from the matching decompilation at [verdite-project/shadow-tower-decomp](https://github.com/verdite-project/shadow-tower-decomp) (included as the `decomp` submodule).
+Zeptar is a native PC port of **Shadow Tower** (PlayStation) for Windows and Linux. It is built from the matching
+decompilation at [verdite-project/shadow-tower-decomp](https://github.com/verdite-project/shadow-tower-decomp), not an
+emulator: the game's own code runs as a 64-bit program, with a new renderer (high resolution, widescreen, high frame
+rates) and optional quality-of-life features.
 
-No game data is included. You need your own copy of the game disc.
+**No game data is included.** You need your own disc image of Shadow Tower for North America (`SLUS-00863`): a
+`.cue` with its `.bin`, a `.bin` or an `.iso`. Convert a `.chd` with `chdman extractcd -i game.chd -o game.cue`.
 
-## Goals
+Zeptar is in **preview**: expect bugs, and settings and keys that change before 1.0.
 
-- The decomp's C compiled natively as a 64-bit program, with no emulation of PS1 hardware.
-- A native renderer driven by the game itself, not by emulating the PS1 GPU: high resolution, widescreen, longer draw distance, and high frame rates with interpolation over the game's 20 Hz logic.
-- Modern behaviour on by default, with a switch back to the original look where it matters.
-- Windows and Linux.
+## Download and install
 
-## Plan
+Get the newest release from the [Releases page](https://github.com/verdite-project/zeptar/releases).
 
-| Milestone | Scope | Gate | State |
-|---|---|---|---|
-| M0 | Native 64-bit build of ST and the 36 map overlays; C geometry (GTE) math; SDK replacements (CD, pad, memory card, timing) | Boots headless; per-frame game state matches the PCSX-Redux reference runs | Done |
-| M1 | Reference renderer (walks the original ordering table at 1x); sound; STR movies and the front end | Playable; screen-by-screen comparison against the original | Done |
-| M2 | Native renderer driven by the game: world, models, then 2D/HUD/menus/fades; widescreen, draw distance, interpolation | Every picture drawn natively; native is the default | Done |
+| System | File | Install |
+| --- | --- | --- |
+| Windows, 64-bit | `Zeptar-VERSION-win-x64-setup.exe` | Run it. Installs for your user only (no administrator) and adds Zeptar to the Start menu. |
+| Windows, 64-bit | `Zeptar-VERSION-win-x64.zip` | Unpack anywhere and run `zeptar-launcher.exe`. |
+| Linux, x86-64 | `Zeptar-VERSION-x86_64.AppImage` | Make it executable (`chmod +x`) and run it. Needs glibc 2.35 or later (Ubuntu 22.04 or newer). |
 
-Versus mode (VS.EXE) comes after the main game.
+Graphics: Vulkan 1.1 (the default) or OpenGL 3.3 (used when Vulkan does not start; also in F1 > Display > Graphics
+API). The Windows programs are not code-signed, so SmartScreen may warn about an unknown publisher.
 
-## Status
+## First start
 
-The plan is done: M0, M1 and M2 are finished, and the game is playable on Windows and Linux. Work now is quality-of-life features and fixing bugs as they turn up in play.
+1. Start **Zeptar** (`zeptar-launcher`). Choose your disc image: drop the `.cue` on the window, click to browse, or
+   type the path. The image is read in place, never copied.
+2. The game opens **Setup**. Choose a preset:
+   - **Classic**: the PS1 look, 4:3 and frame rate. No gameplay changes.
+   - **Classic + Visuals**: every graphics upgrade (native resolution, widescreen, high frame rate, MSAA, texture
+     filtering). No gameplay changes.
+   - **Remake**: Classic + Visuals, plus the map and minimap, stats panels, fixes for the game's stat bugs and the
+     quality-of-life options.
+3. On **Controls**, choose the input device: **Keyboard and Mouse**, **Keyboard Only** or **Controller**. Then check
+   **Display** and choose **Finish**.
 
-**Accuracy.** ST.EXE and the 36 map overlays build from the unedited decomp submodule (no patches) as one native 64-bit program, on Windows (clang) and Linux (clang, gcc). Its game state matches the retail game frame by frame in PCSX-Redux on every recorded schedule: standing, walking, area changes, combat, item pickup and the menus, death and game over, the memory card's LOAD DATA screen, and a soak from power-on ([tools/state-compare/README.md](tools/state-compare/README.md)). CI runs the comparison on every pull request. The reference BIOS is OpenBIOS (PCSX-Redux's), not Sony's. Saving at a save point and loading it back works in play, but no recorded schedule compares it with retail yet.
+Change any setting later in the options menu (**F1**); **F1 > Display > Run Setup** runs Setup again. Later starts go straight into
+the game. Preset details: [docs/PRESETS.md](docs/PRESETS.md).
 
-**Front end, movies and sound.** STR.EXE, TITLE.EXE, OPTXT.EXE and END.EXE run in PSX.EXE's order, with an MDEC model, STR streaming at the 2x drive's rate, XA audio and the SPU ([docs/FRONTEND_AND_MOVIES.md](docs/FRONTEND_AND_MOVIES.md), [docs/AUDIO.md](docs/AUDIO.md)). The boot movies can be skipped with START or CROSS.
+## Controls
 
-**Renderer.** The native renderer draws every picture the game makes and is the default: high resolution, widescreen, MSAA, texture filtering, lighting options, field of view, smooth texture animation, and high frame rates interpolated over the game's 20 Hz logic ([docs/M2_FEATURES.md](docs/M2_FEATURES.md), [docs/M2_HIGHFPS.md](docs/M2_HIGHFPS.md)). It draws through OpenGL 3.3 / GLES 3.0 (default) or Vulkan 1.1 (`--gpu vulkan`, switchable live: [docs/VULKAN.md](docs/VULKAN.md)). `--ps1-look` switches back to the original picture. The M1 reference renderer stays selectable with `--renderer oracle` for the tests and the comparison with retail.
+Keyboard, mouse and controller work at the same time. Rebind keys or switch the control scheme in
+**F1 > Key Bindings**. The defaults for **Keyboard and Mouse**:
 
-**Quality of life**, each with a switch in the F1 menu (in the game's own look; Shift+F1 opens the developers' menu) and `settings.ini` ([docs/F1_MENU.md](docs/F1_MENU.md)):
+| Action | Keyboard and mouse | Controller |
+| --- | --- | --- |
+| Move, strafe | W S, A D | D-pad or left stick; LB / RB (L1 / R1) |
+| Turn, look up / down | Mouse; Left Right, PageUp PageDown | D-pad; right stick or LT / RT (L2 / R2) |
+| Right hand (attack), left hand | Left mouse button or Space, right mouse button or Left Ctrl | Y, X (Triangle, Square) |
+| Magic (right, left hand) | 1, 2 | B, then the hand |
+| Swap weapon (right, left hand) | R, T or the mouse wheel | A, then the hand |
+| Interact, confirm | E or middle mouse button | A (Cross) |
+| Quick items, cancel | X, Backspace | B (Circle) |
+| Game menu, pause | Tab or Escape, Return | Back (Select), Start |
+| Options | F1 | L3 + R3 |
+| Quick save, quick load | F2, F4 | |
+| Map, stats panels (when on) | M, F6 | |
+| Fast forward (hold) | `` ` `` | R3 |
+| Fullscreen | F11 or Alt+Enter | |
 
-- Keyboard and mouse with rebindable controls, mouse look and the mouse in menus ([docs/CONTROLS.md](docs/CONTROLS.md)).
-- An automap and corner minimap built from each area's own collision model ([docs/AUTOMAP.md](docs/AUTOMAP.md)).
-- Extended stats beside the item screens, and status-effect timers ([docs/STATS.md](docs/STATS.md)).
-- Unlocking with keys you carry, swap keys, no blackout between areas, and a steady tick rate (15 by default; retail runs at up to 20 and slows down when busy) ([docs/GAMEPLAY.md](docs/GAMEPLAY.md)).
-- Save anywhere (F2) and load (F4): exact in the build that saved, and the save still loads after an update; a teleport to any area's arrival points (F9/F10, `--teleport`) ([docs/SAVE_STATES.md](docs/SAVE_STATES.md)).
+**Keyboard Only** turns with Q / E, looks with R / V and interacts with F. Full list and mouse settings:
+[docs/CONTROLS.md](docs/CONTROLS.md).
 
-The game's own area, world, creature and item names are decoded from the disc's STAT.T at run time for host-side labels (`port/include/port/names.h`, `--dump-names FILE`): [docs/NAMES.md](docs/NAMES.md).
+## Saves and settings
 
-See [docs/BUILDING.md](docs/BUILDING.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Settings, saves and the log (`zeptar.log`) are in the data folder:
+
+- Windows: `%APPDATA%\zeptar`
+- Linux: `~/.local/share/zeptar` (or `$XDG_DATA_HOME/zeptar`)
+
+`zeptar-launcher --launcher` opens the launcher's home page, which can open this folder. Saves go into save slots,
+one per playthrough. F2 quick saves still load after an update. Details: [docs/SAVE_STATES.md](docs/SAVE_STATES.md).
+
+## Updates
+
+While you play, the launcher checks GitHub for a newer release, at most once an hour. The next start offers it, and
+**F1 > Updates** shows it. Updating is one step and keeps your settings and saves. Only releases signed with the
+project's key are installed. `ZEPTAR_UPDATE_CHECK=0` turns the check off.
+
+## Report a problem
+
+In the game: **F1 > Report a Problem > Create Report**. It saves a zip (log, settings, system details) and opens a
+GitHub issue form in your browser. Attach the zip and describe what happened. Nothing is sent automatically.
+
+If the game closes with an error, the launcher shows the end of the log. You can also
+[open an issue](https://github.com/verdite-project/zeptar/issues) and attach `zeptar.log`.
+
+## Known issues
+
+- Default graphics settings are not yet tested on many GPUs, including integrated graphics. If the game runs slowly,
+  lower MSAA or the resolution in F1, or switch Graphics API to OpenGL.
+- Menu text and the docs are still being revised.
+- The map shows some debug details (object kinds, ids).
+- Overlays draw at full resolution when the internal resolution is low.
+- Versus mode (VS MODE on the title screen) is not available yet.
 
 ## License
 
-Zeptar is MIT-licensed ([LICENSE](LICENSE)), as is the decompilation it builds from ([decomp/LICENSE](decomp/LICENSE)). Neither grants any rights to FromSoftware's game or Sony's libraries: supply your own disc. The third-party code in `third_party/` keeps its own licences.
+Zeptar is MIT-licensed ([LICENSE](LICENSE)), as is the decompilation it is built from
+([decomp/LICENSE](decomp/LICENSE)). Neither grants any rights to FromSoftware's game or Sony's libraries. No game data
+is included. Third-party code in `third_party/` keeps its own license; the packages carry every license in
+`licenses/`.
+
+## Credits
+
+- The verdite-project team behind Zeptar and shadow-tower-decomp: Acranon, Fatalis, Voicedrew11.
+- The launcher, problem reports and first-start setup come from the other Verdite ports: Verdite1, Holyland and
+  Citadel.
+- Libraries and assets: SDL3, RmlUi, FreeType, Dear ImGui, cJSON, Monocypher, the Cabin font, Kenney's Input Prompts.
+- TODO: testers and anyone else the team wants to credit.
+
+## Development
+
+The plan is done: M0 (native 64-bit build), M1 (reference renderer, sound, movies) and M2 (native renderer). The
+game's state matches the retail game frame by frame in PCSX-Redux on every recorded test schedule
+([tools/state-compare/README.md](tools/state-compare/README.md)). What is left before 1.0:
+[docs/WRAPUP.md](docs/WRAPUP.md).
+
+- Building, running and command-line options: [docs/BUILDING.md](docs/BUILDING.md)
+- How the port is put together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Renderer: [docs/M2_FEATURES.md](docs/M2_FEATURES.md), [docs/M2_HIGHFPS.md](docs/M2_HIGHFPS.md),
+  [docs/VULKAN.md](docs/VULKAN.md)
+- Launcher and packaging: [docs/LAUNCHER.md](docs/LAUNCHER.md), [docs/PACKAGING.md](docs/PACKAGING.md)

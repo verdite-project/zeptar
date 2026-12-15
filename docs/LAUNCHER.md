@@ -122,10 +122,13 @@ checks newer, the same, older, skipped, none, broken and both kinds of Update.
 1. GitHub's answer about that release (`api.github.com/repos/verdite-project/zeptar/releases/tags/<tag>`): this way of
    installing's file, `SHA256SUMS` and `SHA256SUMS.sig`. A release without the two is not installed from here.
 2. `SHA256SUMS.sig` must be `SHA256SUMS`'s Ed25519 signature by the release key (`deploy/release-key.pub`, read by
-   CMake into `ZEPTAR_RELEASE_KEY_HEX`; checked with Monocypher). **There is no key yet**: until the owner makes one
-   (`scripts/release-sign.sh new-key`, then `public-key` into `deploy/release-key.pub`), the key is all zeros and no
+   CMake into `ZEPTAR_RELEASE_KEY_HEX`; checked with Monocypher). The key was made on 2026-12-14 and is kept by the
+   owner; `deploy/release-key.pub` holds its public half. A build without that file has the all-zero key, and no
    release installs. The all-zero key is refused outright (`release_signed_by`): it is a point of small order, and
-   Monocypher's check alone passes an all-zero signature for it (`tests/launcher_test.cpp` shows it).
+   Monocypher's check alone passes an all-zero signature for it (`tests/launcher_test.cpp` shows it). The test also
+   checks that the key the build carries refuses a release that is unsigned, signed by another key or changed after
+   signing; with `ZEPTAR_RELEASE_KEY_CHECK=FILE` (a SHA256SUMS listing `Zeptar-9.9.9-win-x64.zip`, signed with
+   `scripts/release-sign.sh sign FILE`) it checks that a good one is taken.
 3. The file is downloaded beside what it replaces by the system's curl (https only) and its SHA-256 must be the one
    `SHA256SUMS` gives.
 4. It is put in place and the new launcher started with the same arguments; settings and saves are in the data folder

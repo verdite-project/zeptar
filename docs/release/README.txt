@@ -1,22 +1,53 @@
-Zeptar: Shadow Tower (PS1) as a native PC game
+Zeptar: a native PC port of Shadow Tower (PlayStation)
 https://github.com/verdite-project/zeptar
 
-No game data is included. You need your own disc image of Shadow Tower for North America (SLUS-00863): a .cue with its
-.bin, a .bin or an .iso. A .chd can be turned into a .cue/.bin with chdman (chdman extractcd -i game.chd -o game.cue).
+This is a preview release: expect bugs, and settings and keys that change before 1.0.
 
-Start Zeptar with zeptar-launcher (the Start menu's Zeptar after the installer). The first time it asks for the disc:
-drop the .cue on its window, click to find it, or type its path. The disc is read where it is; nothing is copied. Then
-the game starts on its own setup (presets, controls, display). Later starts go straight into the game.
+YOU NEED YOUR OWN DISC IMAGE
+  No game data is included. You need a disc image of Shadow Tower for North America (SLUS-00863): a .cue with its
+  .bin, a .bin or an .iso. Convert a .chd with: chdman extractcd -i game.chd -o game.cue
 
-  zeptar-launcher --launcher   the launcher's page: play, change disc, open the data folder, update
-  F1 in the game               the game's options
+FIRST START
+  1. Start zeptar-launcher (Zeptar in the Start menu after the installer; the AppImage runs it directly).
+  2. Choose your disc image: drop the .cue on the window, click to browse, or type the path. It is read in place,
+     never copied.
+  3. The game opens Setup. Choose a preset (Classic, Classic + Visuals or Remake), an input device (Keyboard and
+     Mouse, Keyboard Only or Controller), check Display, then choose Finish. Later starts go straight into the game.
 
-Settings, saves and the game's log (zeptar.log) are in the data folder: %APPDATA%\zeptar on Windows,
-~/.local/share/zeptar on Linux. If the game stops with an error, the launcher shows the end of the log; please send
-the log with what you were doing.
+KEYS (Keyboard and Mouse; change the scheme or rebind in F1 > Key Bindings)
+  F1                 Options (all settings; Display > Run Setup runs Setup again)
+  W A S D, mouse     Move and strafe, turn and look (or the arrow keys, PageUp, PageDown)
+  Mouse buttons      Right hand (attack), left hand (or Space, Left Ctrl)
+  1, 2               Magic, right or left hand
+  R, T               Swap weapon, right or left hand (or the mouse wheel)
+  E                  Interact, confirm
+  Tab or Escape      Game menu
+  X, Backspace       Quick items, cancel
+  F2, F4             Quick save, quick load
+  M, F6              Map, stats panels (when turned on in F1)
+  `  (hold)          Fast forward
+  F11, Alt+Enter     Fullscreen
+  Keyboard Only scheme: Q E turn, R V look up and down, F interacts.
+  A controller works too: Cross (A) confirms, Start pauses, L3 + R3 opens Options.
+  Full list: https://github.com/verdite-project/zeptar/blob/main/docs/CONTROLS.md
 
-The launcher looks for a newer release on GitHub while you play and offers it at the next start. It installs only a
-release signed with the project's key, and keeps your settings and saves.
+SAVES AND SETTINGS
+  Settings, saves and the log (zeptar.log) are in the data folder:
+    Windows  %APPDATA%\zeptar
+    Linux    ~/.local/share/zeptar
+  zeptar-launcher --launcher opens the launcher's home page: Play, change the disc, open the data folder, update.
 
-zeptar.exe also runs on its own: zeptar --disc PATH, or plain zeptar once the launcher has remembered the disc.
-The licences of everything in the package are in licenses/.
+UPDATES
+  The launcher checks GitHub for a newer release while you play and offers it at the next start; F1 > Updates also
+  shows it. Updating keeps your settings and saves. Only releases signed with the project's key are installed.
+
+REPORTING A PROBLEM
+  F1 > Report a Problem > Create Report saves a zip and opens a GitHub issue form. Attach the zip and describe what
+  happened. If the game closes with an error, the launcher shows the end of the log.
+
+RUNNING THE GAME WITHOUT THE LAUNCHER
+  zeptar --disc PATH, or plain zeptar once the launcher has remembered the disc.
+
+LICENSE
+  Zeptar and the decompilation it is built from are MIT-licensed. Neither grants any rights to FromSoftware's game or
+  Sony's libraries. The licenses of everything in this package are in licenses/.

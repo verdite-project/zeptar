@@ -218,6 +218,73 @@ void test_updates(const fs::path &scratch) {
     CHECK(!update_check_run(check));
 }
 
+// The release key this build carries (deploy/release-key.pub, compiled in as the launcher's is): a release whose
+// SHA256SUMS is unsigned, signed by another key or changed after signing is refused. Taking a release really signed
+// with it needs the private key, which only the owner has: ZEPTAR_RELEASE_KEY_CHECK=FILE, a SHA256SUMS that lists
+// Zeptar-9.9.9-win-x64.zip and is signed with `scripts/release-sign.sh sign FILE` (FILE.sig beside it), checks that.
+void test_release_key() {
+#ifndef ZEPTAR_RELEASE_KEY_HEX
+#define ZEPTAR_RELEASE_KEY_HEX ""
+#endif
+    if (ZEPTAR_RELEASE_KEY_HEX[0] == 0) {
+        std::printf("launcher: no deploy/release-key.pub in this build: release key checks skipped\n");
+        return;
+    }
+    const auto key = release_key_from_hex(ZEPTAR_RELEASE_KEY_HEX);
+    CHECK(key && *key != ReleaseKey{});
+    if (!key)
+        return;
+    const std::string tag = "v9.9.9", name = "Zeptar-9.9.9-win-x64.zip";
+    const std::string release = R"({"tag_name": "v9.9.9", "assets": [
+        {"name": "Zeptar-9.9.9-win-x64.zip", "browser_download_url": "https://github.com/r/zip", "size": 1},
+        {"name": "SHA256SUMS", "browser_download_url": "https://github.com/r/sums", "size": 1},
+        {"name": "SHA256SUMS.sig", "browser_download_url": "https://github.com/r/sig", "size": 1}]})";
+    const std::string unsigned_release = R"({"tag_name": "v9.9.9", "assets": [
+        {"name": "Zeptar-9.9.9-win-x64.zip", "browser_download_url": "https://github.com/r/zip", "size": 1},
+        {"name": "SHA256SUMS", "browser_download_url": "https://github.com/r/sums", "size": 1}]})";
+    const ReleaseSource source{"https://api.github.com/r", "https://github.com/", *key};
+    auto trusted = [&](const std::string &answer, const std::string &sums, const std::string &signature) {
+        return release_trusted_asset(source, tag, name, [&](const std::string &url, std::uint64_t) {
+                   return std::optional<std::string>(url.ends_with("/sums")  ? sums
+                                                     : url.ends_with("/sig") ? signature
+                                                                             : answer);
+               })
+            .trusted.has_value();
+    };
+    const std::string sums = std::string(64, 'a') + "  " + name + "\n";
+    std::uint8_t seed[32] = {9, 9, 9}, secret[64], other_public[32], signature[64];
+    crypto_ed25519_key_pair(secret, other_public, seed);
+    crypto_ed25519_sign(signature, secret, reinterpret_cast<const std::uint8_t *>(sums.data()), sums.size());
+    std::string other_hex;
+    for (std::uint8_t b : signature) {
+        char hex[3];
+        std::snprintf(hex, sizeof hex, "%02x", b);
+        other_hex += hex;
+    }
+    CHECK(!trusted(unsigned_release, sums, ""));          // (no SHA256SUMS.sig)
+    CHECK(!trusted(release, sums, ""));                   // (an empty one)
+    CHECK(!trusted(release, sums, std::string(128, '0'))); // (all zeros)
+    CHECK(!trusted(release, sums, other_hex));            // (another key's)
+
+    const char *check_file = std::getenv("ZEPTAR_RELEASE_KEY_CHECK");
+    if (check_file == nullptr || check_file[0] == 0) {
+        std::printf("launcher: release key %.16s...: unsigned and wrongly signed releases refused "
+                    "(no ZEPTAR_RELEASE_KEY_CHECK: a good signature not tried)\n",
+                    ZEPTAR_RELEASE_KEY_HEX);
+        return;
+    }
+    const std::string good_sums = read_text(check_file);
+    const std::string good_signature = read_text(std::string(check_file) + ".sig");
+    CHECK(good_sums.find(name) != std::string::npos && !good_signature.empty());
+    CHECK(trusted(release, good_sums, good_signature));
+    const std::string changed = good_sums + std::string(64, 'b') + "  other\n";
+    CHECK(!trusted(release, changed, good_signature)); // (changed after signing)
+    CHECK(!trusted(unsigned_release, good_sums, good_signature));
+    std::printf("launcher: release key %.16s...: a good signature taken; unsigned, wrongly signed and changed "
+                "releases refused\n",
+                ZEPTAR_RELEASE_KEY_HEX);
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -234,6 +301,7 @@ int main(int argc, char **argv) {
     test_play(scratch);
     test_setup_flow();
     test_updates(scratch);
+    test_release_key();
     test_commands(scratch); // (last: it points the launcher at a game that is not there)
     fs::remove_all(scratch, error);
     if (failures != 0) {

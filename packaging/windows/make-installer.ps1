@@ -11,6 +11,8 @@ Expand-Archive (Join-Path $root "dist\$name.zip") $unpacked
 
 $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
 if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+# (Inno Setup installed for one user, without administrator)
+if (-not (Test-Path $iscc)) { $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" }
 if (-not (Test-Path $iscc)) {
     choco install innosetup --no-progress -y
     if ($LASTEXITCODE) { throw "cannot install Inno Setup" }

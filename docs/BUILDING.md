@@ -107,7 +107,7 @@ defaults (Keyboard and Mouse, the Verdite ports' standard):
 | stats panels (4:3), the map | F6, M | |
 | let the mouse go / take it back | F8 (or click) | |
 
-F11 or Alt+Enter toggles full screen; F12 switches between the native and oracle renderers (temporary, for debugging; not saved); holding the backtick (`` ` ``) or a controller's R3 (both can be rebound) runs the game at 5 times its speed. F1 (or a controller's L3 + R3)
+F11 or Alt+Enter toggles full screen; in a developer's build (no `ZEPTAR_VERSION`), F12 switches between the native and oracle renderers (for debugging; not saved; a release has no F12); holding the backtick (`` ` ``) or a controller's R3 (both can be rebound) runs the game at 5 times its speed. F1 (or a controller's L3 + R3)
 opens the settings menu, which also has the save states and the teleport ([F1_MENU.md](F1_MENU.md)).
 Closing the window ends the run.
 

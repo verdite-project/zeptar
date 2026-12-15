@@ -607,16 +607,40 @@ add_library(st_platform STATIC
     port/render/presets.c
     $<TARGET_OBJECTS:st_render>
     ${CMAKE_BINARY_DIR}/gen/image_table.c)
-# the release's version (packaging/version.sh): the launcher's updates (launcher/CMakeLists.txt) and the game's update
+# the release's version (scripts/version.sh): the launcher's updates (launcher/CMakeLists.txt) and the game's update
 # notice (port/include/port/update_notice.h); empty in a developer's build, which is never told about releases
 set(ZEPTAR_VERSION "" CACHE STRING "The release's version (0.2.0); empty for a developer's build")
 if(NOT ZEPTAR_VERSION MATCHES "^([0-9]+(\\.[0-9]+)*)?$")
     message(FATAL_ERROR "ZEPTAR_VERSION must be dotted numbers (0.2.0), not '${ZEPTAR_VERSION}'")
 endif()
+# the build, as the F1 sidebar's foot and a problem report show it (docs/PACKAGING.md, "The tag is the version"): a
+# release built at its own tag is the tag (v0.1.0); any other build is git describe at configure time (the commit,
+# -dirty with changes)
+set(ST_BUILD_ID "")
+if(ZEPTAR_VERSION)
+    execute_process(COMMAND git rev-parse -q --verify "refs/tags/v${ZEPTAR_VERSION}^{commit}"
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} OUTPUT_VARIABLE st_tag_commit OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    execute_process(COMMAND git rev-parse HEAD
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} OUTPUT_VARIABLE st_head_commit OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(st_tag_commit AND st_tag_commit STREQUAL st_head_commit)
+        set(ST_BUILD_ID "v${ZEPTAR_VERSION}")
+    endif()
+endif()
+if(NOT ST_BUILD_ID)
+    execute_process(COMMAND git describe --always --dirty --abbrev=7 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        OUTPUT_VARIABLE ST_BUILD_ID OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
+if(NOT ST_BUILD_ID MATCHES "^[0-9A-Za-z._-]+$")
+    set(ST_BUILD_ID unknown)
+endif()
 if(ST_SDL3)
     target_sources(st_platform PRIVATE port/platform/platform_sdl.c port/platform/display_gl.c port/platform/present_gl.c
         port/platform/controls.c port/platform/control_schemes.c)
     target_compile_definitions(st_platform PRIVATE ST_HAVE_GL=1)
+    if(ZEPTAR_VERSION)
+        # a release: the developers' keys (F12's renderer switch) do nothing
+        set_property(SOURCE port/platform/platform_sdl.c APPEND PROPERTY COMPILE_DEFINITIONS ZEPTAR_RELEASE=1)
+    endif()
     target_link_libraries(st_platform PUBLIC SDL3::SDL3)
     # The F1 menu (port/ui, docs/F1_MENU.md): Dear ImGui (third_party/imgui, as released) with its SDL3 and
     # OpenGL 3 (and Vulkan) backends, in C++ without exceptions or RTTI
@@ -646,12 +670,6 @@ if(ST_SDL3)
         port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/key_caps.cpp port/ui/rml_imgui.cpp
         port/ui/pad_glyphs.cpp port/ui/pad_glyph_art.cpp port/ui/pad_glyph_fonts.cpp port/ui/setup.cpp port/ui/save_screen.cpp
         port/ui/guide.cpp ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
-    # the build, as the sidebar's foot shows it (git describe at configure time: the commit, -dirty with changes)
-    execute_process(COMMAND git describe --always --dirty --abbrev=7 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-        OUTPUT_VARIABLE ST_BUILD_ID OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-    if(NOT ST_BUILD_ID MATCHES "^[0-9A-Za-z._-]+$")
-        set(ST_BUILD_ID unknown)
-    endif()
     set_property(SOURCE port/ui/player_menu.cpp APPEND PROPERTY COMPILE_DEFINITIONS ZEPTAR_BUILD=${ST_BUILD_ID})
     target_sources(st_platform PRIVATE port/ui/menu_tables.cpp ${ST_PLAYER_MENU_SOURCES})
     set_source_files_properties(port/ui/menu_tables.cpp PROPERTIES COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
