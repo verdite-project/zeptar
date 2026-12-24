@@ -523,7 +523,7 @@ command line wins over the file.
 | `automap_pause` | 0, 1 | 1 | the game holds still while the full map is open |
 | `automap_full_opacity` | 40..100 | 92 | the full map's background |
 | `automap_minimap` | 0, 1 | 1 | the corner minimap in play |
-| `automap_minimap_corner` | 0..3 | 0 | top right, bottom right, top left, bottom left |
+| `automap_minimap_corner` | 0..3 | 1 | 0 top right, 1 bottom right (nothing of the HUD there, so it sits right in the corner), 2 top left, 3 bottom left |
 | `automap_minimap_size` | 10..45 | 24 | its side, in percent of the picture's height |
 | `automap_minimap_zoom` | 1..8 | 3 | blocks from its centre to its edge |
 | `automap_minimap_opacity` | 20..100 | 85 | the minimap's opacity |

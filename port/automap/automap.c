@@ -58,7 +58,7 @@ static int tried_area = -1;        /* the plan last built (or tried) */
 static unsigned int tried_layout;
 
 PortAutomapSettings port_automap = {
-    .minimap = 1, .minimap_size = 24, .minimap_zoom = 3, .opacity = 85, .minimap_name = 1, .full_opacity = 92,
+    .minimap = 1, .minimap_corner = 1, .minimap_size = 24, .minimap_zoom = 3, .opacity = 85, .minimap_name = 1, .full_opacity = 92,
     .pause = 1,
     .fog_reach = 3, .trail = PORT_AUTOMAP_TRAIL_FULL, .trail_steps = 60,
 };
