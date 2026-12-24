@@ -30,6 +30,7 @@
 #include "imgui_internal.h" // (the context's windowing keys)
 
 #include "automap_view.h"
+#include "map_style.h"
 #include "status_view.h"
 #include "menu_gpu.h"
 #include "menu_rows.h"
@@ -231,12 +232,14 @@ void load_font() {
             std::fclose(file);
             if (io.Fonts->AddFontFromFileTTF(path, 18.0f)) {
                 player_menu::load_pad_glyph_fonts(); // (the automap's controller pictures, after the menu's font)
+                map_style::load_fonts();             // (and its sentences')
                 return;
             }
         }
     }
     io.Fonts->AddFontDefault();
     player_menu::load_pad_glyph_fonts();
+    map_style::load_fonts();
 }
 
 // the display's scaling (150% is 1.5) times the menu's size setting; headless, the picture's height over 720
@@ -1266,6 +1269,7 @@ extern "C" void menu_shutdown(void) {
     }
     gpu->shutdown();
     player_menu::context_lost(); // (before the context goes: the player menu's textures are taken back from it)
+    map_style::context_lost();   // (and the automap's)
     ImGui::DestroyContext();
     gpu = nullptr;
     ready = false;
