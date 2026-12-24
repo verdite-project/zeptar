@@ -184,7 +184,7 @@ static void put(const PsFace *f, int n, const int *idx, const int *x, const int 
     if (p == NULL) {
         return;
     }
-    p->flags = R_PRIM_TEXTURED | (n == 4 ? R_PRIM_QUAD : 0) | (gouraud ? R_PRIM_GOURAUD : 0) |
+    p->flags = (f->flat ? 0 : R_PRIM_TEXTURED) | (n == 4 ? R_PRIM_QUAD : 0) | (gouraud ? R_PRIM_GOURAUD : 0) |
                (f->raw ? R_PRIM_RAW : 0) | (f->semi ? R_PRIM_SEMI : 0);
     p->space = R_SPACE_SCREEN;
     p->layer = (r_u8)f->layer;
@@ -427,7 +427,7 @@ void m_emit(const MFace *f, int n, const MVertex *const *v, const uint8_t (*uv)[
     if (p == NULL) {
         return;
     }
-    p->flags = R_PRIM_TEXTURED | (f->fog ? R_PRIM_FOG : 0) | (n == 4 ? R_PRIM_QUAD : 0) |
+    p->flags = (f->flat ? 0 : R_PRIM_TEXTURED) | (f->back ? R_PRIM_BACK : 0) | (f->fog ? R_PRIM_FOG : 0) | (n == 4 ? R_PRIM_QUAD : 0) |
                (gouraud ? R_PRIM_GOURAUD : 0) | (f->raw ? R_PRIM_RAW : 0) | (f->semi || f->ghost ? R_PRIM_SEMI : 0) | (f->ghost ? R_PRIM_GHOST : 0) |
                (f->no_ao ? R_PRIM_NO_AO : 0);
     p->space = R_SPACE_VIEW;

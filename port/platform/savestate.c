@@ -670,6 +670,7 @@ static int load(int slot, const char *file, const char *quick_name) {
     } else {
         port_state_notify("State loaded: %s", name);
     }
+    render_program_changed();
     render_records_reset(); /* the native renderer's records are not in a state: the next picture snaps */
     port_cinematic_reset("a state was loaded");
     port_controls_state_loaded(); /* (nothing held, no mouse movement waiting: docs/CONTROLS.md) */

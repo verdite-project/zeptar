@@ -44,6 +44,11 @@
 extern const unsigned char port_null_page[64];
 #define KF_NULL_READ(p) ((p) != 0 ? (p) : (__typeof__(p))(void *)port_null_page)
 
+/* a pointer that may be a small number (VS.EXE's effect_spawn, whose rotation is the bytes at address 1 for some
+ * attacks): the PS1's own bytes there, copied where they are aligned (port/platform/memory.c) */
+const void *port_low_read(__typeof__(sizeof(0)) address);
+#define KF_LOW_READ(p) ((KF_ADDR)(p) >= 0x1000 ? (p) : (__typeof__(p))port_low_read((KF_ADDR)(p)))
+
 /* a loop that spins until the controller or CD interrupt sets what it polls: there are no interrupts
  * here, so each pass is one vertical blank (port/sdk/etc.c) */
 void port_busy_wait(void);

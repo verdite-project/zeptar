@@ -70,7 +70,7 @@ void mouse_settings() {
 std::string also_bound(int action, const char *name) {
     std::string out;
     for (int b = 0; b < port_controls_action_count(); b++) {
-        if (!port_actions_clash(action, b)) {
+        if (!port_actions_clash(action, b) || (port_controls_name_is_pad(name) && port_actions_two_controllers(action, b))) {
             continue;
         }
         for (int s = 0; s < PORT_CONTROLS_MAX_BINDS; s++) {
@@ -102,7 +102,8 @@ void bindings() {
         for (int a = 0; a < port_controls_action_count(); a++) {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(port_controls_action_label(a));
+            ImGui::Text("%s%s", port_action_context(a) != PORT_CONTEXT_VERSUS ? "" : a < PORT_ACT_VERSUS_2P ? "Versus 1P: " : "Versus 2P: ",
+                        port_controls_action_label(a));
             for (int s = 0; s < slots; s++) {
                 ImGui::TableNextColumn();
                 char label[96];

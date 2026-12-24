@@ -29,6 +29,10 @@ static const char *const action_ids[PORT_ACT_COUNT] = {
     "quick_load", "teleport_next", "teleport", "fullscreen", "stats", "release_mouse", "menu_up", "menu_down",
     "menu_left", "menu_right", "confirm", "cancel", "page_previous", "page_next", "scroll_up", "scroll_down", "details",
     "select_range", "tidy", "cinematic_camera", "fly_up", "fly_down", "fly_fast",
+    "versus_1p_up", "versus_1p_down", "versus_1p_left", "versus_1p_right", "versus_1p_attack", "versus_1p_special",
+    "versus_1p_guard", "versus_1p_switch", "versus_1p_face", "versus_1p_pause",
+    "versus_2p_up", "versus_2p_down", "versus_2p_left", "versus_2p_right", "versus_2p_attack", "versus_2p_special",
+    "versus_2p_guard", "versus_2p_switch", "versus_2p_face", "versus_2p_pause",
 };
 
 static int action_of(const char *id) {
@@ -115,7 +119,8 @@ static void test_table(int table) {
                 int m = split(table_binds(table, b), other);
 
                 for (j = 0; j < m; j++) {
-                    if (same_name(names[i], other[j]) && port_actions_clash(a, b)) {
+                    if (same_name(names[i], other[j]) && port_actions_clash(a, b) &&
+                            !(pad && port_actions_two_controllers(a, b))) {
                         fprintf(stderr, "%s: %s on both %s and %s\n", table_names[table], names[i], action_ids[a],
                             action_ids[b]);
                         failures++;
@@ -143,7 +148,7 @@ static int free_in_play(int table, const char *name) {
     int a;
 
     for (a = 0; a < PORT_ACT_COUNT; a++) {
-        if (port_action_context(a) != PORT_CONTEXT_MENU && !port_action_cinematic(a) && bound(table, a, name)) {
+        if (port_action_context(a) != PORT_CONTEXT_MENU && port_action_context(a) != PORT_CONTEXT_VERSUS && !port_action_cinematic(a) && bound(table, a, name)) {
             return 0;
         }
     }
@@ -167,6 +172,16 @@ static void test_contexts(void) {
     CHECK(port_actions_clash(PORT_ACT_FLY_UP, PORT_ACT_FLY_DOWN) && port_actions_clash(PORT_ACT_FLY_UP, PORT_ACT_SAVE));
     CHECK(!port_actions_clash(PORT_ACT_FLY_FAST, PORT_ACT_SELECT_RANGE));
     CHECK(!port_actions_clash(PORT_ACT_FLY_FAST, PORT_ACT_RUN) && port_actions_clash(PORT_ACT_RUN, PORT_ACT_LEFT_HAND));
+    /* versus mode's fights */
+    CHECK(port_action_context(PORT_ACT_VERSUS_1P_UP) == PORT_CONTEXT_VERSUS &&
+          port_action_context(PORT_ACT_VERSUS_2P_PAUSE) == PORT_CONTEXT_VERSUS);
+    CHECK(!port_actions_clash(PORT_ACT_VERSUS_1P_UP, PORT_ACT_FORWARD) &&
+          !port_actions_clash(PORT_ACT_VERSUS_1P_PAUSE, PORT_ACT_CANCEL));
+    CHECK(port_actions_clash(PORT_ACT_VERSUS_1P_GUARD, PORT_ACT_VERSUS_2P_GUARD) &&
+          port_actions_clash(PORT_ACT_VERSUS_1P_GUARD, PORT_ACT_SAVE));
+    CHECK(port_actions_two_controllers(PORT_ACT_VERSUS_1P_GUARD, PORT_ACT_VERSUS_2P_GUARD) &&
+          !port_actions_two_controllers(PORT_ACT_VERSUS_1P_GUARD, PORT_ACT_VERSUS_1P_UP) &&
+          !port_actions_two_controllers(PORT_ACT_VERSUS_2P_GUARD, PORT_ACT_SAVE));
 }
 
 /* the owner's choices (2026-12-19) */

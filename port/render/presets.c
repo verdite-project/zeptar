@@ -50,6 +50,10 @@ static const struct {
     { "draw_to_fog", { "0", "0", "1" } },
     { "geometry_fixes", { "0", "0", "1" } },
     { "run_button", { "0", "0", "1" } },
+    { "versus_time", { "30", "30", "60" } }, /* (Balanced Creatures' fights take longer) */
+    { "versus_2d", { "0", "0", "1" } },
+    { "versus_prompts", { "0", "0", "1" } },
+    { "versus_balance", { "0", "0", "1" } },
     { "skip_area_blackout", { "0", "0", "1" } },
     { "auto_key", { "0", "0", "1" } },
     { "potions_first", { "0", "0", "1" } },

@@ -37,6 +37,7 @@
 #include "player_menu.h"
 #include "setup_preview.h"
 #include "stats_view.h"
+#include "versus_view.h"
 
 #include <port/mod_pages.h>
 #include <port/automap.h>
@@ -1507,8 +1508,9 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     bool stats = stats_view_wanted(); // (the extended stats' panels: port/ui/stats_view.cpp)
     bool map = automap_view_visible();
     bool status = status_view_wanted() && !port_automap_full_open(); // (the status timers: port/ui/status_view.cpp)
+    bool versus = versus_view_wanted(); // (versus mode's controls window and prompts: port/ui/versus_view.cpp)
     bool player = player_menu::is_open() || player_menu::hint_opacity() > 0.0f; // (the menu, or its hint)
-    if (!is_open && !player && !fps && !map && !stats && !status && !shot_opened) {
+    if (!is_open && !player && !fps && !map && !stats && !status && !versus && !shot_opened) {
         return;
     }
     float scale = wanted_scale(h);
@@ -1535,6 +1537,9 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     if (stats) {
         if (!port_cinematic_flying())
             stats_view_draw(w, h, scale); // (under the menu's windows)
+    }
+    if (versus) {
+        versus_view_draw(w, h); // (under the menu's windows)
     }
     if (is_open) {
         draw_menu(w, h);

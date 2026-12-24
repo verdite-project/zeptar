@@ -110,7 +110,7 @@ others are skipped to where their usual path leads:
 | 2 OPTXT.EXE (opening text) | skipped to ST |
 | 3 ST.EXE | runs; its `.data`/`.bss` are reset before each run |
 | 4 END.EXE (ending) | skipped to TITLE |
-| 5 VS.EXE (versus mode) | skipped to TITLE |
+| 5 VS.EXE (versus mode) | run (docs/FRONTEND_AND_MOVIES.md, "The title's VS MODE") |
 
 ## Memory
 

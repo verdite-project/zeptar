@@ -7,7 +7,7 @@ menu's Controls tab) list, rebind and save all of it.
 | File | What |
 | --- | --- |
 | `port/include/port/controls.h` | The API: actions, bindings, mouse settings, save, listen, block; the platform, renderer and game-side entry points |
-| `port/include/port/control_schemes.h`, `port/platform/control_schemes.c` | The schemes' and controller layouts' default bindings, the three contexts and which actions clash; `st_control_schemes_test` |
+| `port/include/port/control_schemes.h`, `port/platform/control_schemes.c` | The schemes' and controller layouts' default bindings, the contexts and which actions clash; `st_control_schemes_test` |
 | `port/platform/controls.c` | The binding table, `[controls]`, SDL events to pad bits, mouse capture, mouse look's accumulator, the lead (SDL3 builds; stubs in `platform_none.c`) |
 | `port/platform/controls_menu.c` | What a menu action presses on each of the game's screens; the fixed menu keys |
 | `port/platform/controls_synth.c` | `--kbm-events` |
@@ -30,11 +30,12 @@ menu's Controls tab) list, rebind and save all of it.
 The player binds what the game does, not the PS1 pad's buttons (since 2026-12-19): Right-Hand Magic, Swap Left Hand, Next
 Quick Item, Back. No PS1 button is named where a player reads; the PS1's buttons are only in this document and in the code.
 
-**Three contexts** (`port_action_context`). A press is read by where it comes:
+**Contexts** (`port_action_context`). A press is read by where it comes:
 
 - **In play**: the player is walking. `player_update_look` ran in the last 9 vblanks and no menu or pause screen is open.
 - **In menus**: everything else. The game's menus, messages, the pause screen, the title, the movies, door scenes.
 - **System**: the port's own keys (quick save, full screen, ...), which work in both.
+- **In versus mode's fights**: each player's own.
 
 So one key may do one thing in play and another in menus (E interacts, and confirms), and that is no clash. Two actions of
 one context on a key are one, as is a system action beside any other (`port_actions_clash`); Key Bindings marks those red.
@@ -127,7 +128,36 @@ F1 (and L3 with R3 on a controller) opens the options menu. It is fixed.
 bound to (`controls_fixed_always`). The arrows, the D-pad and the A and B buttons do their usual thing in menus unless they
 are bound to another menu action. So a player cannot lock themselves out. Escape and Enter do have their own action in play.
 
-`st_control_schemes_test` reads the three tables above: each column is `control_schemes.c`'s, and no key is on two actions
+### In versus mode's fights
+
+The same keys with both schemes, the same buttons with both layouts. A controller button of player 2's is the second
+controller's, so it is no clash that both players have the same (`port_actions_two_controllers`). Versus mode's menus take
+the menus' actions above ("Versus mode" below).
+
+| Action (`[controls]` key) | Keyboard and Mouse | Keyboard Only | Modern | Classic | Does |
+| --- | --- | --- | --- | --- | --- |
+| `versus_1p_up` | W | W | Pad dpup | Pad dpup | player 1: walk forward (2D Controls: up) |
+| `versus_1p_down` | S | S | Pad dpdown | Pad dpdown | player 1: walk back (down) |
+| `versus_1p_left` | A | A | Pad dpleft | Pad dpleft | player 1: turn left (left) |
+| `versus_1p_right` | D | D | Pad dpright | Pad dpright | player 1: turn right (right) |
+| `versus_1p_attack` | F, I | F, I | Pad y | Pad y | player 1: attack |
+| `versus_1p_special` | R, U | R, U | Pad x | Pad x | player 1: the special, with the gauge full |
+| `versus_1p_guard` | Q, K | Q, K | Pad b | Pad b | player 1: held, guard; right after an attack or a special, change it to the second |
+| `versus_1p_switch` | E, J | E, J | Pad a | Pad a | player 1: right after an attack or a special, change it to the third |
+| `versus_1p_face` | Space, L | Space, L | Pad rightshoulder | Pad rightshoulder | player 1: held, turn to the opponent, twice as fast |
+| `versus_1p_pause` | Tab, Escape | Tab, Escape | Pad start | Pad start | player 1: the pause menu |
+| `versus_2p_up` | Up | Up | Pad dpup | Pad dpup | player 2: walk forward (2D Controls: up) |
+| `versus_2p_down` | Down | Down | Pad dpdown | Pad dpdown | player 2: walk back (down) |
+| `versus_2p_left` | Left | Left | Pad dpleft | Pad dpleft | player 2: turn left (left) |
+| `versus_2p_right` | Right | Right | Pad dpright | Pad dpright | player 2: turn right (right) |
+| `versus_2p_attack` | Keypad 5, ; | Keypad 5, ; | Pad y | Pad y | player 2: attack |
+| `versus_2p_special` | Keypad 4, ' | Keypad 4, ' | Pad x | Pad x | player 2: the special, with the gauge full |
+| `versus_2p_guard` | Keypad 2, / | Keypad 2, / | Pad b | Pad b | player 2: held, guard; right after an attack or a special, change it to the second |
+| `versus_2p_switch` | Keypad 1, . | Keypad 1, . | Pad a | Pad a | player 2: right after an attack or a special, change it to the third |
+| `versus_2p_face` | Keypad 0, Right Shift | Keypad 0, Right Shift | Pad rightshoulder | Pad rightshoulder | player 2: held, turn to the opponent, twice as fast |
+| `versus_2p_pause` | Keypad Enter, Right Ctrl | Keypad Enter, Right Ctrl | Pad start | Pad start | player 2: the pause menu |
+
+`st_control_schemes_test` reads the tables above: each column is `control_schemes.c`'s, and no key is on two actions
 that work at the same time.
 
 ### What each menu key does
@@ -744,3 +774,40 @@ The controls' host state (what is held, the movement waiting) is not in a save s
 - The decomp hooks (`player_update_look`, decomp PR #32; `menu_page_flip`, branch `acranon/port-hooks-menu-pages`;
   `menu_screen`, decomp PR #36)
   are byte-identical to retail: the 43 hashes match decomp main's.
+
+## Versus mode
+
+VS.EXE (VS MODE on the title) reads the PS1's two pads itself. Its fights have bindings of their own, a set for each
+player (F1 > Key Bindings, "Versus Mode: Player 1" and "Player 2"; section 1, "In versus mode's fights"). A button of a
+controller with nothing bound to it is the PS1's there, unless the player has that one on another.
+
+**Its menus take the menus' bindings**, as the game's own menus do, from the keyboard, the mouse and both controllers:
+Confirm and Back, Details (a creature's entry; the controls window on the setup page and in the pause menu), Tidy List (the
+controls window in creature select), Page and Scroll Page (a list by a page; an entry's two pages), Select Range held (a
+list by a page with up and down). In the pause menu Back on the keyboard, and either player's Pause, go on with the fight.
+The keyboard's go to player 1's pad, which each of its menus reads along with player 2's.
+
+A fight is on while its fighters move (`port_controls_versus_fight`, from `KF_PORT_HOOK(vs_fight_frame)`). What is held as it
+stops or goes on, and means something else then, does nothing until it is let go: Space held to face the opponent does not
+choose in the pause menu.
+
+Details on the setup page and in the pause menu, Tidy List in creature select: a window with these controls and the
+creatures' moves ([VERSUS.md](VERSUS.md), "The controls window").
+
+**The mouse in its menus** (`game/units/vs/vs_mouse.c`, with Mouse in Menus on), as in the game's own menus (section
+4): the pointer puts the cursor on what is under it, a click confirms, the right button or a click clear of everything
+goes back, the wheel scrolls. It is free in the menus and the pause menu, and held again in the fight.
+
+| Screen | Click | Also |
+|---|---|---|
+| Setup page | a line, a prompt's answer; the opponent's line goes to the next one | the wheel moves the cursor |
+| Creature select | a picture: into the team. A place of the team: takes its creature up, and a click on another place puts it there | the wheel, a row a notch, or a click on an arrow; the middle button: the creature's entry; the right button while one is held: out of the team |
+| A creature's entry | its arrow: the other page | the wheel |
+| Item select | an item, then the prompt | the wheel, an item a notch, or a click on an arrow |
+| LOAD or SAVE, the pause menu, the match end's question | an answer; the pause menu's CONTROLS | in the pause menu the right button goes on with the fight |
+
+With 2D Controls on (F1 > Gameplay, [VERSUS.md](VERSUS.md) "2D controls") the directions are the screen's: left and right
+walk toward the opponent or away from it, up and down around it, and Face Opponent is not needed.
+
+The setup page and its screens take the keyboard and either controller on every line, and against the computer
+([VERSUS.md](VERSUS.md)) both play player 1's creature. (`port_controls_versus_buttons`, `port/platform/controls.c`; port 2 is player 2's only in versus mode, `port/sdk/pad.c`.)

@@ -31,4 +31,5 @@ const RenderEmitter render_emitters[R_EMIT_COUNT] = {
     [R_EMIT_WORLD] = { "world", R_PATH_WORLD, render_world_draw },
     [R_EMIT_MODEL] = { "model", R_PATH_MODEL, render_model_draw },
     [R_EMIT_2D] = { "2d", R_PATH_2D, render_2d_draw },
+    [R_EMIT_POINTS] = { "points", R_PATH_EFFECT, render_points_draw },
 };

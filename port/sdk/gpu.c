@@ -303,6 +303,33 @@ void SetPolyFT4(POLY_FT4 *p) {
     setPolyFT4(p);
 }
 
+void SetPolyFT3(POLY_FT3 *p) {
+    setPolyFT3(p);
+}
+
+void SetPolyG3(POLY_G3 *p) {
+    setPolyG3(p);
+}
+
+void SetPolyG4(POLY_G4 *p) {
+    setPolyG4(p);
+}
+
+/* MoveImage that has finished when it returns (LIBGPU's, VS.EXE): the port's copy is done at once anyway */
+int MoveImage2(RECT *rect, int x, int y) {
+    return MoveImage(rect, x, y);
+}
+
+int FntPrint(const char *fmt, ...) {
+    (void)fmt;
+    return 0;
+}
+
+u_long *FntFlush(int id) {
+    (void)id;
+    return NULL;
+}
+
 void SetSemiTrans(void *p, int abe) {
     setSemiTrans(p, abe);
 }
@@ -312,7 +339,9 @@ u_short GetClut(int x, int y) {
 }
 
 u_short GetTPage(int tp, int abr, int x, int y) {
-    return (u_short)getTPage(tp, abr, x, y);
+    /* (a y from 512 on, as VS.EXE's card screen has for the pictures that run over the bottom of VRAM, sets bit 11 on the
+     * PS1 too, whose GPU ignores it: 1 MB of VRAM wraps. Here it is VRAM_ADDED_PAGE, the mods' textures) */
+    return (u_short)(getTPage(tp, abr, x, y) & 0x1ff);
 }
 
 void AddPrim(void *ot, void *p) {

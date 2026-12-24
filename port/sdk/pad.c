@@ -1,10 +1,14 @@
 /*
  * LIBPAD: port 1 holds a digital controller (the keyboard and the first gamepad,
- * port/platform; nothing pressed when headless) and port 2 is empty. PadInitDirect's buffers are the game's; they are written on
- * each vertical blank, as the PS1's controller interrupt did.
+ * port/platform; nothing pressed when headless) and port 2 is empty, but in versus
+ * mode (VS.EXE) it holds player 2's controller: the keyboard's player 2 keys and the
+ * second gamepad. PadInitDirect's buffers are the game's; they are written on each
+ * vertical blank, as the PS1's controller interrupt did. InitPAD, StartPAD and
+ * StopPAD are the BIOS's calls for the same buffers (VS.EXE).
  */
 #include <kf/lib/null.h>
 #include <LIBPAD.H>
+#include <psyq/kernel.h>
 #include <port/host.h>
 #include <port/platform.h>
 #include <port/replay.h>
@@ -16,6 +20,9 @@
 #include "intro_skip.h"
 
 static unsigned char *pad_buffers[2];
+
+#define PROGRAM_VS 5             /* PSX.EXE's index of VS.EXE (game/st_programs.c) */
+extern int port_program_current; /* game/st_overlay.c */
 static int pad_running;
 static int pad_exchanges; /* controller exchanges since PadStartCom */
 static unsigned int last_poll; /* port_pad_vblank: the vblank of the last exchange */
@@ -35,6 +42,21 @@ void PadStartCom(void) {
 
 void PadStopCom(void) {
     pad_running = 0;
+}
+
+long InitPAD(char *buf1, long len1, char *buf2, long len2) {
+    (void)len1, (void)len2;
+    PadInitDirect((unsigned char *)buf1, (unsigned char *)buf2);
+    return 1;
+}
+
+long StartPAD(void) {
+    PadStartCom();
+    return 1;
+}
+
+void StopPAD(void) {
+    PadStopCom();
 }
 
 void port_pad_vblank(void) {
@@ -62,7 +84,17 @@ void port_pad_vblank(void) {
         pad_buffers[0][3] = (unsigned char)(~held >> 8);
     }
     if (pad_buffers[1] != NULL) {
-        pad_buffers[1][0] = 0xff; /* status: nothing connected */
+        if (port_program_current == PROGRAM_VS && port_options.input == NULL) {
+            /* versus mode: player 2's controller, from player 2's keys and the second gamepad */
+            unsigned int held2 = platform_pad_buttons(1);
+
+            pad_buffers[1][0] = 0x00;
+            pad_buffers[1][1] = 0x41;
+            pad_buffers[1][2] = (unsigned char)~held2;
+            pad_buffers[1][3] = (unsigned char)(~held2 >> 8);
+        } else {
+            pad_buffers[1][0] = 0xff; /* status: nothing connected */
+        }
     }
 }
 

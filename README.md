@@ -104,7 +104,6 @@ If the game closes with an error, the launcher shows the end of the log. You can
 - Menu text and the docs are still being revised.
 - The map shows some debug details (object kinds, ids).
 - Overlays draw at full resolution when the internal resolution is low.
-- Versus mode (VS MODE on the title screen) is not available yet.
 
 ## License
 
@@ -132,3 +131,4 @@ game's state matches the retail game frame by frame in PCSX-Redux on every recor
 - Renderer: [docs/M2_FEATURES.md](docs/M2_FEATURES.md), [docs/M2_HIGHFPS.md](docs/M2_HIGHFPS.md),
   [docs/VULKAN.md](docs/VULKAN.md)
 - Launcher and packaging: [docs/LAUNCHER.md](docs/LAUNCHER.md), [docs/PACKAGING.md](docs/PACKAGING.md)
+- Versus mode and its computer opponent: [docs/VERSUS.md](docs/VERSUS.md)

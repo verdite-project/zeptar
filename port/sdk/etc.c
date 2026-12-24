@@ -16,6 +16,7 @@
 #include <port/overlays.h>
 #include <port/platform.h>
 #include <port/replay.h>
+#include <port/versus.h>
 #include "sdk.h"
 #include "intro_skip.h"
 #include "tick_clock.h"
@@ -90,6 +91,25 @@ double port_tick_fraction(void) {
     return tick_clock_fraction(port_vblank_count);
 }
 
+int port_versus_menu_frame(void) {
+    if (port_options.input != NULL) {
+        return 0; /* (a replay of the PS1's) */
+    }
+    menu_frame = 1;
+    return 1;
+}
+
+/* VS.EXE's fight (round_draw_frame): it waits with VSync(0), and the PS1 took two vblanks to draw a frame, as measured on
+ * the console. The next VSync(0) takes them, and says so: the game moves its fighters by what it says (frames_per_draw),
+ * and its effects, sparks, sky, flames and camera by the frame */
+#define FIGHT_VBLANKS 2
+#define VBLANK_HBLANKS 256 /* round_draw_frame's divisor; VSync(0) gives the horizontal blanks since the last wait */
+static int fight_frame;
+
+void port_versus_fight_frame(void) {
+    fight_frame = 1;
+}
+
 void port_menu_frame(void) {
     int phase = st_menu_blink_phase();
 
@@ -111,6 +131,8 @@ void port_menu_frame(void) {
 static unsigned int target; /* VSync's (not on its stack: port_etc_shift moves it) */
 
 int VSync(int mode) {
+    unsigned int before = vsync_last;
+    int fight = 0;
 
     port_frontend_vsync(mode); /* the comparison's front-end frames (tools/state-compare) */
     if (mode < 0) {
@@ -127,6 +149,11 @@ int VSync(int mode) {
     if (port_timing_main('V', NULL, mode) == NULL) {
         int wait = mode, tick = 0, late;
 
+        if (mode == 0 && fight_frame) {
+            wait = FIGHT_VBLANKS;
+            fight = 1;
+        }
+        fight_frame = 0;
         if (mode == PORT_TICK_VBLANKS_RETAIL && port_program_current == 3) { /* (ST.EXE's frame wait, gfx_flip's) */
             if (port_seam_ahead()) { /* (a seamless door's other area: as long a tick as the player's, whose clock it is;
                                       * the player's from here on if he has just walked into it) */
@@ -137,6 +164,10 @@ int VSync(int mode) {
                 wait = menu_frame ? 1 : tick_clock_next(vsync_last); /* (the game's speed) */
                 menu_frame = 0;
             }
+        }
+        if (mode == PORT_TICK_VBLANKS_RETAIL && port_program_current == 5 && menu_frame) { /* (VS.EXE's menus) */
+            wait = 1;
+            menu_frame = 0;
         }
         target = vsync_last + (unsigned int)wait;
         late = (int)(target - port_vblank_count) < 1;
@@ -151,7 +182,8 @@ int VSync(int mode) {
         }
     }
     vsync_last = port_vblank_count;
-    return 0;
+    /* (the work ended somewhere in the last of the vblanks) */
+    return fight ? (int)(vsync_last - before) * VBLANK_HBLANKS - VBLANK_HBLANKS / 2 : 0;
 }
 
 int ResetCallback(void) {

@@ -13,3 +13,13 @@ global:vis_axis_masks
 # report an ODR violation (on Windows; on Linux its ODR indicators are merged with them). Not instrumented.
 global:game_exit_request
 global:overlay_area_hooks
+# A3. VS.EXE: match_load_resources reads the creature names (STAT.T member 2, more than arena_model_0's 20,000 bytes)
+# into arena_model_0 and on into packet_buffers, defined right after it, before either is used for what it is named.
+global:arena_model_0
+global:packet_buffers
+# A4. VS.EXE: the loops over the two players read the second player's word as [1] of the first's (requested_items,
+# round_wins), which retail lays out right before it.
+global:requested_items
+global:requested_item_2p
+global:round_wins
+global:round_wins_2p

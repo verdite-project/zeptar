@@ -295,15 +295,29 @@ endforeach()
 # linked at 0x80011000 and loaded by PSX.EXE in turn, so their names collide with each other's and with
 # ST.EXE's (main, display, next_program, ...). As with the overlays, each program's defined symbols get a
 # prefix after compiling (prg_title_main, prg_title_display, ...); game/st_programs.c runs them.
-# VS.EXE is not built yet (README.md, Plan).
-set(ST_FRONTEND_PROGRAMS str title optxt end)
+# VS.EXE's link-time heap bounds are replaced like ST.EXE's (game/units/vs/).
+set(ST_FRONTEND_PROGRAMS str title optxt end vs)
+set(ST_REPLACED_UNITS_VS vs.rdata_bss_bounds)
 foreach(prg IN LISTS ST_FRONTEND_PROGRAMS)
     string(TOUPPER "${prg}" PRG)
     set(sources)
     foreach(unit IN LISTS ST_IMAGE_UNITS_${PRG}_EXE)
+        if(unit IN_LIST ST_REPLACED_UNITS_${PRG})
+            list(APPEND sources ${CMAKE_SOURCE_DIR}/game/units/${prg}/rdata_bss_bounds.c)
+            continue()
+        endif()
         st_unit_wrapper(${unit} wrapper)
         list(APPEND sources ${wrapper})
     endforeach()
+    if(prg STREQUAL "vs")
+        # the port's load and save screens in place of VS.EXE's card screens, its setup page's additions and the
+        # computer opponent
+        list(APPEND sources ${CMAKE_SOURCE_DIR}/game/units/vs/vs_saves.c ${CMAKE_SOURCE_DIR}/game/units/vs/vs_menu.c
+            ${CMAKE_SOURCE_DIR}/game/units/vs/vs_cpu.c ${CMAKE_SOURCE_DIR}/game/units/vs/vs_render.c
+            ${CMAKE_SOURCE_DIR}/game/units/vs/vs_rules.c ${CMAKE_SOURCE_DIR}/game/units/vs/vs_2d.c
+            ${CMAKE_SOURCE_DIR}/game/units/vs/vs_mouse.c ${CMAKE_SOURCE_DIR}/game/units/vs/vs_moves.c ${CMAKE_SOURCE_DIR}/game/units/vs/vs_pause.c ${CMAKE_SOURCE_DIR}/game/units/vs/vs_balance.c
+            ${CMAKE_SOURCE_DIR}/game/units/vs/vs_league.c)
+    endif()
     if(NOT sources)
         message(FATAL_ERROR "units.toml names no unit of ${PRG}.EXE")
     endif()
@@ -569,6 +583,7 @@ add_library(st_render OBJECT
     port/render/render_world.c
     port/render/render_model.c
     port/render/render_2d.c
+    port/render/render_points.c
     port/render/render_mesh.c
     port/render/render_frame.c
     port/render/render_interp.c
@@ -711,11 +726,14 @@ add_library(st_platform STATIC
     port/platform/save_file.c
     port/platform/mods_part.c
     port/platform/saves.c
+    port/platform/versus.c
     port/platform/gameplay.c
     port/platform/cheats.c
     port/platform/cinematic.c
     port/platform/fx_test.c
     port/stats/stats_options.c
+    port/music/disc_tracks.c
+    port/music/versus_music.c
     port/stats/stats_creatures.c
     port/platform/savestate.c
     port/platform/seam.c
@@ -780,9 +798,9 @@ if(ST_SDL3)
     set_target_properties(st_imgui PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_imgui PRIVATE -fno-exceptions -fno-rtti)
     target_sources(st_platform PRIVATE port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp
-        port/ui/status_view.cpp port/ui/menu_gl.cpp port/ui/stats_view.cpp)
+        port/ui/status_view.cpp port/ui/menu_gl.cpp port/ui/versus_view.cpp port/ui/stats_view.cpp)
     set_source_files_properties(port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp
-        port/ui/status_view.cpp port/ui/menu_gl.cpp port/ui/stats_view.cpp
+        port/ui/status_view.cpp port/ui/menu_gl.cpp port/ui/versus_view.cpp port/ui/stats_view.cpp
         PROPERTIES
         COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
     target_link_libraries(st_platform PUBLIC st_imgui)
@@ -1270,6 +1288,12 @@ add_test(NAME image_layout
 add_test(NAME st_duplicates
     COMMAND ${CMAKE_COMMAND} -DNM=${ST_NM} "-DOBJECTS=$<TARGET_OBJECTS:st_game>"
         "-DALLOWED=${ST_ALLOWED_DUPLICATES}" -P ${CMAKE_SOURCE_DIR}/cmake/check_duplicates.cmake)
+set(ST_ALLOWED_DUPLICATES_VS DAT_80063310 both_items_requested camera_speed choice_slider current_fighter fight_banner
+    menu_sound_vab_id mesh_mirror mesh_semi_trans requested_items round_index round_phase round_timer round_wins
+    save_loaded_1p save_loaded_2p screen_start_frame)
+add_test(NAME vs_duplicates
+    COMMAND ${CMAKE_COMMAND} -DNM=${ST_NM} "-DOBJECTS=$<TARGET_OBJECTS:prg_vs>" -DPROGRAM=VS.EXE
+        "-DALLOWED=${ST_ALLOWED_DUPLICATES_VS}" -P ${CMAKE_SOURCE_DIR}/cmake/check_duplicates.cmake)
 # The tests that need the retail disc (-DST_TEST_DISC=... or ST_DISC in the environment): a headless
 # boot, the front end, save states, the shop and tablet warps.
 set(ST_TEST_DISC "$ENV{ST_DISC}" CACHE FILEPATH "Retail disc image (.bin/.cue) for the boot test")
@@ -1439,6 +1463,11 @@ if(ST_STATE_COMPARE)
         --start optxt --max-vblanks 1700 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_fe_optxt)
     st_disc_test(render_compare_fe_end COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
         --start end --max-vblanks 5600 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_fe_end)
+    # VS.EXE's setup page (its first picture, one the PS1's drawing shows a frame later, is over)
+    st_disc_test(render_compare_fe_vs COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
+        --start vs --max-vblanks 900 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_fe_vs)
+    set_tests_properties(render_compare_fe_vs PROPERTIES PASS_REGULAR_EXPRESSION
+        "front end: [1-9][0-9]* pictures, [01] over")
     set_tests_properties(render_compare_fe_boot render_compare_fe_title render_compare_fe_optxt render_compare_fe_end
         PROPERTIES PASS_REGULAR_EXPRESSION
         "compare: [1-9][0-9]* pictures, 0 over the limit.*front end: [1-9][0-9]* pictures, 0 over")
@@ -1765,7 +1794,7 @@ if(ST_SDL3)
         --renderer native --window 1280x720 --render-settings none --first-start
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_at_launch.txt)
     set_tests_properties(setup_at_launch PROPERTIES PASS_REGULAR_EXPRESSION
-        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset classic .47 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset classic\n"
+        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset classic .51 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset classic\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|running TITLE.EXE")
     # the menu's sounds in the front end, from the disc's bank (tools/kbm/player_menu_sounds_fe.txt): on the title,
     # and on the boot logo and in the opening movie; not silent
@@ -2101,15 +2130,21 @@ if(ST_SDL3)
     st_disc_test(frontend_title_interact COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --start title --until-program optxt --max-vblanks 1200
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/title_interact_events.txt)
-    # VS MODE only shows its message; CONTINUE, then NEW GAME still work after it (game/st_title.c)
+    # VS MODE starts VS.EXE (versus mode)
     st_disc_test(frontend_title_versus COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
-        --start title --until-program optxt --max-vblanks 1200
+        --start title --until-program vs --max-vblanks 1200
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/title_versus_events.txt)
     if(ST_HAVE_DISC)
         set_tests_properties(frontend_title_versus PROPERTIES
-            PASS_REGULAR_EXPRESSION "Coming in a later update.*OPTXT.EXE starts: the run ends here"
-            FAIL_REGULAR_EXPRESSION "next program [0134567];not ported yet")
+            PASS_REGULAR_EXPRESSION "VS.EXE starts: the run ends here"
+            FAIL_REGULAR_EXPRESSION "next program [01234];not ported yet")
     endif()
+endif()
+# versus mode's setup page runs (its menus loaded and drawn) until the limit, nothing crashing
+st_disc_test(frontend_vs COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start vs --max-vblanks 900)
+if(ST_HAVE_DISC)
+    set_tests_properties(frontend_vs PROPERTIES PASS_REGULAR_EXPRESSION "running VS.EXE.*vblank limit reached"
+        FAIL_REGULAR_EXPRESSION "crash")
 endif()
 st_disc_test(frontend_optxt COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --start optxt --until-program st
     --max-vblanks 4000)
@@ -2208,6 +2243,7 @@ st_state_test(mute_footsteps 300 1200 "${footsteps_walk}" start "${footsteps_wal
 st_state_test(movies 400 900 "--start;str")
 st_state_test(title 300 800 "--start;title")
 st_state_test(optxt 300 900 "--start;optxt")
+st_state_test(vs 300 900 "--start;vs")
 # the same with the native renderer shown (its records are host memory, never in a state)
 st_state_test(area0_native 1000 2000 "--skip-frontend;--renderer;native")
 st_state_test(combat_native 400 1000 "--skip-frontend;--teleport;20;--renderer;native" start
@@ -2766,6 +2802,42 @@ st_disc_test(save_screens_title
 st_disc_test(save_screens_held
     COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_save_screens_held
         -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/save_screens_held.cmake)
+# versus mode's LOAD and SAVE with the save slots' saves (cmake/versus_saves.cmake)
+st_disc_test(versus_saves
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_versus_saves
+        -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/versus_saves.cmake)
+# its computer opponent and the setup page's additions (cmake/versus_cpu.cmake, docs/VERSUS.md)
+st_disc_test(versus_cpu
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_versus_cpu
+        -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/versus_cpu.cmake)
+# its menus with the mouse and with Instant Menus (cmake/versus_mouse.cmake, docs/CONTROLS.md "Versus mode")
+st_disc_test(versus_mouse
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_versus_mouse
+        -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/versus_mouse.cmake)
+# its rules: the round's time, the music, the damage, the 2D controls (cmake/versus_rules.cmake, docs/VERSUS.md)
+st_disc_test(versus_rules
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_versus_rules
+        -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/versus_rules.cmake)
+# its item select after a fight, whose music leaves the drive in another mode (cmake/versus_items.cmake)
+st_disc_test(versus_items
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_versus_items
+        -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/versus_items.cmake)
+# its keys: a fight's own bindings, the menus' in the pause menu (cmake/versus_keys.cmake, docs/CONTROLS.md "Versus mode")
+st_disc_test(versus_keys
+    COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_versus_keys
+        -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/versus_keys.cmake)
+# versus mode's fight, two computers' (docs/VERSUS.md "The picture"): only the setup page's first picture is over
+st_disc_test(render_compare_vs_fight COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --render-settings none
+    --start vs --versus-demo 3 --versus-opponent 3 --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/versus_fight.txt
+    --max-vblanks 1500 --render-compare ${CMAKE_BINARY_DIR}/test_render/compare_vs_fight)
+set_tests_properties(render_compare_vs_fight PROPERTIES PASS_REGULAR_EXPRESSION
+    "[0-9][0-9][0-9] pictures, 1 over the limit")
+# and between the ticks, wide: interpolated, the camera's records whole
+st_disc_test(versus_highfps COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --render-settings none
+    --start vs --versus-demo 3 --versus-opponent 3 --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/versus_fight.txt
+    --max-vblanks 1200 --renderer native --ps1-look --aspect 16:9 --display-hz 144)
+set_tests_properties(versus_highfps PROPERTIES PASS_REGULAR_EXPRESSION
+    "[0-9][0-9][0-9][0-9] interpolated.*checked [0-9]+ records .0 differ. and [0-9]+ parts .0 differ.")
 # a shop's warp back (player_warp_back): a new character has no Cunes, so the buy shop's keeper
 # sends it away after her XA line, the potion shops after theirs. The XA leaves the drive in
 # whole-sector mode (xa_stop_stream) and the area load back reads through the request ring:

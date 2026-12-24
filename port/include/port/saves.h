@@ -33,6 +33,8 @@ int port_take_over_card_screen(int *result, int arg);
 int port_saves_open(int save);
 /* each vblank while it is open: PORT_SAVES_ */
 int port_saves_poll(void);
+/* the saves are files (the port's screens), not a memory card's */
+int port_saves_active(void);
 /* (PORT_SAVES_SAVE) the image save_pack_data filled, written as the save chosen; 1 when written (else the screen
  * stays open with a message) */
 int port_saves_write(const void *image, int size, const PortQuickInfo *info);
@@ -40,6 +42,24 @@ int port_saves_write(const void *image, int size, const PortQuickInfo *info);
 const void *port_saves_read(int size, PortQuickInfo *info);
 /* the take-over is done: result is what card_screen_run returns */
 void port_saves_close(int result);
+
+/* ---- Versus mode (VS.EXE's card screens, game/units/vs/vs_saves.c) ----------------------------------------------- */
+/* KF_PORT_TAKE_OVER in VS.EXE's card_choose_port, card_overwrite_player_save (save: its StSaveData) and
+ * card_check_saves_changed (port_hook.h): 1 when the port took over, with the function's value in *result */
+int port_take_over_vs_card_choose(int *result, int port);
+int port_take_over_vs_card_overwrite(int *result, void *save);
+int port_take_over_vs_card_check(int *result);
+/* player 0 or 1 is to load a save: 1 when the port's Load screen opens (then port_saves_poll each vblank, and
+ * port_saves_close); 0 when the game's own card screen runs */
+int port_saves_vs_open(int player);
+/* (PORT_SAVES_LOAD) the chosen save's image for that player, or NULL; the save is remembered as theirs */
+const void *port_saves_vs_read(int player, int size);
+/* the player loaded a save through the port's screen (their results are written back to it) */
+int port_saves_vs_loaded(int player);
+/* that save can still be written back to (its file is there and reads) */
+int port_saves_vs_ready(int player);
+/* the team saved, or the match's results: the player's image written back to the save they loaded; 1 when written */
+int port_saves_vs_write(int player, const void *image, int size);
 
 /* ---- The title (game/st_title.c) ------------------------------------------------------------------------------- */
 #define PORT_TITLE_NEW_GAME 0

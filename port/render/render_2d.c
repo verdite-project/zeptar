@@ -189,6 +189,45 @@ static int hud_match(const r_u32 *w, int n, const unsigned char *recs, int count
     return R_ANCHOR_AUTO;
 }
 
+/* Versus mode's fight (docs/VERSUS.md "The picture"): what a packet of its HUD is (src/versus/ui/round_hud.c), from
+ * the entry it is at and its shape: the bars (Gouraud quads at entry 1: the hit points from y 20, the gauge from 25,
+ * the rounds won at 210) and the names (textured quads of the font page at entry 5) belong to the screen's side their
+ * fighter has, so in a wide picture they stay at that edge; the clock and the banners are centred. *what (R2DItem.hud):
+ * HUD_VS_BARS + 0..3 a bar whose width is a value, HUD_VS_FLAMES the flames behind the arena, 0 another */
+#define HUD_VS_BARS 0x80
+#define HUD_VS_FLAMES 0x84
+#define VS_NAME_TPAGE 0x2au  /* GetTPage(0, 1, 640, 0) */
+#define VS_NAME_CLUT 0x7828u /* GetClut(640, 480) */
+
+static int versus_match(const r_u32 *w, int n, int key, int *what) {
+    unsigned code = n > 0 ? w[0] >> 24 : 0;
+    int x, y;
+
+    *what = 0;
+    if (n < 8) {
+        return R_ANCHOR_AUTO;
+    }
+    x = (short)(w[1] & 0xffff);
+    y = (short)(w[1] >> 16);
+    if (key == 1 && code == 0x3a) {
+        int right = (short)(w[7] & 0xffff) > 160; /* (corner 3: the end that stays) */
+
+        if (y == 20 || y == 25) {
+            *what = HUD_VS_BARS + (y == 25 ? 2 : 0) + right;
+        } else if (y != 210) {
+            return R_ANCHOR_AUTO;
+        }
+        return right ? R_ANCHOR_RIGHT : R_ANCHOR_LEFT;
+    }
+    if (key == 5 && n >= 9 && code == 0x2e && w[4] >> 16 == VS_NAME_TPAGE && w[2] >> 16 == VS_NAME_CLUT) {
+        return x >= 201 && (x - 201) % 11 == 0 ? R_ANCHOR_RIGHT : R_ANCHOR_LEFT;
+    }
+    if (key == 4095 && code == 0x2e && x == 0 && y == 0) {
+        *what = HUD_VS_FLAMES;
+    }
+    return R_ANCHOR_AUTO;
+}
+
 void render_rec_ot(const void *start, const void *stack_here) {
     const uint32_t *p = (const uint32_t *)start;
     const unsigned char *ot0, *ot2_lo, *ot2_hi;
@@ -198,11 +237,12 @@ void render_rec_ot(const void *start, const void *stack_here) {
     unsigned int guard = 0;
     unsigned char *base;
     const unsigned char *hud;
-    int hud_count;
+    int hud_count, versus;
 
     if (!render_walk_open(&own)) {
         return;
     }
+    versus = render_walk_versus();
     hud = render_walk_hud(&hud_count);
     render_ot_links((const void **)&ot0, (const void **)&ot2_lo, (const void **)&ot2_hi);
     /* gfx_draw_ot's table: entries ot0 .. start (ClearOTagR: the walk starts at the top) */
@@ -252,6 +292,12 @@ void render_rec_ot(const void *start, const void *stack_here) {
 
                     walk[n].item.anchor = (r_u8)hud_match(walk[n].w, nw, hud, hud_count, &record);
                     walk[n].item.hud = (r_u8)(record + 1);
+                }
+                if (versus) {
+                    int what;
+
+                    walk[n].item.anchor = (r_u8)versus_match(walk[n].w, nw, key, &what);
+                    walk[n].item.hud = (r_u8)what;
                 }
                 mode = mode_after(walk[n].w, nw, mode);
                 total += (r_u32)nw;
@@ -353,6 +399,10 @@ static RPrim *add_prim(RDrawList *out, const R2DItem *it, r_u16 flags) {
             flags |= R_PRIM_IMMEDIATE;
         }
         p->flags = (r_u16)(flags | R_PRIM_2D);
+        if (it->hud == HUD_VS_FLAMES) {
+            /* (a picture stretched over the whole screen, filtered as the 3D's textures are) */
+            p->flags = (r_u16)(flags & ~R_PRIM_NO_DEPTH) | R_PRIM_BACK;
+        }
         p->anchor = it->anchor;
     }
     return p;
@@ -403,41 +453,70 @@ static void emit_item(const R2DItem *it, const r_u32 *w, RDrawList *out, int ps1
             mode = w[i];
         } else if (code >= 0x20 && code < 0x40) {
             int gouraud = (code & 0x10) != 0, quad = (code & 0x08) != 0, tex = (code & 0x04) != 0;
-            int nv = quad ? 4 : 3, k, at = i;
+            int nv = quad ? 4 : 3, k, h, at = i;
             r_u32 tpage = tex ? w[i + (gouraud ? 5 : 4)] >> 16 : 0;
+            r_u16 clut = 0;
+            RVertex vs[4];
+            /* the GPU draws a quad as two triangles (0 1 2, 1 2 3) and skips one whose box is 1024 or more pixels
+             * wide or 512 or more high: a polygon of a model the camera is inside (VS.EXE's arena) is not drawn */
+            static const int halves[2][3] = { { 0, 1, 2 }, { 1, 2, 3 } };
+            int keep[2];
 
-            p = add_prim(out, it,
-                (r_u16)((quad ? R_PRIM_QUAD : 0) | (gouraud ? R_PRIM_GOURAUD : 0) | (tex ? R_PRIM_TEXTURED : 0) |
-                        (tex && (code & 1) ? R_PRIM_RAW : 0) | ((code & 2) ? R_PRIM_SEMI : 0) |
-                        ((mode & 0x200) ? 0 : R_PRIM_NO_DITHER)));
-            if (p != NULL) {
-                p->abr = (r_u8)(((tex ? tpage : mode) >> 5) & 3);
-                p->tpage = (r_u16)tpage;
-                for (k = 0; k < nv; k++) {
-                    RVertex *v = &p->v[k];
+            memset(vs, 0, sizeof vs);
+            for (k = 0; k < nv; k++) {
+                RVertex *v = &vs[k];
 
-                    if (k == 0 || gouraud) {
-                        set_rgb(v, w[at++]);
-                    } else {
-                        *v = p->v[0];
+                if (k == 0 || gouraud) {
+                    set_rgb(v, w[at++]);
+                } else {
+                    set_rgb(v, w[i]);
+                }
+                set_xy(v, w[at++]);
+                if (tex) {
+                    if (k == 0) {
+                        clut = (r_u16)(w[at] >> 16);
                     }
-                    set_xy(v, w[at++]);
-                    if (tex) {
-                        if (k == 0) {
-                            p->clut = (r_u16)(w[at] >> 16);
-                        }
-                        set_uv(v, w[at++]);
+                    set_uv(v, w[at++]);
+                }
+            }
+            for (h = 0; h < (quad ? 2 : 1); h++) {
+                const int *t = halves[h];
+                float x0 = vs[t[0]].x, x1 = x0, y0 = vs[t[0]].y, y1 = y0;
+
+                for (k = 1; k < 3; k++) {
+                    x0 = vs[t[k]].x < x0 ? vs[t[k]].x : x0;
+                    x1 = vs[t[k]].x > x1 ? vs[t[k]].x : x1;
+                    y0 = vs[t[k]].y < y0 ? vs[t[k]].y : y0;
+                    y1 = vs[t[k]].y > y1 ? vs[t[k]].y : y1;
+                }
+                keep[h] = !(x1 - x0 >= 1024.0f || y1 - y0 >= 512.0f);
+            }
+            for (h = 0; h < 2; h++) {
+                /* the whole polygon, or a quad's half that is drawn while the other is not */
+                int whole = h == 0 && keep[0] && (!quad || keep[1]);
+                int half = quad && keep[h] && !keep[1 - h];
+                int pn = whole ? nv : 3;
+
+                if (!whole && !half) {
+                    continue;
+                }
+                p = add_prim(out, it,
+                    (r_u16)((whole && quad ? R_PRIM_QUAD : 0) | (gouraud ? R_PRIM_GOURAUD : 0) |
+                            (tex ? R_PRIM_TEXTURED : 0) | (tex && (code & 1) ? R_PRIM_RAW : 0) |
+                            ((code & 2) ? R_PRIM_SEMI : 0) | ((mode & 0x200) ? 0 : R_PRIM_NO_DITHER)));
+                if (p != NULL) {
+                    p->abr = (r_u8)(((tex ? tpage : mode) >> 5) & 3);
+                    p->tpage = (r_u16)tpage;
+                    p->clut = clut;
+                    for (k = 0; k < pn; k++) {
+                        p->v[k] = vs[whole ? k : halves[h][k]];
+                    }
+                    if (tex && !ps1_look) {
+                        mirror_fix(p, pn);
                     }
                 }
-                if (!gouraud) {
-                    for (k = 1; k < nv; k++) {
-                        p->v[k].r = p->v[0].r;
-                        p->v[k].g = p->v[0].g;
-                        p->v[k].b = p->v[0].b;
-                    }
-                }
-                if (tex && !ps1_look) {
-                    mirror_fix(p, nv);
+                if (whole) {
+                    break;
                 }
             }
             if (tex) {
@@ -549,6 +628,9 @@ static const r_u8 hud_gauges[] = { 0, 1 };
 static int hud_gauge(int hud) {
     size_t i;
 
+    if (hud >= HUD_VS_BARS && hud < HUD_VS_FLAMES) {
+        return 1;
+    }
     for (i = 0; i < sizeof hud_gauges; i++) {
         if (hud == hud_gauges[i] + 1) {
             return 1;
@@ -580,11 +662,15 @@ static const R2DItem *prev_hud_item(const RChunk *prev, int hud) {
     return NULL;
 }
 
-/* the word holding corner k's position in a flat-shaded quad packet (F4 or FT4), or -1 */
+/* the word holding corner k's position in a flat-shaded quad packet (F4 or FT4) or a G4, or -1 */
 static int quad_xy_word(const r_u32 *w, int n, int k) {
     unsigned code = n > 0 ? w[0] >> 24 : 0;
     int at;
 
+    if (code >= 0x38 && code <= 0x3b) {
+        at = 1 + k * 2;
+        return at < n ? at : -1;
+    }
     if (code < 0x28 || code > 0x2f) {
         return -1;
     }

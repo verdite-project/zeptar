@@ -5,7 +5,7 @@
  * which LIBCD turns into the sync, ready and read callbacks. Here the drive is
  * stepped on each simulated vertical blank (port_cd_vblank), and when the game
  * waits for it (CdSync, CdReadSync):
- * - a command that completes (SeekL, Pause, Stop) gives CdlComplete to the sync
+ * - a command that completes (SeekL, Pause, Stop, Nop) gives CdlComplete to the sync
  *   callback at the next step;
  * - while reading (ReadN, ReadS), each step reads SECTORS_PER_VBLANK sectors
  *   and gives each to the ready callback (CdlDataReady), which takes it with
@@ -34,12 +34,16 @@
 #include <port/savestate.h>
 #include <audio.h>
 #include <spu.h>
+#include <port/versus.h>
 #include "sdk.h"
 
 /* 8 sectors per vblank: faster than the drive's 2.5 (double speed at 60 Hz); loads do not
  * keep the original timing */
 #define SECTORS_PER_VBLANK 8
 #define RAW_BYTES 2340 /* a sector after its sync pattern: header, subheader, data, EDC/ECC */
+
+#define PROGRAM_VS 5             /* PSX.EXE's index of VS.EXE (game/st_programs.c) */
+extern int port_program_current; /* game/st_overlay.c */
 
 static CdlCB sync_callback;
 static CdlCB ready_callback;
@@ -157,6 +161,14 @@ static int command(u_char com, u_char *param, u_char *result) {
     case CdlPause:
     case CdlStop:
         reading = 0;
+        if (port_program_current == PROGRAM_VS) {
+            setloc_lba = read_lba; /* (its music after the pause menu: a read without a CdlSetloc goes on from here) */
+        }
+        sync_pending = 1;
+        break;
+    case CdlNop:
+        /* the drive's status: its answer completes the command, like any other's. VS.EXE's request ring ends a
+         * read with one from its ready callback, and finishes the request in the sync callback it brings */
         sync_pending = 1;
         break;
     case CdlSetmode:
@@ -277,6 +289,7 @@ static void deliver_sector(void) {
         return;
     }
     read_lba++;
+    read_lba = port_versus_music_wrap(read_lba);
     /* real-time reads send audio sectors (submode bit 2) to the sound hardware; with
      * CdlModeSF only the filter's file and channel */
     if ((drive_mode & CdlModeRT) && (sector[6] & 0x04)) {
@@ -452,6 +465,14 @@ static int read_now(int sectors, u_long *buf, int mode) {
     setloc_lba = read_lba;
     read_pending = 1;
     return 1;
+}
+
+/* the drive as a read of the game's own leaves it (read_now, then its CdlPause), for one done without the drive. Without
+ * it VS.EXE's request ring read in the mode of the fight's music, whose sectors come without their headers: its data was
+ * misplaced, its checksum never right, and it read again for ever (no item pictures, and no way out of item select) */
+void port_cd_read_done(void) {
+    drive_mode = CdlModeSpeed | CdlModeSize1;
+    reading = 0;
 }
 
 int CdRead(int sectors, u_long *buf, int mode) {

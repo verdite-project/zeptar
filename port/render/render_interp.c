@@ -305,7 +305,8 @@ int render_seam_crossed(const RFrame *cur, const RFrame *prev) {
 }
 
 void render_interp_setup(RInterp *ip, const RFrame *cur, const RFrame *prev, float t, float tcam) {
-    double d2 = 0.0;
+    /* (versus mode's camera moves at most about 500 units a frame: more is its cut to the winner) */
+    double cut = cur != NULL && cur->versus ? 1500.0 : R_SNAP_CAMERA_DIST, d2 = 0.0;
     int i;
 
     memset(ip, 0, sizeof *ip);
@@ -325,7 +326,7 @@ void render_interp_setup(RInterp *ip, const RFrame *cur, const RFrame *prev, flo
 
         d2 += d * d;
     }
-    if (d2 > R_SNAP_CAMERA_DIST * R_SNAP_CAMERA_DIST ||
+    if (d2 > cut * cut ||
             render_rotation_cos_half(ip->cur.r, ip->prev.r) < R_SNAP_CAMERA_TURN) {
         ip->snap = 1; /* a warp, a cut: the latest tick as it is */
         return;

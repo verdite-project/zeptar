@@ -47,8 +47,8 @@ const char *port_scheme_binds(int scheme, int action);
 /* the layout's controller buttons of `action` ("Pad righttrigger"); "" for none */
 const char *port_layout_binds(int layout, int action);
 
-/* where an action works: in play, in menus (and messages, movies, the title), or in both */
-enum { PORT_CONTEXT_PLAY, PORT_CONTEXT_MENU, PORT_CONTEXT_SYSTEM };
+/* where an action works: in play, in menus (and messages, movies, the title), in both, or in versus mode's fights */
+enum { PORT_CONTEXT_PLAY, PORT_CONTEXT_MENU, PORT_CONTEXT_SYSTEM, PORT_CONTEXT_VERSUS };
 int port_action_context(int action);
 /* walking, stepping, turning, looking: a key of these held as play starts again goes on moving the player */
 int port_action_moves(int action);
@@ -59,6 +59,8 @@ int port_action_flight_only(int action);
  * flight key may share with a play action that waits while the camera flies (the hands, the items), not with one that
  * flies it or still works (walking, looking, the menu, the pause) */
 int port_actions_clash(int a, int b);
+/* 1: the two are versus mode's, of its two players: a controller's button on both is not one, but each controller's */
+int port_actions_two_controllers(int a, int b);
 
 #ifdef __cplusplus
 }

@@ -14,6 +14,9 @@ extern "C" {
 /* printf-style; to stderr, one line per call is the caller's business */
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 void port_vlog(const char *format, __builtin_va_list args);
+/* port_program_current changed: another program runs (port/render/render.c) */
+void render_program_changed(void);
+
 /* ends the run (stub report, then exit) */
 __attribute__((noreturn)) void port_exit(int code, const char *why); /* (not _Noreturn: C++ files include this) */
 /* logs the call stack */

@@ -92,6 +92,8 @@ const struct {
     {"View", PORT_ACT_LOOK_UP, PORT_ACT_MAP},
     {"System", PORT_ACT_MENU, PORT_ACT_RELEASE_MOUSE},
     {"Menus", PORT_ACT_MENU_UP, PORT_ACT_TIDY},
+    {"Versus Mode: Player 1", PORT_ACT_VERSUS_1P, PORT_ACT_VERSUS_2P - 1},
+    {"Versus Mode: Player 2", PORT_ACT_VERSUS_2P, PORT_ACT_COUNT - 1},
     {"Cinematic Camera", PORT_ACT_CINEMATIC, PORT_ACT_FLY_FAST}, // (last: only listed with the cheat on, row_count)
 };
 
@@ -596,6 +598,10 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
                     actions("Mods", PORT_ACT_COUNT, port_controls_action_count() - 1);
                 }
                 actions(group.heading, group.first, group.last);
+                if (group.first == PORT_ACT_VERSUS_2P) {
+                    words(RowKind::note, "These are for the fights; versus mode's menus use the Menus keys above. Player "
+                                         "2's controller buttons are the second controller's.");
+                }
             }
             break;
         }
@@ -1149,7 +1155,8 @@ bool PlayerRows::slot_shared(int section, int row, int slot) const {
     }
     for (int a = 0; a < port_controls_action_count(); a++) {
         for (int s = 0; s < PORT_CONTROLS_MAX_BINDS && a != l.action; s++) {
-            if (std::strcmp(port_controls_binding(a, s), name) == 0 && key_clash(a, l.action)) {
+            if (std::strcmp(port_controls_binding(a, s), name) == 0 && key_clash(a, l.action) &&
+                !(port_controls_name_is_pad(name) && port_actions_two_controllers(a, l.action))) {
                 return true;
             }
         }

@@ -15,6 +15,7 @@
 
 #define HwCARD (DescHW | 0x11)
 #define SwCARD (DescSW | 0x01)
+#define RCntCNT2 (DescRC | 0x02)
 #define RCntCNT3 (DescRC | 0x03)
 #define RCntMdINTR 0x1000
 
@@ -72,6 +73,11 @@ long DisableEvent(long event);
 long TestEvent(long event);
 long SetRCnt(unsigned long spec, unsigned short target, long mode);
 long StartRCnt(unsigned long spec);
+/* the BIOS's controller reading (VS.EXE; port/sdk/pad.c): as LIBPAD's PadInitDirect and PadStartCom */
+long InitPAD(char *buf1, long len1, char *buf2, long len2);
+long StartPAD(void);
+void StopPAD(void);
+
 int ResetCallback(void);
 int StopCallback(void);
 #ifndef InitHeap

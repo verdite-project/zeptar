@@ -1,0 +1,4 @@
+300 key down E
+306 key up E
+360 key down E
+366 key up E

@@ -24,6 +24,9 @@ ImVec2 stats_look_border_width(ImVec2 size, float tile);
 // silhouette of its texels, for an outline; nullptr until the disc's names are read. Drawn at a size of 14 * t, its
 // 12-high cells are t pixels a texel, a texel of air above (the stats' panels' look; the minimap's area name)
 ImFont *stats_look_font(bool shadow);
+// the same in the panels' dimmer or title colour (versus mode's window; a font's colour is its own, not the text's)
+enum StatsInk { STATS_INK_TEXT, STATS_INK_DIM, STATS_INK_TITLE };
+ImFont *stats_look_ink(StatsInk ink);
 // the panels for a w x h picture; `ui_scale` the F1 menu's scale (the display's and its setting)
 void stats_view_draw(int w, int h, float ui_scale);
 // a panel was drawn in the last frame (the pointer's moves then reach ImGui for the hover, nothing else)

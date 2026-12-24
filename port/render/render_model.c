@@ -152,6 +152,10 @@ static void uv_words(uint8_t uv[4][2], r_u32 uv0_clut, r_u32 uv1_tpage, r_u16 uv
 static int keep_z(const RModelPart *m, int z, int *key) {
     short s = (short)z;
 
+    if (m->fixed_key != 0) {
+        *key = m->fixed_key;
+        return 1;
+    }
     *key = m->ot_base + s;
     return s < m->far_z && s > m->near_z;
 }
@@ -168,6 +172,7 @@ static int ndiv4(int opz, int opz2) {
 static void ps_part(const Part *o, const RFrame *frame, RDrawList *out) {
     const RModelPart *m = o->m;
     int div = m->drawer == R_MODEL_DIV, cued = part_cued(m), semi = part_semi(m), k, j;
+    int both = m->made & R_MADE_BOTH_SIDES;
     r_u32 abr = part_abr(m);
     PsFace f;
 
@@ -180,6 +185,7 @@ static void ps_part(const Part *o, const RFrame *frame, RDrawList *out) {
     f.x.h = stgte_scaled_h((uint16_t)m->h); /* the field of view */
     f.x.ofx = m->ofx;
     f.x.ofy = m->ofy;
+    f.flat = (m->made & R_MADE_FLAT) != 0;
     f.ofs_x = frame != NULL ? frame->draw_ofs_x : 0;
     f.ofs_y = frame != NULL ? frame->draw_ofs_y : 0;
 
@@ -194,7 +200,7 @@ static void ps_part(const Part *o, const RFrame *frame, RDrawList *out) {
             int x[3], y[3], opz = ps_nclip(v[0], v[1], v[2]);
             uint8_t uv[4][2], c[1][3];
 
-            if (opz <= 0 || !keep_z(m, ((v[0]->z + v[1]->z + v[2]->z) >> 5) / 3 + fc->depth_bias, &f.ot_key)) {
+            if ((opz <= 0 && !both) || !keep_z(m, ((v[0]->z + v[1]->z + v[2]->z) >> 5) / 3 + fc->depth_bias, &f.ot_key)) {
                 continue;
             }
             ps_material(&f, fc->uv0_clut, fc->uv1_tpage | abr, fc->code | semi);
@@ -228,7 +234,7 @@ static void ps_part(const Part *o, const RFrame *frame, RDrawList *out) {
             int x[4], y[4], opz = ps_nclip(v[0], v[1], v[2]), opz2 = ps_nclip(v[3], v[1], v[2]);
             uint8_t uv[4][2], c[1][3];
 
-            if (div ? (opz <= 0 && opz2 >= 0) : opz <= 0) {
+            if (div ? (opz <= 0 && opz2 >= 0) : (opz <= 0 && !both)) {
                 continue;
             }
             if (!keep_z(m, ((v[0]->z + v[1]->z + v[2]->z + v[3]->z) >> 7) + fc->depth_bias, &f.ot_key)) {
@@ -266,7 +272,7 @@ static void ps_part(const Part *o, const RFrame *frame, RDrawList *out) {
             int x[3], y[3], opz = ps_nclip(v[0], v[1], v[2]), ir0;
             uint8_t uv[4][2], c[3][3];
 
-            if (opz <= 0 || !keep_z(m, ((v[0]->z + v[1]->z + v[2]->z) >> 5) / 3 + fc->depth_bias, &f.ot_key)) {
+            if ((opz <= 0 && !both) || !keep_z(m, ((v[0]->z + v[1]->z + v[2]->z) >> 5) / 3 + fc->depth_bias, &f.ot_key)) {
                 continue;
             }
             ps_material(&f, fc->uv0_clut, fc->uv1_tpage | abr, fc->code | semi);
@@ -305,7 +311,7 @@ static void ps_part(const Part *o, const RFrame *frame, RDrawList *out) {
             int x[4], y[4], opz = ps_nclip(v[0], v[1], v[2]), opz2 = ps_nclip(v[3], v[1], v[2]), ir0;
             uint8_t uv[4][2], c[4][3];
 
-            if (div ? (opz <= 0 && opz2 >= 0) : opz <= 0) {
+            if (div ? (opz <= 0 && opz2 >= 0) : (opz <= 0 && !both)) {
                 continue;
             }
             if (!keep_z(m, ((v[0]->z + v[1]->z + v[2]->z + v[3]->z) >> 7) + fc->depth_bias, &f.ot_key)) {
@@ -353,6 +359,9 @@ static int m_key(const RModelPart *m, const MVertex *const *v, int n, int depth_
     double z = 0.0;
     int k, s;
 
+    if (m->fixed_key != 0) {
+        return m->fixed_key;
+    }
     for (k = 0; k < n; k++) {
         z += v[k]->z;
     }
@@ -1609,6 +1618,7 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
         }
         inside = lo[0] < 0.0f && hi[0] > 0.0f && lo[1] < 0.0f && hi[1] > 0.0f && lo[2] < 0.0f && hi[2] > 0.0f;
     }
+    inside |= (m->made & R_MADE_BOTH_SIDES) != 0;
     /* effect-near: an effect keeps retail's near cut. world_draw_effects_placements draws effects with near_z 11:
      * a face whose OT depth is 11 or less (a mean camera z under about 380) is not drawn. The areas' ambient
      * particles (area 13's, model 118: additive billboards drifting about the player) pass within that of the
@@ -1619,6 +1629,8 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
     near_cut = o->kind == R_KIND_EFFECT && m->layer == R_LAYER_SCENE && !m->camera;
     memset(&f, 0, sizeof f);
     f.ghost = m_ghost;
+    f.flat = (m->made & R_MADE_FLAT) != 0;
+    f.back = m->fixed_key != 0;
     /* no-ao: a ground item is outside the ambient occlusion (render_draw_out_ms): small beside its 1000-unit disc,
      * it cast a dark halo about as wide as itself on the floor, which the pick-up (the same item, moved up to the
      * camera) slid over the floor and left around the held item */

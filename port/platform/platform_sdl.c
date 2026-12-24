@@ -46,6 +46,7 @@ static SDL_Window *window;
 static const Display *display; /* the window's GPU (set while it is open) */
 static int picture_ready;       /* a display is open: pictures can be drawn */
 static SDL_Gamepad *gamepads[2];
+extern int port_program_current; /* game/st_overlay.c: PSX.EXE's program running (5: VS.EXE) */
 static unsigned int last_shown = ~0u;
 static Uint64 pace_start;
 static unsigned int pace_vblanks;
@@ -309,6 +310,9 @@ void platform_pump(void) {
             port_state_notify("%s", port_mods_take_package(e.drop.data));
             continue;
         }
+        if (other_pad(&e) && port_controls_listen_second(&e)) {
+            continue; /* (a button for versus mode's player 2, pressed on the second controller) */
+        }
         if (port_controls_listening() && !other_pad(&e) && port_controls_event(&e)) {
             continue; /* (the Controls tab is rebinding: the press is the controls', not the menu's) */
         }
@@ -458,6 +462,26 @@ unsigned int platform_pad_buttons(int port) {
     if (!sdl_up || port < 0 || port > 1) {
         return 0;
     }
+    if (port == 0 && port_program_current == 5) {
+        /* versus mode (VS.EXE): the keyboard, the mouse and the first controller, and its left stick as the d-pad */
+        return menu_pad_filter(port_controls_versus_buttons(0) | port_controls_stick_bits(left_stick_dpad(0)));
+    }
+    if (port == 1 && port_program_current == 5) {
+        held = port_controls_versus_buttons(1); /* (player 2's keys, then the second controller) */
+        if (!headless && gamepads[1] != NULL) {
+            SDL_Gamepad *g = gamepads[1];
+            int b;
+
+            for (b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++) {
+                held |= port_controls_versus_pad2(b, SDL_GetGamepadButton(g, (SDL_GamepadButton)b));
+            }
+            for (b = 0; b < 2; b++) {
+                held |= port_controls_versus_trigger2(b,
+                    SDL_GetGamepadAxis(g, b ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER : SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 16000);
+            }
+        }
+        return menu_pad_filter(held | (headless ? 0 : left_stick_dpad(1)));
+    }
     if (port == 0) {
         /* the keyboard, the mouse and the first controller's buttons, all through the bindings (nothing headless without
          * --kbm-events), and its left stick as the menus' d-pad */
@@ -468,7 +492,7 @@ unsigned int platform_pad_buttons(int port) {
     if (headless) {
         return 0;
     }
-    held = left_stick_dpad(port);
+    held |= left_stick_dpad(port);
     if (gamepads[port] != NULL) {
         SDL_Gamepad *g = gamepads[port];
         const int dead = 16000; /* (the triggers') */

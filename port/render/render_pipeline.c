@@ -133,7 +133,7 @@ static int depth_layer(int layer, int ps1_look) {
 }
 
 static int is_ordered(const RPrim *p, int depth) {
-    return !depth || (p->flags & (R_PRIM_SEMI | R_PRIM_NO_DEPTH)) != 0;
+    return !depth || (p->flags & R_PRIM_BACK) != 0 || (p->flags & (R_PRIM_SEMI | R_PRIM_NO_DEPTH)) != 0;
 }
 
 int render_order(const RDrawList *list, int ps1_look, int *order, int *layer_first, int *opaque_end) {
@@ -143,6 +143,19 @@ int render_order(const RDrawList *list, int ps1_look, int *order, int *layer_fir
         int depth = depth_layer(layer, ps1_look), start;
 
         layer_first[layer] = n;
+        /* what is at the back of the table, before everything else and in its order (R_PRIM_BACK) */
+        if (depth) {
+            start = n;
+            for (i = 0; i < list->count; i++) {
+                if (list->prims[i].layer == layer && (list->prims[i].flags & R_PRIM_BACK)) {
+                    order[n++] = i;
+                }
+            }
+            sort_list = list;
+            if (n > start) {
+                qsort(order + start, (size_t)(n - start), sizeof *order, ot_compare);
+            }
+        }
         /* the opaque, depth-written part, in insertion order: those inside the ambient occlusion first (it is
          * worked out from their depth alone, before the rest is drawn: render_draw_out_ms), then R_PRIM_NO_AO ones */
         if (depth) {
@@ -163,12 +176,15 @@ int render_order(const RDrawList *list, int ps1_look, int *order, int *layer_fir
         /* the rest in the PS1's order */
         start = n;
         for (i = 0; i < list->count; i++) {
-            if (list->prims[i].layer == layer && is_ordered(&list->prims[i], depth)) {
+            if (list->prims[i].layer == layer && is_ordered(&list->prims[i], depth) &&
+                    !(depth && (list->prims[i].flags & R_PRIM_BACK))) {
                 order[n++] = i;
             }
         }
         sort_list = list;
-        qsort(order + start, (size_t)(n - start), sizeof *order, ot_compare);
+        if (n > start) {
+            qsort(order + start, (size_t)(n - start), sizeof *order, ot_compare);
+        }
     }
     layer_first[R_LAYER_COUNT] = n;
     return n;
@@ -565,7 +581,7 @@ void render_build(const RDrawCtx *ctx, RDrawList *list, RDrawOut *out) {
         }
         count = out->nverts - first;
         {
-            int test = depth && !(p->flags & R_PRIM_NO_DEPTH);
+            int test = depth && !(p->flags & (R_PRIM_NO_DEPTH | R_PRIM_BACK));
             int write = test && k < opaque_end[layer];
 
             if ((p->flags & R_PRIM_WHOLE) != 0 && p->pad != 0) { /* (its depth too: what is behind it stays behind) */

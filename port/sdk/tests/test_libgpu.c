@@ -31,6 +31,7 @@ typedef struct {
 int ClearImage(RECT *rect, unsigned char r, unsigned char g, unsigned char b);
 int ClearImage2(RECT *rect, unsigned char r, unsigned char g, unsigned char b);
 int LoadImage(RECT *rect, unsigned long *p);
+unsigned short GetTPage(int tp, int abr, int x, int y);
 
 /* what the renderer takes from the rest of the port */
 PortOptions port_options;
@@ -224,6 +225,13 @@ static void test_load_instead(void) {
     CHECK(count_value(320, 0, 322, 2, 0x8009) == 4, "once");
 }
 
+/* a page past the bottom of VRAM is the one at its top, as the PS1's GPU has it: bit 11 is the renderers' own
+ * (VRAM_ADDED_PAGE), and VS.EXE's LOAD DATA and SAVE DATA are drawn from there */
+static void test_tpage_wraps(void) {
+    CHECK(GetTPage(0, 1, 896, 512) == GetTPage(0, 1, 896, 0), "y 512 is y 0's page");
+    CHECK(GetTPage(2, 3, 960, 256) == (2 << 7 | 3 << 5 | 1 << 4 | 15), "a page inside VRAM");
+}
+
 int main(void) {
     port_main_ram = calloc(1, PORT_MAIN_RAM_BYTES);
     test_clear_all();
@@ -231,6 +239,7 @@ int main(void) {
     test_clear_unaligned();
     test_clear2_dfe();
     test_load_instead();
+    test_tpage_wraps();
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

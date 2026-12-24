@@ -21,6 +21,7 @@
 #include <port/controls.h>
 #include <port/gameplay.h>
 #include <port/stats.h>
+#include <port/versus.h>
 #include <port/host.h>
 #include <port/platform.h>
 #include <port/presets.h>
@@ -39,6 +40,7 @@
 #endif
 
 extern int port_program_current; /* game/st_overlay.c: the running program (3 = ST.EXE) */
+#define VERSUS_PROGRAM 5
 
 #ifdef _WIN32
 #include <direct.h>
@@ -150,6 +152,8 @@ RenderSettings render_settings = {
     0,             /* seamless_doors: off (the Remake preset turns it on) */
     0,             /* run_button: off (the Remake preset turns it on) */
     80,            /* walk_speed: with run_button */
+    PORT_VERSUS_CPU_NORMAL, /* versus_opponent */
+    PORT_VERSUS_TIME, { 100, 100 }, 0, 0, 0, /* versus_time, versus_damage, versus_2d, versus_prompts, versus_balance: the game's */
     0,             /* draw_to_fog: off (the Remake preset turns it on) */
     0,             /* geometry_fixes: off (the Remake preset turns it on) */
     1,             /* skip_area_blackout: on */
@@ -518,6 +522,31 @@ static int set_option(const char *key, const char *value) {
             return -1;
         }
         render_settings.walk_speed = (int)n;
+    } else if (strcmp(key, "versus_opponent") == 0) {
+        if (value[0] < '0' || value[0] >= '0' + PORT_VERSUS_OPPONENTS || value[1] != 0) {
+            return -1;
+        }
+        render_settings.versus_opponent = value[0] - '0';
+    } else if (strcmp(key, "versus_time") == 0 || strcmp(key, "versus_damage_1p") == 0 ||
+               strcmp(key, "versus_damage_2p") == 0) {
+        char *end;
+        long n = strtol(value, &end, 10);
+        int time = strcmp(key, "versus_time") == 0;
+
+        if (end == value || *end != 0 || n > (time ? 99 : 400) || (n < 10 && !(time && n == 0))) {
+            return -1;
+        }
+        if (time) {
+            render_settings.versus_time = (int)n;
+        } else {
+            render_settings.versus_damage[key[14] == '2'] = (int)n;
+        }
+    } else if (strcmp(key, "versus_2d") == 0) {
+        return on_off(value, &render_settings.versus_2d);
+    } else if (strcmp(key, "versus_prompts") == 0) {
+        return on_off(value, &render_settings.versus_prompts);
+    } else if (strcmp(key, "versus_balance") == 0) {
+        return on_off(value, &render_settings.versus_balance);
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         return on_off(value, &render_settings.skip_area_blackout);
     } else if (strcmp(key, "potions_first") == 0) {
@@ -637,6 +666,10 @@ static const char *const option_names[] = {
     /* the save slot (port/platform/save_slots.c keeps it; not in the template: written only while it differs from
      * the default, settings_write) */
     "current_slot",
+    /* versus mode's opponent (its setup page keeps it, port/platform/versus.c; not in the template either) */
+    "versus_opponent", "versus_time", "versus_damage_1p", "versus_damage_2p", "versus_2d",
+    "versus_balance",
+    "versus_prompts",
     /* the automap's (port/automap/automap.c keeps them) */
     "automap", "automap_minimap", "automap_minimap_corner", "automap_minimap_size", "automap_minimap_zoom",
     "automap_minimap_opacity", "automap_minimap_area_name", "automap_full_opacity", "automap_pause",
@@ -669,11 +702,17 @@ static void apply_game_speed(void) {
     port_set_game_speed(render_settings.game_speed);
 }
 
-/* passes the field of view to the GTE; the oracle and the PS1 look always use the original */
+/* passes the field of view to the GTE; the oracle and the PS1 look always use the original, and so do the other
+ * programs: versus mode's camera frames its fight for it */
 static void apply_fov(void) {
-    int original = render_settings.mode != RENDER_NATIVE || render_settings.ps1_look;
+    int original = render_settings.mode != RENDER_NATIVE || render_settings.ps1_look ||
+        (port_program_current >= 0 && port_program_current != 3);
 
     stgte_h_scale = render_fov_scale(original ? FOV_DEFAULT : render_settings.fov);
+}
+
+void render_program_changed(void) {
+    apply_fov();
 }
 
 int render_set_option(const char *key, const char *value) {
@@ -856,6 +895,18 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->run_button);
     } else if (strcmp(key, "walk_speed") == 0) {
         snprintf(out, (size_t)size, "%d", s->walk_speed);
+    } else if (strcmp(key, "versus_opponent") == 0) {
+        snprintf(out, (size_t)size, "%d", s->versus_opponent);
+    } else if (strcmp(key, "versus_time") == 0) {
+        snprintf(out, (size_t)size, "%d", s->versus_time);
+    } else if (strcmp(key, "versus_damage_1p") == 0 || strcmp(key, "versus_damage_2p") == 0) {
+        snprintf(out, (size_t)size, "%d", s->versus_damage[key[14] == '2']);
+    } else if (strcmp(key, "versus_2d") == 0) {
+        snprintf(out, (size_t)size, "%d", s->versus_2d);
+    } else if (strcmp(key, "versus_prompts") == 0) {
+        snprintf(out, (size_t)size, "%d", s->versus_prompts);
+    } else if (strcmp(key, "versus_balance") == 0) {
+        snprintf(out, (size_t)size, "%d", s->versus_balance);
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         snprintf(out, (size_t)size, "%d", s->skip_area_blackout);
     } else if (strcmp(key, "potions_first") == 0) {
@@ -960,6 +1011,9 @@ static const struct {
     { "--skip-area-blackout", "skip_area_blackout" }, { "--seamless-doors", "seamless_doors" },
     { "--geometry-fixes", "geometry_fixes" },
     { "--run-button", "run_button" }, { "--walk-speed", "walk_speed" },
+    { "--versus-opponent", "versus_opponent" }, { "--versus-time", "versus_time" },
+    { "--versus-damage-1p", "versus_damage_1p" }, { "--versus-damage-2p", "versus_damage_2p" },
+    { "--versus-2d", "versus_2d" }, { "--versus-balance", "versus_balance" }, { "--versus-prompts", "versus_prompts" },
     { "--game-speed", "game_speed" },
     { "--status-display", "status_display" },
     { "--potions-first", "potions_first" },
@@ -1508,6 +1562,14 @@ static const struct {
 } untemplated_comments[] = {
     { "current_slot", "# the save slot played (saves/slotNN in the data folder: F2 / F4's quick saves), 1 ..;\n"
                       "# --save-slot N chooses it, and the next session starts in it\n" },
+    { "versus_opponent", "# versus mode's opponent (chosen on its setup page): 0 a second player, 1 the computer at its easy\n"
+                         "# level, 2 normal, 3 hard\n" },
+    { "versus_time", "# versus mode: a round's seconds, 10..99 (the PS1's: 30); 0: no limit\n" },
+    { "versus_damage_1p", "# versus mode: the damage player 1's fighter does, 10..400 percent\n" },
+    { "versus_damage_2p", "# versus mode: the damage player 2's or the computer's fighter does, 10..400 percent\n" },
+    { "versus_2d", "# versus mode: 1: a 2D fighting game's controls, 0: the game's\n" },
+    { "versus_prompts", "# versus mode's menus: 1: what the buttons do, along the bottom\n" },
+    { "versus_balance", "# versus mode: 1: the creatures' hit points and damage evened out, 0: the game's\n" },
 };
 
 /* keys earlier builds wrote that mean nothing now: read without a word, and left out (with the comment right above
@@ -3063,6 +3125,16 @@ void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_n
     } else {
         w = vw * ss;
         h = vh * ss;
+    }
+    if (!render_settings.ps1_look && render_settings.scale <= 0 && cur != NULL && cur->front_end &&
+            port_program_current == VERSUS_PROGRAM) {
+        /* versus mode's menus: drawn at an even multiple of the screen (640 columns are two to a 320 one) below the
+         * window's rows, so that every pixel of the menu is the same size, and brought up to the window as a picture:
+         * the edges of its pixels are blended over about one of the window's, and nothing else is */
+        int n = (vh - 1) / 480 * 2;
+
+        h = (n < 2 ? 2 : n) * 240;
+        w = (int)((double)h * a / 2.0 + 0.5) * 2; /* (even: the 4:3 middle starts on a whole pixel) */
     }
     hor = (double)w / ((double)h * 4.0 / 3.0);
     if (!render_settings.ps1_look && cur != NULL && w < cur->screen_w) {

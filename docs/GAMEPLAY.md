@@ -208,6 +208,8 @@ such packet; nothing is left out then).
 | --- | --- | --- | --- |
 | `fast_menu_loads` (settings.ini) | `--fast-menu-loads 0\|1` | Gameplay, "Instant Menus" | 1 with a window; 0 headless unless given |
 
+It also makes versus mode's menus load at once ([VERSUS.md](VERSUS.md), "The menus' speed").
+
 On the PS1, four pause-menu pages show a loading picture while the game reads from the CD, in both directions:
 
 | Page (pause menu row) | Opening | Closing |

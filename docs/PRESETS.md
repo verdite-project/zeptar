@@ -156,6 +156,10 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `seamless_doors` | Gameplay > Seamless Doors | b | 0 | 0 | 1 | A change to play ([SEAMLESS.md](SEAMLESS.md)). |
 | `run_button` | Gameplay > Run Button | b | 0 | 0 | 1 | A change to play: a button to run, and a slower walk ([GAMEPLAY.md](GAMEPLAY.md)). |
 | `walk_speed` | Gameplay > Walk Speed | c | - | - | - | Personal; only with Run Button. |
+| `versus_time` | Gameplay > Round Time | b | 30 | 30 | 60 | Seconds. A change to play, versus mode only: with Balanced Creatures fights last longer ([VERSUS.md](VERSUS.md)). |
+| `versus_2d` | Gameplay > 2D Controls | b | 0 | 0 | 1 | A change to play, versus mode only ([VERSUS.md](VERSUS.md)). |
+| `versus_balance` | Gameplay > Balanced Creatures | b | 0 | 0 | 1 | A change to play, versus mode only ([VERSUS.md](VERSUS.md)). |
+| `versus_prompts` | Gameplay > Versus Button Prompts | b | 0 | 0 | 1 | Words the PS1 does not have, in versus mode's menus ([VERSUS.md](VERSUS.md)). |
 | `skip_area_blackout` | Gameplay > Skip Blackout | b | 0 | 0 | 1 | A convenience, though display only. |
 | `auto_key` | Gameplay > Auto Unlock | b | 0 | 0 | 1 | |
 | `potions_first` | Interface > Potions First | b | 0 | 0 | 1 | |
@@ -199,7 +203,8 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `automap_cheat_hints` | Cheats > Hints | cheat | - | - | - | The guide's hand-written hints. |
 | `controls.*` | Controls, Key Bindings | c | - | - | - | The mouse's settings and every binding (the setup's Controls page asks the mouse's). |
 
-Not in the list: the developers' menu's own keys (`debug`, `automap_cheat_ids`), the save slot (`current_slot`), and the setup's own
+Not in the list: the developers' menu's own keys (`debug`, `automap_cheat_ids`), the save slot (`current_slot`), versus mode's match
+(`versus_opponent`, `versus_damage_1p`, `versus_damage_2p`: how the players want this one), and the setup's own
 (`setup_version`, `preset`, `cheats_shown`). There is no "skip intro" setting (only `--skip-frontend`, for tests).
 
 ### Borderline, for the owner to decide

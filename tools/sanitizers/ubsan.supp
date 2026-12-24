@@ -32,3 +32,9 @@ bounds:world_draw_ground_items
 # not take are ignored), as on the PS1.
 function:cd_request_sync_callback
 function:objects_load
+# (and VS.EXE's copy of the ring: tim_load_member_done, void (void))
+function:cd_queue_sync_callback
+# U5. VS.EXE: the second player's round wins read as round_wins[1] (asan_ignorelist.txt, A4), and the free voice
+# search's last pass reads voice_status[-1], the byte before the 24 states (menu_vab_head's last), as on the PS1.
+bounds:hud_draw_round_wins
+bounds:sound_play_tone

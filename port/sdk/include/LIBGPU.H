@@ -172,6 +172,12 @@ typedef struct {
 
 typedef struct {
     u_long tag;
+    u_char r0, g0, b0, code;
+    short x0, y0;
+} TILE_1;
+
+typedef struct {
+    u_long tag;
     u_long code[2];
 } DR_MODE;
 
@@ -219,6 +225,13 @@ void port_census_link(const void *prim);
 #define setUV4(p, _u0, _v0, _u1, _v1, _u2, _v2, _u3, _v3)                                          \
     (p)->u0 = (_u0), (p)->v0 = (_v0), (p)->u1 = (_u1), (p)->v1 = (_v1), (p)->u2 = (_u2), (p)->v2 = (_v2), \
     (p)->u3 = (_u3), (p)->v3 = (_v3)
+#define setUV3(p, _u0, _v0, _u1, _v1, _u2, _v2) \
+    (p)->u0 = _u0, (p)->v0 = _v0, (p)->u1 = _u1, (p)->v1 = _v1, (p)->u2 = _u2, (p)->v2 = _v2
+#define setPolyFT3(p) setlen(p, 7), setcode(p, 0x24)
+#define setPolyG3(p) setlen(p, 6), setcode(p, 0x30)
+#define setPolyG4(p) setlen(p, 8), setcode(p, 0x38)
+#define setTile(p) setlen(p, 3), setcode(p, 0x60)
+#define setTile1(p) setlen(p, 2), setcode(p, 0x68)
 #define setPolyF4(p) setlen(p, 5), setcode(p, 0x28)
 #define setPolyFT4(p) setlen(p, 9), setcode(p, 0x2c)
 #define setSprt(p) setlen(p, 4), setcode(p, 0x64)
@@ -250,6 +263,13 @@ int StoreImage(RECT *rect, u_long *p);
 /* used by the front-end programs (STR, TITLE, OPTXT, END; port/sdk/gpu_frontend.c) */
 #define setRECT(r, _x, _y, _w, _h) ((r)->x = (_x), (r)->y = (_y), (r)->w = (_w), (r)->h = (_h))
 void SetPolyF4(POLY_F4 *p);
+void SetPolyFT3(POLY_FT3 *p);
+void SetPolyG3(POLY_G3 *p);
+void SetPolyG4(POLY_G4 *p);
+int MoveImage2(RECT *rect, int x, int y);
+/* LIBGPU's debug font (VS.EXE's frame statistics, off unless asked for): nothing is printed */
+int FntPrint(const char *fmt, ...);
+u_long *FntFlush(int id);
 int LoadImage2(RECT *rect, u_long *p);
 int StoreImage2(RECT *rect, u_long *p);
 int ClearImage2(RECT *rect, u_char r, u_char g, u_char b);

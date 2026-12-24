@@ -1,5 +1,5 @@
-# Game Speed's bar (game_speed_menu; --ui-open gameplay, 1280x720, the first row, its knob's centre from x 589 at 60%
-# to x 753 at 150%): Right goes to the next preset and stops at the last; the mouse sets a percent between two, from
+# Game Speed's bar (game_speed_menu; --ui-open gameplay, 1280x720, the first row, its knob's centre from x 584 at 60%
+# to x 748 at 150%): Right goes to the next preset and stops at the last; the mouse sets a percent between two, from
 # which Right and Left go to the preset on that side.
 600 key down Right
 602 key up Right
@@ -7,14 +7,14 @@
 622 key up Right
 640 key down Right
 642 key up Right
-660 move 655 142
+660 move 650 142
 670 button down Mouse Left
 672 button up Mouse Left
 690 key down Right
 692 key up Right
-710 move 680 142
+710 move 675 142
 720 button down Mouse Left
-730 move 682 142
+730 move 677 142
 740 button up Mouse Left
 760 key down Left
 762 key up Left

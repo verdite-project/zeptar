@@ -1,4 +1,5 @@
-# Test (cmake -P): the globals ST.EXE's objects define more than once are exactly the allowed ones.
+# Test (cmake -P): the globals a program's objects (ST.EXE's, VS.EXE's) define more than once are exactly the
+# allowed ones.
 #
 # Retail's compiler made an uninitialized global a COMMON symbol, and two of ST.EXE's objects each
 # keep a tentative definition of the same variable, which the PS1 linker merged. The port compiles
@@ -6,10 +7,17 @@
 # --allow-multiple-definition, which binds every reference to the first definition: the same merge.
 # This test keeps that from hiding any other duplicate.
 #   NM        llvm-nm or nm
-#   OBJECTS   ST.EXE's objects
+#   OBJECTS   the program's objects
 #   ALLOWED   the names allowed twice
+#   PROGRAM   its name for the messages (default ST.EXE)
+#
+# VS.EXE has more of them: each variable of its .sbss is defined where the linker placed it (src/units/vs/sbss_*.c,
+# first in the link) and again, tentatively, in the module that uses it.
 
 cmake_minimum_required(VERSION 3.20)
+if(NOT DEFINED PROGRAM)
+    set(PROGRAM ST.EXE)
+endif()
 set(seen)
 set(dups)
 foreach(object IN LISTS OBJECTS)
@@ -35,6 +43,6 @@ list(REMOVE_DUPLICATES dups)
 list(SORT dups)
 list(SORT ALLOWED)
 if(NOT "${dups}" STREQUAL "${ALLOWED}")
-    message(FATAL_ERROR "ST.EXE's duplicate definitions are [${dups}], allowed [${ALLOWED}]")
+    message(FATAL_ERROR "${PROGRAM}'s duplicate definitions are [${dups}], allowed [${ALLOWED}]")
 endif()
-message(STATUS "st_duplicates: only the allowed duplicates [${dups}]")
+message(STATUS "${PROGRAM}: only the allowed duplicates [${dups}]")
