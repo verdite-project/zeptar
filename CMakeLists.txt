@@ -1704,7 +1704,7 @@ if(ST_SDL3)
         --max-vblanks 640 --renderer native --window 1280x720 --render-settings none --ui-open bindings
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_mouse_rest.txt)
     set_tests_properties(player_menu_mouse_rest PROPERTIES PASS_REGULAR_EXPRESSION
-        "row 13 .Step Right.*row 15 .*row 16 .Run .Hold..*row 18 .*row 25 ."
+        "row 13 .Step Right.*row 15 .*row 16 .Run .Hold..*row 18 .*row 25 .*row 28 .Use Quick Item.\n.*bindings, row 21 .Left-Hand Magic."
         FAIL_REGULAR_EXPRESSION "RmlUi:")
     st_disc_test(player_menu_input COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 720 --renderer native --window 1280x720 --render-settings none --ui-open display
