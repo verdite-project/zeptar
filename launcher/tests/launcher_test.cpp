@@ -1,6 +1,16 @@
 // The launcher's parts without a window (launcher/CMakeLists.txt: st_launcher_core), with a pretend game
 // (fake_game.cpp, its path the first argument): the game's commands and their report lines, playing and the log, how
 // the game ended, the setup's flow, and the update's checks (release_update.h, update_check.h).
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
+
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -435,6 +445,64 @@ ModFetch::View wait_while(const ModFetch &fetch, ModFetch::State state) {
     return fetch.view();
 }
 
+// A site that takes the connection and never answers
+class SilentSite {
+public:
+    SilentSite() {
+#ifdef _WIN32
+        WSADATA data;
+        CHECK(WSAStartup(MAKEWORD(2, 2), &data) == 0);
+#endif
+        socket_ = socket(AF_INET, SOCK_STREAM, 0);
+        sockaddr_in address{};
+        address.sin_family = AF_INET;
+        address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        socklen_t size = sizeof address;
+        CHECK(bind(socket_, reinterpret_cast<sockaddr *>(&address), size) == 0);
+        CHECK(listen(socket_, 4) == 0);
+        CHECK(getsockname(socket_, reinterpret_cast<sockaddr *>(&address), &size) == 0);
+        port_ = ntohs(address.sin_port);
+    }
+    SilentSite(const SilentSite &) = delete;
+    SilentSite &operator=(const SilentSite &) = delete;
+    ~SilentSite() {
+#ifdef _WIN32
+        closesocket(socket_);
+        WSACleanup();
+#else
+        close(socket_);
+#endif
+    }
+    [[nodiscard]] std::string address() const { return "https://127.0.0.1:" + std::to_string(port_) + "/"; }
+
+private:
+#ifdef _WIN32
+    SOCKET socket_;
+#else
+    int socket_;
+#endif
+    int port_ = 0;
+};
+
+// The window closed while the mod is looked up: the launcher ends at once, whatever the site does
+void test_mod_fetch_closed(const fs::path &scratch) {
+    const fs::path mods = scratch / "mods-closed";
+    fs::create_directories(mods);
+    const SilentSite site;
+    ModListSource source;
+    source.site = site.address();
+    source.protocols = Protocols::https_only;
+    std::chrono::steady_clock::time_point closed;
+    {
+        const ModFetch fetch(source, "hello", mods);
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        CHECK(fetch.view().state == ModFetch::State::looking);
+        closed = std::chrono::steady_clock::now();
+    }
+    CHECK(std::chrono::steady_clock::now() - closed < std::chrono::seconds(3));
+    CHECK(fs::is_empty(mods));
+}
+
 // A pretend site in a folder, by file:// (as ZEPTAR_MODS_URL gives one)
 void test_mod_fetch(const fs::path &scratch) {
     const TestSigner signer;
@@ -475,9 +543,9 @@ void test_mod_fetch(const fs::path &scratch) {
         fetch.accept();
         CHECK(wait_while(fetch, ModFetch::State::downloading).state == ModFetch::State::failed);
     }
-    CHECK(!fetch_listed_mod(source, "nothing", mods).mod);
+    CHECK(!fetch_listed_mod(source, "nothing", mods, nullptr).mod);
     fs::remove(site / "hello/entry.json.sig");
-    CHECK(!fetch_listed_mod(source, "hello", mods).mod);
+    CHECK(!fetch_listed_mod(source, "hello", mods, nullptr).mod);
     CHECK(fs::is_empty(mods));
     set_env("ZEPTAR_MODS_URL", "");
     set_env("ZEPTAR_MODS_KEY", "");
@@ -505,6 +573,7 @@ int main(int argc, char **argv) {
     test_mod_links();
     test_mod_entries();
     test_mod_fetch(scratch);
+    test_mod_fetch_closed(scratch);
     test_commands(scratch); // (last: it points the launcher at a game that is not there)
     fs::remove_all(scratch, error);
     if (failures != 0) {
