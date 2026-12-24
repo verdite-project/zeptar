@@ -22,8 +22,9 @@ void remove_quietly(const fs::path &file) {
 }
 
 // A small file of the site, through `through`
-std::optional<std::string> fetch_small(const ModListSource &source, const std::string &url, const fs::path &through) {
-    const std::string why = curl_download({url, through, entry_most_bytes, source.protocols}, nullptr);
+std::optional<std::string> fetch_small(const ModListSource &source, const std::string &url, const fs::path &through,
+                                       const DownloadProgress &progress) {
+    const std::string why = curl_download({url, through, entry_most_bytes, source.protocols}, progress);
     if (!why.empty()) {
         std::fprintf(stderr, "[mods] %s: %s\n", url.c_str(), why.c_str());
         return std::nullopt;
@@ -41,13 +42,14 @@ fs::path partial_file(const fs::path &folder, const std::string &id) { return fo
 
 } // namespace
 
-ListedModOrWhy fetch_listed_mod(const ModListSource &source, const std::string &id, const fs::path &folder) {
+ListedModOrWhy fetch_listed_mod(const ModListSource &source, const std::string &id, const fs::path &folder,
+                                const DownloadProgress &progress) {
     const fs::path through = partial_file(folder, id);
     const std::string entry_url = source.site + id + "/entry.json";
-    const auto entry = fetch_small(source, entry_url, through);
+    const auto entry = fetch_small(source, entry_url, through, progress);
     if (!entry)
         return {std::nullopt, "verdite.org could not be reached, or it does not list this mod."};
-    const auto signature = fetch_small(source, entry_url + ".sig", through);
+    const auto signature = fetch_small(source, entry_url + ".sig", through, progress);
     // (none: listed_mod refuses it as unsigned)
     return listed_mod(source, id, *entry, signature.value_or(""));
 }
@@ -104,7 +106,7 @@ void ModFetch::start(std::function<void()> work) {
 }
 
 void ModFetch::look() {
-    ListedModOrWhy found = fetch_listed_mod(source_, id_, mods_folder_);
+    ListedModOrWhy found = fetch_listed_mod(source_, id_, mods_folder_, [this](std::uint64_t) { return !stopping_; });
     const std::lock_guard lock(mutex_);
     view_.state = found.mod ? State::asking : State::failed;
     view_.why = std::move(found.why);

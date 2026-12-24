@@ -15,9 +15,9 @@
 
 namespace launcher {
 
-// The entry of the mod `id`. Blocks on the network. `folder`: where the small files pass through.
+// The entry of the mod `id`. Blocks on the network until `progress` says stop. `folder`: where the small files pass through.
 [[nodiscard]] ListedModOrWhy fetch_listed_mod(const ModListSource &source, const std::string &id,
-                                              const std::filesystem::path &folder);
+                                              const std::filesystem::path &folder, const DownloadProgress &progress);
 // The mod's package put in `folder`. Blocks. "" when it is there, else why not, for the player, with nothing left.
 [[nodiscard]] std::string fetch_mod_package(const ModListSource &source, const ListedMod &mod,
                                             const std::filesystem::path &folder, const DownloadProgress &progress);
@@ -42,7 +42,7 @@ public:
     ModFetch(ModListSource source, std::string id, std::filesystem::path mods_folder);
     ModFetch(const ModFetch &) = delete;
     ModFetch &operator=(const ModFetch &) = delete;
-    ~ModFetch(); // stops the download and waits for it
+    ~ModFetch(); // stops the lookup or the download and waits for it
 
     [[nodiscard]] View view() const;
     // The player agreed: the download starts. Only when asking.
