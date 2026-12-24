@@ -810,7 +810,7 @@ if(ST_SDL3)
     set(ST_PLAYER_MENU_SOURCES port/ui/player_menu.cpp port/ui/player_rows.cpp port/ui/general_rows.cpp port/ui/mod_page.cpp
         port/ui/menu_model.cpp port/ui/save_text.cpp
         port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/key_caps.cpp port/ui/rml_imgui.cpp
-        port/ui/pad_glyphs.cpp port/ui/pad_glyph_art.cpp port/ui/pad_glyph_fonts.cpp port/ui/setup.cpp port/ui/setup_preview.cpp port/ui/save_screen.cpp
+        port/ui/pad_glyphs.cpp port/ui/pad_glyph_art.cpp port/ui/pad_glyph_fonts.cpp port/ui/map_style.cpp port/ui/setup.cpp port/ui/setup_preview.cpp port/ui/save_screen.cpp
         port/ui/guide.cpp ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     set_property(SOURCE port/ui/player_menu.cpp APPEND PROPERTY COMPILE_DEFINITIONS ZEPTAR_BUILD=${ST_BUILD_ID})
     target_sources(st_platform PRIVATE port/ui/menu_tables.cpp ${ST_PLAYER_MENU_SOURCES})

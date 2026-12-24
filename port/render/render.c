@@ -1429,7 +1429,7 @@ static const char settings_template[] =
     "# while the full map is open (1)\n"
     "automap = 0\n"
     "automap_minimap = 1\n"
-    "automap_minimap_corner = 0\n"
+    "automap_minimap_corner = 1\n"
     "automap_minimap_size = 24\n"
     "automap_minimap_zoom = 3\n"
     "automap_minimap_opacity = 85\n"
