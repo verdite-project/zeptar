@@ -101,10 +101,10 @@ typedef struct {
 #define PORT_STATUS_MARGIN 6.0f      /* the minimap's distance from the picture's edges (2.5% of 240) */
 #define PORT_STATUS_GAP 4.0f         /* kept between the minimap (or the timers) and an icon or the gauges */
 #define PORT_STATUS_TOP 42.0f        /* the gauges' frames' bottom (records 23, 24: y 32, 10 high) */
-#define PORT_STATUS_SCALE 0.75f      /* the timers' rows at three quarters of the HUD's size (a 12-high icon) */
-#define PORT_STATUS_ROW (18.0f * PORT_STATUS_SCALE)     /* a row: a 16-high icon and digits, a 2-high bar under */
-#define PORT_STATUS_ROW_GAP (3.0f * PORT_STATUS_SCALE)
-#define PORT_STATUS_ROW_W (54.0f * PORT_STATUS_SCALE)   /* icon 16, gap 4, then 4 digits of 8 over the bar, 2 */
+/* (whole pixels of the HUD, so a 320 x 240 picture shows every texel) */
+#define PORT_STATUS_ROW 16.0f        /* a row: the 16-high icon; beside it the seconds over a 2-high bar */
+#define PORT_STATUS_ROW_GAP 1.0f
+#define PORT_STATUS_ROW_W 44.0f      /* icon 16, gap 4, then 4 digits of 6 */
 #define PORT_STATUS_PAD 5.0f         /* the timers' box, inside its frame */
 
 /* a timer's game ticks as seconds, rounded up, at a game speed in percent (100: 20 ticks a second) */

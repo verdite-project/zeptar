@@ -21,6 +21,7 @@
 #include <port/control_schemes.h>
 #include <port/controls.h>
 #include <port/gameplay.h>
+#include <port/hud_fade.h>
 #include <port/stats.h>
 #include <port/versus.h>
 #include <port/host.h>
@@ -159,6 +160,7 @@ RenderSettings render_settings = {
     0,             /* geometry_fixes: off (the Remake preset turns it on) */
     1,             /* skip_area_blackout: on */
     1,             /* status_display: on */
+    PORT_HUD_FADE_OFF, /* hud_fade: always shown */
     100,           /* game_speed: the PS1's */
     RENDER_GPU_UNSET, /* gpu: vulkan with a window, gl headless (render_options_done) */
     1,             /* smooth_texture_anim: on */
@@ -194,6 +196,7 @@ static int name_index(const char *value, const char *const *names, int n, int *o
     return -1;
 }
 
+static const char *const hud_fade_names[PORT_HUD_FADE_COUNT] = { "off", "dim", "hide" };
 static const char *const pad_glyphs_names[] = { "auto", "game", "playstation", "xbox", "switch" };
 static const char *const controller_layout_names[] = { "modern", "classic" }; /* PORT_LAYOUT_* */
 static const char *const stick_controls_names[] = { "tank", "twin" }; /* PORT_STICKS_* */
@@ -586,6 +589,8 @@ static int set_option(const char *key, const char *value) {
         return on_off(value, &render_settings.stick_invert_x);
     } else if (strcmp(key, "stick_invert_y") == 0) {
         return on_off(value, &render_settings.stick_invert_y);
+    } else if (strcmp(key, "hud_fade") == 0) {
+        return name_index(value, hud_fade_names, PORT_HUD_FADE_COUNT, &render_settings.hud_fade);
     } else if (strcmp(key, "status_display") == 0) {
         return on_off(value, &render_settings.status_display);
     } else if (strcmp(key, "smooth_texture_anim") == 0) {
@@ -657,7 +662,7 @@ static const char *const option_names[] = {
     "display_hz", "volume", "music_volume", "sfx_volume", "video_volume", "mute_footsteps", "menu_pause", "show_fps", "ui_scale", "texture_aa", "shield_size", "shield_ghost", "sharpness",
     "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "crt", "crt_scanlines", "crt_mask", "crt_mask_kind", "crt_curvature", "crt_glow",
-    "fov", "message_dim", "auto_key", "fast_menu_loads", "seamless_doors", "geometry_fixes", "run_button", "walk_speed", "skip_area_blackout", "status_display", "game_speed", "gpu",
+    "fov", "message_dim", "auto_key", "fast_menu_loads", "seamless_doors", "geometry_fixes", "run_button", "walk_speed", "skip_area_blackout", "status_display", "hud_fade", "game_speed", "gpu",
     "smooth_texture_anim", "potions_first",
     "smooth_texture_anim", "two_handed_note",
     /* the controller's button pictures (port/ui/pad_glyphs.h) */
@@ -746,6 +751,11 @@ PortStickOptions port_stick_options(void) {
     options.invert_x = render_settings.stick_invert_x;
     options.invert_y = render_settings.stick_invert_y;
     return options;
+}
+
+/* the HUD's fade when idle, where it applies (port/platform/hud_fade.c) */
+int port_hud_fade_mode(void) {
+    return render_settings.mode == RENDER_NATIVE && !render_settings.ps1_look ? render_settings.hud_fade : PORT_HUD_FADE_OFF;
 }
 
 /* the equip screen's two-handed note (port/ui/stats_view.cpp) */
@@ -926,6 +936,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->stick_invert_x);
     } else if (strcmp(key, "stick_invert_y") == 0) {
         snprintf(out, (size_t)size, "%d", s->stick_invert_y);
+    } else if (strcmp(key, "hud_fade") == 0) {
+        snprintf(out, (size_t)size, "%s", hud_fade_names[s->hud_fade]);
     } else if (strcmp(key, "status_display") == 0) {
         snprintf(out, (size_t)size, "%d", s->status_display);
     } else if (strcmp(key, "current_slot") == 0) {
@@ -1017,6 +1029,7 @@ static const struct {
     { "--versus-2d", "versus_2d" }, { "--versus-balance", "versus_balance" }, { "--versus-prompts", "versus_prompts" },
     { "--game-speed", "game_speed" },
     { "--status-display", "status_display" },
+    { "--hud-fade", "hud_fade" },
     { "--potions-first", "potions_first" },
     { "--two-handed-note", "two_handed_note" },
     { "--pad-glyphs", "pad_glyphs" },
@@ -1369,6 +1382,9 @@ static const char settings_template[] =
     "# the status icons (ailments, timed effects) as a list by the minimap: icon, a bar of the time left, seconds\n"
     "# (1; the native renderer, display only); 0: the PS1's icons. The PS1 look restores the PS1's\n"
     "status_display = 1\n"
+    "# the HUD (HP, MP, the gauges, status icons or timers, the minimap) after a few quiet seconds: off (always shown),\n"
+    "# dim or hide; it comes back when something happens (the native renderer, display only). Not in the PS1 look\n"
+    "hud_fade = off\n"
     "# gameplay (docs/GAMEPLAY.md): examining a door locked with a key you carry unlocks it, as using the key from\n"
     "# the item menu would (1); 0: use the key from the menu, as on the PS1\n"
     "auto_key = 1\n"
@@ -2400,6 +2416,7 @@ static void draw_view(const RenderSettings *s, const RFrame *cur, const RFrame *
     ctx.no_hands = port_cheat_hands_hidden();
     ctx.wide = wide;
     ctx.ip = NULL;
+    ctx.hud_faded = s->ps1_look ? 0.0f : 1.0f - port_hud_fade_alpha();
     ctx.seam_leaf = cur != NULL && cur->seam.on ? cur->seam.here.leaf : 0;
     ctx.seam_scene = 0;
     ctx.seam_crossed = cur != NULL && prev != NULL && render_seam_crossed(cur, prev);

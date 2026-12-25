@@ -67,6 +67,7 @@ int render_settings_save(void);
 const char *render_settings_file(void);
 int render_setup_due(void);
 int render_setup_forced(void);
+void render_window_picture(int win_w, int win_h, double *left, double *top, double *width, double *height);
 unsigned long render_pictures_presented(void);
 int render_write_png(const char *path, const unsigned char *rgba, int w, int h);
 }
@@ -963,24 +964,24 @@ void draw_menu(int w, int h) {
     }
 }
 
-void draw_fps_counter() {
+// as the game would write it: its menu font at the HUD's size, in the free rows over the MP gauge, ending where it ends
+// (x 307 of the 320 x 240 screen)
+void draw_fps_counter(int w, int h) {
     int n = frame_count < 30 ? frame_count : 30;
     float sum = 0.0f;
     for (int i = 0; i < n; i++) {
         sum += frame_ms[(frame_next - 1 - i + FRAME_RING) % FRAME_RING];
     }
     float mean = n > 0 ? sum / (float)n : 0.0f;
-    char text[64];
-    std::snprintf(text, sizeof text, "%.0f FPS  %.2f ms", mean > 0.0f ? 1000.0f / mean : 0.0f, mean);
-    ImDrawList *draw = ImGui::GetForegroundDrawList();
-    ImFont *font = ImGui::GetFont();
-    float size = ImGui::GetFontSize();
-    ImVec2 extent = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
-    ImVec2 at(ImGui::GetIO().DisplaySize.x - extent.x - size * 0.6f, size * 0.4f);
-    draw->AddRectFilled(ImVec2(at.x - size * 0.3f, at.y - size * 0.1f),
-                        ImVec2(at.x + extent.x + size * 0.3f, at.y + extent.y + size * 0.1f), IM_COL32(0, 0, 0, 150),
-                        size * 0.2f);
-    draw->AddText(font, size, at, IM_COL32(255, 235, 170, 255), text);
+    char text[32];
+    std::snprintf(text, sizeof text, "%.0f FPS", mean > 0.0f ? 1000.0f / mean : 0.0f);
+    double left, top, width, height;
+    render_window_picture(w, h, &left, &top, &width, &height);
+    float k = (float)height / 240.0f, scale = std::max(1.0f, std::floor(k));
+    map_style::begin(ImGui::GetForegroundDrawList(), scale);
+    map_style::text((float)(left + width) - 13.0f * k - map_style::text_width(text, scale), (float)top + 3.0f * k, scale,
+                    map_style::INK, text);
+    map_style::end();
 }
 
 // ---- --ui-shot ----------------------------------------------------------------------------------------------------
@@ -1557,7 +1558,7 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
         help_shown = help_text;
     }
     if (fps) {
-        draw_fps_counter();
+        draw_fps_counter(w, h);
     }
     ImGui::Render();
     gpu->render(fbo);

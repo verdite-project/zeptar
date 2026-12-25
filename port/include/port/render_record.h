@@ -160,7 +160,8 @@ typedef struct {
                               1 8-bit, 2 15-bit); bits 5-6 (its ABR) are not used, abr is */
     r_u16 clut;            /* the PS1 CLUT halfword: x/16 in bits 0-5, y in bits 6-14 */
     r_u8 anchor;           /* M2g, R_SPACE_SCREEN in a widescreen picture: R_ANCHOR_* (0: automatic) */
-    r_u8 pad;              /* (R_PRIM_WHOLE) RModelPart.fade */
+    r_u8 pad;              /* (R_PRIM_WHOLE) RModelPart.fade; (R_PRIM_2D) what is left of the HUD as
+                              it fades, 1..254 of 255, 0 all of it (render_2d.c) */
     int ot_key;            /* the game's OT index: higher is drawn first (farther) */
     RVertex v[4];
 } RPrim;

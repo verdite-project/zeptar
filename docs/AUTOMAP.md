@@ -386,7 +386,7 @@ ailments and timed effects while the game draws them (the switch off, the PS1 lo
 numbers. It slides there in about a sixth of a second and comes back only after 4 seconds with nothing needing it,
 so damage numbers in a fight or an effect ending and starting again do not make it bounce. With nothing showing it
 sits in its corner as before; it is never moved for icons that are off. While the quick item row would be under it,
-it fades out. Everything is stepped once a vblank from the game's state, so headless pictures are the same every run.
+it fades out; it also fades with the HUD (`hud_fade`, [ON_SCREEN.md](ON_SCREEN.md)). Everything is stepped once a vblank from the game's state, so headless pictures are the same every run.
 
 **The status timers** (`status_display`, default on; `port/ui/status_view.cpp`): with the native renderer in its
 modern look, the game's icons leave the screen's edges (`render_2d.c` `status_icon` leaves those records' primitives
@@ -403,7 +403,8 @@ level 20 and the same peak) and lasts `2 * peak` ticks. While the peak is set it
 (the second half) it is the peak the timer starts with (`game/st_status_hud.c` `timer_start_peak`): the item's
 constant (the torch: 3000 or 18000 by its flag), or for poison, paralysis, darkness and slow the game's own clamp by
 the status recovery and the status time scale (`player_damage.c` `limits:`), as the player's stats are now. The look is read out of VRAM at run time: the icons are
-the records' own textures with the HUD's tints and the digits the damage numbers' glyphs, texel by texel; the box is
+the records' own textures with the HUD's tints, texel by texel, and the seconds are in the game's menu font, both at the
+HUD's own pixel size, so nothing is lost in a 320 x 240 picture; the box is
 a game window (`port/ui/stats_view.cpp` `stats_look_box`, the tiles out of VRAM, at half the game's tile size): a
 black wash, the window's body as one even rectangle in the middle tile's colour, and `ui_draw_window`'s frame lines
 over it, so it stays clean at any number of rows and columns (the whole tiles stretched to the box left their bevel

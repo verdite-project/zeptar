@@ -362,7 +362,7 @@ The game has no table of arrival points. An area is entered through another area
 target area, cell, offset and heading (`objects_update`). `game/st_teleport.c` reads every
 area's object records from `ST\COM\FDAT.T` (member `area * 10 + 3`, the records
 `area_load_update` reads) and collects those targets per area; area 0 also gets the new game's
-start. F9 walks through them ("Teleport to area 13, point 2 of 5 (the way in from area 12)"), F10
+start. F9 walks through them ("Teleport to area 13, point 2 of 5"; the log and the F1 menu also say where it leads in from), F10
 goes, and the warp is the game's own `player_warp`, as a door does.
 
 The F1 menu's Tools tab also copies where the player stands to the clipboard (Copy Position) as one

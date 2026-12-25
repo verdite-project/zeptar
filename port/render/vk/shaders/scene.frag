@@ -278,5 +278,10 @@ void main() {
         rgb *= 0.25;
     }
     if ((flags & 8192u) != 0u && v_color.a > 0.0) alpha = v_color.a / v_uvq.z; /* a door's leaf coming in (RModelPart.fade) */
+    if ((flags & 16384u) != 0u) { /* the HUD fading (RDrawCtx.hud_faded): its light times what is left of it (ONE, 1 - a) */
+        float left = v_color.a / v_uvq.z;
+        rgb *= semi && stp && abr == 0 ? 0.5 * left : left;
+        alpha *= left;
+    }
     o_color = vec4(rgb, alpha);
 }

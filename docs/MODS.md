@@ -772,7 +772,7 @@ anywhere. None moves while it is over 28 metres from the player.
   while the game holds still, and gives the choice's place from 0, or -1 when it was closed. Without choices it is a page to read.
   At most 64 choices, and 16 pages waiting. Where there is no menu it gives -1 at once (`port/include/port/mod_pages.h`).
 - `show_text("count", "3 left", Vector2(0.5, 0.15))` keeps a line on the picture during play; "" takes it away. At most 32 for all
-  mods, 127 bytes each; the letters are capitals, digits and signs (`port/include/port/screen_texts.h`).
+  mods, 127 bytes each; the letters are the game's menu font, which has capitals, digits and signs (`port/include/port/screen_texts.h`).
 - Both are gone when a game is begun or loaded. Native code asks with `ask_page` and `show_text`.
 
 ## Native code

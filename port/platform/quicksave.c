@@ -31,6 +31,7 @@
 #include <port/host.h>
 #include <port/scripts.h>
 #include <port/areas.h>
+#include <port/names.h>
 #include <port/overlays.h>
 #include <port/quicksave.h>
 #include <port/savestate.h>
@@ -214,7 +215,7 @@ void port_teleport_cycle(int step) {
     int tries;
 
     if (!st_teleport_ready()) {
-        port_state_notify("Teleport: the places are known once the game has run (F10 starts it)");
+        port_state_notify("Teleport: start the game first");
         return;
     }
     if (target_area < 0 || step == 0) {
@@ -235,7 +236,9 @@ void port_teleport_cycle(int step) {
         target_place = step < 0 ? st_teleport_place(target_area, 0, NULL) : -1;
     }
     describe_place(text, sizeof(text), target_area, target_place);
-    port_state_notify("Teleport to %s: F10", text);
+    port_log("[quick] teleport target: %s\n", text);
+    port_state_notify("Teleport to area %d, point %d of %d", target_area, target_place + 1,
+        st_teleport_place(target_area, 0, NULL));
 }
 
 /* ---- The F1 menu's teleport (port/ui/menu.cpp) ---- */
@@ -252,7 +255,7 @@ void port_teleport_go(void) {
     if (target_area < 0 && !st_teleport_ready()) {
         /* no place to pick yet (the front end of a fresh start): into the game, a new game */
         if (port_state_boot_into_game()) {
-            port_state_notify("Teleport: the game started; pick a place with F9");
+            port_state_notify("Teleport: choose a place first");
         }
         return;
     }
@@ -607,13 +610,20 @@ static void done_now(const PortQuickInfo *now) {
     }
     describe(name, sizeof(name), &active);
     if (active.kind == PORT_QUICK_TELEPORT) {
-        port_state_notify("Teleported: area %d at %d %d %d", now->area, now->position[0], now->position[1],
+        const char *place = st_names_area(now->area);
+
+        port_log("[quick] Teleported: area %d at %d %d %d\n", now->area, now->position[0], now->position[1],
             now->position[2]);
+        if (place != NULL && place[0] != 0) {
+            port_state_notify("Teleported: %s", place);
+        } else {
+            port_state_notify("Teleported: area %d", now->area);
+        }
     } else if (asked_known && (asked.area != now->area || asked.position[0] != now->position[0] ||
                                   asked.position[1] != now->position[1] || asked.position[2] != now->position[2])) {
-        port_state_notify("Loaded quick save%s%s, but at area %d %d %d %d, not area %d %d %d %d", name[0] ? ": " : "",
-            name, now->area, now->position[0], now->position[1], now->position[2], asked.area, asked.position[0],
-            asked.position[1], asked.position[2]);
+        port_log("[quick] loaded at area %d %d %d %d, not area %d %d %d %d\n", now->area, now->position[0],
+            now->position[1], now->position[2], asked.area, asked.position[0], asked.position[1], asked.position[2]);
+        port_state_notify("Loaded quick save%s%s, but at another place", name[0] ? ": " : "", name);
     } else {
         port_log("[quick] loaded: %s (area %d, HP %d/%d)\n", active.path, now->area, now->hp, now->max_hp);
         if (active.fallback[0] != 0) {

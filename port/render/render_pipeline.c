@@ -234,6 +234,8 @@ static void put_vertex(RGpuVertex *o, const RPrim *p, const RVertex *v, const RV
     o->uv_max[1] = rect[3];
     if ((p->flags & R_PRIM_WHOLE) != 0 && p->pad != 0) {
         o->a = p->pad; /* (RModelPart.fade) */
+    } else if ((flags & RGV_FADED) != 0) {
+        o->a = p->pad;
     }
 }
 
@@ -521,6 +523,8 @@ void render_build(const RDrawCtx *ctx, RDrawList *list, RDrawOut *out) {
         }
         if (p->flags & R_PRIM_WHOLE) {
             flags |= RGV_WHOLE;
+        } else if ((p->flags & R_PRIM_2D) && p->pad != 0) {
+            flags |= RGV_FADED;
         }
         if (p->flags & R_PRIM_SEMI) {
             flags |= RGV_SEMI | (r_u16)((p->abr & 3) << RGV_ABR_SHIFT);
@@ -586,6 +590,8 @@ void render_build(const RDrawCtx *ctx, RDrawList *list, RDrawOut *out) {
 
             if ((p->flags & R_PRIM_WHOLE) != 0 && p->pad != 0) { /* (its depth too: what is behind it stays behind) */
                 add_batch(out, first, count, RB_BLEND_HALF, test, write, RB_PASS_ALL, merge);
+            } else if ((flags & RGV_FADED) != 0) { /* (additive, half or opaque: all by the shader's colour and alpha) */
+                add_batch(out, first, count, RB_BLEND_ADD, test, 0, RB_PASS_ALL, 0);
             } else if (!(p->flags & R_PRIM_SEMI)) {
                 add_batch(out, first, count, RB_BLEND_OFF, test, write, RB_PASS_ALL, merge);
             } else if ((p->abr & 3) == 2) {

@@ -398,7 +398,11 @@ static int blackout_case(int drawn, int packet_level, int option, int ps1_look, 
 }
 
 /* the status timers (port/include/port/status_hud.h): with status_display on, in modern, the 2D items the walk
- * matched to a status icon's HUD record (4-12, 37-44) are left out; every other HUD record is drawn */
+ * matched to a status icon's HUD record (4-12, 37-44) are left out; every other HUD record is drawn. case_faded: the
+ * HUD's fade (RDrawCtx.hud_faded); case_pads: what is left of each of the first two primitives drawn */
+static float case_faded;
+static int case_pads[2];
+
 static int status_case(int hud_a, int hud_b, int option, int ps1_look) {
     static const r_u32 quad[5] = { 0x28404040u, 0x00100010u, 0x00100020u, 0x00200010u, 0x00200020u };
     const int huds[2] = { hud_a, hud_b };
@@ -445,9 +449,13 @@ static int status_case(int hud_a, int hud_b, int option, int ps1_look) {
     ctx.t = 1.0f;
     ctx.settings = &s;
     ctx.wide = 1.0f;
+    ctx.hud_faded = case_faded;
     memset(&l, 0, sizeof l);
     l.path_mask = R_PATH_ALL;
     render_2d_draw(&ctx, c, NULL, &l);
+    for (k = 0; k < 2; k++) {
+        case_pads[k] = k < l.count ? l.prims[k].pad : -1;
+    }
     free(l.prims);
     free(l.seq);
     return l.count;
@@ -466,6 +474,18 @@ static void test_status_icons(void) {
     CHECK(n == 2, "status_display 0: the PS1's icons (%d primitives)", n);
     n = status_case(4 + 1, 12 + 1, 1, 1);
     CHECK(n == 2, "the PS1 look: the PS1's icons (%d primitives)", n);
+    /* the HUD's fade when idle (port/include/port/hud_fade.h) */
+    CHECK(case_pads[0] == 0 && case_pads[1] == 0, "no fade: whole");
+    case_faded = 0.75f;
+    n = status_case(1, 32 + 1, 0, 0);
+    CHECK(n == 2 && case_pads[0] == 64 && case_pads[1] == 0,
+        "faded to a quarter: the gauge (%d of 255), not a damage number (%d)", case_pads[0], case_pads[1]);
+    case_faded = 1.0f;
+    n = status_case(4 + 1, 27 + 1, 0, 0);
+    CHECK(n == 1 && case_pads[0] == 0, "all faded: the poison icon left out, the quick item row whole (%d primitives)", n);
+    n = status_case(4 + 1, 1, 0, 1);
+    CHECK(n == 2 && case_pads[0] == 0, "the PS1 look: nothing fades (%d primitives)", n);
+    case_faded = 0.0f;
     render_records_reset();
 }
 

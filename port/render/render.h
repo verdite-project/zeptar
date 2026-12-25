@@ -130,6 +130,8 @@ typedef struct {
     int status_display;   /* native, modern: the game's status icons (ailments right, timed effects left) replaced by
                              the status timers by the minimap: icon, bar and seconds left (1, default; display only;
                              port/include/port/status_hud.h); 0 or the PS1 look: retail's icons */
+    int hud_fade;         /* native, modern: the HUD fades when idle, PORT_HUD_FADE_* (port/hud_fade.h; 0 off, default;
+                             display only); 0 or the PS1 look: always shown */
     int game_speed;       /* the game's speed in percent of the PS1's 20 ticks a second (100, default):
                              PORT_GAME_SPEED_MIN .. MAX */
     int gpu;              /* RENDER_GPU_*: read once, when the window opens */
@@ -501,6 +503,7 @@ typedef struct {
                                  wider view sees); 1: 4:3 */
     const RInterp *ip;        /* M2h: the picture's interpolation (NULL: none: the comparison, the saved screen,
                                  interpolation off) */
+    float hud_faded;          /* the HUD's fade when idle (port/hud_fade.h): 0 all of it seen, 1 none */
     int seam_leaf;            /* seamless doors: the leaf's creature slot, not cut at the doorway (0: none) */
     const r_u32 *seam_guests; /* (a kept scene) RSeam.guests */
     const void *seam_cut;     /* a seamless door's plane (RSeamCut) in the picture's camera; NULL: none */

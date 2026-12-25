@@ -48,6 +48,7 @@
 #include <port/mods.h>
 #include <port/asan.h>
 #include <port/automap.h>
+#include <port/hud_fade.h>
 #include <port/status_hud.h>
 #include <port/cheats.h>
 #include <port/cinematic.h>
@@ -630,8 +631,7 @@ static int load(int slot, const char *file, const char *quick_name) {
     }
     if (header.build_id != port_build_id()) {
         free(body);
-        port_state_notify("Cannot load %s: it was saved by another build (states load only in the build that saved "
-                          "them)", name);
+        port_state_notify("Cannot load %s: it was saved by another build", name);
         return 0;
     }
     if (header.mods != port_mods_fingerprint()) {
@@ -715,6 +715,7 @@ static void host_vblank(void) {
     /* a hidden pause-menu load's vblank (platform_vblank does not pace it): its sound is kept for real time */
     audio_device_vblank(menu_load_hiding(port_vblank_count), platform_speed());
     port_automap_vblank(); /* the automap's poll: reads the game, before the picture (port/automap/automap.c) */
+    port_hud_fade_vblank(); /* the HUD's fade when idle (port/platform/hud_fade.c) */
     port_status_hud_vblank(); /* the status icons' poll, the minimap's place (port/automap/status_hud.c) */
     platform_vblank();
     port_keys_vblank(); /* --press (port/platform/keys.c) */

@@ -269,6 +269,8 @@ const Row menu_rows[] = {
 const Choice map_corners[] = {{"Top right", "0"}, {"Bottom right", "1"}, {"Top left", "2"}, {"Bottom left", "3"}};
 const Choice map_trails[] = {{"Off", "off"}, {"Recent", "recent"}, {"Full", "full"}};
 
+const Choice hud_fades[] = {{"Off", "off"}, {"Dim", "dim"}, {"Hide", "hide"}};
+
 const Row interface_rows[] = {
     {nullptr, "Menus", "", RowKind::heading},
     {"ui_scale", "Menu Size",
@@ -289,6 +291,9 @@ const Row interface_rows[] = {
      "Lists ailments and timed item effects beside the minimap, with icons, seconds left and bars. Off: original "
      "icons at the screen edges.",
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
+    {"hud_fade", "HUD Fade",
+     "Fades the HUD and minimap after a few quiet seconds. They return when you fight, use an item or lose health.",
+     RowKind::choice, hud_fades, COUNT(hud_fades), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
     {nullptr, "Map", "", RowKind::heading},
     {"automap", "Automap",
      "Maps areas as you explore, with a minimap in a corner. Open the full map with the Map key (M by "
