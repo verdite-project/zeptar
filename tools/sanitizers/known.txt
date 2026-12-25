@@ -5,7 +5,3 @@
 loading_screen\.c	K1: draw[255]/draw[-254] before the first gfx_flip (retail); fixed by decomp PR #25 (KF_DRAW_INDEX), pending the pin
 \(PutDrawEnv\)	K1: PutDrawEnv(&draw[255]) from loading_screen_show; decomp PR #25, pending the pin
 equip_info_draw\.c	K2: types[0xffff] for an empty hand slot (retail, PS1 RAM mirror); fixed by decomp PR #27 (KF_PAST_END_RECORD), pending the pin
-creature_take_damage \(creatures\.c:95	F1: a creature of no kind (0xffff) dies: its kind bit is set past creature_kind_bits (retail too); waits for the decomp
-vis_collect_sources \(vis_sources\.c	F2: the player below the map (cell y 128 and more, under the world after a cheat's move): the masks of the next axis are read (retail too); waits for the decomp
-vis_build_visible \(vis\.c:45|vis_cull_by_range \(vis\.c	F2: and so more than vis_lists.visible's 128 records are listed
-sound_key_on \(sound\.c:345	F3: SsUtKeyOn found no voice or no tone: voices[-1], two bytes of the key status before it (retail too); waits for the decomp

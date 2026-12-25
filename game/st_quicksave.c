@@ -196,7 +196,8 @@ void st_quick_vblank(void) {
     const char *why = NULL;
     int kind = port_quick_wanted();
 
-    if (kind == PORT_QUICK_NONE || port_program_current != 3 || port_vblank_count - port_frame_hook_vblank <= 8) {
+    if (kind == PORT_QUICK_NONE || port_program_current != 3 ||
+            port_vblank_count - port_frame_hook_vblank <= 8 + port_slow_tick_vblanks()) {
         return;
     }
     /* A teleport or a quick load waits for the frame hook; only its reason is told here (a request

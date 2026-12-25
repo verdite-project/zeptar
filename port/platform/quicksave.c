@@ -712,7 +712,7 @@ void port_quick_forget(void) {
 #define PLAY_VBLANKS 8
 
 static int in_play(void) {
-    return port_program_current == 3 && port_vblank_count - port_frame_hook_vblank <= PLAY_VBLANKS;
+    return port_program_current == 3 && port_vblank_count - port_frame_hook_vblank <= PLAY_VBLANKS + (unsigned int)port_slow_tick_vblanks();
 }
 
 void port_quick_vblank(void) {

@@ -48,6 +48,7 @@
 #include <port/asan.h>
 #include <port/automap.h>
 #include <port/status_hud.h>
+#include <port/cheats.h>
 #include <port/cinematic.h>
 #include <port/controls.h>
 #include <port/host.h>
@@ -662,6 +663,7 @@ static int load(int slot, const char *file, const char *quick_name) {
     render_program_changed();
     render_records_reset(); /* the native renderer's records are not in a state: the next picture snaps */
     port_cinematic_reset("a state was loaded");
+    port_cheat_set_world_frozen(0);
     port_controls_state_loaded(); /* (nothing held, no mouse movement waiting: docs/CONTROLS.md) */
     port_seam_loaded(); /* (the scene behind an open door is not in a state) */
     menu_load_reset(); /* the host's menu-load flag is not in a state: no load is in progress (port/sdk/menu_load.c) */

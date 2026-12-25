@@ -21,6 +21,9 @@
  * so it keeps its default actions; a dormant one still wakes when hit. Those who can be talked to are left alone (they
  * turn to face the player).
  *
+ * Freeze World. The main loop's four updates of the world (objects, creatures, items on the ground, effects) are not
+ * run (CMakeLists.txt, --wrap; two of them in game/st_seam_fight.c), so everything stays as the last frame left it.
+ *
  * Give. The inventory is a count for each of the 314 item ids (at most 99); ids 0..265 are equipment, one of each in
  * the world, with one durability for each id. Nothing is marked as found (collected_bits, items_found), so the world
  * still holds what it held.
@@ -44,6 +47,7 @@
 #include <game/world/world_ids.h>
 #include <MEMORY.H>
 #include <port/cheats.h>
+#include <port/cinematic.h>
 #include <port/gameplay.h>
 #include <port/host.h>
 #include <port/names.h>
@@ -64,6 +68,8 @@ void st_effect_update(void);
 
 #define HP_WHILE_HIT 30000     /* more than any hit takes */
 #define FALL_FRAMES 60         /* frames at a deadly speed before the fall is given up (38 cells) */
+#define LANDING_FALL_FRAMES 5  /* the same put down from the camera: no floor was under it */
+#define LANDED_FRAMES 3        /* the floor under the new place is measured by then */
 #define STANDING 1600          /* the eye's height over the floor */
 #define DEADLY_DROP_BLOCK 68   /* area 6 (src/maps/062_forgotten_region/map.c) */
 
@@ -72,12 +78,18 @@ static int fall_frames;
 static int lost;           /* put the player back on firm ground at the next frame hook */
 static StWarp ground;      /* where the player last stood */
 static int ground_known;
+static int landing; /* put down where the camera was, not standing yet: the frames since (0: not) */
+
+/* no HP lost, no death: the cheat, or on the way down from the camera's place */
+static int unharmed(void) {
+    return port_cheat_invincible() || landing != 0;
+}
 
 void player_kill(int unused) {
     if (st_seam_behind()) {
         return; /* (a seamless door's other area: nobody is in it) */
     }
-    if (port_cheat_invincible()) {
+    if (unharmed()) {
         kill_refused = 1;
         return;
     }
@@ -88,7 +100,7 @@ void player_check_fall_death(void) {
     if (st_seam_behind()) {
         return;
     }
-    if (!port_cheat_invincible()) {
+    if (!unharmed()) {
         st_player_check_fall_death();
         return;
     }
@@ -96,13 +108,13 @@ void player_check_fall_death(void) {
         fall_frames = 0;
         return;
     }
-    if (++fall_frames > FALL_FRAMES) {
+    if (++fall_frames > (landing != 0 ? LANDING_FALL_FRAMES : FALL_FRAMES)) {
         lost = 1;
     }
 }
 
 void player_add_hp(int delta) {
-    if (delta < 0 && port_cheat_invincible()) {
+    if (delta < 0 && unharmed()) {
         return;
     }
     st_player_add_hp(delta);
@@ -148,7 +160,7 @@ void effect_update(void) {
     int hp = viewer.hp;
 
     st_effect_update();
-    if (viewer.hp < hp && port_cheat_invincible()) {
+    if (viewer.hp < hp && unharmed()) {
         hp_back(hp);
     }
 }
@@ -164,16 +176,53 @@ static void warp_here(StWarp *to) {
     to->yaw = viewer.view_rot.vy;
 }
 
+static int standing(void) {
+    return viewer.state == VIEWER_STATE_NORMAL && viewer.vertical_speed == 0 && vis_lists.floor_dist <= STANDING + 32;
+}
+
+/* the Land Here key: the player where the camera was. 1 when moved */
+static int land_frame(void) {
+    PortLandingPlace at;
+    StWarp to;
+
+    if (area_state.loading != 0 || viewer.state != VIEWER_STATE_NORMAL || !port_cheat_land_take(&at)) {
+        return 0;
+    }
+    if (standing()) { /* (back here when there is no floor under the camera) */
+        warp_here(&ground);
+        ground_known = 1;
+    }
+    to.area = area_state.loaded_area;
+    to.x = at.eye[0] >> 12;
+    to.y = at.eye[1] >> 12;
+    to.z = at.eye[2] >> 12;
+    to.dx = (s16)(at.eye[0] & 0xfff);
+    to.dy = (s16)(at.eye[1] & 0xfff);
+    to.dz = (s16)(at.eye[2] & 0xfff);
+    to.yaw = at.yaw;
+    port_cinematic_reset("landed here");
+    kill_refused = lost = fall_frames = 0;
+    player_warp(&to, 0);
+    viewer.vertical_speed = 0; /* (player_warp keeps it) */
+    landing = 1;
+    return 1;
+}
+
 /* each frame in play: the ground stood on, or back to it. 1 when the player was moved */
 static int invincible_frame(void) {
     StWarp to;
 
-    if (!port_cheat_invincible()) {
+    if (landing > LANDED_FRAMES && standing()) {
+        landing = 0;
+    } else if (landing != 0) {
+        landing++;
+    }
+    if (!unharmed()) {
         kill_refused = lost = ground_known = fall_frames = 0;
         return 0;
     }
     if (kill_refused || lost) {
-        kill_refused = lost = fall_frames = 0;
+        kill_refused = lost = fall_frames = landing = 0;
         if (ground_known && ground.area == area_state.loaded_area) {
             to = ground;
         } else if (viewer.save_point.area != 0xff) {
@@ -186,12 +235,54 @@ static int invincible_frame(void) {
         viewer.vertical_speed = 0; /* (player_warp keeps it) */
         return 1;
     }
-    if (viewer.state == VIEWER_STATE_NORMAL && viewer.vertical_speed == 0 && vis_lists.floor_dist <= STANDING + 32 &&
-        !(area_state.loaded_area == AREA_FORGOTTEN_REGION && viewer.block == DEADLY_DROP_BLOCK)) {
+    if (landing == 0 && standing() && !(area_state.loaded_area == AREA_FORGOTTEN_REGION && viewer.block == DEADLY_DROP_BLOCK)) {
         warp_here(&ground);
         ground_known = 1;
     }
     return 0;
+}
+
+/* ---- Infinite MP, Freeze World ------------------------------------------------------------------------------------- */
+
+static int frozen_area = -1; /* the area Freeze World holds (-1: it is off) */
+
+static void magic_frame(void) {
+    if (port_cheat_infinite_mp() && viewer.state != VIEWER_STATE_DYING && viewer.mp < viewer.max_mp) {
+        viewer.mp = viewer.max_mp;
+    }
+}
+
+/* the cheat ends with the area it holds */
+static void freeze_frame(void) {
+    if (port_cheat_world_frozen() && frozen_area >= 0 &&
+            (area_state.loading == 1 || area_state.loaded_area != frozen_area)) {
+        port_cheat_set_world_frozen(0);
+    }
+    frozen_area = port_cheat_world_frozen() ? area_state.loaded_area : -1;
+}
+
+/* Not held: a scene, whose steps the doors and lifts it moves carry; and the frame after a warp, which brings the
+ * creatures of the new place in */
+int st_cheats_world_held(void) {
+    return port_cheat_world_frozen() && area_state.loading != 1 && vis_table_a.object_sequence_state == 0 &&
+           !viewer.update_all_spawns && !st_seam_behind();
+}
+
+void __real_objects_update(void);
+void __real_ground_items_update(void);
+void __wrap_objects_update(void);
+void __wrap_ground_items_update(void);
+
+void __wrap_objects_update(void) {
+    if (!st_cheats_world_held()) {
+        __real_objects_update();
+    }
+}
+
+void __wrap_ground_items_update(void) {
+    if (!st_cheats_world_held()) {
+        __real_ground_items_update();
+    }
 }
 
 /* ---- Enemies Ignore You ------------------------------------------------------------------------------------------ */
@@ -513,6 +604,16 @@ static void test_frame(void) {
         case PORT_CHEAT_STEP_IGNORE:
             port_cheat_set_enemies_ignore(s.arg[0]);
             break;
+        case PORT_CHEAT_STEP_MP:
+            port_cheat_set_infinite_mp(s.arg[0]);
+            break;
+        case PORT_CHEAT_STEP_FREEZE:
+            port_cheat_set_world_frozen(s.arg[0]);
+            break;
+        case PORT_CHEAT_STEP_CAST:
+            player_cast_magic(s.arg[0], 0);
+            log_player("cast");
+            break;
         case PORT_CHEAT_STEP_GIVE:
             port_cheat_give(s.arg[0]);
             break;
@@ -590,9 +691,11 @@ static void test_frame(void) {
 }
 
 int st_cheats_frame(void) {
-    if (invincible_frame()) {
+    freeze_frame();
+    if (land_frame() || invincible_frame()) {
         return 1;
     }
+    magic_frame();
     test_frame();
     give_frame();
     return 0;

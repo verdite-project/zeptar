@@ -88,7 +88,7 @@ static void dropped(void) {
     tick_clock_set_speed(100);
     CHECK(tick_clock_fraction(now + 11) == 0.0 && tick_clock_next(now + 11) == 3, "a new speed starts with nothing");
     tick_clock_set_speed(5);
-    CHECK(tick_clock_next(0) == 5, "held to 60%%");
+    CHECK(tick_clock_next(0) == 300 / PORT_GAME_SPEED_SLOWEST, "held to the slowest");
     tick_clock_set_speed(1000);
     CHECK(tick_clock_next(0) == 2, "held to 150%%");
 }
@@ -118,7 +118,7 @@ static void seconds(void) {
     /* 137%: 27.4 ticks a second; 3000 ticks (a torch) are 109.49 seconds */
     CHECK(port_status_seconds(27, 137) == 1 && port_status_seconds(28, 137) == 2, "137%%");
     CHECK(port_status_seconds(3000, 137) == 110 && port_status_seconds(3000, 125) == 120, "a torch");
-    for (p = PORT_GAME_SPEED_MIN; p <= PORT_GAME_SPEED_MAX; p++) {
+    for (p = PORT_GAME_SPEED_SLOWEST; p <= PORT_GAME_SPEED_MAX; p++) {
         for (ticks = 0; ticks <= 18000; ticks += 7) {
             int s = port_status_seconds(ticks, p);
 
@@ -137,7 +137,7 @@ int main(void) {
     static const int at96[] = { 3, 3, 3, 3, 3, 3, 3, 4, 3 };
     int p;
 
-    for (p = PORT_GAME_SPEED_MIN; p <= PORT_GAME_SPEED_MAX; p++) {
+    for (p = PORT_GAME_SPEED_SLOWEST; p <= PORT_GAME_SPEED_MAX; p++) {
         exact(p, 3600);
         exact(p, 216000);
         blink(p);

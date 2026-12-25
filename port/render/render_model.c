@@ -1869,8 +1869,8 @@ void render_model_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *p
     if (!part_open(chunk, &o)) {
         return;
     }
-    if (R_ID_KIND(chunk->id) == R_KIND_HANDS && ctx->cur != NULL && ctx->cur->flight.flight != 0) {
-        return; /* (the cinematic camera is not the player's eyes) */
+    if (R_ID_KIND(chunk->id) == R_KIND_HANDS && (ctx->no_hands || (ctx->cur != NULL && ctx->cur->flight.flight != 0))) {
+        return; /* (the Hide Hands cheat; the cinematic camera is not the player's eyes) */
     }
     if (o.m->path == R_PATH_EFFECT && !ST_RENDER_EFFECT_MODELS) {
         return;

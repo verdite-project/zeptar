@@ -116,10 +116,13 @@ The corpus is made up by `port/tests/fuzz/seeds.py`. **Never add anything read f
 Save states (`.ststate`) are the game's memory as it is, for one build only, and are trusted once their hash is right.
 The targets read their file format, not what is in the memory.
 
-What the game itself makes of a card's files (`card_read_directory`, `card_draw_file_list`) is not fuzzed: a made-up card
-can crash the port, and retail's code has the same reads ([SANITIZERS.md](SANITIZERS.md), F4).
+What the game itself makes of a card's files (`card_read_directory`, `card_draw_file_list`) is not fuzzed. The test
+`card_screens` gives its screens a dozen made-up cards ([SANITIZERS.md](SANITIZERS.md), F4).
 
 ## Tests
 
 - `fuzz_smoke` (needs the disc): a short run, twice from its seed and once from its file, all three the same.
+- `card_screens` (needs the disc): the game's own card screens, in play and in versus mode, with cards the game did not
+  write (odd numbers, 15 files, areas that are not there), and a card saved to twice, saved over and loaded
+  (`tools/card_test/run.py`).
 - `fuzz_corpus_*`: every corpus file. In a sanitizer build these fail on a read past the end.

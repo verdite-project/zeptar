@@ -1,0 +1,17 @@
+# The Run Button and the PS1's quick items (CMakeLists.txt, run_quick_items; docs/GAMEPLAY.md): the Classic controller
+# layout, area 0's start, the D-pad walks throughout. The left stick's click runs until the weapon gauge is empty; in the
+# wait after it B opens the quick items and Y goes to the next, twice, and at a run once more
+300 pad down Pad dpup
+400 pad down Pad leftstick
+480 pad up Pad leftstick
+490 pad down Pad b
+494 pad up Pad b
+520 pad down Pad y
+524 pad up Pad y
+540 pad down Pad y
+544 pad up Pad y
+560 pad down Pad leftstick
+580 pad down Pad y
+584 pad up Pad y
+620 pad up Pad leftstick
+640 pad up Pad dpup

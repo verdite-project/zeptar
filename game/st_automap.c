@@ -36,7 +36,7 @@ void st_automap_read(PortAutomapGame *out) {
     /* (area_draw_entry_fade, src/game/gfx/fade.c: from the load until its title card has faded out) */
     out->entering = area_state.loading != 0 || area_state.entry_fade_start != -1;
     if (port_program_current != 3 || port_frame_hook_vblank == 0 ||
-        port_vblank_count - port_frame_hook_vblank > FRAME_VBLANKS) {
+        port_vblank_count - port_frame_hook_vblank > FRAME_VBLANKS + port_slow_tick_vblanks()) {
         return;
     }
     if (area_state.loading != 0 || (area_state.request_area != 0xff && area_state.request_area != area_state.area)) {
