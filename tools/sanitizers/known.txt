@@ -5,3 +5,4 @@
 loading_screen\.c	K1: draw[255]/draw[-254] before the first gfx_flip (retail); fixed by decomp PR #25 (KF_DRAW_INDEX), pending the pin
 \(PutDrawEnv\)	K1: PutDrawEnv(&draw[255]) from loading_screen_show; decomp PR #25, pending the pin
 equip_info_draw\.c	K2: types[0xffff] for an empty hand slot (retail, PS1 RAM mirror); fixed by decomp PR #27 (KF_PAST_END_RECORD), pending the pin
+creature_take_damage \(creatures\.c:95	F1: a creature of no kind (0xffff) dies: its kind bit is set past creature_kind_bits (retail too); waits for the decomp

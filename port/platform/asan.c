@@ -24,12 +24,20 @@
  *   in ASan's heap, not on the game's fixed stack, so a save state could not carry its frames.
  * - halt_on_error=1 (with -fsanitize-recover=address): a test fails at its first finding; the tour
  *   (tools/sanitizers/tour.py) sets halt_on_error=0 to collect every finding of a run.
+ * - Two definitions of one global (detect_odr_violation): on Windows only of different sizes. The decomp's
+ *   tentative definitions, merged as retail's COMMON symbols were, are registered once per file there (VS.EXE has
+ *   many); on Linux ASan sees that they are one.
  * - UBSan: print_stacktrace=1, and every check it reports halts, as ASan's do (halt_on_error=1).
  */
 const char *__asan_default_options(void);
 const char *__asan_default_options(void) {
     return "detect_leaks=0:detect_stack_use_after_return=0:halt_on_error=1:abort_on_error=0:"
-           "allocator_may_return_null=1:strict_string_checks=0:detect_odr_violation=2:"
+           "allocator_may_return_null=1:strict_string_checks=0:"
+#ifdef _WIN32
+           "detect_odr_violation=1:"
+#else
+           "detect_odr_violation=2:"
+#endif
            "check_initialization_order=1:print_suppressions=0";
 }
 const char *__ubsan_default_options(void);

@@ -32,6 +32,10 @@ bounds:world_draw_ground_items
 # not take are ignored), as on the PS1.
 function:cd_request_sync_callback
 function:objects_load
+# (the area's other hooks with arguments, item_added, item_used and examine: area_hook_none too, in most areas)
+function:item_add
+function:item_use
+function:player_examine
 # (and VS.EXE's copy of the ring: tim_load_member_done, void (void))
 function:cd_queue_sync_callback
 # U5. VS.EXE: the second player's round wins read as round_wins[1] (asan_ignorelist.txt, A4), and the free voice

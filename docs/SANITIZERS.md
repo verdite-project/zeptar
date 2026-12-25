@@ -25,7 +25,8 @@ before; everything described below exists only under `PORT_ASAN` (`port/include/
 
 The program's defaults (`port/platform/asan.c`):
 
-- ASan: `detect_leaks=0`, `detect_stack_use_after_return=0`, `detect_odr_violation=2`,
+- ASan: `detect_leaks=0`, `detect_stack_use_after_return=0`, `detect_odr_violation=2` (1 on Windows, where
+  VS.EXE's tentative definitions, A2's kind, are all registered twice),
   `halt_on_error=1`. The builds use `-fsanitize-recover=address`, so `halt_on_error=0` collects every
   report of a run.
 - UBSan: `print_stacktrace=1`, `halt_on_error=1`, and `suppressions=` pointing at
@@ -99,7 +100,8 @@ A suppression is only for proven retail behaviour that stays harmless in the por
 - **U3:** `bounds:world_draw_objects`, `bounds:world_draw_ground_items`.
   `scratch.model_needed[40]` is indexed by model id (up to 332) and runs over the scratchpad's later
   fields, as `game/core/scratch.h` documents. There are no pointers there in the port.
-- **U4:** `function:cd_request_sync_callback`, `function:objects_load`, `function:cd_queue_sync_callback`
+- **U4:** `function:cd_request_sync_callback`, `function:objects_load`, `function:item_add`, `function:item_use`,
+  `function:player_examine` (the area's hooks), `function:cd_queue_sync_callback`
   (VS.EXE's copy of the first). Callbacks are stored as one
   function type and called through a cast to their real type (the CD request's done callback; the
   area's `load_object` hook, which is `area_hook_none`). Harmless in the host's calling convention,
