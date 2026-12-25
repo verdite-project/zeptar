@@ -30,6 +30,7 @@
 #include "status_view.h"
 
 extern "C" {
+#include <port/cheats.h>
 #include <port/automap.h>
 #include <port/hud_fade.h>
 #include <port/status_hud.h>
@@ -195,7 +196,8 @@ void row(ImDrawList *dl, const PortStatusRow &r, float x0, float y0, float w, fl
 } // namespace
 
 bool status_view_wanted() {
-    return port_status_layout.timers > 0 && port_status_layout.timers_alpha > 0.0f && port_status_display_on();
+    return port_status_layout.timers > 0 && port_status_layout.timers_alpha > 0.0f && port_status_display_on() &&
+           !port_cheat_hud_hidden();
 }
 
 void status_view_minimap_square(float w, float h, ImVec2 &lo, ImVec2 &hi, float &alpha) {

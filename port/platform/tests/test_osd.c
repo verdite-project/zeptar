@@ -18,6 +18,21 @@ const char *port_state_osd_text(void) {
     return text;
 }
 
+/* the cheats and the cinematic camera, as far as a message asks them */
+static int hud_hidden, flying, playing;
+
+int port_cheat_hud_hidden(void) {
+    return hud_hidden;
+}
+
+int port_cinematic_flying(void) {
+    return flying;
+}
+
+int port_cinematic_playing(void) {
+    return playing;
+}
+
 /* the disc's menu font: here one solid 7 x 12 letter, '#', else none (the port's own font is drawn then) */
 int st_names_font_glyph(int member, int c, unsigned short *out, int *w, int *h) {
     int i;
@@ -63,6 +78,23 @@ static int columns(int *first, int *last) {
         }
     }
     return any;
+}
+
+/* no message in a take: not with the HUD hidden, not while the camera flies its path; in a free flight they show */
+static int takes_fail(void) {
+    int shown[4];
+
+    text = "Saved";
+    hud_hidden = 1;
+    shown[0] = port_osd_wanted();
+    flying = 1;
+    shown[1] = port_osd_wanted();
+    playing = 1;
+    shown[2] = port_osd_wanted();
+    hud_hidden = flying = playing = 0;
+    shown[3] = port_osd_wanted();
+    text = NULL;
+    return shown[0] || !shown[1] || shown[2] || !shown[3];
 }
 
 /* the rows and columns drawn over a grey picture of w x h; 0 when none is */
@@ -200,6 +232,11 @@ int main(int argc, char **argv) {
     /* "STATE SAVED: SLOT 1": 16 drawn glyphs of 5x7, some 10 to 20 pixels each */
     if (white < 150 || black < 100 || other != 0 || below != 0) {
         printf("FAIL: %d white, %d black, %d other, %d below the line\n", white, black, other, below);
+        return 1;
+    }
+    text = NULL;
+    if (takes_fail()) {
+        fprintf(stderr, "a message in a take, or none outside one\n");
         return 1;
     }
     i = message_fail();

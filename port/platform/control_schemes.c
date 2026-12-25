@@ -49,8 +49,8 @@ static const char *const layout_ids[PORT_LAYOUT_COUNT] = {"modern", "classic"};
 /* Keyboard and Mouse: the owner's choices (2026-12-19). The hands are the mouse's buttons alone, the wheel steps
  * through the quick items and Q uses the one selected, each hand's magic is on 1 / 2 and the side buttons; the mouse
  * turns, so the only turn keys are the arrows. In menus Enter always confirms and Escape always backs out
- * (port/platform/controls.c), so neither takes a slot here; X, F, Space, Left Ctrl, C and Z are free in play (X and
- * Left Ctrl steer the cinematic camera). */
+ * (port/platform/controls.c), so neither takes a slot here; X, F, Space, Left Ctrl, C and Z are free in play (all
+ * but F and Z are the cinematic camera's in flight). */
 static const char *const keyboard_mouse[PORT_ACT_COUNT] = {
     [PORT_ACT_FORWARD] = "W, Up",
     [PORT_ACT_BACK] = "S, Down",
@@ -97,9 +97,16 @@ static const char *const keyboard_mouse[PORT_ACT_COUNT] = {
     [PORT_ACT_SELECT_RANGE] = "Left Shift",
     [PORT_ACT_TIDY] = "T",
     [PORT_ACT_CINEMATIC] = "V",
+    [PORT_ACT_HIDE_HUD] = "H",
+    [PORT_ACT_FREEZE] = "N",
     [PORT_ACT_FLY_UP] = "X",
     [PORT_ACT_FLY_DOWN] = "Left Ctrl",
     [PORT_ACT_FLY_FAST] = "Left Shift",
+    [PORT_ACT_ZOOM_IN] = "Wheel Up, ]",
+    [PORT_ACT_ZOOM_OUT] = "Wheel Down, [",
+    [PORT_ACT_ADD_MARK] = "C",
+    [PORT_ACT_PLAY_PATH] = "Space",
+    [PORT_ACT_LAND] = "G",
     VERSUS_KEYS,
 };
 
@@ -152,9 +159,16 @@ static const char *const keyboard[PORT_ACT_COUNT] = {
     [PORT_ACT_SELECT_RANGE] = "Left Shift",
     [PORT_ACT_TIDY] = "T",
     [PORT_ACT_CINEMATIC] = "B",
+    [PORT_ACT_HIDE_HUD] = "H",
+    [PORT_ACT_FREEZE] = "N",
     [PORT_ACT_FLY_UP] = "X",
     [PORT_ACT_FLY_DOWN] = "Left Ctrl",
     [PORT_ACT_FLY_FAST] = "Left Shift",
+    [PORT_ACT_ZOOM_IN] = "]",
+    [PORT_ACT_ZOOM_OUT] = "[",
+    [PORT_ACT_ADD_MARK] = "C",
+    [PORT_ACT_PLAY_PATH] = "Space",
+    [PORT_ACT_LAND] = "G",
     VERSUS_KEYS,
 };
 
@@ -281,11 +295,11 @@ int port_action_moves(int action) {
 }
 
 int port_action_cinematic(int action) {
-    return action >= PORT_ACT_CINEMATIC && action <= PORT_ACT_FLY_FAST;
+    return action >= PORT_ACT_CINEMATIC && action <= PORT_ACT_LAND;
 }
 
 int port_action_flight_only(int action) {
-    return action > PORT_ACT_CINEMATIC && action <= PORT_ACT_FLY_FAST;
+    return action >= PORT_ACT_FLY_UP && action <= PORT_ACT_LAND;
 }
 
 int port_actions_clash(int a, int b) {
@@ -304,7 +318,7 @@ int port_actions_clash(int a, int b) {
             return 0; /* (nobody runs in flight) */
         }
         return port_action_moves(other) || other == PORT_ACT_MENU || other == PORT_ACT_PAUSE ||
-               other == PORT_ACT_CINEMATIC || port_action_context(other) != PORT_CONTEXT_PLAY;
+               port_action_cinematic(other) || port_action_context(other) != PORT_CONTEXT_PLAY;
     }
     return 1;
 }

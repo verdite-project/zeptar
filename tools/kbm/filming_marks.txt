@@ -1,0 +1,18 @@
+# The camera path by its keys (filming_marks): V flies; a mark, W a second, a zoom step and a mark, Space flies the path;
+# V ends the flight. H hides the HUD.
+330 key down V
+332 key up V
+350 key down C
+352 key up C
+360 key down W
+420 key up W
+430 key down ]
+432 key up ]
+470 key down C
+472 key up C
+480 key down Space
+482 key up Space
+700 key down V
+702 key up V
+710 key down H
+712 key up H

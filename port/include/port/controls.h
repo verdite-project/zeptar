@@ -77,9 +77,16 @@ enum {
     PORT_ACT_TIDY,         /* the arrange list's gaps closed (SELECT) */
     /* play: the cinematic camera (cinematic.h; only with its cheat on) */
     PORT_ACT_CINEMATIC,    /* fly / land */
-    PORT_ACT_FLY_UP,       /* while it flies only, as are the next two: what else their keys do then waits */
+    PORT_ACT_HIDE_HUD,     /* the HUD out of the picture / back (cheats.h) */
+    PORT_ACT_FREEZE,       /* the world held / let go */
+    PORT_ACT_FLY_UP,       /* while it flies only, as are the rest up to LAND: what else their keys do then waits */
     PORT_ACT_FLY_DOWN,
     PORT_ACT_FLY_FAST,
+    PORT_ACT_ZOOM_IN,
+    PORT_ACT_ZOOM_OUT,
+    PORT_ACT_ADD_MARK,     /* a mark of the camera path here */
+    PORT_ACT_PLAY_PATH,    /* fly the path / stop */
+    PORT_ACT_LAND,         /* the player put down here */
     /* versus mode's fights (VS.EXE; its menus take the menus' actions): player 1's, then player 2's, in one order.
      * A controller button of player 2's is the second controller's */
     PORT_ACT_VERSUS_1P,

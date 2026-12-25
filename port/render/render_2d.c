@@ -811,7 +811,7 @@ void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev
             emit_message_dim(out);
             dim = 0;
         }
-        if (i == skip || (no_icons && status_icon(it->hud))) {
+        if (i == skip || (no_icons && status_icon(it->hud)) || (ctx->no_hud && it->hud != 0)) {
             continue;
         }
         if (it->layer != R_LAYER_SCENE) {

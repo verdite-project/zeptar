@@ -240,7 +240,7 @@ the sidebar:
 - **Unlocking turns nothing on**: Cheats holds the rows as they were (all off by default). Hiding it again leaves
   them as they are.
 - **What it holds**, in order ([GAMEPLAY.md](GAMEPLAY.md), "Cheats", says what each does in the game):
-  - **Player**: Invincible and Enemies Ignore You, off at every start, never saved.
+  - **Player**: Invincible, Enemies Ignore You, Infinite MP and Move Speed, off at every start, never saved.
   - **Automap** and **Extended Stats** (the shared rows marked `CHEAT`): the automap's Reveal Map, Items, Mechanisms, Creatures,
     Secrets and Hints (the guide's hand-written hints), and the extended stats' Spoilers (its last level names
     creatures' weaknesses before you meet them). No other section shows them. The developers' menu (Shift+F1) shows
@@ -252,12 +252,27 @@ the sidebar:
   - **Give**: All Equipment, All Items, Max Stats, Repair Equipment, Restore HP and MP, Give Everything. They are
     applied when play resumes; the help column says so, then what was done.
 
-  Then the Cinematic Camera, below.
+  Then Filming and the Cinematic Camera, below.
+
+#### Filming
+
+For recording: a take without the game's figures in it. All of them off at each start and never saved
+([GAMEPLAY.md](GAMEPLAY.md), "Filming", says how each works):
+
+| Row | Range | Does |
+| --- | --- | --- |
+| Film Mode | Off, On | the Cinematic Camera, Hide HUD, Invincible, Infinite MP and Enemies Ignore You together |
+| Hide HUD (H) | Off, On | no gauges, icons, damage numbers, minimap, status timers, notices or FPS counter |
+| Hide Hands | Off, On | no hands, weapons or shield |
+| Freeze World (N) | Off, On | creatures, objects, items and shots hold still; you and the camera move |
+| Slow Motion | 25% to 100% | the game slower, the camera and the music not |
+
+H and N work while the Cinematic Camera cheat is on.
 
 #### Cinematic Camera
 
 KF4 Holyland's cheat (its `port/platform/cinematic.c`, `game/cinematic.c`): a free camera that flies through walls,
-with the HUD and the hands hidden. Four rows of the player menu's own (`port/ui/player_rows.cpp`), off at each start
+with the HUD and the hands hidden. Rows of the player menu's own (`port/ui/player_rows.cpp`), off at each start
 and never saved, the settings neither:
 
 | Row | Range | Default |
@@ -266,8 +281,11 @@ and never saved, the settings neither:
 | Flight Speed | 100 to 6000 units a second (a map cell is 4096) | 2000 |
 | Move Smoothing | 0.05 s to 2.00 s | 0.35 s |
 | Look Smoothing | 0.05 s to 2.00 s | 0.25 s |
+| Camera Sway | 0% to 100% | 0% |
+| Path Time | 1 s to 120 s | 10 s |
+| Remove Last Mark, Clear Marks | | |
 
-The last three are dimmed while the cheat is off. The keys are bindings ([CONTROLS.md](CONTROLS.md)), in a group at
+The rows under the first are dimmed while the cheat is off (the marks' while the area has none). The keys are bindings ([CONTROLS.md](CONTROLS.md)), in a group at
 the end of Key Bindings that is listed only while the cheat is on: V starts and ends the flight (a controller's mute
 or share button), the walking keys move where the camera looks, the mouse or the right stick looks, X and Left Ctrl
 (RB and LB; Y and X in the Classic layout) rise and sink, Left Shift (A) is four times as fast.
@@ -316,6 +334,18 @@ Every key picture (the key bar, the hint, the binding slots) sits on its line's 
 and the words beside it are on a 14dp line, so they are centred on the key's face above its base. (With the default
 baseline alignment a key with a letter on it sat on its letter's baseline and an arrow key, which has no text, on its
 bottom edge, so Z, C, Enter and Esc sat a few pixels below the arrows.)
+
+In flight, besides (`port/platform/cinematic.c`):
+
+- **Zoom**: the wheel, or `]` and `[`: from half to eight times the setting's view, eased over Look Smoothing. Each
+  flight starts at the setting's own.
+- **Camera Sway**: the slow drift and small shake of a hand holding the camera, under 1.5 degrees at 100%.
+- **The camera path**: C adds a mark where the camera is (its place, view and zoom), Space flies it: from the first mark
+  through each of the others in a smooth curve at an even pace, starting and stopping softly, in Path Time. Space again
+  stops it where it is. Each area has one path, of up to 64 marks, kept in `camera_paths/area_NN.txt` in the data folder
+  (`mark X Y Z YAW PITCH ZOOM`, a line each), so a take can be flown again. No notice shows while it is flown.
+- **Land Here**: G ends the flight and puts the player down where the camera is, looking the same way but level, after
+  the game's own short fade. They fall to the floor unhurt; where there is none they come back to where they stood.
 
 ### Keyboard and mouse pictures
 

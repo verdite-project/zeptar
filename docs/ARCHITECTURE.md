@@ -168,7 +168,10 @@ port follows Sony's.
   `KF_BUSY_WAIT`, one vblank per pass in the port, and `effects_run`'s
   definition address for the effect kinds from 176 up, which have none and
   which nothing reads, as `KF_PAST_END_ADDRESS`: the port's
-  `port_unread_record`, poisoned in the ASan builds) and
+  `port_unread_record`, poisoned in the ASan builds; the indices retail does
+  not check, as `KF_CARD_INDEX` (a card file's number and area),
+  `KF_LIST_ROOM` (a card's files, the visible list), `KF_UNCHECKED_STORE`
+  and `KF_PAST_END_RECORD`: [SANITIZERS.md](SANITIZERS.md), F1 to F4) and
   `game/creature/creature_types_load.h` (the area file's creature type
   records hold 32-bit script offsets; the port converts them to its own
   `CreatureType`, `game/st_creature_types.c`).

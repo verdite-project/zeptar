@@ -112,8 +112,9 @@ void st_run_tick(void) {
         }
     }
     waiting = waiting && viewer.weapon_gauge_delay != 0;
-    if (running || (waiting && viewer.weapon_gauge_delay > PRESS_KEPT)) {
-        /* the game keeps a press until it is used: one from the run would strike seconds later, by itself */
+    if (viewer.state != VIEWER_STATE_QUICK_ITEM && (running || (waiting && viewer.weapon_gauge_delay > PRESS_KEPT))) {
+        /* the game keeps a press until it is used: one from the run would strike seconds later, by itself. (With the PS1's
+         * quick items open the press is their "next": the game uses it this tick, and strikes nothing) */
         pad_state.pressed &= ~pad_state.buttons[PAD_ACTION_RIGHT_HAND];
     }
     /* the slower walk, and the run by that. At 80 percent both are KF2's and KF3's by the clock, not the tick: 200 and 336 a
@@ -126,9 +127,9 @@ void st_run_tick(void) {
         viewer.walk_velocity.vz = held_to(viewer.walk_velocity.vz, top > viewer.walk_speed_max ? top : viewer.walk_speed_max);
     }
     if (port_controls_log) {
-        port_log("[run] vblank %u %s speed %d top %d gauges %d %d wait %d guard %d hp %d\n", port_vblank_count,
+        port_log("[run] vblank %u %s speed %d top %d gauges %d %d wait %d guard %d hp %d quick %d\n", port_vblank_count,
             running ? "running" : "walking", viewer.walk_speed, (int)viewer.walk_speed_max, viewer.weapon_gauge,
-            viewer.magic_gauge, viewer.weapon_gauge_delay, guard, viewer.hp);
+            viewer.magic_gauge, viewer.weapon_gauge_delay, guard, viewer.hp, viewer.quick_item_index);
     }
 }
 
