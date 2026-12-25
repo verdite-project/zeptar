@@ -2425,6 +2425,14 @@ if(ST_SDL3)
         -DDIR=${CMAKE_BINARY_DIR}/test_run_button -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/run_button.txt
         -P ${CMAKE_SOURCE_DIR}/cmake/run_button_check.cmake)
 endif()
+# the PS1's quick items with the weapon gauge run empty (tools/kbm/run_quick_items.txt): the right hand's button goes to the
+# next one in the wait after a run and at a run, and nothing is struck then or later
+st_disc_test(run_quick_items COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    --controller-layout classic --run-button 1 --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/run_quick_items.txt --kbm-log
+    --max-vblanks 800 --stats-test 200:give:290,200:give:291,200:equip:5:290,200:equip:11:291)
+set_tests_properties(run_quick_items PROPERTIES
+    PASS_REGULAR_EXPRESSION "vblank 51[0-9] walking [^\n]* wait [1-9][0-9]* [^\n]*quick 0\n.*vblank 53[0-9] walking [^\n]* wait [1-9][0-9]* [^\n]*quick 1\n.*vblank 55[0-9] walking [^\n]* wait [1-9][0-9]* [^\n]*quick 2\n.*vblank 59[0-9] running [^\n]*quick 3\n.*vblank 79[0-9] walking [^\n]*quick 3\n"
+    FAIL_REGULAR_EXPRESSION "hands busy")
 # unlock with keys you carry (docs/GAMEPLAY.md): area 6's BRASS KEY door built from the disc (a new game, the game's
 # warp, the key given), interacted with: unlocked and opened exactly as after the item menu's use of the key, also
 # with the PS1 look; nothing with auto_key 0 or without the key
