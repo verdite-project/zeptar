@@ -28,6 +28,13 @@ void port_stub_hit(const char *name) {
     (void)name;
 }
 
+#ifdef PORT_STATE_COMPARE /* (a normal build has it in port/replay.h) */
+const PortTimingEvent *port_timing_main(char kind, const char *name, int a) {
+    (void)kind, (void)name, (void)a;
+    return NULL;
+}
+#endif
+
 void fuzz_card_play(const unsigned char *image);
 void fuzz_card_play(const unsigned char *image) {
     static unsigned char save[BLOCK_SIZE];
