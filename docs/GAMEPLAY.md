@@ -64,6 +64,8 @@ by the rules of King's Field II and III, whose gauges work as Shadow Tower's do.
 - **The wait**: once the weapon gauge is empty it does not fill, and the right hand does not strike, until 40 ticks (2
   seconds) after the run. The game's own `weapon_gauge_delay` does it, as after a swing.
 - **No attack** starts with the right hand while running. A swing under way goes on.
+- **The PS1's quick items** (the Classic layout's B): the right hand's button still goes to the next one, at a run and in the
+  wait.
 - **Defense**: the part of both defenses that is the player's own (from max HP and MP, DEF and magic DEF without gear) falls
   to a quarter in 24 ticks and comes back as fast. What the gear gives stays. The figures on the game's screens are not
   changed: it counts for the length of a hit.
@@ -74,7 +76,7 @@ by the rules of King's Field II and III, whose gauges work as Shadow Tower's do.
   walk that a mod's script asks for.
 - **Not while** slowed, paralyzed, carrying too much or with the left hand up (a shield): the player walks.
 
-Tests: `ctest -R run_button` (`cmake/run_button_check.cmake`, with the disc).
+Tests: `ctest -R run_` (`run_button`: `cmake/run_button_check.cmake`; `run_quick_items`; with the disc).
 
 ## Unlock with keys you carry
 
