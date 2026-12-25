@@ -83,11 +83,18 @@ layout's buttons in the controller slots and sets the sticks to the layout's (se
 | `menu` | Escape, Tab | Escape, Tab | Pad start | Pad back | the game's menu (Modern: Start closes it too) |
 | `pause` | P | P | - | Pad start | the pause screen |
 | `cinematic_camera` | V | B | Pad misc1 | Pad misc1 | with the Cinematic Camera cheat on, start and end the flight ([F1_MENU.md](F1_MENU.md)) |
+| `hide_hud` | H | H | - | - | with that cheat on, the HUD out of the picture and back |
+| `freeze_world` | N | N | - | - | with that cheat on, the world held still and let go |
 | `fly_up` | X | X | Pad rightshoulder | Pad y | rise, only while the camera flies |
 | `fly_down` | Left Ctrl | Left Ctrl | Pad leftshoulder | Pad x | sink, only while the camera flies |
 | `fly_fast` | Left Shift | Left Shift | Pad a | Pad a | four times the speed, only while the camera flies |
+| `zoom_in` | Wheel Up, ] | ] | - | - | closer, only while the camera flies |
+| `zoom_out` | Wheel Down, [ | [ | - | - | wider, only while the camera flies |
+| `camera_mark` | C | C | - | - | a mark of the camera path here, only while the camera flies |
+| `camera_path` | Space | Space | - | - | fly the camera path, or stop, only while the camera flies |
+| `land_here` | G | G | - | - | put the player down here, only while the camera flies |
 
-X, F, Space, Left Ctrl, C and Z do nothing in play with Keyboard and Mouse (X and Left Ctrl steer the flight).
+X, F, Space, Left Ctrl, C and Z do nothing in play with Keyboard and Mouse (all but F and Z have a use in the flight).
 
 ### System, anywhere
 
@@ -212,9 +219,9 @@ half a second, then is dropped. None of it runs in an `--input` replay.
 | The menu | Back, or B twice | Game Menu |
 
 **While the cinematic camera flies** the game gets only the menu and the pause: walking, stepping, turning, looking and
-the mouse move the camera, and every other key waits. So the three `fly_*` actions may share a key with an action that
+the mouse move the camera, and every other key waits. So the actions that act only in flight (`fly_up` to `land_here`) may share a key with an action that
 waits then (the hands, magic, the quick items, Interact), and Key Bindings marks such a pair as no clash. With the cheat off
-none of the four does anything. Keyboard Only has the flight on B, as V looks down there; Classic has rise and sink on Y and
+none of the camera's actions does anything. Keyboard Only has the flight on B, as V looks down there; Classic has rise and sink on Y and
 X, as its shoulders step, in the air too.
 
 ### The game's BUTTON page

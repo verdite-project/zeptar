@@ -27,7 +27,8 @@ static const char *const action_ids[PORT_ACT_COUNT] = {
     "quick_next", "quick_previous", "quick_use", "quick_items", "menu", "pause", "fast_forward", "quick_save",
     "quick_load", "teleport_next", "teleport", "fullscreen", "stats", "release_mouse", "menu_up", "menu_down",
     "menu_left", "menu_right", "confirm", "cancel", "page_previous", "page_next", "scroll_up", "scroll_down", "details",
-    "select_range", "tidy", "cinematic_camera", "fly_up", "fly_down", "fly_fast",
+    "select_range", "tidy", "cinematic_camera", "hide_hud", "freeze_world",
+    "fly_up", "fly_down", "fly_fast", "zoom_in", "zoom_out", "camera_mark", "camera_path", "land_here",
 };
 
 static int action_of(const char *id) {
@@ -165,6 +166,9 @@ static void test_contexts(void) {
     CHECK(port_actions_clash(PORT_ACT_FLY_UP, PORT_ACT_FORWARD) && port_actions_clash(PORT_ACT_MENU, PORT_ACT_FLY_FAST));
     CHECK(port_actions_clash(PORT_ACT_FLY_UP, PORT_ACT_FLY_DOWN) && port_actions_clash(PORT_ACT_FLY_UP, PORT_ACT_SAVE));
     CHECK(!port_actions_clash(PORT_ACT_FLY_FAST, PORT_ACT_SELECT_RANGE));
+    CHECK(!port_actions_clash(PORT_ACT_ZOOM_IN, PORT_ACT_QUICK_PREV) && !port_actions_clash(PORT_ACT_LAND, PORT_ACT_SWAP_RIGHT));
+    CHECK(port_actions_clash(PORT_ACT_FREEZE, PORT_ACT_LAND) && port_actions_clash(PORT_ACT_HIDE_HUD, PORT_ACT_INTERACT));
+    CHECK(!port_action_flight_only(PORT_ACT_FREEZE) && port_action_flight_only(PORT_ACT_FLY_UP));
 }
 
 /* the owner's choices (2026-12-19) */

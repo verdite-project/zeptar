@@ -36,6 +36,7 @@
 extern "C" {
 extern unsigned int port_vblank_count;
 #include <port/automap.h>
+#include <port/cheats.h>
 #include <port/cinematic.h>
 #include <port/controls.h>
 #include <port/names.h>
@@ -2289,7 +2290,8 @@ bool automap_view_visible() {
     }
     PortAutomapPlayer player;
     port_automap_player(&player);
-    return port_automap.minimap && player.in_play && player.has_map && port_automap_plan() != nullptr;
+    return port_automap.minimap && !port_cheat_hud_hidden() && player.in_play && player.has_map &&
+           port_automap_plan() != nullptr;
 }
 
 void automap_view_set_test_level(int level) {

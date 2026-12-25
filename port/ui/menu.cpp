@@ -40,6 +40,7 @@
 
 #include <port/mod_pages.h>
 #include <port/automap.h>
+#include <port/cheats.h>
 #include <port/cinematic.h>
 #include <port/menu.h>
 #include <port/platform.h>
@@ -1503,7 +1504,7 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
         frame_count++;
     }
     last_draw_ns = now;
-    bool fps = int_of("show_fps") != 0;
+    bool fps = int_of("show_fps") != 0 && !port_cheat_hud_hidden() && !port_cinematic_flying();
     bool stats = stats_view_wanted(); // (the extended stats' panels: port/ui/stats_view.cpp)
     bool map = automap_view_visible();
     bool status = status_view_wanted() && !port_automap_full_open(); // (the status timers: port/ui/status_view.cpp)

@@ -494,6 +494,7 @@ typedef struct {
     int seam_crossed;         /* the last tick was the other area's: he has just come through a seamless door */
     int seam_scene;           /* the record is a kept scene: its 3D scene alone, no hands, no 2D, and without the
                                * guests (1), or they alone (R_SEAM_SHOTS) */
+    int no_hud, no_hands;     /* the Hide HUD and Hide Hands cheats (port/cheats.h) */
 #define R_SEAM_SHOTS 2
 } RDrawCtx;
 

@@ -16,6 +16,7 @@
 #include <string.h>
 #include <time.h>
 
+#include <port/cheats.h>
 #include <port/automap.h>
 #include <port/control_schemes.h>
 #include <port/controls.h>
@@ -2288,7 +2289,7 @@ static void seam_cut(const RSeamSide *side, const RCamera *c, RSeamCut *cut) {
 
 /* the record's primitives into the bound target (ms_clear: the multisampled 3D starts from this colour, else
  * from the target's picture) */
-static void draw_prims(const RenderSettings *s, const RFrame *cur, const RFrame *prev, uint64_t now_ns, const RView *v,
+static void draw_view(const RenderSettings *s, const RFrame *cur, const RFrame *prev, uint64_t now_ns, const RView *v,
     const float *ms_clear) {
     RDrawCtx ctx;
     RUniforms u;
@@ -2299,6 +2300,8 @@ static void draw_prims(const RenderSettings *s, const RFrame *cur, const RFrame 
     ctx.prev = prev;
     ctx.t = cur != NULL && prev != NULL ? render_tick_factor(prev->tick_ns, cur->tick_ns, now_ns, R_TICK_GAP_NS) : 1.0f;
     ctx.settings = s;
+    ctx.no_hud = port_cheat_hud_hidden();
+    ctx.no_hands = port_cheat_hands_hidden();
     ctx.wide = wide;
     ctx.ip = NULL;
     ctx.seam_leaf = cur != NULL && cur->seam.on ? cur->seam.here.leaf : 0;
@@ -2471,6 +2474,31 @@ static void draw_prims(const RenderSettings *s, const RFrame *cur, const RFrame 
         }
     }
     render_draw_out_ms(backend, &out, &u, v->msaa, ms_clear, NULL, NULL, NULL);
+}
+
+/* the cinematic camera's zoom at this picture: 1 in the player's own view */
+static double picture_zoom(const RenderSettings *s, const RFrame *cur, const RFrame *prev, uint64_t now_ns) {
+    float t;
+
+    if (cur == NULL || cur->flight.flight == 0) {
+        return 1.0;
+    }
+    if (!s->interpolate || prev == NULL || prev->flight.flight != cur->flight.flight ||
+            (platform_headless() && s->display_hz == 0 && !s->realtime)) {
+        return cur->flight.zoom;
+    }
+    t = render_tick_factor(prev->tick_ns, cur->tick_ns, now_ns, R_TICK_GAP_NS);
+    return port_cinematic_zoom_between(&prev->flight, &cur->flight, (double)t);
+}
+
+/* the zoom goes with the field of view, wherever the GTE's H is asked for (stgte_scaled_h) */
+static void draw_prims(const RenderSettings *s, const RFrame *cur, const RFrame *prev, uint64_t now_ns, const RView *v,
+    const float *ms_clear) {
+    double fov = stgte_h_scale;
+
+    stgte_h_scale = fov * picture_zoom(s, cur, prev, now_ns);
+    draw_view(s, cur, prev, now_ns, v, ms_clear);
+    stgte_h_scale = fov;
 }
 
 /* the filter flags of a picture shown from VRAM (the PS1 look: nearest) */

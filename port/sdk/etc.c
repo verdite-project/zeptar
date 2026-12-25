@@ -82,8 +82,29 @@ static unsigned int blink_vblank; /* the vblank it was let through at */
 
 extern int port_program_current; /* game/st_overlay.c: the running program (3 = ST.EXE) */
 
+static int game_speed = 100, slow_motion = 100; /* percent */
+
+static int speed_now(void) {
+    int speed = game_speed * slow_motion / 100;
+
+    return speed < PORT_GAME_SPEED_SLOWEST ? PORT_GAME_SPEED_SLOWEST : speed;
+}
+
 void port_set_game_speed(int percent) {
-    tick_clock_set_speed(percent);
+    game_speed = percent;
+    tick_clock_set_speed(speed_now());
+}
+
+void port_set_slow_motion(int percent) {
+    slow_motion = percent;
+    tick_clock_set_speed(speed_now());
+}
+
+int port_slow_tick_vblanks(void) {
+    const int retail = 100 * PORT_TICK_VBLANKS_RETAIL;
+    int longest = (retail + speed_now() - 1) / speed_now(), usual = retail / PORT_GAME_SPEED_MIN;
+
+    return longest > usual ? longest - usual : 0;
 }
 
 double port_tick_fraction(void) {

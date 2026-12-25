@@ -630,6 +630,9 @@ static void shots_meet(void) {
 void __wrap_effects_run(void) {
     int reach, hp = viewer.hp, mp = viewer.mp, i;
 
+    if (st_cheats_world_held()) {
+        return; /* (Freeze World: game/st_cheats.c) */
+    }
     if (st_seam_behind()) {
         reach = st_seam_dead_end(SHOT_REACH);
         shots_run = 1;
@@ -665,6 +668,13 @@ void __wrap_creatures_update(void) {
     const MapBlock *r = viewer.block_record;
     struct StAnimFile **at[2] = { NULL, NULL }, *kept[2] = { NULL, NULL };
 
+    if (st_cheats_world_held()) {
+        vis_table_a.push_x = vis_table_a.push_y = vis_table_a.push_z = 0; /* (a blow's push would go on for ever) */
+        if (reach != 0) {
+            st_seam_dead_end(reach);
+        }
+        return;
+    }
     if (st_seam_active() && d->area == area_state.area && r != NULL && r->zone != 0xff &&
             r->zone != vis_table_a.zone) {
         int slot = vis_table_a.entries[d->leaf].model_slot;

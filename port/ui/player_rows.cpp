@@ -92,7 +92,7 @@ const struct {
     {"View", PORT_ACT_LOOK_UP, PORT_ACT_MAP},
     {"System", PORT_ACT_MENU, PORT_ACT_RELEASE_MOUSE},
     {"Menus", PORT_ACT_MENU_UP, PORT_ACT_TIDY},
-    {"Cinematic Camera", PORT_ACT_CINEMATIC, PORT_ACT_FLY_FAST}, // (last: only listed with the cheat on, row_count)
+    {"Cinematic Camera", PORT_ACT_CINEMATIC, PORT_ACT_LAND}, // (last: only listed with the cheat on, row_count)
 };
 
 const menu::Tab *shared_tab(const char *id) {
@@ -320,6 +320,43 @@ const OwnRow enemies_ignore = {
     "Enemies Ignore You", "Enemies never notice or chase you, even after you hit them. Turns off when the game closes.",
     RowKind::toggle, [] { return port_cheat_enemies_ignore(); }, [](int v) { port_cheat_set_enemies_ignore(v); },
 };
+void describe_percent(int value, char *out, size_t size) {
+    std::snprintf(out, size, "%d%%", value);
+}
+const OwnRow infinite_mp = {
+    "Infinite MP", "Magic costs nothing. Turns off when the game closes.", RowKind::toggle, port_cheat_infinite_mp,
+    port_cheat_set_infinite_mp,
+};
+const OwnRow walk_speed = {
+    "Walk Speed", "How fast you walk. 100% is the game's own; lower is good for a slow walk on film.", RowKind::number,
+    port_cheat_walk_speed, port_cheat_set_walk_speed, PORT_WALK_SPEED_MIN, PORT_WALK_SPEED_MAX, 5, describe_percent,
+};
+
+// ---- Filming: the run's only, nothing saved ----
+const OwnRow film_mode = {
+    "Film Mode", "Everything for a take at once: Cinematic Camera, Hide HUD, Invincible, Infinite MP and Enemies Ignore "
+    "You, all on or all off.",
+    RowKind::toggle, port_cheat_film_mode, port_cheat_set_film_mode,
+};
+const OwnRow hide_hud = {
+    "Hide HUD", "Hides the gauges, icons, damage numbers, minimap, notices and FPS counter. The game's texts and menus "
+    "still show.",
+    RowKind::toggle, port_cheat_hud_hidden, port_cheat_set_hud_hidden,
+};
+const OwnRow hide_hands = {
+    "Hide Hands", "Hides your hands, weapons and shield.", RowKind::toggle, port_cheat_hands_hidden,
+    port_cheat_set_hands_hidden,
+};
+const OwnRow freeze_world = {
+    "Freeze World", "Creatures, objects and shots hold still while you or the camera move around them. Ends when you "
+    "change area.",
+    RowKind::toggle, port_cheat_world_frozen, port_cheat_set_world_frozen,
+};
+const OwnRow slow_motion = {
+    "Slow Motion", "Slows the game but not the camera or the music. 100% is off.", RowKind::number,
+    port_cheat_slow_motion, port_cheat_set_slow_motion, PORT_SLOW_MOTION_MIN, PORT_SLOW_MOTION_OFF, 5,
+    describe_percent,
+};
 
 // the Teleport rows' choice: an entry of port_overlays (-1: not chosen yet, the area the player is in) and a place
 int teleport_overlay = -1, teleport_place = 0;
@@ -454,12 +491,40 @@ const OwnRow look_smoothing = {
     port_cinematic_look_smoothing, port_cinematic_set_look_smoothing, 5, 200, 5, describe_seconds, nullptr, nullptr,
     cinematic_on,
 };
-const OwnRow *const cinematic_rows[] = {&cinematic_camera, &flight_speed, &move_smoothing, &look_smoothing};
+const OwnRow camera_sway = {
+    "Camera Sway", "Sways the view as if a hand held the camera. 0% is perfectly steady.", RowKind::number,
+    port_cinematic_sway, port_cinematic_set_sway, 0, 100, 5, describe_percent, nullptr, nullptr, cinematic_on,
+};
+const OwnRow path_time = {
+    "Path Time", "Time the camera takes from the first mark of its path to the last.", RowKind::number,
+    port_cinematic_path_seconds, port_cinematic_set_path_seconds, PORT_CINEMATIC_PATH_MIN_S, PORT_CINEMATIC_PATH_MAX_S, 1,
+    [](int v, char *out, size_t size) { std::snprintf(out, size, "%d s", v); }, nullptr, nullptr, cinematic_on,
+};
+bool path_has_marks() {
+    return port_cinematic_mark_count() > 0;
+}
+std::string path_note() {
+    const int marks = port_cinematic_mark_count();
+    return marks == 0 ? "No marks in this area." : marks == 1 ? "1 mark in this area."
+                                                              : std::to_string(marks) + " marks in this area.";
+}
+const OwnRow remove_mark = {
+    "Remove Last Mark", "Removes the last mark of this area's camera path.", RowKind::action, nullptr, nullptr, 0, 1, 1,
+    nullptr, port_cinematic_remove_mark, nullptr, path_has_marks, nullptr, nullptr, path_note,
+};
+const OwnRow clear_marks = {
+    "Clear Marks", "Removes every mark of this area's camera path.", RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr,
+    port_cinematic_clear_marks, nullptr, path_has_marks, nullptr, nullptr, path_note,
+};
+const OwnRow *const cinematic_rows[] = {&cinematic_camera, &flight_speed, &move_smoothing, &look_smoothing,
+                                        &camera_sway, &path_time, &remove_mark, &clear_marks};
 
 // the keys that fly the camera, as they are bound now
 std::string cinematic_keys() {
     return keys_of(PORT_ACT_CINEMATIC, " or ") + " starts and ends the flight. " + keys_of(PORT_ACT_FLY_UP, " or ") + " and " +
-           keys_of(PORT_ACT_FLY_DOWN, " or ") + " go up and down, " + keys_of(PORT_ACT_FLY_FAST, " or ") + " goes faster.";
+           keys_of(PORT_ACT_FLY_DOWN, " or ") + " go up and down, " + keys_of(PORT_ACT_FLY_FAST, " or ") + " goes faster. " + keys_of(PORT_ACT_ZOOM_IN, " or ") +
+           " and " + keys_of(PORT_ACT_ZOOM_OUT, " or ") + " zoom. " + keys_of(PORT_ACT_ADD_MARK, " or ") + " adds a mark to the path, " +
+           keys_of(PORT_ACT_PLAY_PATH, " or ") + " flies it. " + keys_of(PORT_ACT_LAND, " or ") + " puts you down here.";
 }
 
 // a key on both actions does two things at one press (port_actions_clash; the camera's only count with its cheat on)
@@ -507,7 +572,7 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
             words(RowKind::note, "Cheats and spoilers. All off by default. Click the name five more times to hide this "
                                  "section.");
             words(RowKind::heading, "Player");
-            for (const OwnRow *row : {&invincible, &enemies_ignore}) {
+            for (const OwnRow *row : {&invincible, &enemies_ignore, &infinite_mp, &walk_speed}) {
                 own(*row);
             }
             for (const auto &group : cheat_groups) {
@@ -523,6 +588,10 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
             words(RowKind::heading, "Give");
             for (const OwnRow *row : {&give_equipment, &give_items, &give_stats, &give_repair, &give_restore,
                                       &give_all}) {
+                own(*row);
+            }
+            words(RowKind::heading, "Filming");
+            for (const OwnRow *row : {&film_mode, &hide_hud, &hide_hands, &freeze_world, &slow_motion}) {
                 own(*row);
             }
             words(RowKind::heading, "Cinematic Camera");
@@ -780,8 +849,8 @@ int PlayerRows::row_count(int section) const {
     }
     const std::vector<Line> &lines = s->lines;
     int count = int(lines.size());
-    if (!lines.empty() && lines.back().action == PORT_ACT_FLY_FAST && !cinematic_on()) {
-        count -= PORT_ACT_FLY_FAST - PORT_ACT_CINEMATIC + 2; // (Key Bindings' last group and its heading: cheat only)
+    if (!lines.empty() && lines.back().action == PORT_ACT_LAND && !cinematic_on()) {
+        count -= PORT_ACT_LAND - PORT_ACT_CINEMATIC + 2; // (Key Bindings' last group and its heading: cheat only)
     }
     return count;
 }

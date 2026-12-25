@@ -111,13 +111,16 @@ and the state comparison name.
 | `--area-export AREA\|list:DIR` | write an area's lists and models for the editor, then exit ([AREA_FILES.md](AREA_FILES.md)) |
 | `--invincible` | no HP lost and no death, this run only ([GAMEPLAY.md](GAMEPLAY.md), "Cheats") |
 | `--enemies-ignore` | creatures never notice the player, this run only |
+| `--infinite-mp`, `--walk-speed 25..200` | the cheats of those names, this run only |
+| `--film-mode`, `--hide-hud`, `--hide-hands`, `--freeze-world`, `--slow-motion 25..100` | the filming cheats, this run only ([GAMEPLAY.md](GAMEPLAY.md), "Filming") |
 | `--give LIST` | once in play: `equipment`, `items`, `stats`, `repair`, `restore` or `all`, comma separated |
 | `--cheat-test STEP[,...]` | the cheats' tests' steps in play |
 | `--press VBLANK:KEY[,...]` | press a save, load or teleport key (F2 F4 F9 F10, `S-F9`) at that vblank (tests) |
 | `--ui-open TAB`, `--ui-shot TAB@VBLANK[,...]`, `--ui-shot-dir DIR`, `--ui-set VBLANK:KEY=VALUE[,...]` | the F1 menu open, its pictures headless, a setting changed as it does ([F1_MENU.md](F1_MENU.md)) |
 | `--cinematic-camera` | the Cinematic Camera cheat on for this run ([F1_MENU.md](F1_MENU.md)) |
 | `--cinematic-log` | log the camera and the player at every tick of a flight |
-| `--cinematic-test STEP[,...]` | flights without keys (tests), each step at the first tick in play from vblank V: `V:fly`, `V:at:DX:DY:DZ:YAW:PITCH` (the camera put there, from the player's eyes; 4096 a turn), `V:end`, `V:off` (the cheat off) |
+| `--cinematic-path FILE`, `--cinematic-path-seconds 1..120`, `--cinematic-sway 0..100` | the camera path's marks from and into FILE instead of the area's own, its time, the hand's sway ([F1_MENU.md](F1_MENU.md)) |
+| `--cinematic-test STEP[,...]` | flights without keys (tests), each step at the first tick in play from vblank V: `V:fly`, `V:at:DX:DY:DZ:YAW:PITCH` (the camera put there, from the player's eyes; 4096 a turn), `V:zoom:STEPS`, `V:play` (the camera path), `V:land` (Land Here), `V:end`, `V:off` (the cheat off) |
 | `--automap`, `--automap-cheats`, `--automap-shot full@VBLANK\|mini@VBLANK[,...]`, `--automap-shot-dir DIR`, `--automap-level N` | the automap on, its cheats, its pictures headless ([AUTOMAP.md](AUTOMAP.md)) |
 | `--automap-dump DIR[@VBLANK]` | every area's automap floor plan from the disc as pictures, then exit ([AUTOMAP.md](AUTOMAP.md)) |
 
