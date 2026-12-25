@@ -1,0 +1,20 @@
+# The creature book left from an entry's page (stats_book_left): the first entry as in stats_book_events.txt, then back
+# out to the menu in two quick presses. The entry stays in focus for a few vblanks more, but the book's lists are freed.
+400 key down Tab
+404 key up Tab
+450 key down S
+454 key up S
+490 key down S
+494 key up S
+530 key down S
+534 key up S
+580 key down E
+584 key up E
+700 key down E
+704 key up E
+760 key down E
+764 key up E
+820 key down Backspace
+822 key up Backspace
+825 key down Backspace
+828 key up Backspace

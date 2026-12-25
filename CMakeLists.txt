@@ -2524,7 +2524,7 @@ if(ST_SDL3)
     set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
         --stats-log)
     foreach(screen shop shop_item trade trade_worn repair repair_worn equip_info arrange pickup pickup_potion spell ring_magic ring_spells
-            soul_pod book book_here book_hover guide)
+            soul_pod book book_left book_here book_hover guide)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
     endforeach()
     st_disc_test(stats_shop COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
@@ -2650,6 +2650,12 @@ if(ST_SDL3)
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_events.txt --stats-shot 900)
     set_tests_properties(stats_book PROPERTIES PASS_REGULAR_EXPRESSION
         "panel book -1: [^|]+ \| Weak: [A-Z]+ 38 \| Strong: [A-Z]+ 72, [A-Z]+ 81 \| Full swing [0-9]+: [0-9]+ hits? to kill .*stats_000900.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # and left at once: its lists are freed while the entry is still in focus (a sanitizer build saw them read)
+    st_disc_test(stats_book_left COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_left
+        --max-vblanks 1010 --stats-test 300:killed:2 --fast-menu-loads 0
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_left_events.txt --stats-shot 1000)
+    set_tests_properties(stats_book_left PROPERTIES PASS_REGULAR_EXPRESSION "panel book -1: .*vblank limit reached"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     st_disc_test(stats_book_here COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_here
         --max-vblanks 1240 --stats-test 300:seen:4 --teleport 250:26:1
