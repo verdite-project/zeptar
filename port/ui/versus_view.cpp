@@ -48,12 +48,12 @@ float text(const Pen &p, float x, float y, StatsInk ink, const char *s) {
     ImGuiPlatformIO &io = ImGui::GetPlatformIO();
     ImVec2 at(std::floor(x), std::floor(y));
 
-    if (io.DrawCallback_SetSamplerNearest != nullptr) {
+    if (p.t >= 1.0f && io.DrawCallback_SetSamplerNearest != nullptr) {
         p.dl->AddCallback(io.DrawCallback_SetSamplerNearest, nullptr);
     }
     p.dl->AddText(stats_look_font(true), LINE * p.t, ImVec2(at.x + p.t, at.y + p.t), IM_COL32_WHITE, s);
     p.dl->AddText(stats_look_ink(ink), LINE * p.t, at, IM_COL32_WHITE, s);
-    if (io.DrawCallback_SetSamplerLinear != nullptr) {
+    if (p.t >= 1.0f && io.DrawCallback_SetSamplerLinear != nullptr) {
         p.dl->AddCallback(io.DrawCallback_SetSamplerLinear, nullptr);
     }
     return text_width(p, s);
@@ -250,9 +250,10 @@ float draw_moves(const Pen &p, float x, float y, float w, const PortVersusMoves 
 }
 
 void draw_window(int w, int h, float x0, float y0, float k, const PortVersusMoves *moves, int count) {
-    // the size that fits the 4:3 middle of the picture, in whole pixels
+    // the size that fits the 4:3 middle of the picture, in whole pixels; in a window too small for that, what fits
     const float W = 464.0f, H = 330.0f;
-    float t = std::max(1.0f, std::floor(std::min(312.0f * k / W, 236.0f * k / H)));
+    float t = std::min(312.0f * k / W, 236.0f * k / H);
+    t = t >= 1.0f ? std::floor(t) : t;
     bool two = port_versus_opponent() == PORT_VERSUS_2P;
     Pen p = {ImGui::GetBackgroundDrawList(), t, two};
     const float row = 17.0f * t, width = W * t, height = (count == 0 ? H - 70.0f : H) * t;

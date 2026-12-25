@@ -1,12 +1,18 @@
 /*
  * The on-screen line (port/platform/osd.h): the save states' and quick saves' messages ("State
- * saved: slot 1"), drawn into the picture before it is shown, at the display's own resolution,
- * in a 5x7 font with a shadow. Minimal on purpose: the M2 renderer will draw its own.
+ * saved: slot 1") and the mods' texts, drawn into the picture before it is shown, at the display's own
+ * resolution, as the game would write them on its 320 x 240 screen: in its menu font (read from the player's disc,
+ * st_names_font_glyph) with a shadow, a pixel of the font to a pixel of the HUD. A character that font does not have,
+ * and everything when the disc's font cannot be read, is drawn in a 5x7 font of the port's own.
+ *
+ * A message is one centred line in the free rows over the HP and MP gauges (which begin at y 16). One too wide to
+ * leave the FPS counter alone at the right is broken at its spaces into lines under the gauges, clear of both.
  */
 #include "osd.h"
 
 #include <string.h>
 
+#include <port/names.h>
 #include <port/savestate.h>
 #include <port/screen_pictures.h>
 #include <port/screen_texts.h>
@@ -76,51 +82,128 @@ static const unsigned char font[59][7] = {
     { 31, 1, 2, 4, 8, 16, 31 },                  /* Z */
 };
 
-static void put(unsigned char *rgba, int w, int h, int x, int y, unsigned char v) {
+static void put(unsigned char *rgba, int w, int h, int x, int y, int r, int g, int b) {
     if (x >= 0 && y >= 0 && x < w && y < h) {
         unsigned char *p = rgba + ((size_t)y * w + x) * 4;
 
-        p[0] = p[1] = p[2] = v;
+        p[0] = (unsigned char)r;
+        p[1] = (unsigned char)g;
+        p[2] = (unsigned char)b;
     }
 }
 
-static void glyph(unsigned char *rgba, int w, int h, int x, int y, char c, unsigned char v) {
-    int row, col;
+/* ---- The font: 12 x 12 cells, the capitals in their rows 2 .. 10 ------------------------------------------- */
+#define CELL 12
+#define FIRST ' '
+#define CHARS 95
+#define SPACE_W 6
 
+typedef struct {
+    unsigned short ink[CELL * CELL]; /* 15-bit colour, 0 none */
+    signed char w;                   /* how far the next one is; 0: not read yet */
+} Glyph;
+
+static Glyph glyphs[CHARS];
+
+/* the character drawn for c: small letters as capitals, as the game writes everything */
+static int drawn(char c) {
     if (c >= 'a' && c <= 'z') {
-        c = (char)(c - 'a' + 'A');
+        return c - 'a' + 'A';
     }
-    if (c < ' ' || c > 'Z') {
-        c = '?';
+    return c < ' ' || c > '~' ? '?' : c;
+}
+
+static const Glyph *glyph_of(char c) {
+    int k = drawn(c), w = 0, h = 0, x, y;
+    Glyph *g = &glyphs[k - FIRST];
+    unsigned short px[CELL * CELL];
+
+    if (g->w != 0) {
+        return g;
     }
-    for (row = 0; row < 7; row++) {
-        for (col = 0; col < 5; col++) {
-            if (font[c - ' '][row] & (16 >> col)) {
-                put(rgba, w, h, x + col, y + row, v);
+    g->w = SPACE_W;
+    if (k == ' ') {
+        return g;
+    }
+    if (st_names_font_glyph(0, k, px, &w, &h) == 0 && w > 0 && w <= CELL && h > 0 && h <= CELL) {
+        for (y = 0; y < h; y++) {
+            for (x = 0; x < w; x++) {
+                g->ink[y * CELL + x] = px[y * w + x];
             }
+        }
+        g->w = (signed char)w;
+        return g;
+    }
+    if (k > 'Z') {
+        k = '?';
+    }
+    for (y = 0; y < 7; y++) {
+        for (x = 0; x < 5; x++) {
+            if (font[k - ' '][y] & (16 >> x)) {
+                g->ink[(y + 3) * CELL + x] = 0x7fff;
+            }
+        }
+    }
+    return g;
+}
+
+static int width_of(const char *s, int length) {
+    int i, w = 0;
+
+    for (i = 0; i < length; i++) {
+        w += glyph_of(s[i])->w;
+    }
+    return w;
+}
+
+/* a line with its cells' top left at x, y, `scale` pixels a pixel of the font, over its black shadow */
+static void line_at(unsigned char *rgba, int w, int h, int x, int y, int scale, const char *s, int length) {
+    int pass, i, at, gx, gy, k;
+
+    for (pass = 0; pass < 2; pass++) {
+        int off = pass == 0 ? scale : 0;
+
+        for (i = 0, at = x; i < length; i++) {
+            const Glyph *g = glyph_of(s[i]);
+
+            for (gy = 0; gy < CELL; gy++) {
+                for (gx = 0; gx < CELL; gx++) {
+                    unsigned int c = g->ink[gy * CELL + gx];
+
+                    if (c == 0) {
+                        continue;
+                    }
+                    /* (the menus' ink is a pale grey-green; white is the 5x7 font's) */
+                    for (k = 0; k < scale * scale; k++) {
+                        put(rgba, w, h, at + gx * scale + k % scale + off, y + gy * scale + k / scale + off,
+                            pass == 0 ? 0 : (int)(c & 31) * 255 / 31, pass == 0 ? 0 : (int)(c >> 5 & 31) * 255 / 31,
+                            pass == 0 ? 0 : (int)(c >> 10 & 31) * 255 / 31);
+                    }
+                }
+            }
+            at += g->w * scale;
         }
     }
 }
 
-/* white, with a black shadow */
-static void letter(unsigned char *rgba, int w, int h, int x, int y, char c) {
-    glyph(rgba, w, h, x + 1, y + 1, c, 0);
-    glyph(rgba, w, h, x, y, c, 255);
+/* the display's pixels a pixel of the game's 320 x 240 screen (its menus' displays are up to 640 x 480) */
+static int scale_of(int w, int h) {
+    int s = w / 320 < h / 240 ? w / 320 : h / 240;
+
+    return s < 1 ? 1 : s;
 }
 
 /* the mods' texts: one line each, inside the message's margins */
 static void draw_texts(unsigned char *rgba, int w, int h) {
-    int count, i, at;
+    int count, i, s = scale_of(w, h);
     const PortScreenText *texts = port_screen_texts_shown(port_vblank_count, &count);
 
     for (i = 0; i < count; i++) {
         int length = (int)strlen(texts[i].text);
-        int x = 4 + (w - 8 - length * 6) * texts[i].across / PORT_SCREEN_TEXT_WHOLE;
-        int y = 6 + (h - 12 - 8) * texts[i].down / PORT_SCREEN_TEXT_WHOLE;
+        int x = 4 * s + (w - 8 * s - width_of(texts[i].text, length) * s) * texts[i].across / PORT_SCREEN_TEXT_WHOLE;
+        int y = 3 * s + (h - 6 * s - CELL * s) * texts[i].down / PORT_SCREEN_TEXT_WHOLE;
 
-        for (at = 0; at < length; at++) {
-            letter(rgba, w, h, x + at * 6, y, texts[i].text[at]);
-        }
+        line_at(rgba, w, h, x, y, s, texts[i].text, length);
     }
 }
 
@@ -142,28 +225,48 @@ void port_osd_draw(unsigned char *rgba, int w, int h) {
     port_osd_draw_texts(rgba, w, h);
 }
 
+/* a message's place, in pixels of the 320 x 240 screen */
+#define TOP_Y 3      /* over the gauges */
+#define TOP_W 216    /* a line this wide leaves the FPS counter's place free */
+#define UNDER_Y 46   /* under them (they end at 42) */
+#define UNDER_W 294  /* the gauges' outer edges: x 13 .. 307 */
+#define LINE_H 13
+#define LINES 4
+
+/* how many characters of s make a line no wider than `most`: up to its last space that fits, or as many as do */
+static int line_length(const char *s, int most) {
+    int i, space = 0;
+
+    for (i = 0; s[i] != 0 && width_of(s, i + 1) <= most; i++) {
+        if (s[i] == ' ') {
+            space = i;
+        }
+    }
+    return s[i] == 0 || s[i] == ' ' || space == 0 ? i : space;
+}
+
 void port_osd_draw_texts(unsigned char *rgba, int w, int h) {
     const char *text = port_state_osd_text();
-    int per_line = (w - 8) / 6;
-    int lines, line, len;
+    int s = scale_of(w, h), line, length, y = TOP_Y, most = TOP_W;
 
     draw_texts(rgba, w, h);
-    if (text == NULL || per_line < 8) {
+    if (text == NULL) {
         return;
     }
-    len = (int)strlen(text);
-    lines = (len + per_line - 1) / per_line;
-    if (lines > 4) {
-        lines = 4;
+    if (width_of(text, (int)strlen(text)) > most) {
+        y = UNDER_Y;
+        most = UNDER_W;
     }
-    for (line = 0; line < lines; line++) {
-        int i, y = 6 + line * 9;
-
-        for (i = 0; i < per_line && line * per_line + i < len; i++) {
-            char c = text[line * per_line + i];
-            int x = 4 + i * 6;
-
-            letter(rgba, w, h, x, y, c);
+    for (line = 0; line < LINES && *text != 0; line++) {
+        length = line_length(text, most);
+        if (length == 0) {
+            break;
         }
+        line_at(rgba, w, h, (w - width_of(text, length) * s) / 2, y * s, s, text, length);
+        text += length;
+        while (*text == ' ') {
+            text++;
+        }
+        y += LINE_H;
     }
 }

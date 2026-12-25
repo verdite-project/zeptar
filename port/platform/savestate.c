@@ -629,8 +629,7 @@ static int load(int slot, const char *file, const char *quick_name) {
     }
     if (header.build_id != port_build_id()) {
         free(body);
-        port_state_notify("Cannot load %s: it was saved by another build (states load only in the build that saved "
-                          "them)", name);
+        port_state_notify("Cannot load %s: it was saved by another build", name);
         return 0;
     }
     if (header.mods != port_mods_fingerprint()) {

@@ -51,6 +51,7 @@
 extern "C" {
 int render_view_has_world(void); // (port/render/render.h: the setup's Lighting page)
 void render_lighting_bypass(int on);
+void render_window_picture(int win_w, int win_h, double *left, double *top, double *width, double *height);
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 extern unsigned int port_vblank_count;
 int render_settings_found(void);
@@ -2277,6 +2278,23 @@ void size_context(int w, int h, float size) {
     size_text(size > 0.1f ? size : 1.0f);
 }
 
+// The hint's size and place while the menu is closed: a dp of one HUD pixel (the 320 x 240 screen in the picture's
+// height), under the MP gauge and ending where it ends (x 307, y 42)
+void size_hint(int w, int h, Rml::Element *hint) {
+    double left, top, width, height;
+    render_window_picture(w, h, &left, &top, &width, &height);
+    ImVec2 view = ImGui::GetIO().DisplaySize;
+    float unit = view.y > 0.0f ? view.y / float(h) : 1.0f, k = float(height) / 240.0f; // (ImGui's units a pixel)
+    float ratio = std::max(1.0f, std::floor(k)) * unit;
+    menu.context->SetDensityIndependentPixelRatio(ratio);
+    set_key_scale(ratio / unit);
+    char value[32];
+    std::snprintf(value, sizeof value, "%.0fpx", double((float(w - left - width) + 13.0f * k) * unit));
+    hint->SetProperty("right", value);
+    std::snprintf(value, sizeof value, "%.0fpx", double((float(top) + 46.0f * k) * unit));
+    hint->SetProperty("top", value);
+}
+
 void render() {
     menu.renderer.begin_frame(ImGui::GetForegroundDrawList());
     menu.context->Render();
@@ -2284,11 +2302,12 @@ void render() {
 }
 
 // Closed: only the hint, at its opacity
-void draw_hint(float opacity) {
+void draw_hint(int w, int h, float opacity) {
     Rml::Element *hint = menu.document->GetElementById("hint");
     if (hint == nullptr) {
         return;
     }
+    size_hint(w, h, hint);
     pad_look_now();
     set_part("hint", menu.hint_rml,
              menu.device == Device::pad
@@ -2317,7 +2336,7 @@ void draw(int w, int h, float size) {
         float hint = hint_opacity();
         if (hint > 0.0f) {
             size_context(w, h, size);
-            draw_hint(hint);
+            draw_hint(w, h, hint);
         }
         return;
     }

@@ -91,7 +91,7 @@ Nothing in the game tells how a fight is controlled. How it works (`fighter_upda
   Guard or Switch Attack (Cross) puts another one in its place, from its start. The first one has rarely hit by then. Of the 113
   creatures to choose from 28 have one for their attack and 25 for their special; 29 have no attack and 28 no special.
 
-A window lists the controls and the moves of the creatures that matter there. It opens with
+A window (464 x 330 pixels of the game's font, drawn smaller in a window of the program too small for that) lists the controls and the moves of the creatures that matter there. It opens with
 
 - CONTROLS in the pause menu, or Details (Triangle; F) there: both fighters' moves, with what each takes off the other
   in percent of its full hit points, all the rules and the balance counted (`vs_rules_estimate`). A special's is for

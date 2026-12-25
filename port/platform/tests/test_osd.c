@@ -1,7 +1,7 @@
 /*
- * The on-screen line (port/platform/osd.c): a message is drawn white with a black shadow at the
- * picture's top left, nothing else is touched, and no message draws nothing. With an argument it
- * also writes the picture as a PGM file to look at.
+ * The on-screen line (port/platform/osd.c): a message is drawn white with a black shadow, centred over the
+ * game's gauges, a long one in lines under them, nothing else is touched, and no message draws nothing; the
+ * disc's font is used where it can be read. With an argument it also writes the picture as a PGM file to look at.
  */
 #include <stdio.h>
 #include <string.h>
@@ -16,6 +16,21 @@ unsigned int port_vblank_count;
 
 const char *port_state_osd_text(void) {
     return text;
+}
+
+/* the disc's menu font: here one solid 7 x 12 letter, '#', else none (the port's own font is drawn then) */
+int st_names_font_glyph(int member, int c, unsigned short *out, int *w, int *h) {
+    int i;
+
+    if (member != 0 || c != '#') {
+        return -1;
+    }
+    *w = 7;
+    *h = 12;
+    for (i = 0; i < 7 * 12; i++) {
+        out[i] = 31; /* red */
+    }
+    return 0;
 }
 
 /* (none here: Verdot's pictures/tests has theirs) */
@@ -48,6 +63,56 @@ static int columns(int *first, int *last) {
         }
     }
     return any;
+}
+
+/* the rows and columns drawn over a grey picture of w x h; 0 when none is */
+static int bounds(int w, int h, int *x0, int *x1, int *y0, int *y1) {
+    static unsigned char rgba[640 * 480 * 4];
+    int i, any = 0;
+
+    memset(rgba, 128, sizeof rgba);
+    port_osd_draw(rgba, w, h);
+    *x0 = w;
+    *y0 = h;
+    *x1 = *y1 = -1;
+    for (i = 0; i < w * h; i++) {
+        if (rgba[(size_t)i * 4] != 128) {
+            any = 1;
+            *x0 = i % w < *x0 ? i % w : *x0;
+            *x1 = i % w > *x1 ? i % w : *x1;
+            *y0 = i / w < *y0 ? i / w : *y0;
+            *y1 = i / w > *y1 ? i / w : *y1;
+        }
+    }
+    return any;
+}
+
+/* a message's place: clear of the gauges (y 16 .. 42) and of the FPS counter over the right one. The line that failed */
+static int message_fail(void) {
+    int x0, x1, y0, y1;
+
+    text = "Saved";
+    if (!bounds(320, 240, &x0, &x1, &y0, &y1) || y0 < 3 || y1 >= 16 || x0 + x1 < 316 || x0 + x1 > 324) {
+        return __LINE__;
+    }
+    if (!bounds(640, 480, &x0, &x1, &y0, &y1) || y1 >= 32 || x1 - x0 < 50) { /* (a picture twice as fine) */
+        return __LINE__;
+    }
+    text = "Cannot load the quick save of the slot chosen: it was saved by another build of the port";
+    if (!bounds(320, 240, &x0, &x1, &y0, &y1) || y0 <= 42 || y1 < y0 + 13 || y1 > 100 || x0 < 13 || x1 > 307) {
+        return __LINE__;
+    }
+    text = "nospacesatall/nospacesatall/nospacesatall/nospacesatall/nospacesatall/nospacesatall/nospacesatall/"
+           "nospacesatall/nospacesatall/nospacesatall/nospacesatall/nospacesatall/nospacesatall/nospacesatall/and/on";
+    if (!bounds(320, 240, &x0, &x1, &y0, &y1) || y0 <= 42 || y1 > 100 || x0 < 13 || x1 > 308) {
+        return __LINE__;
+    }
+    text = "##";
+    if (!bounds(320, 240, &x0, &x1, &y0, &y1) || x0 != 153 || x1 != 167 || y0 != 3 || y1 != 15) {
+        return __LINE__; /* (14 x 12, and the shadow) */
+    }
+    text = NULL;
+    return 0;
 }
 
 /* the mods' texts: where they go, only in play, replaced and taken away. The line that failed, 0 none */
@@ -117,7 +182,7 @@ int main(int argc, char **argv) {
         } else if (p[0] != 128 || p[1] != 128 || p[2] != 128 || p[3] != 128) {
             other++;
         }
-        if (p[0] != 128 && i / W > 6 + 9) {
+        if (p[0] != 128 && i / W >= 16) {
             below++;
         }
     }
@@ -137,7 +202,11 @@ int main(int argc, char **argv) {
         printf("FAIL: %d white, %d black, %d other, %d below the line\n", white, black, other, below);
         return 1;
     }
-    text = NULL;
+    i = message_fail();
+    if (i != 0) {
+        printf("FAIL: message, line %d\n", i);
+        return 1;
+    }
     i = texts_fail();
     if (i != 0) {
         printf("FAIL: line %d\n", i);

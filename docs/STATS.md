@@ -137,7 +137,7 @@ selected attribute in our words (what a point does, from the formulas above and 
 before the pod (max HP and MP, defence, magic defence, the element defences, the spell levels, impact, recovery,
 the weight limit). The points reach `viewer.base_attributes` when the last one is spent.
 
-Pick-up card (in play, an item held up to take or put back): only what the item itself gives, one short line per
+Pick-up card (in play, an item held up to take or put back; at two thirds of the HUD's pixel size, [ON_SCREEN.md](ON_SCREEN.md)): only what the item itself gives, one short line per
 figure that is not zero: its part of the attacks, element attacks and defences (worn against its slot empty, the
 rest of the gear kept), its attribute bonuses, its element amount, weight and durability, and at spoiler level 1
 its hidden effects (regeneration, double damage, light, ailment shortening, drain, seal). A consumable gets the

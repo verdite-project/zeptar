@@ -8,9 +8,9 @@
 // with the game's icons in place of names.
 //
 // The look is the game's own, read out of VRAM at run time (nothing of the game's in the repo): the icons are the
-// HUD records' textures, the digits the damage numbers' (hud_sprites 32-35: u 96 + 8 * digit, v 176, 8 x 16), drawn
-// with the HUD's tints (hud_draw_records: 96 grey; poison's yellow and red), texel by texel (runs of one colour as one
-// rectangle) so they stay as crisp as the HUD drawn with the nearest filter. The box is a game window as the
+// HUD records' textures, drawn with the HUD's tints (hud_draw_records: 96 grey; poison's yellow and red), texel by texel (runs of one colour as one
+// rectangle) so they stay as crisp as the HUD drawn with the nearest filter; the seconds are in its menu font. All at
+// the HUD's own pixel size, so nothing is lost at 320 x 240. The box is a game window as the
 // extended stats draw it (port/ui/stats_view.cpp stats_look_box: the tiles out of VRAM; an even body and the frame's
 // lines, at any number of rows), and the minimap's border is the same lines (status_view_frame, stats_look_border),
 // so the two match.
@@ -25,6 +25,7 @@
 
 #include "imgui.h"
 
+#include "map_style.h"
 #include "stats_view.h"
 #include "status_view.h"
 
@@ -146,30 +147,7 @@ void blit(ImDrawList *dl, int tpage, int clut, int u, int v, int w, int h, ImVec
     }
 }
 
-// the HUD's page (hud_sprites 0-35: tpage 0x19, CLUT 0x7fe2) holds the digits
-const int HUD_TPAGE = 0x19, HUD_CLUT = 0x7fe2;
-const int GREY[3] = {96, 96, 96};
 const float FRAME_TILE = 8.0f; // the frame's tiles, logical pixels: half the game's 16, a thin frame for a small box
-
-// the digits are there: a page that is not loaded (a scene, a load) draws nothing rather than noise
-bool page_ok(int clut, int u, int v, int w, int h) {
-    int colours = 0, ink = 0;
-    const unsigned short *cl = &vram_store[((clut >> 6) & 511) * 1024 + (clut & 63) * 16];
-    for (int i = 0; i < 16; i++) {
-        colours += cl[i] != 0;
-    }
-    for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
-            ink += texel(HUD_TPAGE, clut, u + x, v + y) != 0;
-        }
-    }
-    return colours >= 2 && ink > 0;
-}
-
-// a digit (hud_set_number's glyphs for the damage numbers)
-void digit(ImDrawList *dl, int d, ImVec2 at, float k, float alpha) {
-    blit(dl, HUD_TPAGE, HUD_CLUT, 96 + 8 * d, 176, 8, 16, at, ImVec2(8.0f * k, 16.0f * k), GREY, alpha);
-}
 
 // each ailment's bar in the colour of what it does (holyland's): poison green, paralysis amber, darkness grey-blue,
 // slow white, curse purple; the timed effects in the minimap frame's gold
@@ -187,7 +165,7 @@ ImU32 bar_colour(const PortStatusIcon &ic, float a) {
 }
 
 // one row: the icon (16 x 16), the seconds right-aligned, the bar under them
-void row(ImDrawList *dl, const PortStatusRow &r, float x0, float y0, float w, float k, float a, bool digits_ok) {
+void row(ImDrawList *dl, const PortStatusRow &r, float x0, float y0, float w, float k, float a) {
     const PortStatusIcon &ic = r.icon;
     int tint[3] = {96, 96, 96};
     if (ic.flags & 4) {
@@ -196,22 +174,18 @@ void row(ImDrawList *dl, const PortStatusRow &r, float x0, float y0, float w, fl
         tint[1] = tint[2] = 0; // (red)
     }
     float icon = 16.0f * k;
-    blit(dl, ic.tpage, ic.clut, ic.u, ic.v, ic.w, ic.h, ImVec2(std::floor(x0 + 0.5f), std::floor(y0 + k + 0.5f)),
+    blit(dl, ic.tpage, ic.clut, ic.u, ic.v, ic.w, ic.h, ImVec2(std::floor(x0 + 0.5f), std::floor(y0 + 0.5f)),
          ImVec2(icon, icon), tint, a);
     if (r.seconds < 0) {
         return;
     }
     float left = x0 + 20.0f * k, right = x0 + w;
-    if (digits_ok) {
-        char text[8];
-        int n = std::snprintf(text, sizeof text, "%d", std::min(r.seconds, 9999));
-        float x = right - (float)n * 8.0f * k;
-        for (int i = 0; i < n; i++) {
-            digit(dl, text[i] - '0', ImVec2(std::floor(x + 0.5f), std::floor(y0 + 0.5f)), k, a);
-            x += 8.0f * k;
-        }
-    }
-    float by0 = std::floor(y0 + 16.0f * k + 0.5f), by1 = std::max(by0 + 1.0f, std::floor(y0 + 18.0f * k + 0.5f));
+    char text[8];
+    std::snprintf(text, sizeof text, "%d", std::min(r.seconds, 9999));
+    map_style::begin(dl, k);
+    map_style::text(right - map_style::text_width(text, k), y0, k, map_style::faded(map_style::INK, a), text);
+    map_style::end();
+    float by0 = std::floor(y0 + 13.0f * k + 0.5f), by1 = std::max(by0 + 1.0f, std::floor(y0 + 15.0f * k + 0.5f));
     float f = std::min(1.0f, std::max(0.0f, r.fraction));
     dl->AddRectFilled(ImVec2(std::floor(left), by0), ImVec2(std::floor(right), by1), IM_COL32(0, 0, 0, (int)(160.0f * a)));
     dl->AddRectFilled(ImVec2(std::floor(left), by0), ImVec2(std::floor(left + (right - left) * f), by1), bar_colour(ic, a));
@@ -278,7 +252,6 @@ void status_view_draw(float w, float h) {
     ImVec2 lo, hi;
     block_rect(p, L.right, L.list_x, L.list_y, L.list_w, L.list_h, lo, hi);
     stats_look_box(dl, lo, ImVec2(hi.x - lo.x, hi.y - lo.y), FRAME_TILE * p.k, a, 130);
-    bool digits_ok = page_ok(HUD_CLUT, 96, 176, 80, 16);
     int cols = (L.timers + L.list_rows - 1) / L.list_rows;
     float cell = (L.list_w - 2.0f * PORT_STATUS_PAD - (float)(cols - 1) * 4.0f) / (float)cols;
     for (int i = 0; i < L.timers && i < port_status_row_count; i++) {
@@ -287,6 +260,6 @@ void status_view_draw(float w, float h) {
         float ex = L.list_x + PORT_STATUS_PAD + (float)c * (cell + 4.0f);
         float xa = edge_x(p, L.right, ex), xb = edge_x(p, L.right, ex + cell);
         float y = p.top + (L.list_y + PORT_STATUS_PAD + (float)j * (PORT_STATUS_ROW + PORT_STATUS_ROW_GAP)) * p.k;
-        row(dl, port_status_rows[i], std::min(xa, xb), y, std::fabs(xb - xa), p.k * PORT_STATUS_SCALE, a, digits_ok);
+        row(dl, port_status_rows[i], std::min(xa, xb), y, std::fabs(xb - xa), p.k, a);
     }
 }

@@ -1927,11 +1927,15 @@ void stats_view_draw(int w, int h, float ui_scale) {
             float t = 16.0f * s;
             pw = std::min(pw, std::max(4.0f, std::ceil(need * s / t)) * t);
             look.over_page = !wide;
+            if (f.pick_up) { // (in play, by the game's HUD: two thirds of its pixels, past the 4:3 page where it must)
+                look.s = fs = std::max(1.0f, std::floor((float)h / 360.0f * (float)port_stats_option("stats_scale") / 100.0f + 0.5f));
+                pw = std::ceil(need / 16.0f) * 16.0f * fs;
+            }
         } else if (need * fs > pw) {
             fs = pw / need;
         }
     }
-    float left_x = wide ? pad : (float)w - pw - pad, right_x = wide ? (float)w - margin + pad : (float)w - pw - pad;
+    float left_x = wide ? pad : (float)w - pw - pad, right_x = wide && !f.pick_up ? (float)w - margin + pad : (float)w - pw - pad;
     if (side == 1) {
         right_x = left_x;
     } else if (side == 2) {

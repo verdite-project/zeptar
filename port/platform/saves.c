@@ -579,7 +579,7 @@ static int vs_open_now(int player) {
         vs_player = -1;
         return 0;
     }
-    port_state_notify("Player %d: choose a save to fight with", player + 1);
+    port_state_notify("Player %d: choose a save", player + 1);
     port_log("[saves] versus: player %d's Load screen opens (vblank %u, slot %d)\n", player + 1, port_vblank_count,
         port_save_slot());
     return 1;
