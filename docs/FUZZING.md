@@ -117,7 +117,7 @@ Save states (`.ststate`) are the game's memory as it is, for one build only, and
 The targets read their file format, not what is in the memory.
 
 What the game itself makes of a card's files (`card_read_directory`, `card_draw_file_list`) is not fuzzed: a made-up card
-can crash it, as on the PS1 ([SANITIZERS.md](SANITIZERS.md), F4).
+can crash the port, and retail's code has the same reads ([SANITIZERS.md](SANITIZERS.md), F4).
 
 ## Tests
 
