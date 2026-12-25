@@ -223,8 +223,7 @@ static int near_d[BLOCKS];
 static int near_count;
 
 static u16 *visible_ids(void) {
-    /* (past visible[128] on purpose: game/render/st_render_world.c, VIS_MAX) */
-    return (u16 *)((u8 *)&vis_lists + __builtin_offsetof(CollisionState, visible));
+    return vis_lists.visible;
 }
 
 static void distances(const VECTOR *at, u32 *sq, s32 *xz) {

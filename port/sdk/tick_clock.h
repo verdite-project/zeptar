@@ -10,11 +10,11 @@
 #ifndef PORT_SDK_TICK_CLOCK_H
 #define PORT_SDK_TICK_CLOCK_H
 
-/* percent, held to PORT_GAME_SPEED_MIN .. MAX (port/host.h). A new speed starts with nothing carried */
+/* percent, held to PORT_GAME_SPEED_SLOWEST .. MAX (port/host.h). A new speed starts with nothing carried */
 void tick_clock_set_speed(int percent);
 /* nothing carried: a program starts, a state is loaded, a menu's frame, a tick that came late */
 void tick_clock_reset(void);
-/* the next tick: how many vblanks after the last one (2 .. 5), `last` the vblank the last wait returned at. Nothing is
+/* the next tick: how many vblanks after the last one (2 .. 5; to 12 in slow motion), `last` the vblank the last wait returned at. Nothing is
  * carried over from a wait that was not a tick's */
 int tick_clock_next(unsigned int last);
 /* what that gave last: the other area's game of a seamless door ticks with the player's, and has no clock of its own */

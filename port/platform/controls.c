@@ -23,6 +23,7 @@
 #include <SDL3/SDL.h>
 
 #include <port/automap.h>
+#include <port/cheats.h>
 #include <port/cinematic.h>
 #include <port/control_schemes.h>
 #include <port/controls.h>
@@ -132,9 +133,16 @@ static const struct {
     [PORT_ACT_SELECT_RANGE] = { "select_range", "Select Range", GAME_NONE, 0 },
     [PORT_ACT_TIDY] = { "tidy", "Tidy List", GAME_NONE, 0 },
     [PORT_ACT_CINEMATIC] = { "cinematic_camera", "Cinematic Camera", GAME_NONE, 0 },
+    [PORT_ACT_HIDE_HUD] = { "hide_hud", "Hide HUD", GAME_NONE, 0 },
+    [PORT_ACT_FREEZE] = { "freeze_world", "Freeze World", GAME_NONE, 0 },
     [PORT_ACT_FLY_UP] = { "fly_up", "Fly Up", GAME_NONE, 0 },
     [PORT_ACT_FLY_DOWN] = { "fly_down", "Fly Down", GAME_NONE, 0 },
     [PORT_ACT_FLY_FAST] = { "fly_fast", "Fly Faster (Hold)", GAME_NONE, 0 },
+    [PORT_ACT_ZOOM_IN] = { "zoom_in", "Zoom In", GAME_NONE, 0 },
+    [PORT_ACT_ZOOM_OUT] = { "zoom_out", "Zoom Out", GAME_NONE, 0 },
+    [PORT_ACT_ADD_MARK] = { "camera_mark", "Add Camera Mark", GAME_NONE, 0 },
+    [PORT_ACT_PLAY_PATH] = { "camera_path", "Play Camera Path", GAME_NONE, 0 },
+    [PORT_ACT_LAND] = { "land_here", "Land Here", GAME_NONE, 0 },
 #define VERSUS_PLAYER(P, ID)                                                                  \
     [PORT_ACT_VERSUS_##P##_UP] = { ID "_up", "Walk Forward / Up", GAME_NONE, PAD_UP },         \
     [PORT_ACT_VERSUS_##P##_DOWN] = { ID "_down", "Walk Back / Down", GAME_NONE, PAD_DOWN },    \
@@ -756,7 +764,7 @@ static int mouse_live(void) {
 
 /* in play: player_update_look ran in the last few vblanks (the player walks) and no menu is open */
 static int in_play(void) {
-    return look_seen && port_program_current == 3 && port_vblank_count - last_look_vblank <= PLAY_VBLANKS &&
+    return look_seen && port_program_current == 3 && port_vblank_count - last_look_vblank <= PLAY_VBLANKS + (unsigned int)port_slow_tick_vblanks() &&
            !st_controls_menu_open();
 }
 
@@ -859,6 +867,31 @@ static void host_action(int action, int shift) {
         break;
     case PORT_ACT_CINEMATIC:
         port_cinematic_toggle(); /* (nothing with the cheat off) */
+        break;
+    case PORT_ACT_HIDE_HUD:
+        if (port_cinematic_enabled()) {
+            port_cheat_set_hud_hidden(!port_cheat_hud_hidden());
+        }
+        break;
+    case PORT_ACT_FREEZE:
+        if (port_cinematic_enabled()) {
+            port_cheat_set_world_frozen(!port_cheat_world_frozen());
+        }
+        break;
+    case PORT_ACT_ZOOM_IN: /* (these, only in flight) */
+        port_cinematic_zoom(1);
+        break;
+    case PORT_ACT_ZOOM_OUT:
+        port_cinematic_zoom(-1);
+        break;
+    case PORT_ACT_ADD_MARK:
+        port_cinematic_add_mark();
+        break;
+    case PORT_ACT_PLAY_PATH:
+        port_cinematic_play_path();
+        break;
+    case PORT_ACT_LAND:
+        port_cinematic_land();
         break;
     case PORT_ACT_SAVE:
         port_key(PORT_KEY_F2, shift);

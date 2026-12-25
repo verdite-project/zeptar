@@ -28,7 +28,8 @@ static const char *const action_ids[PORT_ACT_COUNT] = {
     "quick_next", "quick_previous", "quick_use", "quick_items", "menu", "pause", "fast_forward", "quick_save",
     "quick_load", "teleport_next", "teleport", "fullscreen", "stats", "release_mouse", "menu_up", "menu_down",
     "menu_left", "menu_right", "confirm", "cancel", "page_previous", "page_next", "scroll_up", "scroll_down", "details",
-    "select_range", "tidy", "cinematic_camera", "fly_up", "fly_down", "fly_fast",
+    "select_range", "tidy", "cinematic_camera", "hide_hud", "freeze_world",
+    "fly_up", "fly_down", "fly_fast", "zoom_in", "zoom_out", "camera_mark", "camera_path", "land_here",
     "versus_1p_up", "versus_1p_down", "versus_1p_left", "versus_1p_right", "versus_1p_attack", "versus_1p_special",
     "versus_1p_guard", "versus_1p_switch", "versus_1p_face", "versus_1p_pause",
     "versus_2p_up", "versus_2p_down", "versus_2p_left", "versus_2p_right", "versus_2p_attack", "versus_2p_special",
@@ -171,6 +172,9 @@ static void test_contexts(void) {
     CHECK(port_actions_clash(PORT_ACT_FLY_UP, PORT_ACT_FORWARD) && port_actions_clash(PORT_ACT_MENU, PORT_ACT_FLY_FAST));
     CHECK(port_actions_clash(PORT_ACT_FLY_UP, PORT_ACT_FLY_DOWN) && port_actions_clash(PORT_ACT_FLY_UP, PORT_ACT_SAVE));
     CHECK(!port_actions_clash(PORT_ACT_FLY_FAST, PORT_ACT_SELECT_RANGE));
+    CHECK(!port_actions_clash(PORT_ACT_ZOOM_IN, PORT_ACT_QUICK_PREV) && !port_actions_clash(PORT_ACT_LAND, PORT_ACT_SWAP_RIGHT));
+    CHECK(port_actions_clash(PORT_ACT_FREEZE, PORT_ACT_LAND) && port_actions_clash(PORT_ACT_HIDE_HUD, PORT_ACT_INTERACT));
+    CHECK(!port_action_flight_only(PORT_ACT_FREEZE) && port_action_flight_only(PORT_ACT_FLY_UP));
     CHECK(!port_actions_clash(PORT_ACT_FLY_FAST, PORT_ACT_RUN) && port_actions_clash(PORT_ACT_RUN, PORT_ACT_LEFT_HAND));
     /* versus mode's fights */
     CHECK(port_action_context(PORT_ACT_VERSUS_1P_UP) == PORT_CONTEXT_VERSUS &&
