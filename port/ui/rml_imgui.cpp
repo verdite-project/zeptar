@@ -14,6 +14,7 @@
 
 #include "game_art.h"
 #include "game_font.h"
+#include "key_pictures.h"
 #include "pad_glyph_art.h"
 
 extern "C" unsigned char *save_thumb_read(const char *path, int *w, int *h); // (port/platform/save_file.h)
@@ -128,6 +129,10 @@ std::optional<Loaded> image_of(std::string_view source) {
             }
             int w = glyph.width / pad_glyph_texels, h = glyph.height / pad_glyph_texels;
             return Loaded{std::move(glyph), w, h};
+        }
+        if (std::optional<ArtImage> key = key_picture(name)) { // (a key or the mouse, drawn at its size on the screen)
+            int w = key->width, h = key->height;
+            return Loaded{std::move(*key), w, h};
         }
         std::optional<ArtImage> art = game_art(name);
         if (!art) {

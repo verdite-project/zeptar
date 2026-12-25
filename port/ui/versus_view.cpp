@@ -1,7 +1,7 @@
 // Versus mode's controls window, its pause menu's CONTROLS line and its menus' button prompts (port/ui/versus_view.h).
 //
 // The words are in the game's menu font (stats_look_font) at whole pixels. A button is drawn as the input used last
-// has it: a key of the keyboard (a cap with its name), or the controller's picture in the look the other prompts use
+// has it: a key of the keyboard (key_pictures.h; the map's pixel cap in a small window), or the controller's picture in the look the other prompts use
 // (pad_glyphs.h). In a match of two players the second one's are the second controller's, or without one the keys'.
 #include "versus_view.h"
 
@@ -15,6 +15,7 @@
 #include <string>
 
 #include "imgui.h"
+#include "map_style.h"
 #include "pad_glyph_fonts.h"
 #include "player_menu.h"
 #include "stats_view.h"
@@ -69,35 +70,18 @@ bool on_pad(int player) {
     return player == 0 ? player_menu::prompts_on_pad() : controllers() >= 2;
 }
 
-// a key's cap with its left edge at x, for a line of the font at y; its width
-float key_cap(const Pen &p, float x, float y, std::string name) {
-    float side = 13.0f * p.t, size = 9.0f * p.t, w = side, r = 2.0f * p.t;
-    int arrow = name == "Up" ? 1 : name == "Down" ? 2 : name == "Left" ? 3 : name == "Right" ? 4 : 0;
-    ImFont *font = ImGui::GetFont();
-
-    if (name.rfind("Keypad ", 0) == 0) {
-        name = "Num " + name.substr(7);
-    } else if (name.empty()) {
-        name = "-"; // (nothing bound)
+// a key's picture with its left edge at x, for a line of the font at y; its width
+float key_cap(const Pen &p, float x, float y, const std::string &name) {
+    if (name.empty()) {
+        return text(p, x, y, DIM, "-"); // (nothing bound)
     }
-    ImVec2 ext = font->CalcTextSizeA(size, FLT_MAX, 0.0f, name.c_str());
-    if (arrow == 0) {
-        w = std::max(side, std::ceil(ext.x + 6.0f * p.t));
+    if (p.t < 2.0f) { // (too few pixels for the picture's letters)
+        map_style::begin(p.dl, p.t);
+        float w = map_style::key(x, y - p.t, p.t, name.c_str());
+        map_style::end();
+        return w;
     }
-    x = std::floor(x);
-    y = std::floor(y);
-    p.dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + side), IM_COL32(18, 18, 22, 235), r);
-    p.dl->AddRect(ImVec2(x, y), ImVec2(x + w, y + side), IM_COL32(150, 150, 165, 255), r, 0, std::max(1.0f, p.t * 0.6f));
-    if (arrow != 0) {
-        float cx = x + w * 0.5f, cy = y + side * 0.5f, a = 3.0f * p.t;
-        float dx = arrow == 3 ? -a : arrow == 4 ? a : 0.0f, dy = arrow == 1 ? -a : arrow == 2 ? a : 0.0f;
-        p.dl->AddTriangleFilled(ImVec2(cx + dx, cy + dy), ImVec2(cx - dx + dy, cy - dy + dx),
-                                ImVec2(cx - dx - dy, cy - dy - dx), IM_COL32(235, 235, 235, 255));
-    } else {
-        p.dl->AddText(font, size, ImVec2(x + (w - ext.x) * 0.5f, y + (side - ext.y) * 0.5f), IM_COL32(235, 235, 235, 255),
-                      name.c_str());
-    }
-    return w;
+    return map_style::key_picture(p.dl, x, y - p.t, 16.0f * p.t, name.c_str());
 }
 
 // what is bound to player's button (PAD_), or to the directions given together, at x; its width. menu: in the menus,

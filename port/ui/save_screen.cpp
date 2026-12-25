@@ -2,7 +2,7 @@
 #include "save_screen.h"
 
 #include "bound_key.h"
-#include "key_caps.h"
+#include "key_pictures.h"
 #include "save_text.h"
 
 #include <SDL3/SDL.h>
@@ -887,27 +887,12 @@ std::string SaveScreen::status_rml() const {
 
 namespace {
 
-// a key or button as its picture (key_caps.h), as the player menu's prompts show them
-std::string key_rml_of(std::string_view name) {
-    KeyCap cap = key_cap(name);
-    if (cap.width <= 0) {
-        return "";
-    }
-    char style[160];
-    std::snprintf(style, sizeof style, "width: %ddp; height: %ddp; decorator: image(game-art:%s);", cap.width,
-                  cap.height, cap.picture.c_str());
-    bool key = cap.picture.rfind("keycap", 0) == 0; // (menu.rcss kc.key)
-    return std::string(key ? "<kc class=\"key\" style=\"" : "<kc style=\"") + style + "\">" +
-           (cap.small_label ? "<t>" : "") + esc(cap.label) +
-           (cap.small_label ? "</t>" : "") + "</kc>";
-}
-
 std::string prompt(std::initializer_list<const char *> keys, std::initializer_list<const char *> pad, bool use_pad,
                    const char *what, const char *action) {
     std::string out = std::string("<prompt") + (action != nullptr ? std::string(" data-action=\"") + action + "\"" : "") +
                       ">";
     for (const char *name : use_pad ? pad : keys) {
-        out += key_rml_of(name);
+        out += key_rml(name);
     }
     return out + what + "</prompt>";
 }

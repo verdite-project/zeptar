@@ -10,6 +10,8 @@
 
 #include "game_art.h"
 #include "key_caps.h"
+#include "key_letters.h"
+#include "key_pictures.h"
 #include "pad_glyph_art.h"
 #include "pad_glyphs.h"
 
@@ -239,6 +241,62 @@ void test_key_caps() {
         std::optional<ArtImage> art = cut_game_art(vram, cap.picture);
         CHECK(art && art->width == cap.width && art->height == cap.height);
     }
+}
+
+// The keys and the mouse as the menus draw them (key_pictures.h)
+void test_key_pictures() {
+    CHECK(key_picture_name(key_cap("W"), 32) == "key:32:16:57");
+    CHECK(key_picture_name(key_cap("Up"), 32) == "key:32:16:18"); // (key_letters.h arrow_up)
+    CHECK(key_picture_name(key_cap("`"), 32) == "key:32:16:7E");
+    CHECK(key_picture_name(key_cap("Mouse X1"), 32) == "mouse-key:32:x1");
+    CHECK(key_picture_name(key_cap("Pad a", PadLook::game), 32).empty() && key_picture_name(key_cap(""), 32).empty());
+    // every key SDL names has a picture with its own label on it, as wide as its cap; none is the fallback's "?"
+    const char *const names[] = {"A",         "0",          "F12",       "Return",    "Escape",         "Space",
+                                 "-",         "=",          "[",         "]",         "\\",             "#",
+                                 ";",         "'",          "`",         ",",         ".",              "/",
+                                 "Keypad *",  "Keypad 5",   "Left GUI",  "Application", "NonUSBackslash", "International 1",
+                                 "Language 2", "VolumeUp",  "MediaPlay", "AC Bookmarks", "Keypad <",    "Keypad &&"};
+    for (const char *name : names) {
+        KeyCap cap = key_cap(name);
+        std::string picture = key_picture_name(cap, 32);
+        std::optional<ArtImage> image = key_picture(picture);
+        CHECK(image && image->height == 32 && letters_drawable(cap.label));
+        CHECK(image && (image->width == cap.width * 2 || std::string_view(name) == "`"));
+        CHECK(picture.substr(picture.size() - 3) != ":3F");
+        // opaque in its middle, clear at its corner, a light label on a dark key
+        if (image) {
+            int most = 0;
+            for (size_t i = 0; i < image->rgba.size(); i += 4) {
+                most = std::max(most, int(image->rgba[i]));
+            }
+            CHECK(image->rgba[3] == 0 && most > 150);
+            CHECK(image->rgba[(size_t(16) * size_t(image->width) + size_t(image->width / 2)) * 4 + 3] == 255);
+        }
+    }
+    CHECK(key_cap("International 1").label != key_cap("International 2").label);
+    // the mouse: another picture for each button and way of the wheel, square
+    std::vector<std::vector<uint8_t>> mice;
+    for (const char *name : {"Mouse Left", "Mouse Right", "Mouse Middle", "Mouse X1", "Mouse X2", "Wheel Up", "Wheel Down"}) {
+        std::optional<ArtImage> image = key_picture(key_picture_name(key_cap(name), 24));
+        CHECK(image && image->width == 24 && image->height == 24);
+        CHECK(image && std::find(mice.begin(), mice.end(), image->rgba) == mice.end());
+        if (image) {
+            mice.push_back(image->rgba);
+        }
+    }
+    for (const char *none : {"keycap:16", "pad-cross", "key:", "key:32", "key:32:16:", "key:32:16:5", "key:32:16:zz",
+                             "key:9999:16:57", "key:32:4:57", "key:32:16:01", "mouse-key:32:", "mouse-key:32:x9"}) {
+        CHECK(!key_picture(none));
+    }
+    // in the menu's pages: drawn for the page's scale, a key on its line by its face, its label in the picture
+    set_key_scale(2.0f);
+    CHECK(key_rml("W") == "<kc class=\"key\" style=\"width: 16dp; height: 16dp; decorator: "
+                          "image(game-art:key:32:16:57);\"></kc>");
+    CHECK(key_rml("Mouse Left") ==
+          "<kc style=\"width: 16dp; height: 16dp; decorator: image(game-art:mouse-key:32:left);\"></kc>");
+    CHECK(key_rml("").empty());
+    set_pad_look(PadLook::game);
+    CHECK(key_rml("Pad leftstick").find(">L3</kc>") != std::string::npos);
 }
 
 // The controller's pictures (pad_glyphs.h): the look for each setting and controller type, each look's buttons
@@ -641,6 +699,7 @@ int main() {
     test_sections_and_bindings();
     test_four_slots();
     test_key_caps();
+    test_key_pictures();
     test_pad_glyphs();
     test_pad_glyph_art();
     test_drawn_art();

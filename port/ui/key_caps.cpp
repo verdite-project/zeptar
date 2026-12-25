@@ -37,6 +37,10 @@ const Named named_keys[] = {
     {"Insert", "INS", 0},        {"PrintScreen", "PRT", 0},     {"ScrollLock", "SCRL", 0},
     {"Numlock", "NUM", 0},       {"Pause", "PAUSE", 0},         {"Menu", "MENU", 0},
     {"`", "TILDE", 0}, // (the game's font has neither ` nor ~)
+    {"Application", "MENU", 0},  {"NonUSBackslash", "<>", 0},
+    {"Mute", "MUTE", 0},         {"VolumeUp", "VOL+", 0},       {"VolumeDown", "VOL-", 0},
+    {"MediaPlay", "PLAY", 0},    {"MediaPause", "PAUSE", 0},    {"MediaPlayPause", "PLAY", 0},
+    {"MediaStop", "STOP", 0},    {"MediaNextTrack", "NEXT", 0}, {"MediaPreviousTrack", "PREV", 0},
 };
 
 struct Pad {
@@ -168,7 +172,9 @@ KeyCap key_cap(std::string_view name, PadLook look) {
         cap.label = "KP" + cap.label.substr(7); // ("Keypad 5": KP5)
     }
     if (cap.label.size() > 6) {
-        cap.label.resize(6);
+        // ("International 1", "Language 2": their number tells them apart)
+        char last = cap.label.back();
+        cap.label = std::isdigit((unsigned char)last) ? cap.label.substr(0, 4) + last : cap.label.substr(0, 6);
     }
     cap.small_label = cap.label.size() > 2;
     cap.width = key_width(name, cap.label.size());

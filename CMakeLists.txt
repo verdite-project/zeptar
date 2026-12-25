@@ -809,7 +809,7 @@ if(ST_SDL3)
     st_ui_files(${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     set(ST_PLAYER_MENU_SOURCES port/ui/player_menu.cpp port/ui/player_rows.cpp port/ui/general_rows.cpp port/ui/mod_page.cpp
         port/ui/menu_model.cpp port/ui/save_text.cpp
-        port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/key_caps.cpp port/ui/rml_imgui.cpp
+        port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/key_caps.cpp port/ui/key_pictures.cpp port/ui/key_letters.cpp port/ui/rml_imgui.cpp
         port/ui/pad_glyphs.cpp port/ui/pad_glyph_art.cpp port/ui/pad_glyph_fonts.cpp port/ui/map_style.cpp port/ui/setup.cpp port/ui/setup_preview.cpp port/ui/save_screen.cpp
         port/ui/guide.cpp ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     set_property(SOURCE port/ui/player_menu.cpp APPEND PROPERTY COMPILE_DEFINITIONS ZEPTAR_BUILD=${ST_BUILD_ID})
@@ -1187,7 +1187,8 @@ add_test(NAME st_sticks_test COMMAND st_sticks_test)
 # disc's art read from a made-up image stream, the drawn key pictures and how each binding is drawn
 if(ST_SDL3)
     add_executable(st_player_menu_test port/ui/tests/test_player_menu.cpp port/ui/menu_model.cpp port/ui/game_art.cpp
-        port/ui/key_caps.cpp port/ui/pad_glyphs.cpp port/ui/pad_glyph_art.cpp ${CMAKE_BINARY_DIR}/gen/ui_files.cpp
+        port/ui/key_caps.cpp port/ui/key_pictures.cpp port/ui/key_letters.cpp port/ui/pad_glyphs.cpp
+        port/ui/pad_glyph_art.cpp ${CMAKE_BINARY_DIR}/gen/ui_files.cpp
         port/platform/disc.c port/platform/menu_sound_finish.c)
     target_link_libraries(st_player_menu_test PRIVATE st_freetype) # (the Kenney pictures: pad_glyph_art.cpp)
     # (SDL3's headers for its controller types' numbers, pad_glyphs.cpp; nothing of SDL is linked)

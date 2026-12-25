@@ -558,6 +558,7 @@ slot:hover {
 
 slot.shared kc {
 	color: #e06050;
+	image-color: #f08070; /* (the pictures' labels) */
 }
 
 row.focused slot.chosen {

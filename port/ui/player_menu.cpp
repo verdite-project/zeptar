@@ -23,7 +23,7 @@
 #include "general_rows.h"
 #include "guide.h"
 #include "menu_fonts.h"
-#include "key_caps.h"
+#include "key_pictures.h"
 #include "menu_model.h"
 #include "menu_rows.h"
 #include "mod_page.h"
@@ -892,24 +892,6 @@ void escaped(std::string &out, std::string_view text) {
 
 std::string attr(const char *name, int value) {
     return std::string(" ") + name + "=\"" + std::to_string(value) + "\"";
-}
-
-// A key, mouse button or controller button as its picture (key_caps.h); the binding's name as the settings file
-// has it ("Return", "Mouse Left", "Pad a")
-std::string key_rml(std::string_view name) {
-    KeyCap cap = key_cap(name);
-    if (cap.width <= 0) {
-        return "";
-    }
-    char style[160];
-    std::snprintf(style, sizeof style, "width: %ddp; height: %ddp; decorator: image(game-art:%s);", cap.width,
-                  cap.height, cap.picture.c_str());
-    // (a keyboard key: its face, not its base, on the key bar's centre line: menu.rcss kc.key)
-    bool key = cap.picture.rfind("keycap", 0) == 0;
-    std::string out = std::string(key ? "<kc class=\"key\" style=\"" : "<kc style=\"") + style + "\">" +
-                      (cap.small_label ? "<t>" : "");
-    escaped(out, cap.label);
-    return out + (cap.small_label ? "</t>" : "") + "</kc>";
 }
 
 // the sections, or in the setup its pages (those not reached yet dim)
@@ -2290,6 +2272,7 @@ void size_context(int w, int h, float size) {
     float ratio = std::max(1.0f, std::min(view.x / fit_dp_w, view.y / fit_dp_h));
     menu.context->SetDimensions(Rml::Vector2i(int(view.x), int(view.y)));
     menu.context->SetDensityIndependentPixelRatio(ratio);
+    set_key_scale(ratio * std::max(1.0f, ImGui::GetIO().DisplayFramebufferScale.y));
     size_window(view.x / ratio, view.y / ratio);
     size_text(size > 0.1f ? size : 1.0f);
 }

@@ -13,7 +13,7 @@
 #include "imgui_internal.h" // (RegisterUserTexture)
 
 #include "game_art.h"
-#include "key_caps.h"
+#include "key_pictures.h"
 #include "pad_glyph_fonts.h"
 #include "stats_view.h"
 #include "ui_files.h"
@@ -72,7 +72,11 @@ Texture *art(const std::string &name, int by) {
     auto found = textures.find(name);
     if (found == textures.end()) {
         std::unique_ptr<Texture> made;
-        if (std::optional<ArtImage> image = player_menu::game_art(name)) {
+        std::optional<ArtImage> image = player_menu::key_picture(name);
+        if (!image) {
+            image = player_menu::game_art(name);
+        }
+        if (image) {
             made = texture_of(*image, by);
         }
         found = textures.emplace(name, std::move(made)).first;
@@ -579,6 +583,24 @@ float key(float x, float y, float scale, const char *name, bool draw) {
         text(x + std::floor((w - (label_w - 1.0f) * scale) * 0.5f), y + (keyboard ? 0.0f : 1.0f) * scale, scale,
              IM_COL32(255, 255, 255, 255), cap.label.c_str(), EDGE_NONE);
     }
+    return w;
+}
+
+float key_picture(ImDrawList *list, float x, float y, float height, const char *name) {
+    player_menu::KeyCap cap = player_menu::key_cap(name);
+    std::string picture = player_menu::key_picture_name(cap, (int)(height + 0.5f));
+    if (picture.empty()) {
+        return 0.0f;
+    }
+    begin(list, 0.5f); // (smooth: its letters are)
+    Texture *t = art(picture, 1);
+    float w = t != nullptr ? (float)t->width : 0.0f;
+    if (t != nullptr) {
+        x = std::floor(x + 0.5f);
+        y = std::floor(y + 0.5f);
+        image(t, ImVec2(x, y), ImVec2(x + w, y + (float)t->height), 0.0f, 0.0f, w, (float)t->height, IM_COL32_WHITE);
+    }
+    end();
     return w;
 }
 

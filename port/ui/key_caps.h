@@ -1,6 +1,7 @@
-// How the player menu (port/ui/player_menu.h) draws a key, mouse button or controller button: as a picture, the way
-// the other ports' menus draw them (a key as a dark key as wide as on a keyboard, its label on it; a mouse button as
-// a mouse with that button lit; a controller button as the game's own BUTTON-config picture where it has one).
+// What a key, mouse button or controller button is drawn as: a key as wide as on a keyboard and the label on it, a
+// mouse with that button lit, or a controller button as the game's own BUTTON-config picture where it has one. The
+// menus draw the keys and the mouse as key_pictures.h's pictures; the map draws the small pixel caps named here in the
+// game's own look (map_style.h key).
 // Pure: no RmlUi, SDL or disc here (port/ui/tests/test_player_menu.cpp checks it). The pictures are game_art.h's
 // generated ones (keycap:W, keycap-arrow:DIR, mouse:BUTTON, stick, dpad) and the disc's pad-* pieces.
 #ifndef PORT_UI_KEY_CAPS_H
