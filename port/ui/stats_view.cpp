@@ -81,7 +81,7 @@ const int ink_tint[I_COUNT][3] = {
 };
 
 struct Look {
-    ImGuiContext *context = nullptr; // (the fonts belong to the context's atlas)
+    ImGuiContext *context = nullptr; // (the fonts belong to the context's atlas: forgotten with it, look_context_lost)
     bool tried = false;
     ImFont *font[I_COUNT] = {};
     ImFont *shadow = nullptr; // the font's texels in black (stats_look_font: the minimap's area name's outline)
@@ -229,12 +229,23 @@ void look_tiles(ImFontAtlas *atlas) {
     look.tiles_ok = true;
 }
 
+// the context goes (the Graphics API switches). Its address alone does not tell: the next one may be put at the same
+void look_context_lost(ImGuiContext *, ImGuiContextHook *) {
+    look = Look();
+}
+
 // before NewFrame (the atlas is locked in a frame): the fonts once the disc's font is readable, the tiles
 void look_setup() {
     ImGuiContext *context = ImGui::GetCurrentContext();
     if (context != look.context) {
         look = Look();
         look.context = context;
+        if (context != nullptr) {
+            ImGuiContextHook hook;
+            hook.Type = ImGuiContextHookType_Shutdown;
+            hook.Callback = look_context_lost;
+            ImGui::AddContextHook(context, &hook);
+        }
     }
     if (context == nullptr) {
         return;

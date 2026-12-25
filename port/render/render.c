@@ -308,7 +308,12 @@ static int set_option(const char *key, const char *value) {
             return -1;
         }
     } else if (strcmp(key, "scale") == 0) {
-        render_settings.scale = atoi(value);
+        long n = strtol(value, NULL, 10);
+
+        if (n < 0 || n > 16) { /* (16 with supersample 4: 15360 lines, about the most a graphics card draws) */
+            return -1;
+        }
+        render_settings.scale = (int)n;
     } else if (strcmp(key, "ps1_look") == 0) {
         render_settings.ps1_look = atoi(value) != 0;
     } else if (strcmp(key, "filter") == 0 || strcmp(key, "filter_2d") == 0 || strcmp(key, "filter_picture") == 0) {
@@ -691,6 +696,14 @@ static const char *const option_names[] = {
 static int print_settings; /* --print-settings 1 (render_settings_print) */
 #define OPTION_COUNT ((int)(sizeof option_names / sizeof option_names[0]))
 static unsigned char option_changed[OPTION_COUNT];
+
+int render_option_count(void) {
+    return OPTION_COUNT;
+}
+
+const char *render_option_name(int index) {
+    return option_names[index];
+}
 
 static int option_index(const char *key) {
     int i;

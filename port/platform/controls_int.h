@@ -66,6 +66,8 @@ unsigned int controls_leave_bits(int open, int screen, unsigned int drawn, int o
 
 void controls_synth_path(const char *path);
 int controls_synth_load(void);  /* 0, or -1 (logged) */
+/* one line of the file, after those there are; 0, or -1 when it cannot be read (port/platform/fuzz.c makes some) */
+int controls_synth_add(const char *line);
 void controls_synth_skip(void); /* drops the events up to this vblank (a save state loaded) */
 
 #endif

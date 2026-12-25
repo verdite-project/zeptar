@@ -345,6 +345,8 @@ blocking, the motion stopped (`game/st_quicksave.c`). The game goes on from ther
 the same build made the exact state beside it with the same F2, that is loaded instead, so the
 creatures stand where they stood; otherwise the image is loaded ("What F4 loads" above).
 `--quick-image-only` always loads the image.
+The header keeps a hash of the image, as the card's file list keeps a sum of each save: a file that is damaged is
+not loaded (`[saves] ... damaged, not read`). Saves from before 2026-12 have none and load unchecked.
 With the automap on, the fog of war goes beside it as `qN.stamap` and comes back with it
 ([AUTOMAP.md](AUTOMAP.md), "Where the fog is kept").
 

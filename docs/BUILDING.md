@@ -193,7 +193,8 @@ main, runs ctest on each, and checks that the normal build holds none of the com
 
 The `linux-clang-asan` and `windows-clang-asan` presets build with AddressSanitizer and UBSan,
 including checks on the game's own heaps; `tools/sanitizers/tour.py` plays every area headless on
-them ([SANITIZERS.md](SANITIZERS.md)).
+them ([SANITIZERS.md](SANITIZERS.md)). `tools/fuzz/fuzz.py` plays at random from a seed and repeats what it
+found, and the files a player can have are fuzzed one by one ([FUZZING.md](FUZZING.md)).
 
 - `image_layout`: every overlay's renamed globals lie between its image
   markers, so resetting an overlay covers all of its data.

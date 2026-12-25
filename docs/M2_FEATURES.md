@@ -175,7 +175,7 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
 | `fullscreen` | `--fullscreen` | 0, 1 | 0 (F11, rebindable, and Alt+Enter toggle) |
 | `aspect` | `--aspect` | auto, 4:3, W:H, a ratio (4:3 .. 32:9) | auto |
 | `fov` | `--fov` | 40 .. 110 (horizontal degrees at 4:3; 56 is the PS1's) | 56 |
-| `scale` | `--render-scale` | 0 (the window's), N (N x 240) | 0 |
+| `scale` | `--render-scale` | 0 (the window's), N (N x 240), at most 16 | 0 |
 | `msaa` | `--msaa` | 0 (off), 2, 4, 8 | 4 |
 | `supersample` | `--supersample` | 1 (off) .. 4 | 1 |
 | `filter` | `--render-filter` | nearest, bilinear, 3point, sharp, bicubic | sharp ([M2_TEXTURES.md](M2_TEXTURES.md)) |

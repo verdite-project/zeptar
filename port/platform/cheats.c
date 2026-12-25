@@ -23,6 +23,8 @@ static char message[160];
 
 static PortCheatStep steps[MAX_STEPS];
 static int step_count, step_next;
+static PortCheatStep asked;
+static int asked_waits;
 
 static const struct {
     const char *name;
@@ -312,7 +314,20 @@ const char *port_cheat_usage(void) {
            "                    V:drain:KIND, V:object:N, V:wound:ENTRY, V:wear, V:log:N, V:report\n";
 }
 
+int port_cheat_ask(const char *step) {
+    char text[80];
+
+    snprintf(text, sizeof text, "0:%s", step);
+    asked_waits = parse_step(text, &asked) == 0;
+    return asked_waits ? 0 : -1;
+}
+
 int port_cheat_test_take(unsigned int vblank, PortCheatStep *out) {
+    if (asked_waits) {
+        asked_waits = 0;
+        *out = asked;
+        return 1;
+    }
     if (step_next >= step_count || vblank < steps[step_next].vblank) {
         return 0;
     }

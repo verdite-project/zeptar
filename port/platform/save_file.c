@@ -14,9 +14,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include <port/host.h>
+#include <port/run_clock.h>
 
 #include "../render/render.h"
 
@@ -24,6 +24,17 @@
 
 _Static_assert(offsetof(SaveFileHeader, kind) == 88, "a version 1 header is 88 bytes");
 _Static_assert(sizeof(SaveFileHeader) == 104, "a version 2 header is 104 bytes");
+
+/* FNV-1a, never 0 */
+static uint32_t image_hash(const unsigned char *p, size_t size) {
+    uint32_t hash = 2166136261u;
+    size_t i;
+
+    for (i = 0; i < size; i++) {
+        hash = (hash ^ p[i]) * 16777619u;
+    }
+    return hash != 0 ? hash : 1;
+}
 
 int save_file_read(const char *path, SaveFileHeader *h, void *image, size_t max) {
     FILE *f = fopen(path, "rb");
@@ -45,6 +56,10 @@ int save_file_read(const char *path, SaveFileHeader *h, void *image, size_t max)
     ok = ok && h->image_size <= max && h->image_size <= SAVE_FILE_IMAGE_MAX &&
          (image == NULL || fread(image, 1, h->image_size, f) == h->image_size);
     fclose(f);
+    if (ok && image != NULL && h->image_hash != 0 && image_hash(image, h->image_size) != h->image_hash) {
+        port_log("[saves] damaged, not read: %s\n", path);
+        ok = 0;
+    }
     return ok;
 }
 
@@ -54,20 +69,22 @@ void save_file_header(SaveFileHeader *h, int kind, int size, const PortQuickInfo
     h->version = SAVE_FILE_VERSION;
     h->header_size = sizeof *h;
     h->image_size = (uint32_t)size;
-    h->time = (int64_t)time(NULL);
+    h->time = port_run_time();
     h->build_id = build_id;
     h->info = *info;
     h->kind = (uint32_t)kind;
 }
 
 int save_file_write(const char *path, const SaveFileHeader *h, const void *image, const char *mods) {
+    SaveFileHeader head = *h;
     char tmp[1100];
     FILE *f;
     int ok;
 
+    head.image_hash = image_hash(image, h->image_size);
     snprintf(tmp, sizeof tmp, "%s.part", path);
     f = fopen(tmp, "wb");
-    ok = f != NULL && fwrite(h, sizeof *h, 1, f) == 1 && fwrite(image, 1, h->image_size, f) == h->image_size &&
+    ok = f != NULL && fwrite(&head, sizeof head, 1, f) == 1 && fwrite(image, 1, h->image_size, f) == h->image_size &&
          mods_part_write(f, mods);
     if (f != NULL && fclose(f) != 0) {
         ok = 0;

@@ -60,6 +60,7 @@ def change(path, edit):
         image = data[at:at + IMAGE]
         edit(image)
         data[at:at + IMAGE] = image
+        struct.pack_into("<I", data, 92, 0)  # (SaveFileHeader.image_hash: not kept)
         f.seek(0)
         f.write(data)
 

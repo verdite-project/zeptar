@@ -34,7 +34,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #ifdef _WIN32
 #include <direct.h>
@@ -56,6 +55,7 @@
 #include <port/host.h>
 #include <port/images.h>
 #include <port/platform.h>
+#include <port/run_clock.h>
 #include <port/savestate.h>
 #include <port/scripts.h>
 #include <port/seam.h>
@@ -85,17 +85,6 @@ extern int port_program_current;
 static char message[512] = "";
 static double message_until; /* host seconds */
 
-static double host_seconds(void) {
-#ifdef _WIN32
-    return (double)GetTickCount64() / 1000.0;
-#else
-    struct timespec t;
-
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
-#endif
-}
-
 void port_state_notify(const char *format, ...) {
     va_list args;
 
@@ -109,7 +98,7 @@ void port_state_notify(const char *format, ...) {
             *c = '/';
         }
     }
-    message_until = host_seconds() + 3.0;
+    message_until = port_run_seconds() + 3.0;
 }
 
 const char *port_state_message(void) {
@@ -117,7 +106,7 @@ const char *port_state_message(void) {
 }
 
 const char *port_state_osd_text(void) {
-    return message[0] != 0 && host_seconds() < message_until ? message : NULL;
+    return message[0] != 0 && port_run_seconds() < message_until ? message : NULL;
 }
 
 /* ---- Requests ------------------------------------------------------------------------------- */
@@ -567,7 +556,7 @@ static int save(int slot, const char *file, int quick, int64_t stamp) {
     w->header.header_size = sizeof(StateHeader);
     w->header.build_id = port_build_id();
     w->header.mods = port_mods_fingerprint();
-    w->header.time = quick ? stamp : (int64_t)time(NULL);
+    w->header.time = quick ? stamp : port_run_time();
     w->header.vblank = port_vblank_count;
     w->header.frames = port_frame_hook_calls;
     w->header.program = port_program_current;

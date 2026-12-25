@@ -29,16 +29,18 @@ typedef struct {
     uint64_t build_id; /* the build that wrote it (for information: any build loads it) */
     PortQuickInfo info;
     uint32_t kind;     /* SAVE_KIND_ */
-    uint32_t reserved[3];
+    uint32_t image_hash; /* of the image, as the card's file list has a sum of each save (0: not kept, a file from before) */
+    uint32_t reserved[2];
 } SaveFileHeader;
 
 /* the header (version 1 or 2: a version 1 one comes back as kind quick) and, with image, the image (at most max
- * bytes); 1 when it reads */
+ * bytes); 1 when it reads, 0 also when the image is not the one that was written (its hash): the game takes a save's
+ * item ids, area and places as they are */
 int save_file_read(const char *path, SaveFileHeader *h, void *image, size_t max);
 /* a new header of this kind and build for an image of `size` bytes (time now, vblank 0) */
 void save_file_header(SaveFileHeader *h, int kind, int size, const PortQuickInfo *info, uint64_t build_id);
-/* the header and image, then what the mods keep (mods_part.h; NULL: nothing), into path (through path.part, then
- * renamed); 1 when written */
+/* the header (with the image's hash) and image, then what the mods keep (mods_part.h; NULL: nothing), into path
+ * (through path.part, then renamed); 1 when written */
 int save_file_write(const char *path, const SaveFileHeader *h, const void *image, const char *mods);
 /* <path without its .stquick or .stsave>.<ext> (ext without the dot: "ststate", "stamap", "stthumb") */
 void save_file_sidecar(char *out, size_t size, const char *path, const char *ext);

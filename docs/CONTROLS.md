@@ -695,7 +695,8 @@ The controls' host state (what is held, the movement waiting) is not in a save s
   the real event path. The lines are `<vblank> key down|up NAME`, `button down|up Mouse Left`, `pad down|up Pad y`
   (a controller's button), `motion DX DY`, `move X Y` (the pointer to a point of the window, as it moves free in a
   menu), `wheel up|down`, `focus lost|gained` and `axis leftx|lefty|rightx|righty|lefttrigger|righttrigger VALUE` (a controller's
-  axis, -32768 .. 32767, until its next line). Headless, `move` points are in a window of `--kbm-window WxH`
+  axis, -32768 .. 32767, until its next line). The fuzzer's files are the same with ticks for vblanks and `do` lines
+  ([FUZZING.md](FUZZING.md)). Headless, `move` points are in a window of `--kbm-window WxH`
   (default 1280x720).
 - `--kbm-log` prints one line per `player_update_look`: the vblank, the view's yaw and signed pitch, the position,
   `pad_state.held`, and the mouse's turn this tick. Each time the hands or their reserves change it also prints

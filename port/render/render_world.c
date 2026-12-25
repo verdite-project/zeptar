@@ -951,7 +951,7 @@ static void ps_block_trans(const short vm[3][3], const int tr[3], const int eye[
         shift++;
     }
     for (i = 0; i < 3; i++) {
-        int64_t acc = ((int64_t)tr[i] << 12) + (int64_t)vm[i][0] * d[0] + (int64_t)vm[i][1] * d[1] +
+        int64_t acc = ((int64_t)tr[i] * 4096) + (int64_t)vm[i][0] * d[0] + (int64_t)vm[i][1] * d[1] +
                       (int64_t)vm[i][2] * d[2];
 
         out[i] = (int)((uint32_t)(int32_t)(acc >> 12) << shift);

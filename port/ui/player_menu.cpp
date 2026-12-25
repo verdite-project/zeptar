@@ -210,6 +210,7 @@ struct Menu {
     bool no_help = false;
     float text_size = 0.0f; // the reading text's Menu Size (size_context)
     int mouse_x = -1, mouse_y = -1; // where the mouse last was (mouse_moved)
+    bool left_held = false; // RmlUi has the left button down (its release does not come here once the menu is closed)
     uint64_t opened_ms = 0;
     int hover_row = -1; // a dimmed row under the pointer: its help shows (why it is dimmed)
     // a number's bar held by the mouse (MenuModel::dragging): the pointer's x at the bar's 0 and 1, as at the press
@@ -2216,6 +2217,15 @@ bool event_now(const SDL_Event &e) {
         if (e.button.button == SDL_BUTTON_RIGHT) {
             right_click();
         } else if (e.button.button == SDL_BUTTON_LEFT) {
+            if (menu.left_held) {
+                // (the menu closed under the last press, so its release never came here. A second press would put the
+                // same elements in RmlUi's pressed list twice, and one of them that the page then drops would stay in
+                // it, freed. Let go of off the page, which clicks nothing)
+                menu.context->ProcessMouseLeave();
+                menu.context->ProcessMouseButtonUp(0, 0);
+                menu.context->ProcessMouseMove(menu.mouse_x, menu.mouse_y, 0);
+            }
+            menu.left_held = true;
             menu.context->ProcessMouseButtonDown(0, 0);
         }
         break;
@@ -2225,6 +2235,7 @@ bool event_now(const SDL_Event &e) {
                 model().release_number(); // (anywhere: the value kept and saved once)
                 log_focus();
             }
+            menu.left_held = false;
             menu.context->ProcessMouseButtonUp(0, 0);
         }
         break;

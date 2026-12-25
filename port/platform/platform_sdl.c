@@ -15,6 +15,7 @@
 #include <port/cinematic.h>
 #include <port/controls.h>
 #include <port/mods.h>
+#include <port/fuzz.h>
 #include <port/host.h>
 #include <port/menu.h>
 #include <port/platform.h>
@@ -335,6 +336,9 @@ void platform_pump(void) {
         switch (e.type) {
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            if (port_fuzz_running()) {
+                break; /* (a random player's Quit to Desktop: play goes on) */
+            }
             port_exit(0, "the window was closed, or Quit to Desktop");
         case SDL_EVENT_KEY_DOWN:
             if (!e.key.repeat && e.key.scancode == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT)) {
@@ -824,7 +828,7 @@ static void menu_pause_loop(void) {
             /* (--menu-pause-headless, a test: the synthetic events' clock goes on, and a pause that never ends is
              * a failure, not a hang) */
             port_controls_paused_picture();
-            if (++pictures > 20000) {
+            if (++pictures > 20000 && !port_fuzz_running()) {
                 port_log("[platform] the menu's pause never ended (20000 pictures, vblank %u)\n", port_vblank_count);
                 port_exit(3, "the menu's pause never ended");
             }

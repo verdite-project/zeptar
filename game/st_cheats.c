@@ -640,6 +640,10 @@ static void test_frame(void) {
         case PORT_CHEAT_STEP_OBJECT: {
             const AreaObject *o = &vis_table_b.entries[s.arg[0]];
 
+            if (o->position.vx == 0 && o->position.vz == 0) {
+                port_log("[cheat] the area has no object %d\n", s.arg[0]);
+                break;
+            }
             viewer.position.vx = o->position.vx;
             viewer.position.vy = o->position.vy - STANDING;
             viewer.position.vz = o->position.vz;

@@ -1,0 +1,2 @@
+# A motion of no size (kbm_events_nan): the line is refused.
+400 motion nan 1

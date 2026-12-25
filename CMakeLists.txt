@@ -122,6 +122,12 @@ if(ST_SANITIZE)
     endif()
 endif()
 
+# The parser fuzz targets with libFuzzer (docs/FUZZING.md): everything carries its coverage
+option(ST_LIBFUZZER "Link the parser fuzz targets (fuzz_*) with clang's libFuzzer" OFF)
+if(ST_LIBFUZZER)
+    add_compile_options(-fsanitize=fuzzer-no-link)
+endif()
+
 # ---- The decomp: pinned, unedited, compiled from the submodule -------------------------------------
 set(ST_DECOMP ${CMAKE_SOURCE_DIR}/decomp)
 if(NOT EXISTS ${ST_DECOMP}/config/units.toml)
@@ -270,6 +276,12 @@ foreach(n IN LISTS ST_OVERLAYS)
         list(APPEND sources ${wrapper})
     endforeach()
     add_library(fdat_${n} OBJECT ${sources})
+    if(ST_ASAN AND NOT WIN32 AND CMAKE_C_COMPILER_ID MATCHES "Clang")
+        # On ELF, ASan would put a file's static variable in a COMDAT group named after it and its unit. The
+        # shops' overlays (442, 452, 462, 472) are the same source, so the linker kept one shop's group and
+        # dropped the variables the others still use.
+        target_compile_options(fdat_${n} PRIVATE -fno-sanitize-address-globals-dead-stripping)
+    endif()
     st_game_target(fdat_${n})
     # renamed copies of the objects, in the same order
     set(renamed)
@@ -737,6 +749,7 @@ add_library(st_platform STATIC
     port/music/disc_tracks.c
     port/music/versus_music.c
     port/stats/stats_creatures.c
+    port/platform/run_clock.c
     port/platform/savestate.c
     port/platform/seam.c
     port/platform/setup_preview_child.c
@@ -778,7 +791,7 @@ endif()
 if(ST_SDL3)
     target_sources(st_platform PRIVATE port/platform/platform_sdl.c port/platform/display_gl.c port/platform/present_gl.c
         port/platform/controls.c port/platform/controls_menu.c port/platform/controls_synth.c
-        port/platform/control_schemes.c)
+        port/platform/control_schemes.c port/platform/fuzz.c)
     target_compile_definitions(st_platform PRIVATE ST_HAVE_GL=1)
     if(ZEPTAR_VERSION)
         # a release: the developers' keys (F12's renderer switch) do nothing
@@ -966,6 +979,12 @@ add_dependencies(zeptar st_verdot_files)
 foreach(fn creature_take_damage creatures_update effects_run effect_spawn_attack objects_update ground_items_update)
     target_link_options(zeptar PRIVATE -Wl,--wrap=${fn})
 endforeach()
+# The random player's simulated clock (port/platform/fuzz.c, docs/FUZZING.md): the menus' calls to SDL's come by it
+if(ST_SDL3)
+    foreach(fn SDL_GetTicks SDL_GetTicksNS SDL_GetPerformanceCounter)
+        target_link_options(zeptar PRIVATE -Wl,--wrap=${fn})
+    endforeach()
+endif()
 # The ASan build wraps the game's block heap (game/st_asan_heap.c): each call keeps the shadow in step
 if(ST_ASAN)
     foreach(fn heap_init heap_alloc heap_free heap_compact heap_find_free heap_block_release heap_merge_free
@@ -1076,6 +1095,41 @@ target_link_libraries(st_mods_package_test PRIVATE st_mods_core)
 set_target_properties(st_mods_package_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_compile_options(st_mods_package_test PRIVATE -Wall -Wextra -Wshadow)
 add_test(NAME st_mods_package_test COMMAND st_mods_package_test)
+# ---- Files from outside, damaged in every way (port/tests/fuzz, docs/FUZZING.md) ----
+# Without ST_LIBFUZZER each target reads its corpus once, a test.
+function(st_fuzz_target name)
+    add_executable(fuzz_${name} port/tests/fuzz/${name}.cpp port/tests/fuzz/quiet_log.cpp ${ARGN})
+    target_include_directories(fuzz_${name} PRIVATE port/include)
+    set_target_properties(fuzz_${name} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_compile_options(fuzz_${name} PRIVATE -Wall -Wextra)
+    if(ST_LIBFUZZER)
+        target_link_options(fuzz_${name} PRIVATE -fsanitize=fuzzer)
+    else()
+        target_sources(fuzz_${name} PRIVATE port/tests/fuzz/replay.cpp)
+    endif()
+    if(NOT WIN32)
+        target_link_libraries(fuzz_${name} PRIVATE m)
+    endif()
+    add_test(NAME fuzz_corpus_${name} COMMAND fuzz_${name} ${CMAKE_SOURCE_DIR}/port/tests/fuzz/corpus/${name})
+    if(ST_LIBFUZZER)
+        set_tests_properties(fuzz_corpus_${name} PROPERTIES DISABLED ON) # (tools/fuzz/fuzz.py --targets runs them)
+    endif()
+endfunction()
+st_fuzz_target(disc_image port/platform/disc.c)
+st_fuzz_target(names port/platform/names.c port/platform/disc.c)
+st_fuzz_target(save_files port/tests/fuzz/save_files_stubs.c port/platform/save_file.c port/platform/state_file.c
+    port/platform/mods_part.c port/platform/lz4_block.c port/platform/run_clock.c)
+add_library(fuzz_memory_card_game OBJECT port/tests/fuzz/memory_card_game.c)
+st_game_target(fuzz_memory_card_game)
+st_fuzz_target(memory_card $<TARGET_OBJECTS:fuzz_memory_card_game>)
+if(NOT WIN32)
+    target_link_options(fuzz_memory_card PRIVATE -no-pie)
+endif()
+st_fuzz_target(automap_fog port/automap/automap_fog.c port/automap/automap_plan.c)
+st_fuzz_target(mod_files)
+target_link_libraries(fuzz_mod_files PRIVATE st_mods_core)
+st_fuzz_target(mod_entry launcher/mod_list.cpp)
+target_link_libraries(fuzz_mod_entry PRIVATE st_cjson)
 add_executable(st_mods_textures_test port/mods/tests/test_added_textures.cpp)
 target_link_libraries(st_mods_textures_test PRIVATE st_mods_core)
 set_target_properties(st_mods_textures_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
@@ -1134,6 +1188,11 @@ add_test(NAME st_mods_areas_test COMMAND st_mods_areas_test)
 add_executable(st_mods_part_test port/platform/tests/test_mods_part.c port/platform/mods_part.c)
 target_compile_options(st_mods_part_test PRIVATE -Wall -Wextra)
 add_test(NAME st_mods_part_test COMMAND st_mods_part_test ${CMAKE_CURRENT_BINARY_DIR}/mods_part_test.tmp)
+add_executable(st_save_file_test port/platform/tests/test_save_file.c port/platform/save_file.c
+    port/platform/mods_part.c port/platform/run_clock.c)
+target_include_directories(st_save_file_test PRIVATE port/include)
+target_compile_options(st_save_file_test PRIVATE -Wall -Wextra)
+add_test(NAME st_save_file_test COMMAND st_save_file_test ${CMAKE_CURRENT_BINARY_DIR})
 add_executable(st_plugins_hooks_test port/plugins/tests/test_hooks.cpp port/plugins/tests/hooked.c)
 set_source_files_properties(port/plugins/tests/hooked.c PROPERTIES COMPILE_OPTIONS "${ST_HOOK_FLAGS}")
 target_link_libraries(st_plugins_hooks_test PRIVATE st_plugins_core)
@@ -1223,6 +1282,13 @@ if(ST_SDL3)
     set_target_properties(st_guide_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_guide_test PRIVATE -Wall -Wextra)
     add_test(NAME st_guide_test COMMAND st_guide_test)
+    # the game's font in the menu's ImGui atlas, over a switch of the Graphics API (port/ui/stats_view.cpp)
+    add_executable(st_stats_look_test port/ui/tests/test_stats_look.cpp port/ui/tests/stats_look_stubs.c
+        port/ui/stats_view.cpp port/ui/guide.cpp)
+    target_include_directories(st_stats_look_test PRIVATE port/include port/ui)
+    set_target_properties(st_stats_look_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_link_libraries(st_stats_look_test PRIVATE st_imgui)
+    add_test(NAME st_stats_look_test COMMAND st_stats_look_test)
     # the problem report's parts (port/report/tests/test_report.cpp): redaction, the issue link, a log's start and
     # end, a zip read back, a bundle's redaction; the update notice's logic on made-up update.json files
     add_executable(st_report_test port/report/tests/test_report.cpp port/report/report_text.cpp
@@ -1337,6 +1403,9 @@ st_disc_test(area_export_list COMMAND zeptar --disc ${ST_TEST_DISC} --headless -
 # the mods' scripts in the game (tools/scripts_test): events, what they ask, saves, an endless one, a reload
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_FOUND)
+    # the random player (docs/FUZZING.md): a short run, twice from its seed and once from its file, all three the same
+    st_disc_test(fuzz_smoke COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/fuzz/fuzz.py --exe $<TARGET_FILE:zeptar>
+        --disc ${ST_TEST_DISC} --twice --runs 1 --seed 3 --ticks 2000 -j 1 --out ${CMAKE_BINARY_DIR}/test_fuzz)
     # the game's card screens with cards it did not write, and with one it did (docs/SANITIZERS.md, F4)
     st_disc_test(card_screens COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/card_test/run.py
         --exe $<TARGET_FILE:zeptar> --disc ${ST_TEST_DISC} --out ${CMAKE_BINARY_DIR}/test_card_screens)
@@ -1718,6 +1787,13 @@ if(ST_SDL3)
     set_tests_properties(player_menu_mouse_rest PROPERTIES PASS_REGULAR_EXPRESSION
         "row 13 .Step Right.*row 15 .*row 16 .Run .Hold..*row 18 .*row 25 .*row 28 .Use Quick Item.\n.*bindings, row 21 .Left-Hand Magic."
         FAIL_REGULAR_EXPRESSION "RmlUi:")
+    # closed and opened again under a held mouse button, pressed again, the section changed before the release (a
+    # sanitizer build sees a freed row used, tools/kbm/player_menu_press_held.txt)
+    st_disc_test(player_menu_press_held COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 560 --renderer native --window 1280x720 --render-settings none --ui-open display
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_press_held.txt)
+    set_tests_properties(player_menu_press_held PROPERTIES PASS_REGULAR_EXPRESSION
+        "closed .vblank 444.*open .vblank 460.*graphics, row 1 .*closed .vblank 500" FAIL_REGULAR_EXPRESSION "AddressSanitizer|RmlUi:")
     st_disc_test(player_menu_input COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 720 --renderer native --window 1280x720 --render-settings none --ui-open display
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_events.txt)
@@ -1848,6 +1924,11 @@ if(ST_SDL3)
         --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/controls_mods.ini --print-settings 1)
     set_tests_properties(controls_mods_keys PROPERTIES PASS_REGULAR_EXPRESSION
         "mod.plain.open = J, Pad x\nmod.gone.jump = Space\n")
+    # an internal resolution no graphics card draws (the game all but stood still): the line is refused
+    st_disc_test(settings_scale COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --max-vblanks 3
+        --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/scale_too_large.ini --print-settings 1)
+    set_tests_properties(settings_scale PROPERTIES PASS_REGULAR_EXPRESSION "[[]settings[]] scale = 0\n"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_settings/data")
     # the settings file's format version: an older file's renderer = oracle (its template's) reads as native, a
     # current file's is kept; the menu's save moves an old file to the current format (docs/M2_FEATURES.md)
     st_disc_test(settings_migration
@@ -2345,6 +2426,10 @@ set_tests_properties(state_audio_movie PROPERTIES FIXTURES_REQUIRED state_audio_
 st_disc_test(kbm_headless
     COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC} -DDIR=${CMAKE_BINARY_DIR}/test_kbm
         -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/kbm_events.txt -P ${CMAKE_SOURCE_DIR}/cmake/kbm_check.cmake)
+st_disc_test(kbm_events_nan COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --max-vblanks 10
+    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/not_a_number.txt)
+set_tests_properties(kbm_events_nan PROPERTIES PASS_REGULAR_EXPRESSION "cannot read .400 motion nan 1"
+    ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_kbm/data")
 # the cinematic camera (docs/F1_MENU.md "Cinematic Camera"): by its keys, through walls to a far room, a quick save in
 # flight; in the comparison build the whole state off, on and after a flight
 set(cinematic_tests keys sticks wall quick_save)
@@ -2487,7 +2572,7 @@ if(ST_SDL3)
     set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
         --stats-log)
     foreach(screen shop shop_item trade trade_worn repair repair_worn equip_info arrange pickup pickup_potion spell ring_magic ring_spells
-            soul_pod book book_here book_hover guide)
+            soul_pod book book_left book_here book_hover guide)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
     endforeach()
     st_disc_test(stats_shop COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
@@ -2613,6 +2698,12 @@ if(ST_SDL3)
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_events.txt --stats-shot 900)
     set_tests_properties(stats_book PROPERTIES PASS_REGULAR_EXPRESSION
         "panel book -1: [^|]+ \| Weak: [A-Z]+ 38 \| Strong: [A-Z]+ 72, [A-Z]+ 81 \| Full swing [0-9]+: [0-9]+ hits? to kill .*stats_000900.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    # and left at once: its lists are freed while the entry is still in focus (a sanitizer build saw them read)
+    st_disc_test(stats_book_left COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_left
+        --max-vblanks 1010 --stats-test 300:killed:2 --fast-menu-loads 0
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_left_events.txt --stats-shot 1000)
+    set_tests_properties(stats_book_left PROPERTIES PASS_REGULAR_EXPRESSION "panel book -1: .*vblank limit reached"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     st_disc_test(stats_book_here COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_here
         --max-vblanks 1240 --stats-test 300:seen:4 --teleport 250:26:1

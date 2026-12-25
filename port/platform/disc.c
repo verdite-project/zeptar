@@ -72,6 +72,9 @@ int port_disc_open(const char *path) {
         }
         path = bin;
     }
+    if (image != NULL) {
+        fclose(image);
+    }
     image = fopen(path, "rb");
     if (image == NULL) {
         port_log("[disc] cannot open %s\n", path);
@@ -219,6 +222,11 @@ int port_disc_find(const char *path, unsigned int *lba_out, unsigned int *size_o
             while (at < 2048 && sector[at] != 0) {
                 const unsigned char *rec = sector + at;
 
+                /* (a damaged disc: a record never goes over a sector's end, nor its name over the record's) */
+                if (rec[0] < 34 || at + rec[0] > 2048 || 33u + rec[32] > rec[0]) {
+                    port_log("[disc] a damaged directory in sector %u\n", dir_lba + offset / 2048);
+                    return -1;
+                }
                 if (name_matches(rec + 33, rec[32], path, part_len)) {
                     dir_lba = le32(rec + 2);
                     dir_size = le32(rec + 10);

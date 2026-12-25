@@ -24,7 +24,7 @@ static void light_ir(const RGteLight *l, const RWorldVec *n, int ir[3]) {
         t[i] = (int)rg_clamp64(acc >> 12, 0, 0x7fff);
     }
     for (i = 0; i < 3; i++) {
-        int64_t acc = ((int64_t)l->bk[i] << 12) + (int64_t)l->lcm[i][0] * t[0] + (int64_t)l->lcm[i][1] * t[1] +
+        int64_t acc = ((int64_t)l->bk[i] * 4096) + (int64_t)l->lcm[i][0] * t[0] + (int64_t)l->lcm[i][1] * t[1] +
                       (int64_t)l->lcm[i][2] * t[2];
 
         ir[i] = (int)rg_clamp64(acc >> 12, 0, 0x7fff);
@@ -36,7 +36,7 @@ void rg_nccs(const RGteLight *l, const RWorldVec *n, const uint8_t rgb[3], uint8
 
     light_ir(l, n, ir);
     for (i = 0; i < 3; i++) {
-        int64_t mac = ((int64_t)rgb[i] * ir[i] << 4) >> 12;
+        int64_t mac = ((int64_t)rgb[i] * ir[i] * 16) >> 12;
 
         out[i] = (uint8_t)rg_clamp64(mac >> 4, 0, 255);
     }
@@ -47,7 +47,7 @@ static void interpolate(const RGteLight *l, const int64_t in[3], int ir0, uint8_
     int i;
 
     for (i = 0; i < 3; i++) {
-        int64_t d = ((int64_t)l->fc[i] << 12) - in[i];
+        int64_t d = ((int64_t)l->fc[i] * 4096) - in[i];
         int64_t ir = rg_clamp64(d >> 12, -0x8000, 0x7fff);
         int64_t mac = (ir * ir0 + in[i]) >> 12;
 
@@ -61,7 +61,7 @@ void rg_ncds(const RGteLight *l, const RWorldVec *n, const uint8_t rgb[3], int i
 
     light_ir(l, n, ir);
     for (i = 0; i < 3; i++) {
-        in[i] = (int64_t)rgb[i] * ir[i] << 4;
+        in[i] = (int64_t)rgb[i] * ir[i] * 16;
     }
     interpolate(l, in, ir0, out);
 }
@@ -134,7 +134,7 @@ void ps_rtp(const PsXform *x, int vx, int vy, int vz, int *sx, int *sy, unsigned
     unsigned q;
 
     for (i = 0; i < 3; i++) {
-        acc[i] = ((int64_t)x->tr[i] << 12) + (int64_t)x->m[i][0] * vx + (int64_t)x->m[i][1] * vy +
+        acc[i] = ((int64_t)x->tr[i] * 4096) + (int64_t)x->m[i][0] * vx + (int64_t)x->m[i][1] * vy +
                  (int64_t)x->m[i][2] * vz;
     }
     ir1 = (int)rg_clamp64(acc[0] >> 12, -0x8000, 0x7fff);

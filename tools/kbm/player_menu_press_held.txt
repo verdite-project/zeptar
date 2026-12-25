@@ -1,0 +1,15 @@
+# The menu closed and opened again with the mouse button held on a greyed-out row, then a press on it again and another
+# section before the release (player_menu_press_held): the row is gone by then, and RmlUi must not keep it.
+430 move 337 171
+440 button down Mouse Left
+444 key down F1
+446 key up F1
+450 button up Mouse Left
+460 key down F1
+462 key up F1
+470 button down Mouse Left
+476 key down PageDown
+478 key up PageDown
+490 button up Mouse Left
+500 key down F1
+502 key up F1

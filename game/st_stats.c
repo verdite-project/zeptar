@@ -44,6 +44,16 @@ extern int port_overlay_area;
 static int focus_screen, focus_id;
 static unsigned int focus_vblank;
 static int held_item = -1;
+
+/* What the focused screen shows of its lists in the game's heap, copied as it draws: the lists are freed as the
+ * screen closes, which the focus outlasts by up to FOCUS_VBLANKS. */
+static struct {
+    int book_hp;                              /* the disc's page of a creature, or -1 */
+    int spell_known;                          /* the ring in the equip info has the spell, or -1 */
+    int shop_list, shop_rows, shop_cursor;
+    short shop_row_item[5];
+} shown;
+
 static unsigned int hook_calls[PORT_FOCUS_COUNT];
 
 static const char *const focus_names[PORT_FOCUS_COUNT] = {
@@ -53,6 +63,44 @@ static const char *const focus_names[PORT_FOCUS_COUNT] = {
 
 const char *port_stats_focus_name(int screen) {
     return screen >= 0 && screen < PORT_FOCUS_COUNT ? focus_names[screen] : "?";
+}
+
+static void copy_shown(int screen, int id) {
+    const MenuScratch *sp = MENU_SCRATCH;
+    int i;
+
+    memset(&shown, 0, sizeof shown);
+    shown.book_hp = -1;
+    shown.spell_known = -1;
+    if (screen == PORT_FOCUS_BOOK_ENTRY && sp->state.book.entries != NULL && id >= 0 && id < 151) {
+        shown.book_hp = sp->state.book.entries[id].hp;
+    }
+    if (screen == PORT_FOCUS_RING_MAGIC) {
+        if (port_magic_is_new(id)) {
+            shown.spell_known = 1; /* (the grid shows those of the ring alone) */
+        } else if (sp->ring_magic != NULL && id >= 0 && id < PORT_MAGIC_DISC) {
+            shown.spell_known = (*sp->ring_magic >> id) & 1;
+        }
+    }
+    if (screen >= PORT_FOCUS_SHOP_BUY && screen <= PORT_FOCUS_SHOP_CONFIRM) {
+        /* which list (the confirm box asks about an entry of one); shop_draw_* draw rows 0..4 of
+         * state.list.ids from scroll, the cursor on row `cursor` */
+        shown.shop_list = (sp->mode & SHOP_MODE_BUY) ? PORT_FOCUS_SHOP_BUY
+                          : (sp->mode & SHOP_MODE_REPAIR) ? PORT_FOCUS_SHOP_REPAIR
+                                                          : PORT_FOCUS_SHOP_TRADE;
+        if ((screen == PORT_FOCUS_SHOP_TRADE || screen == PORT_FOCUS_SHOP_REPAIR) && sp->state.list.ids != NULL &&
+                sp->scroll >= 0) {
+            int rows = sp->state.list.count < 5 ? sp->state.list.count : 5;
+
+            shown.shop_cursor = sp->cursor;
+            for (i = 0; i < rows; i++) {
+                int item = sp->state.list.ids[sp->scroll + i];
+
+                shown.shop_row_item[i] = (short)(item >= 0 && item < ITEM_LIMIT ? item : -1);
+            }
+            shown.shop_rows = rows > 0 ? rows : 0;
+        }
+    }
 }
 
 void port_hook_menu_focus(int screen, int id) {
@@ -65,6 +113,7 @@ void port_hook_menu_focus(int screen, int id) {
     focus_screen = screen;
     focus_id = id;
     focus_vblank = port_vblank_count;
+    copy_shown(screen, id);
     hook_calls[screen]++;
 }
 
@@ -129,11 +178,7 @@ void st_stats_read(PortStatsGame *out) {
         if (focus_screen == PORT_FOCUS_RING_MAGIC) {
             /* the equip info's grid cursor: 6 the right ring, 13 the left */
             out->slot = MENU_SCRATCH->cursor == 13 ? 12 : 6;
-            if (port_magic_is_new(focus_id)) {
-                out->spell_known = 1; /* (the grid shows those of the ring alone) */
-            } else if (MENU_SCRATCH->ring_magic != NULL && focus_id >= 0 && focus_id < PORT_MAGIC_DISC) {
-                out->spell_known = (*MENU_SCRATCH->ring_magic >> focus_id) & 1;
-            }
+            out->spell_known = shown.spell_known;
         }
         if (focus_screen == PORT_FOCUS_EQUIP_ITEM && equip_menu_state.slot != NULL) {
             int s = (int)(equip_menu_state.slot - viewer.equipment);
@@ -141,24 +186,11 @@ void st_stats_read(PortStatsGame *out) {
             out->slot = s >= 0 && s < 21 ? (int)s : -1;
         }
         if (focus_screen >= PORT_FOCUS_SHOP_BUY && focus_screen <= PORT_FOCUS_SHOP_CONFIRM) {
-            const MenuScratch *sp = MENU_SCRATCH;
-
-            /* which list (the confirm box asks about an entry of one); shop_draw_* draw rows 0..4 of
-             * state.list.ids from scroll, the cursor on row `cursor` */
-            out->shop_list = (sp->mode & SHOP_MODE_BUY) ? PORT_FOCUS_SHOP_BUY
-                             : (sp->mode & SHOP_MODE_REPAIR) ? PORT_FOCUS_SHOP_REPAIR
-                                                             : PORT_FOCUS_SHOP_TRADE;
-            if ((focus_screen == PORT_FOCUS_SHOP_TRADE || focus_screen == PORT_FOCUS_SHOP_REPAIR) &&
-                    sp->state.list.ids != NULL && sp->scroll >= 0) {
-                int rows = sp->state.list.count < 5 ? sp->state.list.count : 5;
-
-                out->shop_cursor = sp->cursor;
-                for (i = 0; i < rows; i++) {
-                    int id = sp->state.list.ids[sp->scroll + i];
-
-                    out->shop_row_item[i] = (short)(id >= 0 && id < ITEM_LIMIT ? id : -1);
-                }
-                out->shop_rows = rows > 0 ? rows : 0;
+            out->shop_list = shown.shop_list;
+            out->shop_cursor = shown.shop_cursor;
+            out->shop_rows = shown.shop_rows;
+            for (i = 0; i < shown.shop_rows; i++) {
+                out->shop_row_item[i] = shown.shop_row_item[i];
             }
         }
         if (focus_screen == PORT_FOCUS_SOUL_POD) {
@@ -169,11 +201,7 @@ void st_stats_read(PortStatsGame *out) {
         }
     }
     out->held_item = held_item;
-    out->book_hp = -1;
-    if (out->screen == PORT_FOCUS_BOOK_ENTRY && MENU_SCRATCH->state.book.entries != NULL && focus_id >= 0 &&
-            focus_id < 151) {
-        out->book_hp = MENU_SCRATCH->state.book.entries[focus_id].hp;
-    }
+    out->book_hp = out->screen == PORT_FOCUS_BOOK_ENTRY ? shown.book_hp : -1;
     if (out->screen == PORT_FOCUS_BOOK_ENTRY && port_book_page_of_kind(focus_id) != NULL) {
         out->book_hp = ((const CreatureBookEntry *)port_book_page_of_kind(focus_id)->figures)->hp;
     }
