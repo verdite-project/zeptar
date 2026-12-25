@@ -31,6 +31,7 @@
 
 extern "C" {
 #include <port/automap.h>
+#include <port/hud_fade.h>
 #include <port/status_hud.h>
 extern unsigned int port_vblank_count;
 extern unsigned short vram_store[1024 * 512]; // (port/render/vram_store.h: the game's VRAM as it stands)
@@ -202,7 +203,7 @@ void status_view_minimap_square(float w, float h, ImVec2 &lo, ImVec2 &hi, float 
     quick_step(p);
     const PortStatusLayout &L = port_status_layout;
     block_rect(p, L.right, L.map_x, L.map_y, L.side, L.side, lo, hi);
-    alpha = quick_fade;
+    alpha = quick_fade * port_hud_fade_alpha();
 }
 
 bool status_view_minimap_name(float w, float h, float &k) {
@@ -244,7 +245,7 @@ void status_view_draw(float w, float h) {
     Pic p = picture(w, h);
     quick_step(p);
     const PortStatusLayout &L = port_status_layout;
-    float a = L.timers_alpha * quick_fade;
+    float a = L.timers_alpha * quick_fade * port_hud_fade_alpha(); // (fades with the HUD)
     if (a <= 0.01f) {
         return;
     }

@@ -1875,7 +1875,8 @@ void draw_minimap(const PortAutomapPlayer &player, ImVec2 g0, ImVec2 g1) {
     }
     float side = hi.x - lo.x;
     ImDrawList *dl = ImGui::GetBackgroundDrawList();
-    float alpha = (float)port_automap.opacity / 100.0f * fade;
+    float alpha = (float)port_automap.opacity / 100.0f;
+    int first = dl->VtxBuffer.Size;
     // the contents inside the border and clipped to it; the border over them, opaque, all at the opacity together
     ImVec2 in_lo, in_hi;
     status_view_frame_inner(g1.x - g0.x, g1.y - g0.y, lo, hi, in_lo, in_hi);
@@ -1894,7 +1895,11 @@ void draw_minimap(const PortAutomapPlayer &player, ImVec2 g0, ImVec2 g1) {
     end();
     dl->PopClipRect();
     status_view_frame(g1.x - g0.x, g1.y - g0.y, lo, hi, alpha, palette.back); // the status timers' frame
-    draw_minimap_name(player, in_lo, in_hi, g1.x - g0.x, g1.y - g0.y, fade);
+    draw_minimap_name(player, in_lo, in_hi, g1.x - g0.x, g1.y - g0.y, 1.0f);
+    for (int i = first; fade < 1.0f && i < dl->VtxBuffer.Size; i++) { // (everything on it fades alike)
+        ImU32 &c = dl->VtxBuffer[i].col;
+        c = faded(c, fade);
+    }
 }
 
 // ---- The depth line's range (automap_area_depth) --------------------------------------------------------------------

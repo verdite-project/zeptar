@@ -711,6 +711,19 @@ static int status_icon(int hud) {
     return (hud >= 4 + 1 && hud <= 12 + 1) || (hud >= 37 + 1 && hud <= 44 + 1);
 }
 
+/* the records that fade with the HUD (port/include/port/hud_fade.h): the gauges, the numbers and the status icons; not
+ * the quick item row (26-30) nor the damage numbers (32-35) */
+static int hud_fades(int hud) {
+    return (hud >= 0 + 1 && hud <= 24 + 1) || (hud >= 37 + 1 && hud <= 44 + 1);
+}
+
+/* the primitives out->prims[from..] at what is left of the HUD, 1 .. 254 of 255 (RPrim.pad) */
+static void fade_prims(RDrawList *out, int from, int left) {
+    for (; from < out->count; from++) {
+        out->prims[from].pad = (r_u8)left;
+    }
+}
+
 /* one item, its gauge's edges between the ticks when the picture is between them */
 static void emit_2d(const RDrawCtx *ctx, const R2DItem *it, const RChunk *prev, RDrawList *out) {
     int from = out->count;
@@ -726,13 +739,26 @@ static void emit_2d(const RDrawCtx *ctx, const R2DItem *it, const RChunk *prev, 
     }
 }
 
+/* one item, faded when it is the HUD's and the HUD fades (left: 255 all of it seen, 0 none) */
+static void draw_item(const RDrawCtx *ctx, const R2DItem *it, const RChunk *prev, int left, RDrawList *out) {
+    int from = out->count, fades = left < 255 && !ctx->settings->ps1_look && hud_fades(it->hud);
+
+    if (fades && left <= 0) {
+        return;
+    }
+    emit_2d(ctx, it, prev, out);
+    if (fades) {
+        fade_prims(out, from, left);
+    }
+}
+
 void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RDrawList *out) {
     const unsigned char *base = render_chunk_payload(chunk), *at, *end = base + chunk->size;
     const R2DHeader *h = (const R2DHeader *)(const void *)base;
     static const unsigned char **items;
     static r_u32 cap;
     r_u32 i, n = 0, skip = (r_u32)-1;
-    int dim, no_icons;
+    int dim, no_icons, left = 255 - (int)(ctx->hud_faded * 255.0f + 0.5f);
 
     if (chunk->size < sizeof *h) {
         return;
@@ -789,14 +815,14 @@ void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev
             continue;
         }
         if (it->layer != R_LAYER_SCENE) {
-            emit_2d(ctx, it, prev, out);
+            draw_item(ctx, it, prev, left, out);
         }
     }
     for (i = n; i-- > 0;) {
         const R2DItem *it = (const R2DItem *)(const void *)items[i];
 
         if (it->layer == R_LAYER_SCENE && i != skip) {
-            emit_2d(ctx, it, prev, out);
+            draw_item(ctx, it, prev, left, out);
         }
     }
 }

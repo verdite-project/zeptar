@@ -1,0 +1,10 @@
+# The HUD's fade when idle (CMakeLists.txt, hud_fade; docs/ON_SCREEN.md): area 12's first arrival point (--teleport 12:1), with
+# Run Button on. It has faded by vblank ~700; walking, turning and running do not bring it back, a swing does
+800 key down W
+860 key down Left Shift
+920 key up Left Shift
+940 key up W
+950 key down A
+980 key up A
+1300 button down Mouse Left
+1304 button up Mouse Left

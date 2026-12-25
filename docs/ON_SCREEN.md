@@ -25,3 +25,28 @@ The other stats panels stand beside the game's menu pages, not over play, in fin
 game does.
 
 What a message leaves out goes to the log: where exactly a teleport went, why a file could not be read.
+
+## The HUD's fade
+
+`hud_fade` in settings.ini, **F1 > Interface > HUD Fade**, `--hud-fade off|dim|hide`: **off** by default, as on the PS1. After
+KF4 holyland's (its issue 302).
+
+With Dim or Hide, the HUD fades after 4 seconds in which nothing it shows happened: HP and MP, the two gauges, the status icons
+or the status timers, and the minimap go together, in 0.8 seconds, to a quarter (Dim) or to nothing (Hide). They are back in an
+eighth of a second when
+
+- you swing, guard, draw a bow or cast, and until the gauges have filled again;
+- HP or MP moves by more than a point (a hit, healing, a spell's cost), or a damage number shows;
+- the quick item row opens, or a timed effect or the durability warning begins or ends;
+- play goes on after a menu or a load.
+
+They stay in view while HP is at a quarter or less, and while you are poisoned, paralyzed, darkened, slowed or cursed. Walking,
+running (which drains the gauges too), looking about and talking do not bring them back.
+
+It is display only. The game draws its HUD every tick as ever; the native renderer draws those records see-through in its
+modern picture (`render_2d.c` `hud_fades`, the shaders' flag 16384: the light a record adds and its opaque texels both times
+what is left). `game/st_hud_fade.c` only reads the game. The PS1 look and the oracle renderer always show the HUD. Not faded:
+damage numbers, the quick item row, the game's messages, versus mode's HUD, and the port's messages, hint and FPS counter.
+
+Tests: `st_hud_fade_test` (the timing), `st_render_test` (which records fade), `hud_fade` (disc: `tools/kbm/hud_fade.txt`; what
+brings the HUD back and what does not, from the log's `[hud] vblank N: faded` and `: back`), `st_osd_test` (the messages' places).

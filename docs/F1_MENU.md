@@ -61,7 +61,7 @@ live; none needs a restart.
 | | Frame Cap | `frame_cap` | none, 20 .. 360 | yes (native, interpolating) |
 | | Extrapolate Camera | `extrapolate_camera` | 0, 1 | yes (native, interpolating) |
 | | Smooth Texture Animation | `smooth_texture_anim` (new) | 0, 1 | yes (native, interpolating; display only; [M2_HIGHFPS.md](M2_HIGHFPS.md) section 9) |
-| | FPS Counter | `show_fps` (new) | 0, 1 | yes: top right, also with the menu closed |
+| | FPS Counter | `show_fps` (new) | 0, 1 | yes: over the MP gauge, also with the menu closed ([ON_SCREEN.md](ON_SCREEN.md)) |
 | | CRT Filter | `crt` | off, subtle, strong, custom ([M2_FEATURES.md](M2_FEATURES.md) section 12) | yes (native, the PS1 look too) |
 | | Scanlines, Phosphor Mask, Curvature, Glow | `crt_scanlines`, `crt_mask`, `crt_curvature`, `crt_glow` | 0..100 | yes (native, CRT Filter Custom) |
 | | Mask Type | `crt_mask_kind` | aperture, slot, shadow | yes (native, CRT Filter Custom) |
@@ -100,6 +100,7 @@ live; none needs a restart.
 | | Potions First | `potions_first` | 0, 1 | yes, either renderer, not part of the PS1 look |
 | | Instant Menus | `fast_menu_loads` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md) "No loading screens in the pause menu") |
 | | Status Timers | `status_display` (new) | 0, 1 | yes (native, modern; display only; [AUTOMAP.md](AUTOMAP.md) "The minimap and the status icons") |
+| | HUD Fade | `hud_fade` (new) | off, dim, hide | yes (native, modern; display only; [ON_SCREEN.md](ON_SCREEN.md)) |
 | | Automap, Pause While Open, Full Map Opacity, Fog Reach, Trail, Recent Trail Length, Minimap, Position, Size, Range, Opacity, Area Name (new: the area's name above the minimap) | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
 | | Extended Stats: Stats Panels | `stats_overlay` (new) | 0, 1 | yes, either renderer ([STATS.md](STATS.md)) |
 | | Compare | `stats_compare` (new) | 0, 1 | yes |
@@ -524,7 +525,7 @@ state comes out the same.
 
 ### The hint
 
-Until the player opens a menu, a small plate in the top right corner (under the game's MP gauge) names the keys:
+Until the player opens a menu, a small plate under the game's MP gauge, at the HUD's own pixel size, names the keys:
 F1 and "OPTIONS", or L3 + R3 as pictures once a controller is in use (connected at the start, or its button pressed
 last: `player_menu::note_device`). It fades in two seconds into play (the area's frame hook running) for 8 seconds,
 and again for 5 when a controller is connected; once any menu has been opened it is not shown again that run. Counted

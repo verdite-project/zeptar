@@ -46,6 +46,7 @@ static const struct {
     { "stick_controls", { "tank", "twin", "twin" } },
     /* conveniences and changes to play: Remake only */
     { "status_display", { "0", "0", "1" } },
+    { "hud_fade", { "off", "off", "off" } }, /* (a taste, and the PS1 always shows it) */
     { "seamless_doors", { "0", "0", "1" } },
     { "draw_to_fog", { "0", "0", "1" } },
     { "geometry_fixes", { "0", "0", "1" } },

@@ -82,6 +82,7 @@ static void expect_tabs() {
         const char *key, *tab;
     } places[] = {{"interpolate", "display"},  {"show_fps", "display"},         {"game_speed", "gameplay"},
                   {"ui_scale", "interface"},   {"status_display", "interface"}, {"automap", "interface"},
+                  {"hud_fade", "interface"},
                   {"stats_overlay", "interface"}, {"potions_first", "interface"}, {"message_dim", "graphics"}};
     std::map<std::string, std::string> tab_of;
     int tabs = 0;

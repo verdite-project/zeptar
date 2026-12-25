@@ -470,6 +470,7 @@ add_library(st_sdk STATIC
     game/st_fdat.c
     game/st_automap.c
     game/st_status_hud.c
+    game/st_hud_fade.c
     game/st_controls.c
     game/st_quick_items.c
     game/st_cinematic.c
@@ -717,6 +718,7 @@ add_library(st_platform STATIC
     port/platform/memory.c
     port/platform/names.c
     port/platform/osd.c
+    port/platform/hud_fade.c
     port/platform/screen_texts.c
     port/platform/keys.c
     port/platform/areas.c
@@ -1029,6 +1031,11 @@ add_test(NAME st_automap_test COMMAND st_automap_test)
 add_executable(st_osd_test port/platform/tests/test_osd.c port/platform/osd.c port/platform/screen_texts.c)
 target_include_directories(st_osd_test PRIVATE port/include)
 add_test(NAME st_osd_test COMMAND st_osd_test)
+# the HUD's fade when idle: its timing (port/platform/hud_fade.c)
+add_executable(st_hud_fade_test port/platform/tests/test_hud_fade.c port/platform/hud_fade.c)
+target_include_directories(st_hud_fade_test PRIVATE port/include)
+target_compile_options(st_hud_fade_test PRIVATE -Wall -Wextra)
+add_test(NAME st_hud_fade_test COMMAND st_hud_fade_test)
 # the names decoder (port/platform/names.c, docs/NAMES.md) on a made-up STAT.T; st_names_disc below
 add_executable(st_names_test port/platform/tests/test_names.c port/platform/names.c port/platform/disc.c)
 target_include_directories(st_names_test PRIVATE port/include)
@@ -2415,6 +2422,10 @@ if(ST_SDL3)
     st_disc_test(run_button COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
         -DDIR=${CMAKE_BINARY_DIR}/test_run_button -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/run_button.txt
         -P ${CMAKE_SOURCE_DIR}/cmake/run_button_check.cmake)
+    # the HUD's fade when idle: what brings it back and what does not (cmake/hud_fade_check.cmake, docs/ON_SCREEN.md)
+    st_disc_test(hud_fade COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
+        -DDIR=${CMAKE_BINARY_DIR}/test_hud_fade -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/hud_fade.txt
+        -P ${CMAKE_SOURCE_DIR}/cmake/hud_fade_check.cmake)
 endif()
 # unlock with keys you carry (docs/GAMEPLAY.md): area 6's BRASS KEY door built from the disc (a new game, the game's
 # warp, the key given), interacted with: unlocked and opened exactly as after the item menu's use of the key, also

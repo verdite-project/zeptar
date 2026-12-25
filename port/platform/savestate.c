@@ -48,6 +48,7 @@
 #include <port/mods.h>
 #include <port/asan.h>
 #include <port/automap.h>
+#include <port/hud_fade.h>
 #include <port/status_hud.h>
 #include <port/cinematic.h>
 #include <port/controls.h>
@@ -712,6 +713,7 @@ static void host_vblank(void) {
     /* a hidden pause-menu load's vblank (platform_vblank does not pace it): its sound is kept for real time */
     audio_device_vblank(menu_load_hiding(port_vblank_count), platform_speed());
     port_automap_vblank(); /* the automap's poll: reads the game, before the picture (port/automap/automap.c) */
+    port_hud_fade_vblank(); /* the HUD's fade when idle (port/platform/hud_fade.c) */
     port_status_hud_vblank(); /* the status icons' poll, the minimap's place (port/automap/status_hud.c) */
     platform_vblank();
     port_keys_vblank(); /* --press (port/platform/keys.c) */
