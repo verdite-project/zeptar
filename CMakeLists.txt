@@ -1329,6 +1329,9 @@ st_disc_test(area_export_list COMMAND zeptar --disc ${ST_TEST_DISC} --headless -
 # the mods' scripts in the game (tools/scripts_test): events, what they ask, saves, an endless one, a reload
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_FOUND)
+    # the game's card screens with cards it did not write, and with one it did (docs/SANITIZERS.md, F4)
+    st_disc_test(card_screens COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/card_test/run.py
+        --exe $<TARGET_FILE:zeptar> --disc ${ST_TEST_DISC} --out ${CMAKE_BINARY_DIR}/test_card_screens)
     # New Game+ from a cleared save: what is brought and collected, all else as in a new game
     st_disc_test(new_game_plus COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/new_game_plus_test.py
         $<TARGET_FILE:zeptar> ${ST_TEST_DISC} ${CMAKE_BINARY_DIR}/test_new_game_plus)

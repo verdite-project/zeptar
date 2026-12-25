@@ -65,11 +65,29 @@ void port_busy_wait(void);
  * 255: draw[255] and draw[-254]): kept in range (decomp PR #25; used once the pin moves to it) */
 #define KF_DRAW_INDEX(i) ((i) & 1)
 
-/* a record retail indexes past its table's end for a field it only compares (menu_equip_info_draw_slots: an
- * empty hand's item type, types[0xffff], on the PS1 a zero byte of RAM's mirror): a zeroed record (decomp
- * PR #27; used once the pin moves to it; at most 64-byte records) */
+/* a record retail indexes outside its table and reads (menu_equip_info_draw_slots: an empty hand's item type,
+ * types[0xffff], on the PS1 a zero byte of RAM's mirror; vis_collect_sources: the cell masks of a position outside
+ * the map): a zeroed record (at most 64-byte records) */
 #define KF_PAST_END_RECORD(table, i, n) \
     (*((unsigned)(i) < (unsigned)(n) ? &(table)[i] : (__typeof__(&(table)[0]))(void *)port_null_page))
+
+/* an element retail stores to without checking its index (the kind bit of a creature of no kind, the sound of voice
+ * -1, a full visible list, the card list's eighth row): outside the table, one that nothing uses (port/platform/
+ * memory.c; at most 64-byte elements) */
+extern unsigned char port_unused_store[64];
+#define KF_UNCHECKED_STORE(table, i, n) \
+    (*((unsigned)(i) < (unsigned)(n) ? &(table)[i] : (__typeof__(&(table)[0]))(void *)port_unused_store))
+
+/* a list retail lets grow past its room (a card's save files, the visible list): cut to it */
+#define KF_LIST_ROOM(count, n)                                                                  \
+    do {                                                                                        \
+        if ((count) > (n)) {                                                                    \
+            (count) = (n);                                                                      \
+        }                                                                                       \
+    } while (0)
+
+/* an index read from a memory card file, which retail trusts (a save's number and area): `other` when it is not one */
+#define KF_CARD_INDEX(i, n, other) ((unsigned)(i) < (unsigned)(n) ? (i) : (other))
 
 /* the address of a record retail forms past its table's end and never reads through (effects_run's
  * effects.def for the effect kinds from 176 up: on the PS1 inside effects.slots, which are laid out

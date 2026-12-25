@@ -37,12 +37,9 @@ through `stgte_cfc2`, and the same work whatever renderer is selected. It sets
 `render_rec_projection` (H, OFX, OFY from the GTE) and `render_rec_fog` (`RFog`: the depth-cue
 range, the far colour, the tint) for the record.
 
-**The visible list holds up to 256 blocks, not 128.** `vis.h` declares `visible[128]`, but
-`vis_build_visible` writes one id per set PVS bit with no bound and the 256 bytes after it
-(`unk46CE`) take the overflow; the drawers walk all of them. Looking down area 0's stairwell
-`n_visible` reaches 170. The hook reads the list through a pointer up to 256 entries (a static
-assert checks the room before `floor_push_x`). The decomp's struct should probably say
-`visible[256]`; that is a decomp question, not a hook change.
+**The visible list holds up to 256 blocks.** `vis_build_visible` writes one id per set PVS bit, and
+the drawers walk all of them: looking down area 0's stairwell `n_visible` reaches 170. Retail has no
+bound; the port stops at the list's end (`KF_LIST_ROOM`).
 
 ## 3. The record
 
