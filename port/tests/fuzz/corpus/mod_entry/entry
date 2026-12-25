@@ -1,0 +1,2 @@
+zeptar://install/a-mod
+{"id": "a-mod", "game": "zeptar", "name": "A Mod", "author": "nobody", "version": "1.0", "summary": "For the fuzzer.", "requires": ["other"], "has_code": false, "download": {"folder": "a_mod", "url": "https://example.invalid/a_mod.stmod", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "size_bytes": 1000}}

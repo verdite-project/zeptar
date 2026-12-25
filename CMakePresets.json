@@ -49,6 +49,12 @@
       "displayName": "Windows, clang (llvm-mingw), AddressSanitizer + UBSan with the game's allocators, with the retail comparison's input replay (docs/SANITIZERS.md)",
       "inherits": "windows-clang",
       "cacheVariables": { "ST_SANITIZE": "address,undefined", "ST_STATE_COMPARE": "ON" }
+    },
+    {
+      "name": "linux-clang-fuzz",
+      "displayName": "Linux, clang, the parser fuzz targets with libFuzzer, AddressSanitizer + UBSan (docs/FUZZING.md); no game",
+      "inherits": "linux-clang",
+      "cacheVariables": { "ST_SANITIZE": "address,undefined", "ST_LIBFUZZER": "ON", "ST_SDL3": "OFF", "ST_VULKAN": "OFF", "ST_LAUNCHER": "OFF" }
     }
   ],
   "buildPresets": [
@@ -58,6 +64,11 @@
     { "name": "linux-clang-compare", "configurePreset": "linux-clang-compare" },
     { "name": "linux-gcc", "configurePreset": "linux-gcc" },
     { "name": "linux-clang-asan", "configurePreset": "linux-clang-asan" },
-    { "name": "windows-clang-asan", "configurePreset": "windows-clang-asan" }
+    { "name": "windows-clang-asan", "configurePreset": "windows-clang-asan" },
+    {
+      "name": "linux-clang-fuzz",
+      "configurePreset": "linux-clang-fuzz",
+      "targets": ["fuzz_disc_image", "fuzz_names", "fuzz_save_files", "fuzz_automap_fog", "fuzz_mod_files", "fuzz_mod_entry"]
+    }
   ]
 }
