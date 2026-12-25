@@ -1214,6 +1214,13 @@ if(ST_SDL3)
     set_target_properties(st_guide_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_guide_test PRIVATE -Wall -Wextra)
     add_test(NAME st_guide_test COMMAND st_guide_test)
+    # the game's font in the menu's ImGui atlas, over a switch of the Graphics API (port/ui/stats_view.cpp)
+    add_executable(st_stats_look_test port/ui/tests/test_stats_look.cpp port/ui/tests/stats_look_stubs.c
+        port/ui/stats_view.cpp port/ui/guide.cpp)
+    target_include_directories(st_stats_look_test PRIVATE port/include port/ui)
+    set_target_properties(st_stats_look_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_link_libraries(st_stats_look_test PRIVATE st_imgui)
+    add_test(NAME st_stats_look_test COMMAND st_stats_look_test)
     # the problem report's parts (port/report/tests/test_report.cpp): redaction, the issue link, a log's start and
     # end, a zip read back, a bundle's redaction; the update notice's logic on made-up update.json files
     add_executable(st_report_test port/report/tests/test_report.cpp port/report/report_text.cpp
