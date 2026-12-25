@@ -1,7 +1,7 @@
 // The settings rows' gates (port/ui/menu_tables.cpp row_blocked, docs/F1_MENU.md): which rows a setting greys out.
-// The PS1 look is the picture only (docs/M2_HIGHFPS.md section 10): with it on, Interpolate and the rows that need
-// the high frame rate (Frame Cap, Extrapolate Camera, Smooth Texture Animation) stay usable; the picture features
-// (NEEDS_MODERN) are off. Interpolate off still greys the high-rate rows. The settings are a stub here.
+// The PS1 look is the picture only (docs/M2_HIGHFPS.md section 10): with it on, Frame Interpolation and the rows that need
+// the high frame rate (Frame Cap, Camera Prediction, Smooth Texture Animation) stay usable; the picture features
+// (NEEDS_MODERN) are off. Frame Interpolation off still greys the high-rate rows. The settings are a stub here.
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -115,7 +115,59 @@ static void expect_game_speed() {
     }
 }
 
+// An option of another (menu::SUB) stands under it: never first in its group, and it needs something the row above it
+// does not make up for (a setting it is off with)
+static void expect_sub_rows() {
+    const unsigned gates = menu::NEEDS_HIGH_RATE | menu::NEEDS_CRT_CUSTOM | menu::NEEDS_TWIN_STICK | menu::NEEDS_SHARP |
+                           menu::NEEDS_TEXELS | menu::NEEDS_RUN | menu::NEEDS_MAP | menu::NEEDS_MINIMAP |
+                           menu::NEEDS_TRAIL | menu::NEEDS_STATS;
+    int tabs = 0;
+    const menu::Tab *t = menu::settings_tabs(&tabs);
+    for (int i = 0; i < tabs; i++) {
+        for (int k = 0; k < t[i].row_count; k++) {
+            const menu::Row &row = t[i].rows[k];
+            if ((row.needs & menu::SUB) &&
+                (k == 0 || t[i].rows[k - 1].kind == menu::RowKind::heading || !(row.needs & gates))) {
+                std::printf("FAIL: %s is set in, but is no option of a row above it\n", row.key);
+                failures++;
+            }
+        }
+    }
+}
+
+// an option of another is greyed out with that one off, and usable with it on
+static void expect_parents() {
+    static const struct {
+        const char *key, *parent, *off, *on;
+    } options[] = {{"sharpness", "filter", "bicubic", "sharp"},
+                   {"texture_deband", "filter", "bilinear", "nearest"},
+                   {"walk_speed", "run_button", "0", "1"},
+                   {"automap_pause", "automap", "0", "1"},
+                   {"automap_minimap", "automap", "0", "1"},
+                   {"automap_cheat_reveal", "automap", "0", "1"},
+                   {"automap_minimap_size", "automap", "0", "1"},
+                   {"automap_minimap_size", "automap_minimap", "0", "1"},
+                   {"automap_trail_steps", "automap_trail", "full", "recent"},
+                   {"stats_compare", "stats_overlay", "0", "1"},
+                   {"stats_spoilers", "stats_overlay", "0", "1"},
+                   {"crt_glow", "crt", "strong", "custom"},
+                   {"stick_turn_speed", "stick_controls", "tank", "twin"}};
+    const std::map<std::string, std::string> all_on = {
+        {"renderer", "native"}, {"ps1_look", "0"}, {"interpolate", "1"}, {"filter", "sharp"}, {"run_button", "1"},
+        {"automap", "1"}, {"automap_minimap", "1"}, {"automap_trail", "recent"}, {"stats_overlay", "1"},
+        {"crt", "custom"}, {"stick_controls", "twin"}};
+    for (const auto &o : options) {
+        settings = all_on;
+        settings[o.parent] = o.off;
+        expect(o.key, true, (std::string("with ") + o.parent + " " + o.off).c_str());
+        settings[o.parent] = o.on;
+        expect(o.key, false, (std::string("with ") + o.parent + " " + o.on).c_str());
+    }
+}
+
 int main() {
+    expect_sub_rows();
+    expect_parents();
     expect_game_speed();
     expect_preview_sliders_live();
     expect_tabs();
@@ -129,14 +181,14 @@ int main() {
 #endif
     expect("interpolate", false, "in the PS1 look");
     for (const char *k : high_rate) {
-        expect(k, false, "in the PS1 look with Interpolate on");
+        expect(k, false, "in the PS1 look with Frame Interpolation on");
     }
     expect("msaa", true, "in the PS1 look (a picture feature)");
 
     settings["interpolate"] = "0";
     expect("interpolate", false, "in the PS1 look, off");
     for (const char *k : high_rate) {
-        expect(k, true, "with Interpolate off");
+        expect(k, true, "with Frame Interpolation off");
     }
 
     settings = {{"renderer", "native"}, {"ps1_look", "0"}, {"interpolate", "1"}};

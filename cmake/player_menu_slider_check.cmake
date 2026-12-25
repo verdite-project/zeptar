@@ -1,6 +1,6 @@
 # The player menu's sliders and the mouse (docs/F1_MENU.md "The mouse on a slider"): tools/kbm/player_menu_slider.txt
 # drags Sound Effects' bar from 50% to off the bar, over other rows and back, and lets go away from it (31%); clicks
-# Music's bar near its start (7%); clicks Video and Voices' name (nothing changes). Run with a settings file of its
+# Music's bar near its start (7%); clicks Movies and Voices' name (nothing changes). Run with a settings file of its
 # own: each slider is saved once, on its release, and the file holds the values; the drag never moved the focus.
 #
 #   cmake -DEXE=zeptar -DDIR=out -DDISC=... -DEVENTS=player_menu_slider.txt -P player_menu_slider_check.cmake
@@ -27,9 +27,9 @@ endif()
 string(REGEX MATCHALL "player menu: audio, row [0-9]+ \\([A-Za-z ]+\\)" focus "${log}")
 string(REPLACE ";" ", " focus_text "${focus}")
 string(REPLACE "player menu: audio, " "" focus_text "${focus_text}")
-if(NOT focus_text STREQUAL "row 3 (Sound Effects), row 3 (Sound Effects), row 2 (Music), row 2 (Music), row 4 (Video and Voices)"
+if(NOT focus_text STREQUAL "row 3 (Sound Effects), row 3 (Sound Effects), row 2 (Music), row 2 (Music), row 4 (Movies and Voices)"
    OR log MATCHES "RmlUi:")
-    message(FATAL_ERROR "the focus was not Sound Effects through the drag, then Music, then Video and Voices (${focus_text}),"
+    message(FATAL_ERROR "the focus was not Sound Effects through the drag, then Music, then Movies and Voices (${focus_text}),"
         " or RmlUi complained (${DIR}/run.log)")
 endif()
 file(READ ${ini} file_text)

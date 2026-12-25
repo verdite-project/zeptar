@@ -396,7 +396,7 @@ label {
 	color: #d2c8bc;
 }
 
-/* an option of the option above it (its needs: menu::parent_of), set in under it */
+/* an option of the option above it (menu_rows.h: SUB), set in under it */
 row.sub label {
 	padding-left: 16dp;
 }
@@ -422,8 +422,12 @@ value.number {
 }
 
 /* (Menu Size over about 140%: the values need the wider column, a bar's number most) */
+/* (and a label of two lines keeps them together: closer than two rows, the first where a single one is) */
 body.large label {
 	width: 42%;
+	line-height: 1.2em;
+	padding-top: 0.27em;
+	padding-bottom: 0.2em;
 }
 
 body.large value {

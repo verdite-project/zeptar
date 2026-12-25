@@ -1,18 +1,18 @@
-# The player menu's preview (player_menu_preview; --ui-open graphics, 1280x720, 3D Textures' row at y 240, Anisotropic
-# Filtering's below it at y 330 once the rows have scrolled): a change to a setting the picture shows fades the menu
-# out; the key's release, a mouse move within the row and another change keep it out; the next press that changes
-# nothing (Down) brings it back; a change again (Left), then a mouse move onto another row brings it back. Then a
-# list (2D Graphics, y 330): a click opens it, a click on its second choice (y 386) fades the menu out; the list closes
-# and draws the rows up under the pointer, and a move within the row now under it keeps the menu out (the focus stays
-# on 2D Graphics); Down brings it back. Then Right four times on Movies (three choices): the first changes it and
+# The player menu's preview (player_menu_preview; --ui-open graphics, 1280x720, Texture Filter's row at y 252,
+# Anisotropic Filtering's at y 342): a change to a setting the picture shows fades the menu out; the key's release, a
+# mouse move within the row and another change keep it out; the next press that changes nothing (Down) brings it back; a
+# change again (Left), then a mouse move onto another row brings it back. Then a list (Anisotropic Filtering): a click
+# opens it, a click on its second choice (y 403) fades the menu out; the list closes and draws the rows up under the
+# pointer, and a move within the row now under it (Movie Filter) keeps the menu out (the focus stays on Anisotropic
+# Filtering); Down brings it back. Then Right four times on Movie Filter (three choices): the first changes it and
 # fades the menu out, those at the last choice change nothing and keep it out; Down brings it back. Then the keys on a
 # list (Draw Distance): Right changes it and fades the menu out; Return opens its list, Down moves in it, Return
-# chooses, Return opens it again and Escape closes it, all keeping the menu out (the row's own list); Down to Field of
-# View brings it back.
-400 move 400 240
+# chooses, Return opens it again and Escape closes it, all keeping the menu out (the row's own list); Down to Reduce
+# Pop-In brings it back.
+400 move 400 252
 420 key down Right
 422 key up Right
-440 move 404 243
+440 move 404 255
 460 key down Right
 462 key up Right
 480 key down Down
@@ -21,18 +21,20 @@
 502 key up Up
 520 key down Left
 522 key up Left
-540 move 404 241
-560 move 400 330
+540 move 404 253
+560 move 400 342
 580 key down Up
 582 key up Up
 600 button down Mouse Left
 602 button up Mouse Left
-620 move 600 386
+620 move 600 403
 630 button down Mouse Left
 632 button up Mouse Left
-640 move 601 387
+640 move 601 404
 660 key down Down
 662 key up Down
+670 key down Down
+672 key up Down
 680 key down Right
 682 key up Right
 690 key down Right
@@ -43,6 +45,8 @@
 712 key up Right
 720 key down Down
 722 key up Down
+730 key down Down
+732 key up Down
 740 key down Right
 742 key up Right
 760 key down Return

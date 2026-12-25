@@ -30,7 +30,7 @@ enum : unsigned {
     NEEDS_HIGH_RATE = 1u << 4, // only with interpolation on (the high frame rate's display loop)
     DEV_ONLY = 1u << 5,        // the developers' menu's alone (Shift+F1): the player menu leaves it out
     CHEAT = 1u << 6,           // a cheat or a spoiler: the player menu shows it only in its Cheats section, which
-                               // five clicks on its ZEPTAR name show (the developers' menu shows it where it is)
+                               // five clicks on its Zeptar name show (the developers' menu shows it where it is)
     NEEDS_CRT_CUSTOM = 1u << 7, // the CRT filter's own values: only with CRT Filter set to Custom
     NEEDS_TWIN_STICK = 1u << 9, // only with Stick Controls set to Twin-Stick
     NEEDS_VULKAN = 1u << 10,    // only in a build with the Vulkan backend (cmake/vulkan.cmake)
@@ -79,7 +79,7 @@ struct Tab {
 const Tab *settings_tabs(int *count);
 // This Menu's rows (Pause While Open, Menu Size): the developers' menu draws them in its Tools tab
 const Row *menu_option_rows(int *count);
-// why a row cannot apply now ("Needs Interpolate on."), or nullptr: it can
+// why a row cannot apply now ("Requires Frame Interpolation."), or nullptr: it can
 const char *row_blocked(const Row &row, bool headless);
 // the last change's line ("Saved to ...", or why not) while it shows (a few seconds), else nullptr
 const char *menu_status_now();
