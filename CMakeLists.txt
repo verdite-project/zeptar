@@ -741,6 +741,7 @@ add_library(st_platform STATIC
     port/music/disc_tracks.c
     port/music/versus_music.c
     port/stats/stats_creatures.c
+    port/platform/run_clock.c
     port/platform/savestate.c
     port/platform/seam.c
     port/platform/setup_preview_child.c
@@ -782,7 +783,7 @@ endif()
 if(ST_SDL3)
     target_sources(st_platform PRIVATE port/platform/platform_sdl.c port/platform/display_gl.c port/platform/present_gl.c
         port/platform/controls.c port/platform/controls_menu.c port/platform/controls_synth.c
-        port/platform/control_schemes.c)
+        port/platform/control_schemes.c port/platform/fuzz.c)
     target_compile_definitions(st_platform PRIVATE ST_HAVE_GL=1)
     if(ZEPTAR_VERSION)
         # a release: the developers' keys (F12's renderer switch) do nothing
@@ -969,6 +970,12 @@ add_dependencies(zeptar st_verdot_files)
 foreach(fn creature_take_damage creatures_update effects_run effect_spawn_attack)
     target_link_options(zeptar PRIVATE -Wl,--wrap=${fn})
 endforeach()
+# The random player's simulated clock (port/platform/fuzz.c, docs/FUZZING.md): the menus' calls to SDL's come by it
+if(ST_SDL3)
+    foreach(fn SDL_GetTicks SDL_GetTicksNS SDL_GetPerformanceCounter)
+        target_link_options(zeptar PRIVATE -Wl,--wrap=${fn})
+    endforeach()
+endif()
 # The ASan build wraps the game's block heap (game/st_asan_heap.c): each call keeps the shadow in step
 if(ST_ASAN)
     foreach(fn heap_init heap_alloc heap_free heap_compact heap_find_free heap_block_release heap_merge_free

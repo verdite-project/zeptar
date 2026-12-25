@@ -14,9 +14,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include <port/host.h>
+#include <port/run_clock.h>
 
 #include "../render/render.h"
 
@@ -54,7 +54,7 @@ void save_file_header(SaveFileHeader *h, int kind, int size, const PortQuickInfo
     h->version = SAVE_FILE_VERSION;
     h->header_size = sizeof *h;
     h->image_size = (uint32_t)size;
-    h->time = (int64_t)time(NULL);
+    h->time = port_run_time();
     h->build_id = build_id;
     h->info = *info;
     h->kind = (uint32_t)kind;

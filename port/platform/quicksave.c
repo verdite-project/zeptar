@@ -21,7 +21,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -33,6 +32,7 @@
 #include <port/areas.h>
 #include <port/overlays.h>
 #include <port/quicksave.h>
+#include <port/run_clock.h>
 #include <port/savestate.h>
 
 #include "data_dir.h"
@@ -89,17 +89,6 @@ static int image_only;      /* --quick-image-only */
 static uint8_t image_buf[IMAGE_MAX];
 
 static const char *const kind_names[] = { "", "Save", "Load", "Teleport" };
-
-static double host_seconds(void) {
-#ifdef _WIN32
-    return (double)GetTickCount64() / 1000.0;
-#else
-    struct timespec t;
-
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
-#endif
-}
 
 static void quick_path(char *out, size_t size, const Request *r) {
     snprintf(out, size, "%s", r->path);
@@ -158,7 +147,7 @@ static void start(int kind, int ring, const char *path) {
     if (path != NULL) {
         snprintf(active.path, sizeof(active.path), "%s", path);
     }
-    active.since = host_seconds();
+    active.since = port_run_seconds();
 }
 
 void port_quick_request_save(void) {
@@ -331,7 +320,7 @@ static void refuse_now(const char *why) {
         }
         return;
     }
-    if (host_seconds() - active.since > KEY_PATIENCE) {
+    if (port_run_seconds() - active.since > KEY_PATIENCE) {
         port_state_notify("%s: %s", kind_names[active.kind], why);
         active.kind = PORT_QUICK_NONE;
     }
@@ -553,7 +542,7 @@ void port_quick_exact_failed(const char *why) {
     active = handed;
     handed.kind = PORT_QUICK_NONE;
     active.checked = 0; /* port_quick_vblank takes it again, with the image */
-    active.since = host_seconds();
+    active.since = port_run_seconds();
     no_exact(why);
 }
 
@@ -729,7 +718,7 @@ static int in_play(void) {
 void port_quick_vblank(void) {
     if (active.kind == PORT_QUICK_NONE && at_next < at_count && at[at_next].vblank <= port_vblank_count) {
         active = at[at_next++].request;
-        active.since = host_seconds();
+        active.since = port_run_seconds();
     }
     if (active.kind != PORT_QUICK_NONE && !active.checked) {
         active.checked = 1;
@@ -790,7 +779,7 @@ void port_quick_vblank(void) {
         }
     }
     if (active.kind != PORT_QUICK_NONE && !active.patient && !port_quick_taking &&
-        host_seconds() - active.since > KEY_PATIENCE + 1.0) {
+        port_run_seconds() - active.since > KEY_PATIENCE + 1.0) {
         /* (the game never took it: a scene, an area load that went on) */
         port_state_notify("%s: not now, try again in play", kind_names[active.kind]);
         active.kind = PORT_QUICK_NONE;

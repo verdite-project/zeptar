@@ -183,6 +183,9 @@ void render_platform_ready(void);
 /* The F1 menu (port/ui/menu.cpp): a settings key set as the settings file sets it, and remembered as changed for
  * render_settings_save; 0: taken, -1: not a key or not one of its values */
 int render_set_option(const char *key, const char *value);
+/* the settings' names: 0 <= index < render_option_count() */
+int render_option_count(void);
+const char *render_option_name(int index);
 /* the key's current value as the settings file writes it; 0: a key */
 int render_get_option(const char *key, char *out, int size);
 /* writes the keys render_set_option changed into the settings file, keeping its other lines (comments, the keys

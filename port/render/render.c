@@ -686,6 +686,14 @@ static int print_settings; /* --print-settings 1 (render_settings_print) */
 #define OPTION_COUNT ((int)(sizeof option_names / sizeof option_names[0]))
 static unsigned char option_changed[OPTION_COUNT];
 
+int render_option_count(void) {
+    return OPTION_COUNT;
+}
+
+const char *render_option_name(int index) {
+    return option_names[index];
+}
+
 static int option_index(const char *key) {
     int i;
 

@@ -70,6 +70,9 @@ int port_cheat_parse_option(int argc, char **argv, int *i);
 const char *port_cheat_usage(void);
 /* the next step if it is due at `vblank` (it is then taken: 1), else 0 */
 int port_cheat_test_take(unsigned int vblank, PortCheatStep *out);
+/* a step, written without its vblank ("object:12"), taken at the next frame in play, before the command line's; one asked
+ * before and not taken yet is dropped. 0, or -1 when it cannot be read (port/platform/fuzz.c) */
+int port_cheat_ask(const char *step);
 
 /* ---- The game's side (game/st_cheats.c), called from game/st_overlay.c ---- */
 /* from the area's frame hook; 1 when the player was moved (the hook of the area left is then not called) */

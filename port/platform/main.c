@@ -23,6 +23,7 @@
 #include <port/disc_check.h>
 #include <port/gameplay.h>
 #include <port/cheats.h>
+#include <port/fuzz.h>
 #include <port/fx_test.h>
 #include <port/stats.h>
 #include <port/versus.h>
@@ -119,6 +120,7 @@ static void usage(void) {
     fputs(port_fx_usage(), stderr);
     fputs(port_keys_usage(), stderr);
     fputs(port_controls_usage(), stderr);
+    fputs(port_fuzz_usage(), stderr);
     fputs(render_usage(), stderr);
     fputs(menu_usage(), stderr);
     fputs(port_report_usage(), stderr);
@@ -404,6 +406,8 @@ int main(int argc, char **argv) {
             /* port/render: --renderer, --render-compare, --draw-only, ... */
         } else if (port_keys_parse_option(argc, argv, &i)) {
             /* port/platform/keys.c: --press */
+        } else if (port_fuzz_parse_option(argc, argv, &i)) {
+            /* port/platform/fuzz.c: --fuzz, --fuzz-replay */
         } else if (port_controls_parse_option(argc, argv, &i)) {
             /* port/platform/controls.c: --kbm-events, --kbm-log, --mouse-* */
         } else if (port_quick_parse_option(argc, argv, &i)) {
@@ -526,6 +530,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     port_save_slot_options_done(); /* (--save-slot over the settings file's current_slot) */
+    port_fuzz_start();
     port_controls_init(); /* (the settings file's [controls] section: after the renderer's options name it) */
     render_settings_print();
     if (platform_init(port_options.headless ? PLATFORM_HEADLESS : 0) != 0) {

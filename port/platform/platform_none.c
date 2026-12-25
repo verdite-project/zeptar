@@ -61,6 +61,23 @@ void platform_vblank(void) {
 void platform_apply_settings(void) {
 }
 
+/* the random player (port/include/port/fuzz.h) plays through SDL's events: none */
+#include <port/fuzz.h>
+
+int port_fuzz_parse_option(int argc, char **argv, int *i) {
+    (void)argc;
+    (void)argv;
+    (void)i;
+    return 0;
+}
+
+const char *port_fuzz_usage(void) {
+    return "";
+}
+
+void port_fuzz_start(void) {
+}
+
 /* the F1 menu (port/include/port/menu.h) needs a window: without SDL3 there is none */
 #include <port/menu.h>
 
