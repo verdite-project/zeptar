@@ -75,6 +75,29 @@ def saves():
     put('save_files', 'lz4', b'\2' + struct.pack('<H', 57) + b'\0' + lz)
 
 
+def cards():
+    """A memory card's directory: free blocks, and files (state, size, the next block, name)"""
+    def card(files):
+        frames = [b'MC'.ljust(127, b'\0')]
+        for i in range(15):
+            state, size, after, name = files[i] if i < len(files) else (0xA0, 0, 0xFFFF, b'')
+            frames.append(struct.pack('<IIH', state, size, after) + name.ljust(117, b'\0'))
+        out = b''
+        for frame in frames:
+            check = 0
+            for byte in frame:
+                check ^= byte
+            out += frame + bytes([check])
+        return out
+    name = b'BASLUS-00863FS_ST0'
+    put('memory_card', 'blank', card([]))
+    put('memory_card', 'unformatted', bytes(64))
+    put('memory_card', 'a_save', card([(0x51, 8192, 0xFFFF, name)]))
+    put('memory_card', 'two_blocks', card([(0x51, 16384, 1, name), (0x53, 0, 0xFFFF, b''), (0xA1, 8192, 0xFFFF, b'GONE')]))
+    put('memory_card', 'a_ring', card([(0x51, 0xFFFFFFFF, 1, name), (0x52, 0, 0, b'')]))
+    put('memory_card', 'full', card([(0x51, 8192, 0xFFFF, name + bytes([65 + i])) for i in range(15)]))
+
+
 def fog(version, area_bytes, tail=b''):
     """One area with two cells seen, run-length packed (automap_fog.c pack)"""
     packed, left = b'\1\x11\x01', area_bytes - 2
@@ -141,6 +164,7 @@ def entry():
 if __name__ == '__main__':
     disc()
     saves()
+    cards()
     automap()
     mods()
     entry()

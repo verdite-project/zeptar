@@ -94,6 +94,7 @@ values, `--damage script` with an input script of odd lines. `--replay` keeps th
 | `disc_image` | a `.cue`; an image's directories, as the game looks files up |
 | `names` | STAT.T's text and fonts, which a mod can replace |
 | `save_files` | a save slot's files: the save, its picture, the save state's blocks, what the mods keep |
+| `memory_card` | a card's image: its directory, and its files read, written, made and deleted as the game does it |
 | `automap_fog` | `.stamap`, used on a plan and written again |
 | `mod_files` | a `.stmod` package (read and installed), `mod.json`, `mods.json`, `.delta`, a disc archive's table |
 | `mod_entry` | a `zeptar://` link and the mods site's entry, as if it were signed |
@@ -113,6 +114,9 @@ The corpus is made up by `port/tests/fuzz/seeds.py`. **Never add anything read f
 
 Save states (`.ststate`) are the game's memory as it is, for one build only, and are trusted once their hash is right.
 The targets read their file format, not what is in the memory.
+
+What the game itself makes of a card's files (`card_read_directory`, `card_draw_file_list`) is not fuzzed: a made-up card
+can crash it, as on the PS1 ([SANITIZERS.md](SANITIZERS.md), F4).
 
 ## Tests
 

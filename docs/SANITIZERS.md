@@ -133,6 +133,10 @@ Found by the fuzzer ([FUZZING.md](FUZZING.md)), retail's as well, waiting for th
   the map; whether play alone can fall that far is not known.
 - **F3:** `sound_key_on` keeps the sound's id in `voices[-1]` when `SsUtKeyOn` found no voice or no tone. That is the
   end of `sound_state.keys`, which the next sound overwrites.
+- **F4:** a damaged or made-up memory card on the game's load screen. `card_read_directory` (`card.c:219..222`) takes
+  the two characters after `BASLUS-00863FS_ST` as a number without a check (`used[n]`, 8 long), and more than 7 such
+  files run past `CardDirectory.files`. `card_draw_file_list` (`card_screen_draw.c:204..210`) takes the area in a file's
+  title without a check (`titles[]`, 48 long). Both can crash the port; no card the game wrote does.
 
 Fixed in the decomp pin of this branch:
 
