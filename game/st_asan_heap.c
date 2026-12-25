@@ -94,6 +94,9 @@ void port_block_heap_asan_image_reset(const char *image) {
 
 void port_block_heap_asan_state(struct PortStateIo *io) {
     PORT_STATE(io, bh);
+    if (io->loading && bh.heap == NULL) {
+        port_asan_unpoison(model_heap, 0x56400); /* a state from before heap_init (the machine's boot state) */
+    }
 }
 
 PORT_ASAN_ALLOCATOR int port_block_heap_asan_describe(const void *addr, char *out, port_asan_size size) {

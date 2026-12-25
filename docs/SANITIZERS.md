@@ -124,6 +124,16 @@ These were known before and did not show up here: `KF_NULL_READ`, `KF_PAST_END_R
   0x8008780a, a zero byte of library .data. Fixed by decomp PR #27 (`KF_PAST_END_RECORD`: a zeroed
   record; the port's macro is ready).
 
+Found by the fuzzer ([FUZZING.md](FUZZING.md)), retail's as well, waiting for the decomp:
+
+- **F1:** `creature_take_damage` (`creatures.c:95`) marks the kind of a creature it kills in `creature_kind_bits[1]`.
+  A creature of no kind (0xffff) sets a bit 2047 words past it. `world_objects.c` skips that kind for the kinds met.
+- **F2:** below the map (cell y 128 and more) `vis_collect_sources` reads the next axis's masks. The records it then
+  finds can be more than `vis_lists.visible` holds (`vis_build_visible`). Seen after a cheat had moved the player out of
+  the map; whether play alone can fall that far is not known.
+- **F3:** `sound_key_on` keeps the sound's id in `voices[-1]` when `SsUtKeyOn` found no voice or no tone. That is the
+  end of `sound_state.keys`, which the next sound overwrites.
+
 Fixed in the decomp pin of this branch:
 
 - **`effects_run`** formed `&effects.defs[kind]` for kinds 214..242 (UBSan bounds, 9 legs: creature

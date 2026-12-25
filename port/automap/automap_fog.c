@@ -202,7 +202,7 @@ int amap_fog_walked_near(const AmapFog *fog, int area, const unsigned char *reco
         }
         ox = (float)(rec[8] << 12) - 2048.0f; /* (the block's corner: its frame's cell 0, 0) */
         oz = (float)(rec[10] << 12) - 2048.0f;
-        oy = (rec[9] << 12) + ((rec[11] - 128) << 7);
+        oy = (rec[9] << 12) + (rec[11] - 128) * 128;
         if (abs(oy - y) > 4096 || x + reach < ox || x - reach >= ox + 4096.0f || z + reach < oz ||
             z - reach >= oz + 4096.0f) {
             continue;
@@ -241,7 +241,7 @@ int amap_fog_walked_across(const AmapFog *fog, int area, const unsigned char *re
         }
         ox = (float)(rec[8] << 12) - 2048.0f; /* (the block's corner: its frame's cell 0, 0) */
         oz = (float)(rec[10] << 12) - 2048.0f;
-        oy = (rec[9] << 12) + ((rec[11] - 128) << 7);
+        oy = (rec[9] << 12) + (rec[11] - 128) * 128;
         if (abs(oy - y) > 4096 || x + reach < ox || x - reach >= ox + 4096.0f || z + reach < oz ||
             z - reach >= oz + 4096.0f) {
             continue;

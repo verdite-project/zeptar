@@ -766,7 +766,7 @@ int amap_markers_secrets(int area, const unsigned char *records, int cheats, Por
         m->area = m->group = m->way = m->source = m->index = m->thing = -1;
         /* the block's middle (collision_source_positions: cell << 12, y from cell_y and y_offset) */
         m->x = (float)((r[8] << 12) + 2048);
-        m->y = (float)((r[9] << 12) + ((r[11] - 128) << 7));
+        m->y = (float)((r[9] << 12) + (r[11] - 128) * 128);
         m->z = (float)((r[10] << 12) + 2048);
         snprintf(m->text, sizeof m->text, "The map changes here\nA scripted event swaps this section");
         if (cheats & AMAP_CHEAT_IDS) {

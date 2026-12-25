@@ -115,7 +115,7 @@ static Place place_of(const unsigned char *r) {
 
     p.turn = r[3] & 3;
     p.ox = (float)(r[8] << 12);
-    p.oy = (float)((r[9] << 12) + ((r[11] - 128) << 7));
+    p.oy = (float)((r[9] << 12) + (r[11] - 128) * 128);
     p.oz = (float)(r[10] << 12);
     return p;
 }
