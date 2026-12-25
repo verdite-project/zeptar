@@ -17,6 +17,8 @@ extern unsigned char port_scratchpad[PORT_SCRATCHPAD_BYTES];
 extern unsigned char port_mailbox[16];
 /* the record of KF_PAST_END_ADDRESS (kf/lib/abi.h), which nothing may read */
 extern unsigned char port_unread_record[64];
+/* the element KF_UNCHECKED_STORE stores to in place of one outside its table */
+extern unsigned char port_unused_store[64];
 
 /* Allocates the arena; the first thing main does. */
 void port_memory_init(void);

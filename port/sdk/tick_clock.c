@@ -13,7 +13,7 @@ static int blink_carried;
 static int waited = PORT_TICK_VBLANKS_RETAIL; /* what tick_clock_next gave last */
 
 void tick_clock_set_speed(int percent) {
-    percent = percent < PORT_GAME_SPEED_MIN ? PORT_GAME_SPEED_MIN
+    percent = percent < PORT_GAME_SPEED_SLOWEST ? PORT_GAME_SPEED_SLOWEST
               : percent > PORT_GAME_SPEED_MAX ? PORT_GAME_SPEED_MAX : percent;
     if (percent != speed) {
         speed = percent;

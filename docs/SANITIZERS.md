@@ -91,11 +91,6 @@ A suppression is only for proven retail behaviour that stays harmless in the por
 
 - **U1:** `bounds:ground_items_clear`. It clears `collected_bits[0..9]`, one word past the 9-word
   array, into `model_slots[0..3]`. `item_model_slots_clear` sets those to 0xff right after.
-- **U2:** `bounds:` `vis_build_visible`, `vis_cull_by_range`, `vis_id_is_visible`, and the
-  `world_transform_parts`, `world_project_parts` and `world_draw_{ft3,ft4,gt3,gt4}_{near,far}`
-  functions. `vis_lists.visible[128]` is filled and read past its end into `unk46CE[0x100]` of the
-  same struct, which nothing else uses. The list holds up to 256 ids. UBSan only: ASan sees no
-  overflow, because the access stays inside the struct.
 - **U3:** `bounds:world_draw_objects`, `bounds:world_draw_ground_items`.
   `scratch.model_needed[40]` is indexed by model id (up to 332) and runs over the scratchpad's later
   fields, as `game/core/scratch.h` documents. There are no pointers there in the port.
@@ -121,6 +116,25 @@ These were known before and did not show up here: `KF_NULL_READ`, `KF_PAST_END_R
   its reserve. That is 2.8 MB past the table. On the PS1 the address wraps in RAM's mirror to
   0x8008780a, a zero byte of library .data. Fixed by decomp PR #27 (`KF_PAST_END_RECORD`: a zeroed
   record; the port's macro is ready).
+
+Found by a random player and made-up files, retail's as well, fixed in the decomp pin of this branch (the macros
+are `kf/lib/abi.h`'s; on the PS1 each is what retail does):
+
+- **F1:** `creature_take_damage` (`creatures.c:95`) marks the kind of a creature it kills in `creature_kind_bits[1]`.
+  A creature of no kind (0xffff) set a bit 2047 words past it. `world_objects.c` skips that kind for the kinds met. Now
+  it marks nothing (`KF_UNCHECKED_STORE`).
+- **F2:** below the map (cell y 128 and more) `vis_collect_sources` read the next axis's masks. The records it then
+  found could be more than `vis_lists.visible` holds (`vis_build_visible`). Now a cell outside the map has an empty
+  mask (`KF_PAST_END_RECORD`), and both lists stop at their room (`KF_LIST_ROOM`): 128 sources and 256 visible blocks.
+  Seen after a cheat had moved the player out of the map; whether play alone can fall that far is not known.
+- **F3:** `sound_key_on` kept the sound's id in `voices[-1]` when `SsUtKeyOn` found no voice or no tone. That is the
+  end of `sound_state.keys`, which the next sound overwrites. Now it is not kept (`KF_UNCHECKED_STORE`).
+- **F4:** a damaged or made-up memory card on the game's card screens, versus mode's as well. `card_read_directory` took
+  the two characters after `BASLUS-00863FS_ST` as a number without a check (`used[n]`, 8 long), and more than 7 such
+  files ran past `CardDirectory.files`. `card_draw_file_list` took the area in a file's title without a check
+  (`titles[]`, 48 long). Both could crash the port; no card the game wrote did. Now the first 7 files are listed, an odd
+  number counts as 0 (`KF_CARD_INDEX`), and a file of an area that is not there says "DATA IS CORRUPTED". The test is
+  `card_screens`.
 
 Fixed in the decomp pin of this branch:
 

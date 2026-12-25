@@ -1,0 +1,3 @@
+# The Walk Speed cheat (filming_walk): W held for a second
+400 key down W
+460 key up W

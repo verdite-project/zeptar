@@ -99,6 +99,13 @@ extern unsigned int port_vblank_count;
 #define PORT_GAME_SPEED_MIN 60
 #define PORT_GAME_SPEED_MAX 150
 void port_set_game_speed(int percent);
+/* The Slow Motion cheat (port/cheats.h): percent of that speed, 100 (off) or less; the two together never go under
+ * PORT_GAME_SPEED_SLOWEST, 12 vblanks a tick */
+#define PORT_GAME_SPEED_SLOWEST 25
+void port_set_slow_motion(int percent);
+/* How many vblanks longer a tick may now be than the slowest Game Speed's 5: what tells play by a tick having come "in
+ * the last few vblanks" waits this much longer. 0 without slow motion */
+int port_slow_tick_vblanks(void);
 /* The tick that came at this vblank belongs this much later, in vblanks (0 .. under 1): ticks come at whole vblanks,
  * their even times do not at most speeds. 0 at 60, 75, 100 and 150%, in menus, and where no tick came at this vblank */
 double port_tick_fraction(void);

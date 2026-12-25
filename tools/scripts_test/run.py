@@ -379,7 +379,7 @@ class Runs:
                        "--window", "320x240", "--dump-frames", str(frames), "--max-vblanks", "850")
         self.look("film", log, [r"1 mods' scripts run", r"flight ended: the film is over"], [r"film: "])
         ticks = [[float(part) for part in found] for found in re.findall(
-            r"eye (\S+) (\S+) (\S+) yaw (\S+) pitch (\S+) player (\S+) (\S+) (\S+)", log)]
+            r"eye (\S+) (\S+) (\S+) yaw (\S+) pitch (\S+) zoom \S+ player (\S+) (\S+) (\S+)", log)]
         if not ticks:
             self.problems.append("film: there was none")
             return

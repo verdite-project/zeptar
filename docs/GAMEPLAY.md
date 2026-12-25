@@ -64,6 +64,8 @@ by the rules of King's Field II and III, whose gauges work as Shadow Tower's do.
 - **The wait**: once the weapon gauge is empty it does not fill, and the right hand does not strike, until 40 ticks (2
   seconds) after the run. The game's own `weapon_gauge_delay` does it, as after a swing.
 - **No attack** starts with the right hand while running. A swing under way goes on.
+- **The PS1's quick items** (the Classic layout's B): the right hand's button still goes to the next one, at a run and in the
+  wait.
 - **Defense**: the part of both defenses that is the player's own (from max HP and MP, DEF and magic DEF without gear) falls
   to a quarter in 24 ticks and comes back as fast. What the gear gives stays. The figures on the game's screens are not
   changed: it counts for the length of a hit.
@@ -74,7 +76,7 @@ by the rules of King's Field II and III, whose gauges work as Shadow Tower's do.
   walk that a mod's script asks for.
 - **Not while** slowed, paralyzed, carrying too much or with the left hand up (a shield): the player walks.
 
-Tests: `ctest -R run_button` (`cmake/run_button_check.cmake`, with the disc).
+Tests: `ctest -R run_` (`run_button`: `cmake/run_button_check.cmake`; `run_quick_items`; with the disc).
 
 ## Unlock with keys you carry
 
@@ -312,10 +314,14 @@ game is the same; only host stack bytes differ).
 | --- | --- |
 | Player: Invincible | `--invincible` |
 | Player: Enemies Ignore You | `--enemies-ignore` |
+| Player: Infinite MP | `--infinite-mp` |
+| Player: Move Speed | `--move-speed 25..200` |
+| Filming: Film Mode, Hide HUD, Hide Hands, Freeze World | `--film-mode`, `--hide-hud`, `--hide-hands`, `--freeze-world` |
+| Filming: Slow Motion | `--slow-motion 25..100` |
 | Teleport: Area, Place, Teleport | `--teleport` ([SAVE_STATES.md](SAVE_STATES.md), "The teleport") |
 | Give: All Equipment, All Items, Max Stats, Repair Equipment, Restore HP and MP, Give Everything | `--give equipment,items,stats,repair,restore` or `all` |
 
-They bring KF4 holyland's Cheats page to this game. Invincible and Enemies Ignore You are off at every start: nothing
+They bring KF4 holyland's Cheats page to this game. The Player and Filming cheats are off at every start: nothing
 saves them, in settings.ini, a save or a save state. With every cheat off the game is as without them. What Give and
 the teleport do is in the game's own data, so a save made afterwards keeps it.
 
@@ -351,6 +357,23 @@ the player is out of every range and the creature not alerted, and then everythi
 actions (wandering, standing), hit or not. A dormant creature still wakes when hit, or it could not be killed. Creatures
 that talk are left alone, since they turn to face the player. Shots already in the air still hit.
 
+### Infinite MP and Move Speed
+
+MP are filled at each frame hook, so a spell still needs its MP at once and has them back before the next. Move Speed
+scales `viewer.walk_speed_max` where the mods' pace does (`game/st_player_moves.c`), the two together to 200% at most:
+the longest step the game's walls stop.
+
+### Filming
+
+- **Hide HUD** leaves the HUD's records out of the picture (`port/render/render_2d.c`), and the port's own minimap,
+  status timers, notices and FPS counter. The game's texts, menus and fades stay. In a free flight notices show, since
+  they answer the keys pressed there. **Hide Hands** leaves out the hands' models. The native renderer's; display only.
+- **Freeze World**: the main loop's `objects_update`, `creatures_update`, `ground_items_update` and `effects_run` do not
+  run (`CMakeLists.txt`, `--wrap`). Moving textures (lava, water) go on. Not held: a scene under way, and the frame after a warp. An
+  area change, a teleport or a load ends it.
+- **Slow Motion** lengthens the ticks, as Game Speed does (the two multiply, 25% at the least): the pictures between
+  them are still drawn at the display's rate. The camera, its path and the music keep their own time.
+
 ### Give
 
 Taken at the area's frame hook, in play (not in a menu, shop, scene or load): pressed in the menu, they are applied
@@ -374,14 +397,15 @@ the attributes.
 
 ### Tests
 
-`ctest -R cheat_` (`cmake/cheats_check.cmake`, with the disc), each with control runs without the cheat:
+`ctest -R filming_` (`cmake/filming_check.cmake`, with the disc): the filming cheats, Infinite MP, Move Speed, the camera
+path and Land Here. `ctest -R cheat_` (`cmake/cheats_check.cmake`, with the disc), each with control runs without the cheat:
 `cheat_invincible` (a hit, an HP loss, the drain, poison, a 40000-unit fall, area 6's spike pit, area 3's attacking
 creature: each costs HP or kills without it), `cheat_ignore` (a wounded creature of area 4 comes and attacks without
 it and stays with it; area 3's kills the player without it), `cheat_give` (each request, what the inventory then holds
 against the Equip page's lists). `player_menu_cheats_use` (`tools/kbm/player_menu_cheats_use.txt`) uses the menu's rows.
 
 `--cheat-test STEP[,...]` (tests only) takes steps in play, in order, each at or after its vblank:
-`V:invincible:0|1`, `V:ignore:0|1`, `V:give:NAME`, `V:hp:N`, `V:hit:DAMAGE:EFFECT` (`player_hit`), `V:hurt:N`
+`V:invincible:0|1`, `V:ignore:0|1`, `V:mp:0|1`, `V:freeze:0|1`, `V:cast:MAGIC` (the right hand casts it), `V:give:NAME`, `V:hp:N`, `V:hit:DAMAGE:EFFECT` (`player_hit`), `V:hurt:N`
 (`player_add_hp` of -N), `V:lift:N` (N units up), `V:drain:KIND`, `V:object:N` (the player put on table B entry N),
 `V:wound:ENTRY` (a creature hit), `V:wear` (equipment worn to 1), `V:log:N` (the player and creatures every N frames)
 and `V:report`.

@@ -100,7 +100,7 @@ void st_status_hud_read(PortStatusHud *out) {
 
     memset(out, 0, sizeof *out);
     if (port_program_current != 3 || port_frame_hook_vblank == 0 ||
-            port_vblank_count - port_frame_hook_vblank > FRAME_VBLANKS) {
+            port_vblank_count - port_frame_hook_vblank > FRAME_VBLANKS + port_slow_tick_vblanks()) {
         return;
     }
     out->ready = 1;
