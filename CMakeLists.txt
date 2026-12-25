@@ -960,7 +960,8 @@ endif()
 add_custom_target(st_verdot_files ALL ${ST_VERDOT_COPY})
 add_dependencies(zeptar st_verdot_files)
 # Fighting through a seamless door (game/st_seam_fight.c): the game's calls to these come by it
-foreach(fn creature_take_damage creatures_update effects_run effect_spawn_attack)
+# and the Freeze World cheat holds the four updates of the world (game/st_cheats.c)
+foreach(fn creature_take_damage creatures_update effects_run effect_spawn_attack objects_update ground_items_update)
     target_link_options(zeptar PRIVATE -Wl,--wrap=${fn})
 endforeach()
 # The ASan build wraps the game's block heap (game/st_asan_heap.c): each call keeps the shadow in step
@@ -1765,7 +1766,7 @@ if(ST_SDL3)
         --max-vblanks 560 --renderer native --window 1280x720 --render-settings none --ui-open map
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_cheats.txt)
     set_tests_properties(player_menu_cheats PROPERTIES PASS_REGULAR_EXPRESSION
-        "cheat rows shown: none\n.*name clicked .4 of 5.\n.*name clicked .5 of 5.\n.*cheats_shown = 1\n.*cheat rows shown: Invincible, Enemies Ignore You, Reveal Map, Items, Mechanisms, Creatures, Secrets, Hints, Spoilers, Area, Place, Teleport, All Equipment, All Items, Max Stats, Repair Equipment, Restore HP and MP, Give Everything, Cinematic Camera, Flight Speed, Move Smoothing, Look Smoothing\n.*player menu: general, .*player menu: guide, .*player menu: mods, .*player menu: report, .*player menu: cheats, row [0-9]+ .Invincible."
+        "cheat rows shown: none\n.*name clicked .4 of 5.\n.*name clicked .5 of 5.\n.*cheats_shown = 1\n.*cheat rows shown: Invincible, Enemies Ignore You, Infinite MP, Move Speed, Reveal Map, Items, Mechanisms, Creatures, Secrets, Hints, Spoilers, Area, Place, Teleport, All Equipment, All Items, Max Stats, Repair Equipment, Restore HP and MP, Give Everything, Film Mode, Hide HUD, Hide Hands, Freeze World, Slow Motion, Cinematic Camera, Flight Speed, Move Smoothing, Look Smoothing, Camera Sway, Path Time, Remove Last Mark, Clear Marks\n.*player menu: general, .*player menu: guide, .*player menu: mods, .*player menu: report, .*player menu: cheats, row [0-9]+ .Invincible."
         FAIL_REGULAR_EXPRESSION "RmlUi:|cheat rows shown: [A-Z][^\n]*\n.*name clicked .1 of 5")
     # the sidebar's hover (cmake/player_menu_hover.cmake)
     st_disc_test(player_menu_hover COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
@@ -2408,6 +2409,12 @@ foreach(mode invincible ignore give)
     st_disc_test(cheat_${mode}
         COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC} -DMODE=${mode}
             -DDIR=${CMAKE_BINARY_DIR}/test_cheats/${mode} -P ${CMAKE_SOURCE_DIR}/cmake/cheats_check.cmake)
+endforeach()
+# the filming cheats and the camera's path (cmake/filming_check.cmake, docs/F1_MENU.md "Filming")
+foreach(what hud hands freeze magic walk slow path marks land)
+    st_disc_test(filming_${what}
+        COMMAND ${CMAKE_COMMAND} -DWHAT=${what} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC} -DSRC=${CMAKE_SOURCE_DIR}
+            -DDIR=${CMAKE_BINARY_DIR}/test_filming_${what} -P ${CMAKE_SOURCE_DIR}/cmake/filming_check.cmake)
 endforeach()
 # the Run Button: speed, gauges, the wait, the shield, a hit at a run (cmake/run_button_check.cmake, docs/GAMEPLAY.md)
 if(ST_SDL3)

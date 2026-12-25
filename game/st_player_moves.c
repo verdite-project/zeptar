@@ -9,6 +9,7 @@
 #include <game/player/player.h>
 #include <game/player/player_ids.h>
 
+#include <port/cheats.h>
 #include <port/player_moves.h>
 
 #define GRAVITY 48         /* a tick, as player_update_motion's */
@@ -68,8 +69,11 @@ static void move_along(void) {
 void port_hook_player_limits(void) {
     int may_move = (viewer.state == VIEWER_STATE_NORMAL || viewer.state == VIEWER_STATE_QUICK_ITEM) && area_state.loading != 1 &&
                    vis_table_a.object_sequence_state == 0;
+    int walk;
 
-    viewer.walk_speed_max = viewer.walk_speed_max * pace / PORT_PACE_USUAL;
+    walk = pace * port_cheat_move_speed() / PORT_MOVE_SPEED_USUAL;
+    walk = walk > PORT_PACE_MOST ? PORT_PACE_MOST : walk; /* (the longest step the walls stop) */
+    viewer.walk_speed_max = viewer.walk_speed_max * walk / PORT_PACE_USUAL;
     if (!may_move) {
         push.x = push.z = push.up = push.rising = 0;
         return;

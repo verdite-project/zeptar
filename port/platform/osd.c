@@ -7,6 +7,8 @@
 
 #include <string.h>
 
+#include <port/cheats.h>
+#include <port/cinematic.h>
 #include <port/savestate.h>
 #include <port/screen_pictures.h>
 #include <port/screen_texts.h>
@@ -108,6 +110,14 @@ static void letter(unsigned char *rgba, int w, int h, int x, int y, char c) {
     glyph(rgba, w, h, x, y, c, 255);
 }
 
+/* the message to show now: none in a take (cheats.h, Hide HUD; the camera path). In a free flight they show: they answer
+ * the keys pressed */
+static const char *message(void) {
+    int take = port_cinematic_playing() || (port_cheat_hud_hidden() && !port_cinematic_flying());
+
+    return take ? NULL : port_state_osd_text();
+}
+
 /* the mods' texts: one line each, inside the message's margins */
 static void draw_texts(unsigned char *rgba, int w, int h) {
     int count, i, at;
@@ -128,7 +138,7 @@ int port_osd_wanted(void) {
     int count;
 
     port_screen_texts_shown(port_vblank_count, &count);
-    return count > 0 || port_state_osd_text() != NULL || port_osd_has_pictures();
+    return count > 0 || message() != NULL || port_osd_has_pictures();
 }
 
 int port_osd_has_pictures(void) {
@@ -143,7 +153,7 @@ void port_osd_draw(unsigned char *rgba, int w, int h) {
 }
 
 void port_osd_draw_texts(unsigned char *rgba, int w, int h) {
-    const char *text = port_state_osd_text();
+    const char *text = message();
     int per_line = (w - 8) / 6;
     int lines, line, len;
 
