@@ -41,17 +41,13 @@ typedef char world_vecs_size[sizeof(VECTOR) == 16 ? 1 : -1];
 typedef char hud_record_size[sizeof(StHudSprite) == 20 ? 1 : -1]; /* (render_rec_hud's records) */
 typedef char texanim_slot_size[sizeof(StTexAnim) == 24 ? 1 : -1]; /* (render_rec_texanim's slots) */
 
-/* The visible list's real capacity. vis.h declares visible[128], but vis_build_visible writes one id
- * per set PVS bit with no bound, and the 256 bytes after it (unk46CE) take the overflow: looking down
- * area 0's stairwell, n_visible reaches 170 and the drawers walk all of them. So the hook reads the list
- * the way retail does, through a pointer, up to the 256 entries that fit before floor_push_x. */
+/* The visible list's room: vis_build_visible writes one id per set PVS bit (looking down area 0's stairwell,
+ * n_visible reaches 170), up to the 256 entries that fit before floor_push_x. */
 #define VIS_MAX 256
-/* (no <stddef.h> here: the game side builds with -Dlong=int) */
-typedef char vis_room[__builtin_offsetof(CollisionState, floor_push_x) - __builtin_offsetof(CollisionState, visible) >=
-                      VIS_MAX * 2 ? 1 : -1];
+typedef char vis_room[sizeof(vis_lists.visible) == VIS_MAX * sizeof(vis_lists.visible[0]) ? 1 : -1];
 
 static const u16 *vis_ids(void) {
-    return (const u16 *)((const u8 *)&vis_lists + __builtin_offsetof(CollisionState, visible));
+    return vis_lists.visible;
 }
 
 /* the potentially visible set of this tick (port_hook_world_draw_pvs) */

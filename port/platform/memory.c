@@ -52,6 +52,8 @@ const void *port_low_read(size_t address) {
 /* where retail forms a record's address past its table's end and never reads through it (kf/lib/abi.h,
  * KF_PAST_END_ADDRESS): nothing may read it; an ASan build poisons it (port_asan_init) */
 _Alignas(64) unsigned char port_unread_record[64];
+/* where the game stores to an element outside its table (kf/lib/abi.h, KF_UNCHECKED_STORE): nothing uses it */
+_Alignas(64) unsigned char port_unused_store[64];
 
 #ifndef _WIN32
 extern char __data_start[];
