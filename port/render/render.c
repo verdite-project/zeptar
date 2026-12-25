@@ -304,7 +304,12 @@ static int set_option(const char *key, const char *value) {
             return -1;
         }
     } else if (strcmp(key, "scale") == 0) {
-        render_settings.scale = atoi(value);
+        long n = strtol(value, NULL, 10);
+
+        if (n < 0 || n > 16) { /* (16 with supersample 4: 15360 lines, about the most a graphics card draws) */
+            return -1;
+        }
+        render_settings.scale = (int)n;
     } else if (strcmp(key, "ps1_look") == 0) {
         render_settings.ps1_look = atoi(value) != 0;
     } else if (strcmp(key, "filter") == 0 || strcmp(key, "filter_2d") == 0 || strcmp(key, "filter_picture") == 0) {

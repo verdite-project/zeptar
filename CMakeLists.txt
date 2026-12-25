@@ -1909,6 +1909,11 @@ if(ST_SDL3)
         --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/controls_mods.ini --print-settings 1)
     set_tests_properties(controls_mods_keys PROPERTIES PASS_REGULAR_EXPRESSION
         "mod.plain.open = J, Pad x\nmod.gone.jump = Space\n")
+    # an internal resolution no graphics card draws (the game all but stood still): the line is refused
+    st_disc_test(settings_scale COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --max-vblanks 3
+        --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/scale_too_large.ini --print-settings 1)
+    set_tests_properties(settings_scale PROPERTIES PASS_REGULAR_EXPRESSION "[[]settings[]] scale = 0\n"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_settings/data")
     # the settings file's format version: an older file's renderer = oracle (its template's) reads as native, a
     # current file's is kept; the menu's save moves an old file to the current format (docs/M2_FEATURES.md)
     st_disc_test(settings_migration
