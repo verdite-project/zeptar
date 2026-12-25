@@ -169,7 +169,6 @@ def damage(kind, good, rng):
     if kind == 'save':
         data = bytearray(good)
         start = struct.unpack_from('<I', data, 12)[0]  # (the image after the file's header: SaveFileHeader)
-        struct.pack_into('<I', data, 92, 0)  # (its image_hash left out: a damaged save with one is not read at all)
         for _ in range(rng.choice([1, 1, 2, 4, 16, 64])):
             size = rng.choice([1, 1, 2, 4, 4, 32])
             at = rng.randrange(start, len(data) - size)
@@ -183,9 +182,17 @@ def damage(kind, good, rng):
             lines[i] = rng.choice([lines[i], f'{key} = {rng.choice(ODD_NUMBERS)}', f'{key} = {rng.choice(ODD_NUMBERS)}',
                                    f'{key} = {rng.choice(ODD_TEXTS)}', key, rng.choice(ODD_TEXTS)])
         return 'data/settings.ini', 'settings_version = 2\n'.encode() + '\n'.join(lines).encode('latin-1'), []
-    words = ['key', 'button', 'pad', 'padlead', 'axis', 'motion', 'move', 'wheel', 'focus', 'do', 'x', '#', 'down', 'up', 'W',
-             'Mouse Left', 'Pad a', 'leftx', 'lost', 'teleport', 'set', 'cheat', 'Escape', 'F1', *ODD_NUMBERS, *ODD_TEXTS]
-    lines = [' '.join([str(rng.randrange(300)), *rng.choices(words, k=rng.randrange(1, 6))]) for _ in range(rng.randrange(1, 9))]
+    # (a file is refused at its first line that does not read: most of them do, with an odd number in them)
+    shapes = ['key down W', 'key up W', 'key down Escape', 'button down Mouse Left', 'pad down Pad a', 'axis leftx N', 'axis lefttrigger N',
+              'motion N N', 'move N N', 'wheel up', 'focus lost', 'focus gained', 'do set KEY N', 'do set KEY N', 'do teleport N N',
+              'do cheat object:N', 'do cheat wound:N', 'do cheat hp:N', 'do cheat give:N', 'do key N']
+    keys = ['ui_scale', 'fov', 'window', 'game_speed', 'master_volume', 'automap_size', 'internal_scale', 'versus_opponent']
+    lines = []
+    for tick in sorted(rng.choices(range(500), k=rng.randrange(1, 9))):
+        shape = re.sub(r'\bN\b', lambda _: rng.choice(ODD_NUMBERS), rng.choice(shapes)).replace('KEY', rng.choice(keys))
+        lines.append(f'{tick} {shape}')
+    if rng.random() < 0.2:
+        lines.append(' '.join(rng.choices([*shapes, *ODD_TEXTS, *ODD_NUMBERS], k=4)))
     return 'damaged.txt', '\n'.join(lines).encode('latin-1'), ['--fuzz-replay', 'damaged.txt']
 
 
@@ -271,7 +278,7 @@ def campaign(opts):
     lock, runs = threading.Lock(), []
 
     def starts():  # (the program not starting at all, a wrong path or option: no use in more seeds)
-        return len(runs) < 4 or any('[fuzz] ' in open(os.path.join(r.folder, 'log.txt'), errors='replace').read() for r in runs[:4])
+        return opts.damage or len(runs) < 4 or any('[fuzz] ' in open(os.path.join(r.folder, 'log.txt'), errors='replace').read() for r in runs[:4])
 
     def work():
         while (end is None or time.time() < end) and starts():

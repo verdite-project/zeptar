@@ -81,8 +81,9 @@ allocator puts things may still come only now and then.
 ### Damaged files in the whole game
 
 `--damage save` starts each run by loading a quick save of its own with some bytes changed. The good one is made
-first, by the game from the player's disc, and stays in `--out`. The game refuses a save whose image does not match
-its hash, so the damaged one has none, as a file from before the hash: what is tested is a save the check lets through. `--damage settings` starts it with a settings file with odd
+first, by the game from the player's disc, and stays in `--out`. The game refuses one whose image
+does not match its hash. A save made up with a right hash is not tested: the game trusts what is in it, as the PS1
+trusts a card with a right sum. `--damage settings` starts it with a settings file with odd
 values, `--damage script` with an input script of odd lines. `--replay` keeps the damaged file.
 
 ## The fuzz targets
