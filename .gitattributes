@@ -1,6 +1,10 @@
 # run under WSL/Linux from a Windows checkout (tools/state-compare): keep LF whatever core.autocrlf says
 *.sh text eol=lf
 *.lua text eol=lf
+tools/sanitizers/*.supp text eol=lf
+tools/sanitizers/asan_ignorelist.txt text eol=lf
+# fuzz inputs, some of them text: as they are
+port/tests/fuzz/corpus/** -text
 # vendored libraries: kept out of GitHub's diffs and language stats
 third_party/rmlui/** linguist-vendored linguist-generated
 third_party/freetype/** linguist-vendored linguist-generated

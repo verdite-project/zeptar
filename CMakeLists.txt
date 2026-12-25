@@ -270,6 +270,12 @@ foreach(n IN LISTS ST_OVERLAYS)
         list(APPEND sources ${wrapper})
     endforeach()
     add_library(fdat_${n} OBJECT ${sources})
+    if(ST_ASAN AND NOT WIN32 AND CMAKE_C_COMPILER_ID MATCHES "Clang")
+        # On ELF, ASan would put a file's static variable in a COMDAT group named after it and its unit. The
+        # shops' overlays (442, 452, 462, 472) are the same source, so the linker kept one shop's group and
+        # dropped the variables the others still use.
+        target_compile_options(fdat_${n} PRIVATE -fno-sanitize-address-globals-dead-stripping)
+    endif()
     st_game_target(fdat_${n})
     # renamed copies of the objects, in the same order
     set(renamed)
