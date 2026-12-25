@@ -1744,7 +1744,7 @@ if(ST_SDL3)
         --mods ${CMAKE_SOURCE_DIR}/tools/mods_test --max-vblanks 460 --renderer native --window 1280x720
         --render-settings none --ui-open mods --ui-shot mods@440 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(player_menu_mods PROPERTIES PASS_REGULAR_EXPRESSION
-        "another-game: This mod is for another game.\n.*needs-another: It needs not-here, which is not on.\n.*plain 1.2\n.*with-code: off\n"
+        "another-game: This mod is for another game.\n.*needs-another: Requires not-here, which is off or not installed.\n.*plain 1.2\n.*with-code: off\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|Sanitizer")
     # a mod's settings there, changed with the keys and kept (tools/kbm/player_menu_mod_settings.txt)
     st_disc_test(player_menu_mod_settings COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
