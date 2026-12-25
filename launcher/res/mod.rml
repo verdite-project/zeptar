@@ -1,0 +1,35 @@
+<rml>
+<head>
+	<title>A mod</title>
+	<link type="text/rcss" href="launcher.rcss"/>
+</head>
+<!-- A mod from its page on verdite.org (launcher/mod_page.cpp fills it) -->
+<body>
+	<div id="frame"><div></div></div>
+	<div id="side">
+		<div id="name"><lens/>ZEPTAR</div>
+		<div id="subtitle">SHADOW TOWER</div>
+		<div id="sections">
+			<section class="lit"><lens/>MODS</section>
+		</div>
+		<div id="version"></div>
+	</div>
+	<div id="main">
+		<div id="heading"><span class="big">MODS</span></div>
+		<h2 id="title"></h2>
+		<p id="line"></p>
+		<p id="more"></p>
+		<p id="note" class="dim"></p>
+		<div id="bar" class="bar"></div>
+		<div class="buttons">
+			<span id="install" class="button main" data-action="install"></span>
+			<span id="play" class="button main" data-action="play"></span>
+			<span id="try-again" class="button main" data-action="try-again"></span>
+			<span id="site-page" class="button" data-action="site-page">Open its page</span>
+			<span id="close" class="button" data-action="close"></span>
+		</div>
+	</div>
+	<div id="rule"></div>
+	<div id="foot"><div id="dots"></div></div>
+</body>
+</rml>

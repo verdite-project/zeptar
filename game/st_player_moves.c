@@ -71,7 +71,7 @@ void port_hook_player_limits(void) {
                    vis_table_a.object_sequence_state == 0;
     int walk;
 
-    walk = pace * port_cheat_walk_speed() / PORT_WALK_SPEED_USUAL;
+    walk = pace * port_cheat_move_speed() / PORT_MOVE_SPEED_USUAL;
     walk = walk > PORT_PACE_MOST ? PORT_PACE_MOST : walk; /* (the longest step the walls stop) */
     viewer.walk_speed_max = viewer.walk_speed_max * walk / PORT_PACE_USUAL;
     if (!may_move) {

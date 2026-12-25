@@ -12,7 +12,7 @@ four front-end programs too, with the movies and the CD's XA audio they need.
 | 2 | OPTXT.EXE | the opening text over OPTXT.XA; START ends it | ST |
 | 3 | ST.EXE | the game | TITLE after a game over, END after the ending |
 | 4 | END.EXE | END.STR (24-bit), then STAFF.STR (16-bit) with the staff roll drawn over it | TITLE |
-| 5 | VS.EXE | versus mode | not built yet: back to TITLE with a log line |
+| 5 | VS.EXE | versus mode: the setup page, the card screens (the port's Load screen), the team screens, the matches | TITLE |
 
 ## Building the programs
 
@@ -30,7 +30,7 @@ checks the `prg_` globals lie inside their markers.
 
 | Option | Meaning |
 | --- | --- |
-| `--start PROGRAM` | the first program (`str`, `title`, `optxt`, `st`, `end`); `st` is as after OPTXT.EXE (mailbox byte 1 = 1) |
+| `--start PROGRAM` | the first program (`str`, `title`, `optxt`, `st`, `end`, `vs`); `st` is as after OPTXT.EXE (mailbox byte 1 = 1) |
 | `--until-program P` | exit 0 when program P starts (the `frontend_*` tests) |
 | `--skip-frontend` | M0's behaviour: STR, TITLE (as a new game), OPTXT and END are skipped, so a run with no input reaches ST (`boot_headless`) |
 
@@ -62,10 +62,33 @@ choosing takes another. Replays (`--input`) are not affected.
 
 ## The title's VS MODE
 
-VS.EXE is not ported yet, so VS MODE does nothing but show "Coming in a later
-update" for three seconds (`game/st_title.c`; the decomp is not changed): the
-title never sees the START or CROSS pressed on it. Replays (`--input`) still
-choose it, and come back to the title. `frontend_title_versus` tests it.
+VS MODE runs VS.EXE, versus mode, as on the PS1 (`--start vs` starts there).
+What the port adds to it, a computer opponent and a setup that one player can
+run from one save, is in docs/VERSUS.md.
+`frontend_title_versus` tests that the title starts it, `versus_saves` the
+loads and saves below, `frontend_vs`, `render_compare_fe_vs` and `state_vs` its
+setup page, pictures and save states.
+
+- **The saves.** Each player fights with the creatures of one of their Shadow
+  Tower saves. 1P LOAD/SAVE and 2P LOAD/SAVE show the card screen's own choice;
+  LOAD then opens the port's Load screen, and SAVE writes the team chosen into
+  the save that player loaded (`game/units/vs/vs_saves.c`, the decomp's
+  `KF_PORT_TAKE_OVER(vs_card_choose, ...)`). A player without a save is
+  lent the one the other loads, and both may load the same save; only a match for items needs the saves of two playthroughs, as on the
+  PS1. Such a match's result is written back to both saves
+  (`port_saves_vs_*`, `port/platform/saves.c`). What would go into a quick save
+  goes to a new manual save in its slot instead (the quick save's exact state
+  beside it would not have it). With `--card`/`--card2`, a replay, or headless
+  without `--saves`, VS.EXE's own card screens run on the emulated cards.
+- **The controllers.** Player 1: the keyboard's left side and the first
+  controller; player 2: the arrows and the number pad, and the second
+  controller (docs/CONTROLS.md, "Versus mode"); outside a two-player match
+  either works everything (docs/VERSUS.md). VS.EXE reads the PS1's pad as
+  it is, so the bindings do not apply there.
+- **The port's side.** VS.EXE's link-time heap bounds become the main-RAM
+  arena's (`game/units/vs/rdata_bss_bounds.c`, as ST.EXE's); the SDK gained
+  what it calls that ST.EXE does not (`InitPAD`, `SetPolyG4`, `MoveImage2`,
+  `FntPrint`, ...).
 
 END.EXE writes one PS1 address by number (`STAFF_ROLL_WORD`, 0x8002fd7c, a
 word of its own `.sbss` nothing reads). The decomp spells it through

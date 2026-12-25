@@ -128,6 +128,8 @@ of `port_take_over_card_screen` (`game/st_saves.c`) in the port, which returns w
   then the slots. A slot with saves asks first ("START A NEW GAME IN THIS SLOT?", its saves deleted for good); yes
   clears it and makes it current. Back is the title's menu. The game then starts as retail's NEW GAME (the opening
   text, then ST.EXE).
+- **New Game+**: a save in which the game was finished shows CLEARED, and under the title's CONTINUE it offers NEW GAME+ (N, or
+  the controller's Y; "New Game+" below).
 - **F1 > General > Save Slot** ([F1_MENU.md](F1_MENU.md), "General") quick saves and loads in a chosen slot, and has
   Open Saves Folder (`<data>/saves` in the file manager).
 - **One press, one choice**: a key or controller button that chooses, backs out or deletes and is held when a
@@ -139,7 +141,7 @@ of `port_take_over_card_screen` (`game/st_saves.c`) in the port, which returns w
 - **Rename**: a slot's name, typed in the slot picker (R, or the controller's Y); empty goes back to
   "Slot N".
 - Keys: arrows / d-pad move, Enter, E / A chooses, Escape / B backs out, Z / C or LB / RB change the slot,
-  Delete / X deletes, R / Y renames; the mouse points and clicks, the wheel scrolls; the game's menu
+  Delete / X deletes, R / Y renames (the picker), N / Y starts a New Game+ (a cleared save); the mouse points and clicks, the wheel scrolls; the game's menu
   sounds. F1, F2, F4 and the other keys of `keys.c` do nothing while a screen is open.
 - **Pictures** (`.stthumb`): the play picture when F2 is pressed or the Save screen opens, at most 256x144 (the
   picture's shape: 4:3 is 192x144), RGBA, behind a 16-byte header (`STTHUMB`, then the width and height, u16 at 8
@@ -154,6 +156,37 @@ of `port_take_over_card_screen` (`game/st_saves.c`) in the port, which returns w
 | --- | --- |
 | `--saves` | headless too: the port's screens in place of the card screen (tests) |
 | `--saves-pick VBLANK:WHAT[,...]` | (implies `--saves`, without drawing) a choice on the screen open at or after that vblank: `new` (save as new), `back`, `quick` (the newest quick save), `newest` (the newest manual save), `qN`, `sN` |
+
+
+### New Game+
+
+The game marks a playthrough finished itself: the Void sets story flag 39 (`event_flags2` bit 7) as the king dies, and the save
+offered after the ending, and every later one, has it. Retail does no more with it than take the warp to the Void away. The Load
+screen shows such a save as CLEARED (`SaveFileFacts.cleared`), so saves from before this existed, and a memory card's, have it too.
+
+NEW GAME+ on the title's CONTINUE (N, Y or a click; asked first) starts a **new game** in the first unused slot
+(`port_saves_choose_new_game_plus`): the title goes on as for NEW GAME, opening text and all, and the cleared save is only read. When
+ST.EXE has set the new game up and before it loads anything (`KF_PORT_HOOK(start_given)`), `game/st_new_game_plus.c` adds from it:
+
+| Brought | Not brought |
+|---|---|
+| gear (items 0..265) with its wear and its place in the bag | what was worn (it lies in the inventory) |
+| Cunes, torches, lamps, Sacred Feathers, potions and the other things used up, Dorado's Ashes | keys (272..280), the story's items (297..301, 303..305), Soul Pods (310..313) |
+| the creature book (creatures seen) and the creatures owned in versus mode (killed), the versus team | stats and SP, play time, counts, items lost in versus |
+| the pause menu's options and buttons | everything in the tower: creatures, items, doors, story, shops, the automap's fog, mods' data and items |
+
+- Quest items would break it: with a Spirit Key (303) in the inventory the Rotting Cavern's creature is gone from the start.
+- Only the gear brought counts as collected (`collected_bits`), so nothing the player has turns up a second time: not on the ground, from a
+  creature (whose next drop then has the chance) or in a shop. The scenes that hand gear over give something else, as the game made them
+  to. Gear the save had once and has no more (traded, lost in versus) can be found again.
+- A piece that every new game begins with stays one, new.
+- (The LONG SWORD in area 27's list is no piece to find: it is the model of the sword the player leaves in the slot there.)
+- Which New Game+ it is (1..63) is kept in `event_flags2` bits 26..31, which the game never uses, so any save keeps it. The Load screen shows
+  NEW GAME+, NEW GAME+2, ...
+- The pause menu's and the game over's Load screens show CLEARED, but only the title can start one.
+
+Test: `new_game_plus` (`tools/new_game_plus_test.py`): the first quick save is byte for byte a new game's but for the table's left side and
+what counts as collected.
 
 ### Where they work
 

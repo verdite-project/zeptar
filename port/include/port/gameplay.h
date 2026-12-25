@@ -32,6 +32,20 @@ void port_hook_void_hall_back(int *hall);
  * about to talk waits for its model. While file is NULL one vertical blank passes, in which the CD loads it
  * (port/sdk/etc.c) */
 void port_hook_creature_model_wait(const void *file);
+/* the Run Button (game/st_run.c, docs/GAMEPLAY.md): render_settings.run_button and .walk_speed, the walk's percent of the
+ * game's with it on (render.c: settings.ini, --run-button, --walk-speed) */
+int port_run_button(void);
+int port_walk_speed(void);
+void st_run_tick(void);      /* from KF_PORT_HOOK(player_update_look) (game/st_controls.c), the walk's update next */
+void st_run_walk(void);      /* in place of player_update_walk (game/st_seam_fight.c) */
+int st_run_bow_drawn(void);
+/* around the game's player_hit: the defense a runner lacks (game/st_cheats.c) */
+typedef struct {
+    int on;
+    unsigned short armour, magic, low_armour, low_magic;
+} StRunGuard;
+void st_run_guard_open(StRunGuard *guard);
+void st_run_guard_close(const StRunGuard *guard);
 /* render_settings.auto_key (port/render/render.c: set_option, settings.ini, --auto-key) */
 int port_auto_key_enabled(void);
 /* render_settings.mute_footsteps (render.c: settings.ini, --mute-footsteps; docs/AUDIO.md "Mute Footsteps") */

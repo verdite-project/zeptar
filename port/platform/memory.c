@@ -35,6 +35,20 @@ _Alignas(64) unsigned char port_scratchpad[PORT_SCRATCHPAD_BYTES];
 unsigned char port_mailbox[16];
 /* read where retail reads through a NULL pointer (kf/lib/abi.h, KF_NULL_READ) */
 const unsigned char port_null_page[64];
+
+/* The PS1's first bytes of RAM: the kernel's copy of its exception vector's code (lui k0,0; addiu k0,k0,0xc80; jr k0;
+ * nop), the first word overwritten with 3 by the BIOS's CD-ROM delays (no$psx's documentation of the BIOS memory map).
+ * VS.EXE reads 8 of them as the rotation of some attacks' effects (KF_LOW_READ, port/override/kf/lib/abi.h). */
+const void *port_low_read(size_t address) {
+    static const unsigned char low[64] = { 0x03, 0x00, 0x00, 0x00, 0x80, 0x0c, 0x5a, 0x27, 0x08, 0x00, 0x40, 0x03 };
+    static _Alignas(16) unsigned char at[32];
+
+    memset(at, 0, sizeof at);
+    if (address < sizeof low - sizeof at) {
+        memcpy(at, low + address, sizeof at);
+    }
+    return at;
+}
 /* where retail forms a record's address past its table's end and never reads through it (kf/lib/abi.h,
  * KF_PAST_END_ADDRESS): nothing may read it; an ASan build poisons it (port_asan_init) */
 _Alignas(64) unsigned char port_unread_record[64];

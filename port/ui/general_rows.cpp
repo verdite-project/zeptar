@@ -162,6 +162,14 @@ void open_folder(const char *what, const std::string &folder) {
     SDL_OpenURL(url.c_str());
 }
 
+void open_mods_site() {
+    constexpr const char *site = "https://verdite.org/mods/zeptar/";
+    port_log("[menu] mods: %s%s\n", site, headless ? " (headless: not opened)" : "");
+    if (!headless && !SDL_OpenURL(site)) {
+        port_log("[menu] it cannot be opened: %s\n", SDL_GetError());
+    }
+}
+
 void general_rows_start(bool is_headless) {
     headless = is_headless;
 }

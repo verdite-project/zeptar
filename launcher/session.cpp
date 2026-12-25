@@ -5,6 +5,8 @@
 #include "game_process.h"
 #include "game_stopped.h"
 #include "installation.h"
+#include "mod_links.h"
+#include "mod_page.h"
 #include "release_update.h"
 #include "self_update.h"
 #include "setup_flow.h"
@@ -175,12 +177,17 @@ FoundInstallation prepare_updates() {
 
 int run_session(const LaunchOptions &options) {
     const FoundInstallation updates = prepare_updates();
+    if (ZEPTAR_VERSION[0] != '\0') // (a developer's build leaves the links to the release the player has)
+        register_mod_links();
     std::optional<DataStatus> status = read_data_status();
     if (!status) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Zeptar",
                                  "The game could not be started. Reinstall Zeptar.", nullptr);
         return 1;
     }
+    if (!options.mod_link.empty() &&
+        run_mod_page(options.mod_link, path_of(status->user_folder) / "mods", version_text()) == ModPageEnd::closed)
+        return 0;
     std::vector<std::string> game_args = options.game_args;
     // (a disc given to the launcher once the game has one: played this once, the remembered one kept)
     if (status->ready() && !options.disc.empty())

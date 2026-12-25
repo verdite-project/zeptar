@@ -16,6 +16,7 @@
 #define CdlModeStream 0x100 /* CdRead2: stream into the ring (psyq/cdstream.h) */
 
 /* commands */
+#define CdlNop 0x01
 #define CdlSetloc 0x02
 #define CdlReadN 0x06
 #define CdlStop 0x08

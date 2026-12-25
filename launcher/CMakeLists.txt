@@ -32,7 +32,7 @@ target_compile_options(st_monocypher PRIVATE -w -O2)
 # The launcher's parts without a window (no SDL): tested on their own (tests/launcher_test.cpp)
 add_library(st_launcher_core STATIC
     process.cpp game_process.cpp game_stopped.cpp report_lines.cpp setup_flow.cpp sha256.cpp release_update.cpp
-    curl_download.cpp update_check_thread.cpp)
+    curl_download.cpp update_check_thread.cpp mod_list.cpp mod_fetch.cpp)
 target_include_directories(st_launcher_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(st_launcher_core PRIVATE ${ST_LAUNCHER_FLAGS})
 target_compile_definitions(st_launcher_core PRIVATE ZEPTAR_VERSION="${ZEPTAR_VERSION}")
@@ -63,12 +63,12 @@ endfunction()
 launcher_carried_files(${CMAKE_BINARY_DIR}/gen/launcher_files.cpp)
 
 if(WIN32)
-    set(ST_LAUNCHER_INSTALLATION installation_windows.cpp)
+    set(ST_LAUNCHER_INSTALLATION installation_windows.cpp mod_links_windows.cpp)
 else()
-    set(ST_LAUNCHER_INSTALLATION installation_linux.cpp)
+    set(ST_LAUNCHER_INSTALLATION installation_linux.cpp mod_links_linux.cpp)
 endif()
 add_executable(zeptar_launcher main.cpp session.cpp setup_pages.cpp stopped_page.cpp window.cpp fonts.cpp
-    update_page.cpp update_offer.cpp self_update.cpp ${ST_LAUNCHER_INSTALLATION} port_log.cpp
+    update_page.cpp update_offer.cpp self_update.cpp mod_page.cpp ${ST_LAUNCHER_INSTALLATION} port_log.cpp
     ${CMAKE_BINARY_DIR}/gen/launcher_files.cpp
     # the F1 menu's drawn pictures (the lenses: port/ui/game_art.h), with the disc reader it is built with
     ${CMAKE_SOURCE_DIR}/port/ui/game_art.cpp ${CMAKE_SOURCE_DIR}/port/platform/disc.c)
@@ -101,6 +101,7 @@ target_compile_options(st_launcher_test PRIVATE ${ST_LAUNCHER_FLAGS})
 set_target_properties(st_launcher_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 if(WIN32)
     target_link_options(st_launcher_test PRIVATE -static)
+    target_link_libraries(st_launcher_test PRIVATE ws2_32) # (test_mod_fetch_closed's silent site)
     target_link_options(st_launcher_fake_game PRIVATE -static)
 endif()
 add_test(NAME launcher COMMAND st_launcher_test $<TARGET_FILE:st_launcher_fake_game>)

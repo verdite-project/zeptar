@@ -218,7 +218,8 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
   pin it when a later build changes the default, which is exactly what happened to `renderer`. A missing file is
   written whole from the template. `current_slot` (the save slot played, `--save-slot`) is not in the template at
   all: it is in the file only while it differs from its default (slot 1), with its own comment; back at slot 1, the
-  line and that comment leave the file again (docs/SAVE_STATES.md). Keys an earlier build wrote that mean nothing now
+  line and that comment leave the file again (docs/SAVE_STATES.md). Versus mode's keys
+  (`versus_*`, docs/VERSUS.md) are not in the template either: they join the file once they are changed. Keys an earlier build wrote that mean nothing now
   (`save_slot`, F6's quick-save slot until 2026-12-12) are read without a word and left out, with the comment right
   above them, the next time the file is written (`render.c`, `retired_keys`).
 - **The format's version** (`settings_version`, the first key; `render.c`, `SETTINGS_VERSION`): 2 since the native

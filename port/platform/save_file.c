@@ -7,6 +7,8 @@
  * shape (192 x 144 for a 4:3 picture), kept raw (a 16-byte header, then RGBA8): no PNG decoder is needed to show it.
  */
 #include "save_file.h"
+
+#include <port/saves.h>
 #include "mods_part.h"
 
 #include <stdio.h>
@@ -100,6 +102,7 @@ static unsigned int le16(const unsigned char *p) {
 
 void save_file_facts(const void *image, size_t size, SaveFileFacts *out) {
     const unsigned char *p = image;
+    uint32_t flags;
 
     memset(out, 0, sizeof *out);
     if (size < 0x1804) {
@@ -114,6 +117,10 @@ void save_file_facts(const void *image, size_t size, SaveFileFacts *out) {
     out->sp_total = (int)le16(p + 0x17fc);
     out->kills = (int)le16(p + 0x17fe);
     out->items = p[0x1802];
+    /* event_flags2 at 0x1450 (port/include/port/saves.h, "New Game+") */
+    flags = le16(p + 0x1450) | (uint32_t)le16(p + 0x1452) << 16;
+    out->cleared = (int)(flags >> PORT_CLEARED_BIT & 1);
+    out->plus = (int)(flags >> PORT_NEW_GAME_PLUS_SHIFT);
 }
 
 /* ---- Thumbnails ------------------------------------------------------------------------------------------------- */

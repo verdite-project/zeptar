@@ -1194,6 +1194,14 @@ tag.quick {
 	color: #70a8e0;
 }
 
+tag.cleared {
+	color: #80c878;
+}
+
+tag.plus {
+	color: #ffd8a8;
+}
+
 when {
 	display: inline-block;
 	position: absolute;

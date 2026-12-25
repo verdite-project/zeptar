@@ -19,6 +19,7 @@
 #include <port/areas.h>
 #include <port/new_game.h>
 #include "st_gear.h"
+#include "st_new_game_plus.h"
 
 #define EYES 1600
 
@@ -75,7 +76,7 @@ static void give_only(const PortStartItem *items, int count) {
     }
 }
 
-void port_hook_start_given(void) {
+static void mod_start(void) {
     const PortNewGame *start = port_new_game();
     int i;
 
@@ -105,4 +106,9 @@ void port_hook_start_given(void) {
     player_recalc_stats();
     viewer.hp = viewer.max_hp;
     viewer.mp = viewer.max_mp;
+}
+
+void port_hook_start_given(void) {
+    mod_start();
+    st_new_game_plus_start();
 }

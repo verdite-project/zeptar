@@ -19,6 +19,9 @@ update takes the place of the mod of the same folder name; the one before is kep
 update. A package that is damaged, for another game, or has a file that would leave its folder is not installed, and the
 log says why.
 
+Mods listed on [verdite.org](https://verdite.org/mods/zeptar/) install from their page: Install there opens Zeptar's
+launcher ([LAUNCHER.md](LAUNCHER.md), Mods from verdite.org). To list one: https://verdite.org/mods/add/.
+
 ## mod.json
 
 | Key | Meaning |

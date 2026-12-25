@@ -66,6 +66,7 @@ typedef struct {
     r_u16 tpage, clut;
     int semi, raw, abr;
     int ofs_x, ofs_y;      /* the drawing offset: the GPU adds it and wraps the sum to 11 bits */
+    int flat;              /* no texture */
     int gouraud;           /* (subdivision) the corners carry their own colours, else corner 0's */
 } PsFace;
 
@@ -106,6 +107,8 @@ typedef struct {
     int semi, raw, abr;
     int ghost;             /* R_PRIM_GHOST: see-through and unlit (the first-person shield) */
     int no_ao;             /* R_PRIM_NO_AO: outside the ambient occlusion (ground items) */
+    int flat;              /* no texture */
+    int back;              /* R_PRIM_BACK: at the back of the table (RModelPart.fixed_key) */
 } MFace;
 
 /* the camera sees the front of the triangle (the sign of det[a b c]: the PS1's NCLIP > 0, from

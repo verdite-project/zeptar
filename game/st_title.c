@@ -5,19 +5,14 @@
  * the menu is no new CROSS once it is open and does not also choose NEW GAME. port/sdk/pad.c calls this at each
  * vblank, but not with --input, so replays see retail's behaviour.
  *
- * VS MODE does nothing but show a message: VS.EXE is not ported yet (game/st_programs.c). On it a START or CROSS is kept
- * from the title until it is released (so that moving off VS MODE with it held does not choose CONTINUE). The title
- * sees SELECT instead, which it only counts as activity: its timeout to the opening movie starts over, as for any button.
- *
  * NEW GAME and CONTINUE first open the port's slot picker (port/platform/saves.c, docs/SAVE_STATES.md "Save slots")
  * when the save screens take over (normal play: not with --card, a replay or headless without --saves). The press is
  * kept from the title while the picker is open, and its timeout held. Back: the title's menu again, as if nothing was
  * pressed. A choice (NEW GAME: the slot, CONTINUE: the save) gives the title one START, and it goes on as it would
  * have (its own sound, its fade, OPTXT.EXE or ST.EXE, whose card screen take-over then loads the save chosen). NEW
- * GAME with nothing saved anywhere starts in slot 1 with no picker.
+ * GAME with nothing saved anywhere starts in slot 1 with no picker. A New Game+ chosen under CONTINUE goes on as NEW GAME.
  */
 #include <port/saves.h>
-#include <port/savestate.h>
 #include <port/title.h>
 
 #define PROGRAM_TITLE 1 /* PSX.EXE's index of TITLE.EXE (game/st_programs.c) */
@@ -29,32 +24,12 @@
 #define PAD_DOWN 0x0040u
 #define MENU_NEW_GAME 0
 #define MENU_CONTINUE 1
-#define MENU_VERSUS 2
 
 extern int port_program_current; /* game/st_overlay.c */
 extern int prg_title_menu[];     /* TITLE.EXE's TitleState, all ints: [0] timer, [1] started, [2] cursor, [3] chosen */
 
 static unsigned int last_held; /* at the last vblank, as the player holds them */
-static unsigned int kept;      /* START and CROSS pressed on VS MODE and still held */
-
-static unsigned int versus_buttons(unsigned int held) {
-    unsigned int pressed = held & ~last_held & PAD_CONFIRM;
-
-    kept &= held;
-    if (prg_title_menu[2] == MENU_VERSUS) {
-        if (prg_title_menu[3] != 0) {
-            /* DOWN and CROSS read in one frame: the title chose, then moved to VS MODE. Take the choice back */
-            prg_title_menu[3] = 0;
-            prg_title_menu[0] = 1200;
-            pressed = held & PAD_CONFIRM;
-            port_state_notify("Coming in a later update");
-        } else if (pressed != 0) {
-            port_state_notify("Coming in a later update");
-        }
-        kept |= pressed;
-    }
-    return kept != 0 ? (held & ~kept) | PAD_SELECT : held;
-}
+static unsigned int kept;      /* START and CROSS kept from the title while the picker had them, until released */
 
 /* NEW GAME and CONTINUE: the slot picker first. -1: not now (the buttons go on to the title), else what the title
  * is given */
@@ -81,6 +56,9 @@ static int picker_buttons(unsigned int held) {
         prg_title_menu[0] = 1200;
         if (r == PORT_SAVES_GO) {
             give_start = 1;
+            if (port_saves_title_is_new_game()) {
+                prg_title_menu[2] = MENU_NEW_GAME; /* (New Game+, chosen on CONTINUE's screen) */
+            }
         }
         return (int)(held & ~kept & ~(PAD_UP | PAD_DOWN));
     }
@@ -110,7 +88,8 @@ unsigned int st_title_buttons(unsigned int held) {
     } else if (prg_title_menu[1] != 0 && (picked = picker_buttons(held)) >= 0) {
         given = (unsigned int)picked;
     } else if (prg_title_menu[1] != 0) {
-        given = versus_buttons(held);
+        kept &= held;
+        given = held & ~kept;
     } else if ((held & PAD_CROSS) != 0) {
         given |= PAD_START;
     }

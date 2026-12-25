@@ -9,6 +9,43 @@ static const char *const ids[PORT_SCHEME_COUNT] = {"keyboard_mouse", "keyboard",
 static const char *const titles[PORT_SCHEME_COUNT] = {"Keyboard and Mouse", "Keyboard Only", "Controller"};
 static const char *const layout_ids[PORT_LAYOUT_COUNT] = {"modern", "classic"};
 
+/* versus mode's fights: player 1 on the left of the keyboard, player 2 on the arrows and the number pad (or the keys
+ * right of the letters); the same with and without a mouse */
+#define VERSUS_KEYS                                 \
+    [PORT_ACT_VERSUS_1P_UP] = "W",                  \
+    [PORT_ACT_VERSUS_1P_DOWN] = "S",                \
+    [PORT_ACT_VERSUS_1P_LEFT] = "A",                \
+    [PORT_ACT_VERSUS_1P_RIGHT] = "D",               \
+    [PORT_ACT_VERSUS_1P_ATTACK] = "F, I",           \
+    [PORT_ACT_VERSUS_1P_SPECIAL] = "R, U",          \
+    [PORT_ACT_VERSUS_1P_GUARD] = "Q, K",            \
+    [PORT_ACT_VERSUS_1P_SWITCH] = "E, J",            \
+    [PORT_ACT_VERSUS_1P_FACE] = "Space, L",         \
+    [PORT_ACT_VERSUS_1P_PAUSE] = "Tab, Escape",     \
+    [PORT_ACT_VERSUS_2P_UP] = "Up",                 \
+    [PORT_ACT_VERSUS_2P_DOWN] = "Down",             \
+    [PORT_ACT_VERSUS_2P_LEFT] = "Left",             \
+    [PORT_ACT_VERSUS_2P_RIGHT] = "Right",           \
+    [PORT_ACT_VERSUS_2P_ATTACK] = "Keypad 5, ;",    \
+    [PORT_ACT_VERSUS_2P_SPECIAL] = "Keypad 4, '",   \
+    [PORT_ACT_VERSUS_2P_GUARD] = "Keypad 2, /",     \
+    [PORT_ACT_VERSUS_2P_SWITCH] = "Keypad 1, .",     \
+    [PORT_ACT_VERSUS_2P_FACE] = "Keypad 0, Right Shift", \
+    [PORT_ACT_VERSUS_2P_PAUSE] = "Keypad Enter, Right Ctrl"
+
+/* ... and each player's controller, as the PS1's pad has it */
+#define VERSUS_PAD(P)                               \
+    [PORT_ACT_VERSUS_##P##_UP] = "Pad dpup",        \
+    [PORT_ACT_VERSUS_##P##_DOWN] = "Pad dpdown",    \
+    [PORT_ACT_VERSUS_##P##_LEFT] = "Pad dpleft",    \
+    [PORT_ACT_VERSUS_##P##_RIGHT] = "Pad dpright",  \
+    [PORT_ACT_VERSUS_##P##_ATTACK] = "Pad y",       \
+    [PORT_ACT_VERSUS_##P##_SPECIAL] = "Pad x",      \
+    [PORT_ACT_VERSUS_##P##_GUARD] = "Pad b",        \
+    [PORT_ACT_VERSUS_##P##_SWITCH] = "Pad a",        \
+    [PORT_ACT_VERSUS_##P##_FACE] = "Pad rightshoulder", \
+    [PORT_ACT_VERSUS_##P##_PAUSE] = "Pad start"
+
 /* Keyboard and Mouse: the owner's choices (2026-12-19). The hands are the mouse's buttons alone, the wheel steps
  * through the quick items and Q uses the one selected, each hand's magic is on 1 / 2 and the side buttons; the mouse
  * turns, so the only turn keys are the arrows. In menus Enter always confirms and Escape always backs out
@@ -21,6 +58,7 @@ static const char *const keyboard_mouse[PORT_ACT_COUNT] = {
     [PORT_ACT_STRAFE_RIGHT] = "D",
     [PORT_ACT_TURN_LEFT] = "Left",
     [PORT_ACT_TURN_RIGHT] = "Right",
+    [PORT_ACT_RUN] = "Left Shift",
     [PORT_ACT_LOOK_UP] = "PageUp, I",
     [PORT_ACT_LOOK_DOWN] = "PageDown, K",
     [PORT_ACT_LOOK_CENTER] = "Home",
@@ -69,6 +107,7 @@ static const char *const keyboard_mouse[PORT_ACT_COUNT] = {
     [PORT_ACT_ADD_MARK] = "C",
     [PORT_ACT_PLAY_PATH] = "Space",
     [PORT_ACT_LAND] = "G",
+    VERSUS_KEYS,
 };
 
 /* Keyboard Only: the same features without a mouse. Q / E turn, R / V look, F interacts (beside them), the hands are
@@ -81,6 +120,7 @@ static const char *const keyboard[PORT_ACT_COUNT] = {
     [PORT_ACT_STRAFE_RIGHT] = "D",
     [PORT_ACT_TURN_LEFT] = "Q, Left",
     [PORT_ACT_TURN_RIGHT] = "E, Right",
+    [PORT_ACT_RUN] = "Left Shift",
     [PORT_ACT_LOOK_UP] = "R, PageUp",
     [PORT_ACT_LOOK_DOWN] = "V, PageDown",
     [PORT_ACT_LOOK_CENTER] = "Home",
@@ -129,6 +169,7 @@ static const char *const keyboard[PORT_ACT_COUNT] = {
     [PORT_ACT_ADD_MARK] = "C",
     [PORT_ACT_PLAY_PATH] = "Space",
     [PORT_ACT_LAND] = "G",
+    VERSUS_KEYS,
 };
 
 /* in menus both layouts are the PS1 pad's, so the button pictures the game's own menus draw stay right */
@@ -146,6 +187,7 @@ static const char *const keyboard[PORT_ACT_COUNT] = {
     [PORT_ACT_DETAILS] = "Pad y",                     \
     [PORT_ACT_SELECT_RANGE] = "Pad x",                \
     [PORT_ACT_TIDY] = "Pad back",                     \
+    [PORT_ACT_RUN] = "Pad leftstick", /* (in play, in both layouts) */ \
     [PORT_ACT_FAST_FORWARD] = "Pad rightstick",       \
     [PORT_ACT_CINEMATIC] = "Pad misc1", /* the mute or share button */ \
     [PORT_ACT_FLY_FAST] = "Pad a"
@@ -168,6 +210,8 @@ static const char *const modern[PORT_ACT_COUNT] = {
     [PORT_ACT_FLY_UP] = "Pad rightshoulder",
     [PORT_ACT_FLY_DOWN] = "Pad leftshoulder",
     MENU_BUTTONS,
+    VERSUS_PAD(1P),
+    VERSUS_PAD(2P),
 };
 
 /* Classic: the PS1's own (Cross interacts, Triangle and Square are the hands, Circle the magic and the quick items and,
@@ -191,6 +235,8 @@ static const char *const classic[PORT_ACT_COUNT] = {
     [PORT_ACT_FLY_UP] = "Pad y", /* (the shoulders step, in the air too) */
     [PORT_ACT_FLY_DOWN] = "Pad x",
     MENU_BUTTONS,
+    VERSUS_PAD(1P),
+    VERSUS_PAD(2P),
 };
 
 const char *port_scheme_id(int scheme) {
@@ -240,6 +286,7 @@ const char *port_scheme_binds(int scheme, int action) {
 int port_action_context(int action) {
     return action >= PORT_ACT_FAST_FORWARD && action <= PORT_ACT_RELEASE_MOUSE ? PORT_CONTEXT_SYSTEM
            : action >= PORT_ACT_MENU_UP && action <= PORT_ACT_TIDY             ? PORT_CONTEXT_MENU
+           : action >= PORT_ACT_VERSUS_1P && action < PORT_ACT_COUNT           ? PORT_CONTEXT_VERSUS
                                                                                : PORT_CONTEXT_PLAY;
 }
 
@@ -267,8 +314,16 @@ int port_actions_clash(int a, int b) {
     if (port_action_flight_only(a) != port_action_flight_only(b)) {
         int other = port_action_flight_only(a) ? b : a;
 
+        if (other == PORT_ACT_RUN) {
+            return 0; /* (nobody runs in flight) */
+        }
         return port_action_moves(other) || other == PORT_ACT_MENU || other == PORT_ACT_PAUSE ||
                port_action_cinematic(other) || port_action_context(other) != PORT_CONTEXT_PLAY;
     }
     return 1;
+}
+
+int port_actions_two_controllers(int a, int b) {
+    return port_action_context(a) == PORT_CONTEXT_VERSUS && port_action_context(b) == PORT_CONTEXT_VERSUS &&
+           (a >= PORT_ACT_VERSUS_2P) != (b >= PORT_ACT_VERSUS_2P);
 }

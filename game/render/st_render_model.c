@@ -139,8 +139,8 @@ static void model_part(int drawer, unsigned part, unsigned flags) {
     m->near_z = sp->near_z;
     m->far_z = sp->far_z;
     m->clut_base = sp->clut_base;
-    m->pad1 = 0;
-    m->pad2 = 0;
+    m->fixed_key = 0;
+    m->made = 0;
     st_render_gte_matrix(m->rt, 0);
     st_render_gte_matrix(m->llm, 8);
     st_render_gte_matrix(m->lcm, 16);

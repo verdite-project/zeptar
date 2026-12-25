@@ -21,6 +21,8 @@ void general_rows_opened();
 void quit_let_go();
 // a folder in the file manager; `what` names it in the log ("saves"). Headless: only named there
 void open_folder(const char *what, const std::string &folder);
+// Zeptar's mods on verdite.org in the browser; nothing in a headless run
+void open_mods_site();
 
 extern const OwnRow save_slot, save_slot_newest, quick_save, quick_load, earlier_save, load_earlier_save,
     open_saves_folder;

@@ -28,12 +28,12 @@ void port_cheat_set_enemies_ignore(int on);
 /* magic costs nothing: MP are full at every frame in play (--infinite-mp) */
 int port_cheat_infinite_mp(void);
 void port_cheat_set_infinite_mp(int on);
-/* the player's walk, percent of the game's own (--walk-speed) */
-#define PORT_WALK_SPEED_MIN 25
-#define PORT_WALK_SPEED_USUAL 100
-#define PORT_WALK_SPEED_MAX 200
-int port_cheat_walk_speed(void);
-void port_cheat_set_walk_speed(int percent);
+/* the player's walk, percent of the game's own (--move-speed) */
+#define PORT_MOVE_SPEED_MIN 25
+#define PORT_MOVE_SPEED_USUAL 100
+#define PORT_MOVE_SPEED_MAX 200
+int port_cheat_move_speed(void);
+void port_cheat_set_move_speed(int percent);
 
 /* ---- Filming (F1 > Cheats > Filming) ---- */
 /* the gauges, icons, minimap and notices left out of the picture; the game's texts and menus stay (--hide-hud) */
@@ -84,7 +84,7 @@ const char *port_cheat_message(void);
 void port_cheat_done(const char *what);
 
 /* ---- The command line ----
- * --invincible, --enemies-ignore, --infinite-mp, --walk-speed N, --hide-hud, --hide-hands, --freeze-world,
+ * --invincible, --enemies-ignore, --infinite-mp, --move-speed N, --hide-hud, --hide-hands, --freeze-world,
  * --slow-motion N, --film-mode, --give LIST (equipment,items,stats,repair,restore,all: once in play), and the
  * tests' --cheat-test STEP[,STEP...], steps taken in play at the area's frame hook, each once its vblank has come and
  * the step before it was taken:

@@ -64,8 +64,18 @@ static char message[160];
 static int title_screen;           /* the screen is the title's (CONTINUE, NEW GAME): no game waits in card_screen_run */
 static int pending;                /* the title's CONTINUE chose pending_entry: ST.EXE's take-over loads it at once */
 static PortSaveEntry pending_entry;
+static int plus_pending;            /* a New Game+ was chosen: the new game about to start takes plus_image */
+static int plus_size;
+static uint8_t plus_image[SAVE_FILE_IMAGE_MAX];
 static int start_slot, start_clear; /* (NEW GAME) the slot chosen, and whether its saves go first */
 static uint8_t image_buf[SAVE_FILE_IMAGE_MAX];
+
+/* Versus mode (game/units/vs/vs_saves.c): the screen is open for a player of VS.EXE (vs_player 0 or 1, -1: not). Its
+ * load takes the image alone (no exact state, no slot made current, no fog), and the save each player loaded is
+ * remembered, so the match's results are written back to it. */
+static int vs_player = -1;
+static PortSaveEntry vs_loaded[2];
+static int vs_has[2];
 
 int port_saves_active(void) {
     if (port_options.input != NULL || port_options.timing != NULL || port_options.state_out != NULL || cards_given) {
@@ -280,6 +290,25 @@ void port_saves_choose_slot(int slot, int clear) {
     port_log("[saves] new game: slot %d%s\n", slot, clear ? " (its saves deleted first)" : "");
 }
 
+int port_saves_choose_new_game_plus(const PortSaveEntry *entry) {
+    SaveFileHeader h;
+
+    if (screen != PORT_SAVES_SCREEN_LOAD || !title_screen || !entry->facts.cleared) {
+        return 0;
+    }
+    if (!save_file_read(entry->path, &h, plus_image, sizeof plus_image)) {
+        snprintf(message, sizeof message, "That save cannot be read");
+        return 0;
+    }
+    message[0] = 0;
+    plus_size = (int)h.image_size;
+    plus_pending = 1;
+    start_slot = port_save_slot_first_empty();
+    choice = PORT_SAVES_GO;
+    port_log("[saves] New Game+ in slot %d from %s\n", start_slot, entry->path);
+    return 1;
+}
+
 void port_saves_back(void) {
     if (screen != 0) {
         choice = PORT_SAVES_BACK;
@@ -359,7 +388,7 @@ static int open_now(int save) {
 
 static int poll_now(void) {
     take_pick();
-    if (choice == PORT_SAVES_LOAD && chosen.kind == SAVE_KIND_QUICK && !state_handed && chosen.exact &&
+    if (choice == PORT_SAVES_LOAD && vs_player < 0 && chosen.kind == SAVE_KIND_QUICK && !state_handed && chosen.exact &&
         port_quick_exact_check(chosen.path, NULL, 0)) {
         char exact[1100];
 
@@ -443,6 +472,7 @@ static const void *read_now(int size, PortQuickInfo *info) {
 
 static void close_now(int result) {
     port_log("[saves] the screen is done: %d (vblank %u)\n", result, port_vblank_count);
+    vs_player = -1;
     menu_saves_close();
     save_thumb_forget();
     screen = 0;
@@ -476,6 +506,7 @@ static int title_open_now(int which) {
         return 0;
     }
     pending = 0;
+    plus_pending = 0;
     if (which == PORT_TITLE_NEW_GAME && !port_saves_any()) {
         port_save_slot_make_current(PORT_SAVE_SLOT_DEFAULT); /* (a new player: slot 1, no question) */
         port_log("[saves] new game: slot %d (nothing is saved yet)\n", port_save_slot());
@@ -520,12 +551,131 @@ static int title_poll_now(void) {
         port_save_slot_make_current(start_slot);
         port_log("[saves] new game: slot %d is the current slot\n", port_save_slot());
     }
+    if (plus_pending) {
+        port_save_slot_make_current(start_slot);
+    }
     port_log("[saves] the title's picker is done: %s (vblank %u)\n", was == PORT_SAVES_BACK ? "back" : "go",
         port_vblank_count);
     screen = 0;
     title_screen = 0;
     choice = PORT_SAVES_WAIT;
     return was == PORT_SAVES_BACK ? PORT_SAVES_BACK : PORT_SAVES_GO;
+}
+
+/* ---- Versus mode (game/units/vs/vs_saves.c) ------------------------------------------------------------------- */
+static int vs_open_now(int player) {
+    if (!port_saves_active()) {
+        return 0;
+    }
+    pending = 0;
+    screen = PORT_SAVES_SCREEN_LOAD;
+    choice = PORT_SAVES_WAIT;
+    chosen_new = 0;
+    state_handed = 0;
+    message[0] = 0;
+    vs_player = player;
+    if (!menu_saves_open(screen) && pick_count == 0) {
+        screen = 0;
+        vs_player = -1;
+        return 0;
+    }
+    port_state_notify("Player %d: choose a save to fight with", player + 1);
+    port_log("[saves] versus: player %d's Load screen opens (vblank %u, slot %d)\n", player + 1, port_vblank_count,
+        port_save_slot());
+    return 1;
+}
+
+static const void *vs_read_now(int player, int size) {
+    SaveFileHeader h;
+
+    if (player < 0 || player > 1 || !save_file_read(chosen.path, &h, image_buf, sizeof image_buf) ||
+        (int)h.image_size != size) {
+        snprintf(message, sizeof message, "That save cannot be read");
+        choice = PORT_SAVES_WAIT;
+        menu_saves_open(screen);
+        return NULL;
+    }
+    vs_loaded[player] = chosen;
+    vs_has[player] = 1;
+    port_log("[saves] versus: player %d loaded %s\n", player + 1, chosen.path);
+    return image_buf;
+}
+
+static int vs_ready_now(int player) {
+    SaveFileHeader h;
+
+    return player >= 0 && player <= 1 && vs_has[player] &&
+           save_file_read(vs_loaded[player].path, &h, NULL, SAVE_FILE_IMAGE_MAX);
+}
+
+/* a save's sidecar file (its fog, its picture) copied beside another save, when it has one */
+static void copy_sidecar(const char *from, const char *to, const char *ext) {
+    char a[1100], b[1100], buf[4096];
+    FILE *in, *out;
+    size_t n;
+
+    save_file_sidecar(a, sizeof a, from, ext);
+    save_file_sidecar(b, sizeof b, to, ext);
+    in = fopen(a, "rb");
+    if (in == NULL) {
+        return;
+    }
+    out = fopen(b, "wb");
+    if (out != NULL) {
+        while ((n = fread(buf, 1, sizeof buf, in)) > 0) {
+            fwrite(buf, 1, n, out);
+        }
+        fclose(out);
+    }
+    fclose(in);
+}
+
+static int vs_write_now(int player, const void *image, int size) {
+    char folder[1000], path[1100];
+    SaveFileHeader was, h;
+    PortSaveEntry *e;
+    char *mods;
+    int number, ok;
+
+    if (!vs_ready_now(player)) {
+        port_state_notify("Save: player %d's save is not there any more", player + 1);
+        return 0;
+    }
+    e = &vs_loaded[player];
+    number = e->number;
+    save_file_read(e->path, &was, NULL, SAVE_FILE_IMAGE_MAX);
+    if (e->kind == SAVE_KIND_QUICK) {
+        /* a quick save keeps its exact state beside it, which would not have what changed here: it goes to a new
+         * manual save in its slot instead, which this player then goes on with */
+        port_save_slot_folder_of(e->slot, folder, sizeof folder, "saves", 1);
+        number = next_manual_number(e->slot);
+        snprintf(path, sizeof path, "%s/s%04d.stsave", folder, number);
+    } else {
+        snprintf(path, sizeof path, "%s", e->path);
+    }
+    save_file_header(&h, SAVE_KIND_MANUAL, size, &was.info, port_build_id());
+    mods = mods_part_read(e->path); /* (what the mods keep in the save stays as it was) */
+    ok = save_file_write(path, &h, image, mods);
+    free(mods);
+    if (!ok) {
+        port_state_notify("Save: cannot write %s", path);
+        return 0;
+    }
+    if (e->kind == SAVE_KIND_QUICK) {
+        copy_sidecar(e->path, path, "stamap");
+        copy_sidecar(e->path, path, "stthumb");
+        e->kind = SAVE_KIND_MANUAL;
+        e->number = number;
+        e->exact = 0;
+        snprintf(e->path, sizeof e->path, "%s", path);
+    }
+    port_log("[saves] versus: player %d's save written: %s\n", player + 1, path);
+    port_state_notify("Player %d's save written", player + 1);
+    return 1;
+}
+
+int port_saves_vs_loaded(int player) {
+    return player >= 0 && player <= 1 && vs_has[player];
 }
 
 typedef struct {
@@ -539,7 +689,8 @@ typedef struct {
     int result;
 } HostCall;
 
-enum { CALL_OPEN, CALL_POLL, CALL_WRITE, CALL_READ, CALL_CLOSE, CALL_TITLE_OPEN, CALL_TITLE_POLL };
+enum { CALL_OPEN, CALL_POLL, CALL_WRITE, CALL_READ, CALL_CLOSE, CALL_TITLE_OPEN, CALL_TITLE_POLL, CALL_VS_OPEN, CALL_VS_READ,
+    CALL_VS_READY, CALL_VS_WRITE };
 
 static void host_call(void *arg) {
     HostCall *c = arg;
@@ -565,6 +716,18 @@ static void host_call(void *arg) {
         break;
     case CALL_TITLE_POLL:
         c->result = title_poll_now();
+        break;
+    case CALL_VS_OPEN:
+        c->result = vs_open_now(c->save);
+        break;
+    case CALL_VS_READ:
+        c->pointer = vs_read_now(c->save, c->size);
+        break;
+    case CALL_VS_READY:
+        c->result = vs_ready_now(c->save);
+        break;
+    case CALL_VS_WRITE:
+        c->result = vs_write_now(c->save, c->image, c->size);
         break;
     }
 }
@@ -604,6 +767,30 @@ void port_saves_close(int result) {
     call(&c);
 }
 
+int port_saves_vs_open(int player) {
+    HostCall c = { CALL_VS_OPEN, player, NULL, 0, NULL, NULL, NULL, 0 };
+
+    return call(&c)->result;
+}
+
+const void *port_saves_vs_read(int player, int size) {
+    HostCall c = { CALL_VS_READ, player, NULL, size, NULL, NULL, NULL, 0 };
+
+    return call(&c)->pointer;
+}
+
+int port_saves_vs_ready(int player) {
+    HostCall c = { CALL_VS_READY, player, NULL, 0, NULL, NULL, NULL, 0 };
+
+    return call(&c)->result;
+}
+
+int port_saves_vs_write(int player, const void *image, int size) {
+    HostCall c = { CALL_VS_WRITE, player, image, size, NULL, NULL, NULL, 0 };
+
+    return call(&c)->result;
+}
+
 int port_saves_title_open(int which) {
     HostCall c = { CALL_TITLE_OPEN, which, NULL, 0, NULL, NULL, NULL, 0 };
 
@@ -614,6 +801,18 @@ int port_saves_title_poll(void) {
     HostCall c = { CALL_TITLE_POLL, 0, NULL, 0, NULL, NULL, NULL, 0 };
 
     return call(&c)->result;
+}
+
+int port_saves_title_is_new_game(void) {
+    return plus_pending;
+}
+
+const void *port_saves_new_game_plus(int size) {
+    if (!plus_pending) {
+        return NULL;
+    }
+    plus_pending = 0;
+    return plus_size == size ? plus_image : NULL;
 }
 
 /* ---- The command line ------------------------------------------------------------------------------------------ */

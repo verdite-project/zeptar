@@ -1,5 +1,5 @@
 # The title's VS MODE (CMakeLists.txt, frontend_title_versus): E opens the menu, Down twice moves to VS MODE, E there
-# only shows the message. E is still held as Up moves to CONTINUE: it must not choose that. Then Up and E: NEW GAME.
+# starts VS.EXE (the run ends there; the rest is not reached).
 300 key down E
 304 key up E
 340 key down Down

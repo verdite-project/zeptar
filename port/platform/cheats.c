@@ -15,7 +15,7 @@
 
 /* this run's: never saved */
 static int invincible, enemies_ignore, infinite_mp, hud_hidden, hands_hidden, world_frozen;
-static int walk_speed = PORT_WALK_SPEED_USUAL, slow_motion = PORT_SLOW_MOTION_OFF;
+static int move_speed = PORT_MOVE_SPEED_USUAL, slow_motion = PORT_SLOW_MOTION_OFF;
 static PortLandingPlace landing;
 static int landing_wanted;
 static unsigned int give_wanted;
@@ -67,12 +67,12 @@ void port_cheat_set_infinite_mp(int on) {
     turn(&infinite_mp, on, "infinite MP");
 }
 
-int port_cheat_walk_speed(void) {
-    return walk_speed;
+int port_cheat_move_speed(void) {
+    return move_speed;
 }
 
-void port_cheat_set_walk_speed(int percent) {
-    walk_speed = within(percent, PORT_WALK_SPEED_MIN, PORT_WALK_SPEED_MAX);
+void port_cheat_set_move_speed(int percent) {
+    move_speed = within(percent, PORT_MOVE_SPEED_MIN, PORT_MOVE_SPEED_MAX);
 }
 
 /* ---- Filming ---- */
@@ -242,7 +242,7 @@ int port_cheat_parse_option(int argc, char **argv, int *i) {
         void (*set)(int percent);
         int least, most;
     } percents[] = {
-        {"--walk-speed", port_cheat_set_walk_speed, PORT_WALK_SPEED_MIN, PORT_WALK_SPEED_MAX},
+        {"--move-speed", port_cheat_set_move_speed, PORT_MOVE_SPEED_MIN, PORT_MOVE_SPEED_MAX},
         {"--slow-motion", port_cheat_set_slow_motion, PORT_SLOW_MOTION_MIN, PORT_SLOW_MOTION_OFF},
     };
     const char *arg = argv[*i];
@@ -300,7 +300,7 @@ const char *port_cheat_usage(void) {
            "  --invincible      no HP lost and no death\n"
            "  --enemies-ignore  creatures never notice the player\n"
            "  --infinite-mp     magic costs nothing\n"
-           "  --walk-speed N    the player's walk, 25..200 percent\n"
+           "  --move-speed N    the player's walk, 25..200 percent\n"
            "  --film-mode       the cinematic camera, no HUD, invincible, infinite MP, enemies ignore you\n"
            "  --hide-hud        no gauges, icons, minimap or notices in the picture\n"
            "  --hide-hands      no hands, weapons or shield in the picture\n"

@@ -48,7 +48,7 @@ int port_state_parse_option(int argc, char **argv, int *i);
 const char *port_state_usage(void);
 /* Starts the game (port_programs_run) on its fiber, with a load first when --load-state asks for one
  * before the game's start; never returns (port/platform/main.c). */
-_Noreturn void port_state_run_game(void (*entry)(void));
+__attribute__((noreturn)) void port_state_run_game(void (*entry)(void));
 /* (port_vblank's end, on the game's fiber) takes a waiting request */
 void port_state_safe_point(void);
 

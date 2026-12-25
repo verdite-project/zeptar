@@ -32,6 +32,7 @@
 #include <game/ui/hud.h>
 #include <game/world/vis.h>
 #include <game/world/world_ids.h>
+#include <port/gameplay.h>
 #include <port/cheats.h>
 #include <port/cinematic.h>
 #include <port/host.h>
@@ -342,7 +343,7 @@ void st_seam_hand_action(int hand) {
 
 void st_seam_walk(void) {
     ghosts_in();
-    player_update_walk();
+    st_run_walk(); /* (player_update_walk, a run's step in two: game/st_run.c) */
     ghosts_out();
 }
 

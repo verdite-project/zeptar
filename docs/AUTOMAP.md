@@ -322,8 +322,38 @@ either renderer and at the window's resolution.
 - **The ways' names** on the full map are kept clear of each other, of the other markers' icons and of the player's
   arrow: each is tried beside its way on the right, the left, above and below, then a line lower or higher, and
   takes the first place that is clear (else, as in M4, the first that clears the other names).
-- **Walked floor** is drawn a little lighter and warmer than the floor around it: the way the player came ("The
+- **Walked floor** is drawn in a brown-orange, warm against the slate floor around it: the way the player came ("The
   trail": all of it, only the last steps, or none).
+
+### The look
+
+The map is drawn as a part of the game (the owner's call: it "doesn't look anything like in-game styling"). The kit is
+`port/ui/map_style.cpp`: the game's window, font and lenses, the F1 menu's key pictures, and the markers' icons. Nothing
+off the disc is kept in the repository: the window and the font are read from the player's disc at run time
+(`game_art.h`, `st_names_font_glyph`), and the rest is drawn in code.
+
+- **The window.** The full map and the Tower view sit in the game's own window over the whole picture. Behind it and in
+  it the picture is darkened, so the game's gauges do not show through the text (`automap_full_opacity` sets how much).
+- **The text** is the game's font: the world an orange heading over a thin rule, the area pale under it, DEPTH quieter.
+  The font has capitals only. Whole sentences (the hover label's lines, the legend's note, the Tower view's line) are in
+  Cabin, as the F1 menu's are.
+- **Sizes** (`sizes_for`): a pixel of the text is a whole number of the screen's pixels, or a half between two (1 at 600
+  lines, 1.5 at 720, 2 at 1080, 4 at 2160). The titles and the window's border are whole.
+- **The keys** are a bar along the bottom: key caps with the keys as bound now, or the controller's buttons in the F1
+  menu's button look once a controller was used last.
+- **Floors** are slate, a step darker the lower they are, with faint joints every 8 cells. **Walls** are the window
+  border's steel, lit on the top and left and dark on the bottom and right. **Another level** is greyed and darkened, but
+  never as dark as the window behind it.
+- **Water, fire, poison and acid** have their own colours and their own flecks (waves, sparks, bubbles, streaks), so none
+  is told by its colour alone. The flecks and joints show once a cell is large enough on the screen.
+- **The markers** are pixel drawings with a dark outline, each kind with its own shape, in two sizes (the small one is
+  the minimap's). A faint one (may appear, hidden) or a used one is the outline of the same drawing; one on another
+  level is darker. In a picture over 1080 lines they grow with it; how near the mouse must be is unchanged.
+- **The player** is the creature book's orange-gold arrow, one side lit and one in shade, drawn last.
+- **The minimap** uses the same colours and the small icons.
+- **Cost.** The bevels, edges, joints and flecks are worked out once, when the plan's cache is rebuilt
+  (`build_strips`: one pass over what is drawn, about 3 ms in the largest area with all of it revealed), and only placed
+  each frame. The icons and the font are one texture.
 
 ### The minimap and the status icons
 
@@ -380,7 +410,7 @@ over it, so it stays clean at any number of rows and columns (the whole tiles st
 rows as bands and their seams as lines inside it). The minimap's border is the same frame's lines (`stats_look_border`: of the
 outer tiles only their outer quarter, as every texel of the tiles is the window's half-transparent body, which would
 wash the map over), in every corner, so the two match. It is drawn over the map on an opaque backing, and the map
-is clipped to its inner edge, so nothing of the map shows under it; the minimap's opacity fades both together; the full map keeps its own look (it fills the window, with its own panels). Off, the
+is clipped to its inner edge, so nothing of the map shows under it; the minimap's opacity fades both together; the full map has the game's window ("The look"). Off, the
 PS1 look or the oracle: the game's icons.
 
 `--status-test [VBLANK:]NAME[,...]` puts statuses on once in play, as the game's own code does (tests and pictures
@@ -439,7 +469,7 @@ showed its title only. `area_has_map` (`port/automap/automap.c`) now leaves out 
 - **Three sections, one overlay.** Areas 0, 40 and 41 all run area 0's overlay; the map reads `area_state.area`, so
   each gets its own plan, fog and markers. Each has 6 or 7 doors of table A into world areas (and passages within its
   area, the secrets cheat only); no way joins the three to each other (`decomp/src/maps/README.md`).
-- **Its tabs.** So a section's full map shows a tab per section under the title ("Stairwell: Top, Middle, Bottom": areas
+- **Its tabs.** So a section's full map shows a tab per section, the pause menu's lens (orange for the one shown), under the title ("Stairwell: Top, Middle, Bottom": areas
   0, 40 and 41, the shaft's sections from the top, as their doors' heights stack them); a click shows that section's
   map as a browsed area (`open_section`; the player's own: home). Its ways out are clickable as any area's, and the
   Tower view opens each section. `--automap-browse` uses a tab for a step naming another section when the map shown
@@ -493,7 +523,7 @@ command line wins over the file.
 | `automap_pause` | 0, 1 | 1 | the game holds still while the full map is open |
 | `automap_full_opacity` | 40..100 | 92 | the full map's background |
 | `automap_minimap` | 0, 1 | 1 | the corner minimap in play |
-| `automap_minimap_corner` | 0..3 | 0 | top right, bottom right, top left, bottom left |
+| `automap_minimap_corner` | 0..3 | 1 | 0 top right, 1 bottom right (nothing of the HUD there, so it sits right in the corner), 2 top left, 3 bottom left |
 | `automap_minimap_size` | 10..45 | 24 | its side, in percent of the picture's height |
 | `automap_minimap_zoom` | 1..8 | 3 | blocks from its centre to its edge |
 | `automap_minimap_opacity` | 20..100 | 85 | the minimap's opacity |
@@ -538,21 +568,21 @@ markers and their labels, then places them on the plan.
 
 | Marker | From | Label |
 |---|---|---|
-| door (a line across its way) | table B kinds 0 and 1, `params.door.lock` 255 | "Door", "Open" while it stands open (state 1, 2 or 255) |
-| locked door (red) | the same, any other lock | "Locked door" and "Key: <item lock + 272>", "Opens from the front / back side only" (251 / 252), "Opened from elsewhere" (the group locks 0xf0-0xf3), "No key opens it" (254) |
-| mechanism (a wheel, hollow once open) | kind 50, but not the modes that only animate (below) | "Mechanism" (since the gate tally: it was "Gate"), how it is worked: "Examine to open; stays open" (mode 252), "Examine to open; shuts when you leave" (other modes), "Moves when you come near" (249; ", once": 250), "Moved by a scripted event" (0xf8), "Out of reach: worked from elsewhere" (use radius 0); locked: "Locked mechanism", "Needs <item>" or the lock's line as a door's; "Open" while open |
-| switch (a barred square) | kind 52 (OBJECT_KIND_GROUP_GATE) | "Switch" (it was "Gate"), "Also opens and shuts other doors" when a door or mechanism here has its group as its lock, "On" once worked; locked with a key: "Locked switch", "Key: <item>" (area 21's two: it was "Gate") |
+| door (an orange bar across its way; two stubs while it stands open) | table B kinds 0 and 1, `params.door.lock` 255 | "Door", "Open" while it stands open (state 1, 2 or 255) |
+| locked door (a red bar with a pale lock plate) | the same, any other lock | "Locked door" and "Key: <item lock + 272>", "Opens from the front / back side only" (251 / 252), "Opened from elsewhere" (the group locks 0xf0-0xf3), "No key opens it" (254) |
+| mechanism (a cog, hollow once open) | kind 50, but not the modes that only animate (below) | "Mechanism" (since the gate tally: it was "Gate"), how it is worked: "Examine to open; stays open" (mode 252), "Examine to open; shuts when you leave" (other modes), "Moves when you come near" (249; ", once": 250), "Moved by a scripted event" (0xf8), "Out of reach: worked from elsewhere" (use radius 0); locked: "Locked mechanism", "Needs <item>" or the lock's line as a door's; "Open" while open |
+| switch (a chest, hollow once worked; red when locked) | kind 52 (OBJECT_KIND_GROUP_GATE) | "Switch" (it was "Gate"), "Also opens and shuts other doors" when a door or mechanism here has its group as its lock, "On" once worked; locked with a key: "Locked switch", "Key: <item>" (area 21's two: it was "Gate") |
 | chest (the switch's icon) | kind 51 (OBJECT_KIND_ITEM_GATE: opening it shows the ground item it hides) | "Chest", "Open", "Empty" once open with its item taken; "Locked chest", "Needs a key" (the key's name only with the `items` or `hints` cheat: what opens a chest tells what is in it); "Contains <item>" with the `items` cheat, or "Empty" for a shut one with nothing in it |
 | door of table A (a line) | creature table A's entries 56-63 (below) | "Door", "To <area>", "Examine to open and go through" |
 | way out (a white diamond) | warps 237 (the event button) and 239 (walked into): `params.b[0]`; passages 224 (`objects_update`: entering the object's cell loads `params.b[5]`) | "To <the world's name> - <the area's name>" (`st_names_world`, `st_names_area`; the area's alone when it is in no world), how it is used; on the full map the name is written beside it, on two lines ("To FIRE WORLD" / "BURNING CAVERN", the second lined up after the "To "). A passage to its own area: "Passage within this area" |
-| save point (cyan) | kind 14 | "Save point" |
+| save point (a cyan crystal) | kind 14 | "Save point" |
 | healing point (a green cross) | kind 226 | "Healing point" |
-| message stone | kind 225 | "Message stone" |
-| item (gold) | table C, lying plainly on the ground (falling or resting, one the player can pick up: "Hidden items" below) | its name (`st_names_item`); the rest (in a chest, hidden, moved by a script, handed over in a scene) faint, with the `items` cheat only, and why |
-| person (pink) | table A, `CREATURE_FLAG_TALKS`, there now (active or dying) | the creature's name (`st_names_creature`), "Someone to talk to" |
-| creature (red) | table A, there now: with the `creatures` cheat only | its name (since M6 with the cheat even before its kind is in the creature book, `game_progress.creature_kind_bits[0]`: then "Not in your creature book yet"); its HP |
-| creature, may appear (a faint red ring) | table A, waiting to spawn (state 0): with the `creatures` cheat only, at its home (`creature_return_home`: its home record's cell and offset) | its name, "Not here now; may appear later" |
-| the map changes here (a purple bar) | a map block an area's script swaps (area 27's block 38): with the `secrets` cheat only | "The map changes here", "A scripted event swaps this section" |
+| message stone (a grey tablet) | kind 225 | "Message stone" |
+| item (a gold pouch; only its outline when hidden) | table C, lying plainly on the ground (falling or resting, one the player can pick up: "Hidden items" below) | its name (`st_names_item`); the rest (in a chest, hidden, moved by a script, handed over in a scene) faint, with the `items` cheat only, and why |
+| person (a pink bust) | table A, `CREATURE_FLAG_TALKS`, there now (active or dying) | the creature's name (`st_names_creature`), "Someone to talk to" |
+| creature (a red horned skull) | table A, there now: with the `creatures` cheat only | its name (since M6 with the cheat even before its kind is in the creature book, `game_progress.creature_kind_bits[0]`: then "Not in your creature book yet"); its HP |
+| creature, may appear (the skull's outline) | table A, waiting to spawn (state 0): with the `creatures` cheat only, at its home (`creature_return_home`: its home record's cell and offset) | its name, "Not here now; may appear later" |
+| the map changes here (a purple broken wall) | a map block an area's script swaps (area 27's block 38): with the `secrets` cheat only | "The map changes here", "A scripted event swaps this section" |
 | deadly drop (a yellow warning triangle) | a block whose floors the plan gives the deadly kind (area 6's block 68, below), once any of them is seen: one marker a block, at its seen deadly cell nearest their middle; on another level dimmed less than other markers | "Deadly drop", "Instant death: spikes below"; the hatched cells themselves label too |
 | secret door (a door, faint) | a door in the walls' look (below, "Secret doors") or one the owner's notes name, not found: with the `secrets` cheat only | "Secret door", "Looks like a wall; not found yet"; once found or open, an ordinary door |
 | secret lid (a door, faint) | a door that lies flat over something (below, "Secret lids"), shut: with the `secrets` cheat only | "Secret lid", "Covers something; not opened yet"; once open, "Lid / Open" |
@@ -890,7 +920,7 @@ The file's hints add to the table's (the table's win for the same entry). `tools
 
 On the full map a way out can be clicked to show the area it leads to, and its ways in turn (M5, after holyland's
 map browser: `port_automap_browse`, `browse_buttons`, `browse_way`). The browsed areas are a history: Back
-(Backspace, or the button in the top right corner) shows the one before, the last one the player's own; Home (the
+(Backspace, or the button in the top right corner, a lens with its key) shows the one before, the last one the player's own; Home (the
 key or the button) the player's own at once. Closing the map, or the player going into another area, goes home too.
 A way back into the player's own area is home.
 
@@ -920,7 +950,10 @@ A way back into the player's own area is home.
 
 ## The Tower view
 
-Tab on the full map (or `--automap-shot tower@VBLANK`) shows every area at once (M5, new for Shadow Tower):
+Tab on the full map (or `--automap-shot tower@VBLANK`) shows every area at once (M5, new for Shadow Tower). Each area is a
+row on the pause menu's lens: blue, orange for the player's own area (with his arrow) and the one under the mouse, grey
+for one not visited. The worlds are in two rows of four; in a small picture (800x600), where the text would not be
+readable so, in two columns of four:
 
 - **Grouped by world** as the game's Triangle page lists them (`menu_area_info_run`'s list, `src/game/menu/options.c`):
   HUMAN WORLD (4, 5, 1, 6), EARTH (11, 27, 12, 28, 15, 33), FIRE (3, 20, 24, 18), WATER (10, 21, 32, 37),
@@ -941,7 +974,7 @@ Tab on the full map (or `--automap-shot tower@VBLANK`) shows every area at once 
 - **How they connect**: the ways out of every area off the disc (its exit markers, read once), drawn as curves
   between the rows. The ways between the worlds' areas are drawn faint once either end has been visited (all with
   `reveal`); the many ways to the stairwell and the shops only for the area under the mouse. The area under the mouse
-  is lit with the areas it leads to, which the line at the bottom names ("???" for ones not visited).
+  is lit, and the areas it leads to have an orange line under them; the line at the bottom names them ("???" for ones not visited).
 - **A click** on an area opens its map in the browser (shown from its way into the player's area, if it has one).
   Back from it returns to the Tower view. In the Tower view, Tab or Backspace goes back to the map.
 

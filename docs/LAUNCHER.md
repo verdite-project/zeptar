@@ -11,7 +11,7 @@ the player's machine, unlike KF4 holyland's launcher.
 
 ## What it does
 
-`zeptar-launcher [--launcher] [--disc PATH | PATH] [-- game options...]`
+`zeptar-launcher [--launcher] [--disc PATH | PATH] [zeptar://install/MOD] [-- game options...]`
 
 1. It asks the game what it has: `zeptar --data-status` (below).
 2. **A disc that plays** and no `--launcher`: the game starts (`zeptar`, with the options after `--`), with no window of
@@ -35,7 +35,7 @@ when one is already remembered plays once and is not remembered.
 
 The launcher's setup is only the disc: the game's SETUP follows in the game, unchanged, so the sidebar shows DISC lit
 and then "then, in the game: PRESETS / CONTROLS / DISPLAY". There is no translation page (the disc is the North
-American release) and no mods site.
+American release).
 
 ## The game's commands
 
@@ -155,6 +155,33 @@ Any failure shows why (`res/update_failed.rml`): Try again, Download page, Play 
 **Testing.** `ZEPTAR_UPDATE_URL` (a test only; `file://` works) answers instead of GitHub for the update, its files may
 then be `file://` too, signed with `ZEPTAR_UPDATE_KEY` (64 hex digits). `ZEPTAR_UPDATE_LATEST_URL` answers instead of
 `releases/latest` for the check.
+
+## Mods from verdite.org
+
+A Zeptar mod's page on verdite.org has **Install**, a link to `zeptar://install/<id>`. The system gives it to the
+launcher, which does all of it; the game has no part but installing what it finds in the mods folder ([MODS.md](MODS.md)).
+
+1. `mod_page.cpp` (`res/mod.rml`) opens and `mod_fetch.cpp` fetches `https://verdite.org/mods/zeptar/<id>/entry.json` and
+   `entry.json.sig`.
+2. `mod_list.cpp` checks the signature (Ed25519 over the entry's exact bytes, by the key in `mod_list_key.h`: the site's
+   list's, not the release key), that the entry is this mod's and Zeptar's, its download on `https://github.com/`, its size
+   and its folder's name.
+3. The page shows the mod's name, version, author and size, whether it has scripts and which mods it needs, with
+   **Install** and Cancel. Nothing of the mod is downloaded before Install.
+4. The package is downloaded to `mods/.download-<id>`, its SHA-256 checked against the entry's, and renamed to
+   `mods/<folder>.stmod`. The game checks and unpacks it at its next start. **Play** starts it. A mod with scripts is off
+   until the player turns it on (F1 > Mods).
+
+A game already running is not told: the mod waits for its next start, and the page says so.
+
+**The links** are registered for the player at each start of a release: `mod_links_windows.cpp`
+(`HKEY_CURRENT_USER\Software\Classes\zeptar`, which the installer writes too and removes) and `mod_links_linux.cpp`
+(`~/.local/share/applications/zeptar-link.desktop`, pointing at the AppImage, with `xdg-mime`). A developer's build
+registers nothing.
+
+**Testing** without the site: `ZEPTAR_MODS_URL=file:///a/folder` (with `<id>/entry.json` and `.sig` in it) and
+`ZEPTAR_MODS_KEY` (the public half of the key they are signed with, 64 hex digits); the downloads are then `file://` too.
+The test `launcher` covers links, entries good and bad, and a whole fetch from such a folder.
 
 ## Running it here
 

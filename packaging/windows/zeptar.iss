@@ -46,6 +46,14 @@ Type: filesandordirs; Name: "{app}\licenses"
 [Files]
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+; The mods site's install links (zeptar://install/<id>, docs/LAUNCHER.md), as the launcher writes them at each start
+; (launcher/mod_links_windows.cpp); taken away with Zeptar.
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\zeptar"; ValueType: string; ValueName: ""; ValueData: "URL:Zeptar mod install link"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\zeptar"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\zeptar\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\zeptar-launcher.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\zeptar\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\zeptar-launcher.exe"" ""%1"""
+
 [Icons]
 Name: "{group}\Zeptar"; Filename: "{app}\zeptar-launcher.exe"
 Name: "{group}\Zeptar launcher (disc, data folder, updates)"; Filename: "{app}\zeptar-launcher.exe"; Parameters: "--launcher"

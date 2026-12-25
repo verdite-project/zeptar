@@ -110,6 +110,16 @@ typedef struct {
                              the game runs every vblank either way */
     int seamless_doors;   /* a door to another area opens onto it, seen and walked into (docs/SEAMLESS.md; 0,
                              default: the Remake preset turns it on) */
+    int run_button;       /* a button to run, as in King's Field II and III (game/st_run.c, docs/GAMEPLAY.md; 0, default:
+                             the Remake preset turns it on) */
+    int walk_speed;       /* with run_button: the walk's speed in percent of the game's, 50..100 (80, default); the run goes by it */
+    int versus_opponent;  /* versus mode: who player 1 fights, PORT_VERSUS_* (port/versus.h, docs/VERSUS.md; chosen on
+                             its setup page; the computer at its normal level, default) */
+    int versus_time;      /* versus mode's rounds in seconds (30; 0: no limit) */
+    int versus_damage[2]; /* the damage each player's fighter does, percent (100) */
+    int versus_2d;        /* 1: a 2D fighting game's controls (game/units/vs/vs_2d.c; 0, default: the game's) */
+    int versus_prompts;   /* 1: what the buttons do along the bottom of versus mode's menus (port/ui/versus_view.cpp; 0, default) */
+    int versus_balance;   /* 1: the creatures' hit points and damage evened out (game/units/vs/vs_balance.c; 0, default) */
     int draw_to_fog;      /* native, modern: the world drawn until the fog covers it, no pop-in through the fog
                              (docs/M2_2D.md section 4; 0, default: the Remake preset turns it on); 0: retail's range
                              (but through an open seamless door and down the tower's shaft) */
@@ -267,6 +277,7 @@ typedef struct {
     int base_rect[4];     /* R_BASE_VRAM: x, y, w, h (x in halfwords, w in pixels) */
     r_u8 base_24;         /* M2f: R_BASE_VRAM is a 24-bit display (the movies) */
     r_u8 front_end;       /* M2g: a front-end program's record (its pictures are 4:3: pillarboxed) */
+    r_u8 versus;          /* a frame of versus mode's fight (render_rec_vs_begin) */
     r_u8 message_dim;     /* the tick shows an inscription's text (render_rec_message_dim): modern dims behind it */
     short entry_fade_dark; /* the level of the area entry fade's black quad the tick drew (render_rec_entry_fade_dark),
                               -1: none; skip_area_blackout leaves it out */
@@ -344,6 +355,8 @@ void render_walk_close(int own);
 int render_3d_owner(const void *p);
 /* M2g: the HUD records the open record's tick drew (render_rec_hud: *count of 20 bytes; 0: none) */
 const unsigned char *render_walk_hud(int *count);
+/* the open record is a frame of versus mode's fight */
+int render_walk_versus(void);
 void render_ot_links(const void **ot0, const void **ot2_lo, const void **ot2_hi);
 /* the E1h word PutDrawEnv last set (the draw mode the walk starts from) */
 unsigned int render_draw_mode(void);
@@ -547,6 +560,7 @@ typedef struct {
     r_u32 words;           /* the payload's size in words after this header */
 } R2DHeader;
 
+void render_points_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RDrawList *out);
 void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RDrawList *out);
 /* the message dims render_2d_draw has added (docs/M2_2D.md "The message dim"; the exit report) */
 unsigned long render_2d_message_dims(void);

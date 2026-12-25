@@ -4,7 +4,7 @@
 #   freeze   Freeze World: two pictures of area 4's spider a second apart are the same, byte for byte, and are not
 #            without it; a teleport to another area ends it
 #   magic    Infinite MP: a spell's MP are back at the next frame, and spent without it
-#   walk     Walk Speed: a second of walking goes about half as far at 50 percent, and further at 150
+#   walk     Move Speed: a second of walking goes about half as far at 50 percent, and further at 150
 #   slow     Slow Motion: about a quarter of the ticks at 25 percent, and the camera's flight ends no sooner
 #   path     a camera path from a file is flown from its first mark through the second to the last in its time; a file
 #            of wrong lines is no path, and nothing breaks
@@ -100,7 +100,7 @@ elseif(WHAT STREQUAL "magic")
     want("${text}" kept "cast: [^\n]* mp 480/550" "report: [^\n]* mp 550/550")
 elseif(WHAT STREQUAL "walk")
     foreach(percent 50 100 150)
-        run(walk${percent} text 500 --walk-speed ${percent} --kbm-log --kbm-events ${SRC}/tools/kbm/filming_walk.txt)
+        run(walk${percent} text 500 --move-speed ${percent} --kbm-log --kbm-events ${SRC}/tools/kbm/filming_walk.txt)
         if(NOT text MATCHES "vblank 49[0-9] look yaw [0-9]+ pitch [0-9]+ pos ([0-9]+) ")
             message(FATAL_ERROR "filming_check (walk): no position in ${DIR}/walk${percent}.log")
         endif()

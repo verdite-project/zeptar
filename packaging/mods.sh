@@ -1,7 +1,7 @@
 #!/bin/sh
 # packaging/mods.sh BUILD PROGRAMS LICENSES: what mods' scripts need, from the build folder to beside the program (both
-# packages): verdot/ and libverdot, with its licence to LICENSES. Without libverdot (docs/BUILDING.md) a package still
-# plays, and mods with scripts say in the log that it is missing.
+# packages): verdot/ and libverdot, with its licence to LICENSES. Without libverdot (docs/BUILDING.md) mods' scripts would
+# not run, so no package is made.
 set -eu
 build=$1
 programs=$2
@@ -15,7 +15,7 @@ for library in libverdot.so libverdot.dll libc++.dll libunwind.dll; do
   fi
 done
 if [ -z "$found" ]; then
-  echo "WARNING: libverdot was not built: mods' scripts will not run in this package" >&2
-  exit 0
+  echo "libverdot is not in out/verdot, so mods' scripts would not run in this package: docs/PACKAGING.md, The script engine" >&2
+  exit 1
 fi
 mv "$programs/verdot/GODOT_LICENSE.txt" "$licenses/Godot.txt"

@@ -25,6 +25,7 @@
 #include <port/cheats.h>
 #include <port/fx_test.h>
 #include <port/stats.h>
+#include <port/versus.h>
 #include <port/host.h>
 #include <port/images.h>
 #include <port/memory.h>
@@ -67,7 +68,7 @@ static void usage(void) {
         "                    headless: none. none: no card in slot 1 (nor in slot 2 without --card2)\n"
         "  --card2 FILE|none the memory card in slot 2, as --card. Default with a window: card2.mcd\n"
         "                    in the data folder; headless: none. none: no card in slot 2\n"
-        "  --start PROGRAM   the first program: str (default), title, optxt, st or end\n"
+        "  --start PROGRAM   the first program: str (default), title, optxt, st, end or vs\n"
         "  --until-program P exit 0 when program P (str, title, optxt, st, end, vs) starts\n"
         "  --skip-frontend   skip STR, TITLE (as a new game), OPTXT and END, as M0 did\n"
         "  --headless        no window and no real-time pacing (tests; implied by the comparison)\n"
@@ -110,6 +111,7 @@ static void usage(void) {
     fputs(port_quick_usage(), stderr);
     fputs(port_save_slot_usage(), stderr);
     fputs(port_saves_usage(), stderr);
+    fputs(port_versus_usage(), stderr);
     fputs(port_auto_key_usage(), stderr);
     fputs(port_cheat_usage(), stderr);
     fputs(port_cinematic_usage(), stderr);
@@ -410,6 +412,8 @@ int main(int argc, char **argv) {
             /* port/platform/save_slots.c: --save-slot */
         } else if (port_saves_parse_option(argc, argv, &i)) {
             /* port/platform/saves.c: --saves, --saves-pick */
+        } else if (port_versus_parse_option(argc, argv, &i)) {
+            /* port/platform/versus.c: --versus-demo */
         } else if (port_auto_key_parse_option(argc, argv, &i)) {
             /* port/platform/gameplay.c: --auto-key-test */
         } else if (port_cheat_parse_option(argc, argv, &i)) {

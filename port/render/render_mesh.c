@@ -184,7 +184,7 @@ static void put(const PsFace *f, int n, const int *idx, const int *x, const int 
     if (p == NULL) {
         return;
     }
-    p->flags = R_PRIM_TEXTURED | (n == 4 ? R_PRIM_QUAD : 0) | (gouraud ? R_PRIM_GOURAUD : 0) |
+    p->flags = (f->flat ? 0 : R_PRIM_TEXTURED) | (n == 4 ? R_PRIM_QUAD : 0) | (gouraud ? R_PRIM_GOURAUD : 0) |
                (f->raw ? R_PRIM_RAW : 0) | (f->semi ? R_PRIM_SEMI : 0);
     p->space = R_SPACE_SCREEN;
     p->layer = (r_u8)f->layer;
@@ -201,9 +201,9 @@ static void put(const PsFace *f, int n, const int *idx, const int *x, const int 
         v->z = 0.0f;
         v->u = (float)uv[i][0];
         v->v = (float)uv[i][1];
-        v->r = c[gouraud ? i : idx[0]][0];
-        v->g = c[gouraud ? i : idx[0]][1];
-        v->b = c[gouraud ? i : idx[0]][2];
+        v->r = c[gouraud ? i : 0][0]; /* (a flat face has one colour) */
+        v->g = c[gouraud ? i : 0][1];
+        v->b = c[gouraud ? i : 0][2];
         v->a = 0;
     }
 }
@@ -427,7 +427,7 @@ void m_emit(const MFace *f, int n, const MVertex *const *v, const uint8_t (*uv)[
     if (p == NULL) {
         return;
     }
-    p->flags = R_PRIM_TEXTURED | (f->fog ? R_PRIM_FOG : 0) | (n == 4 ? R_PRIM_QUAD : 0) |
+    p->flags = (f->flat ? 0 : R_PRIM_TEXTURED) | (f->back ? R_PRIM_BACK : 0) | (f->fog ? R_PRIM_FOG : 0) | (n == 4 ? R_PRIM_QUAD : 0) |
                (gouraud ? R_PRIM_GOURAUD : 0) | (f->raw ? R_PRIM_RAW : 0) | (f->semi || f->ghost ? R_PRIM_SEMI : 0) | (f->ghost ? R_PRIM_GHOST : 0) |
                (f->no_ao ? R_PRIM_NO_AO : 0);
     p->space = R_SPACE_VIEW;

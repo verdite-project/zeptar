@@ -81,6 +81,12 @@ A suppression is only for proven retail behaviour that stays harmless in the por
   retail's COMMON symbols were (`--allow-multiple-definition`, `st_duplicates`). ASan would register
   both copies and report an ODR violation on Windows.
 
+- **A3:** `arena_model_0`, `packet_buffers` (VS.EXE). `match_load_resources` reads the creature names
+  into `arena_model_0`, 20,000 bytes, and on into `packet_buffers` right after it, as on the PS1 (both are
+  one unit's, `vs.bss_file_packet_buffers`; checked with `nm` in the Linux and Windows builds).
+- **A4:** `requested_items`, `requested_item_2p`, `round_wins`, `round_wins_2p` (VS.EXE). Loops over the
+  two players read the second word as `[1]` of the first; each pair is one unit's, back to back (`nm`).
+
 `tools/sanitizers/ubsan.supp` (at run time):
 
 - **U1:** `bounds:ground_items_clear`. It clears `collected_bits[0..9]`, one word past the 9-word
@@ -93,10 +99,13 @@ A suppression is only for proven retail behaviour that stays harmless in the por
 - **U3:** `bounds:world_draw_objects`, `bounds:world_draw_ground_items`.
   `scratch.model_needed[40]` is indexed by model id (up to 332) and runs over the scratchpad's later
   fields, as `game/core/scratch.h` documents. There are no pointers there in the port.
-- **U4:** `function:cd_request_sync_callback`, `function:objects_load`. Callbacks are stored as one
+- **U4:** `function:cd_request_sync_callback`, `function:objects_load`, `function:cd_queue_sync_callback`
+  (VS.EXE's copy of the first). Callbacks are stored as one
   function type and called through a cast to their real type (the CD request's done callback; the
   area's `load_object` hook, which is `area_hook_none`). Harmless in the host's calling convention,
   as on the PS1.
+- **U5:** `bounds:hud_draw_round_wins` (A4's second word) and `bounds:sound_play_tone` (VS.EXE), whose
+  search for a free voice ends by reading `voice_status[-1]`, the byte before the 24 states.
 
 These were known before and did not show up here: `KF_NULL_READ`, `KF_PAST_END_ROW` (END.EXE's
 `staff_page_frames`) and the 8 bytes of `vis_table_c.types` that spill into `entries[0]`

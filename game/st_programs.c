@@ -9,7 +9,7 @@
  *   2 OPTXT.EXE the opening text -> ST
  *   3 ST.EXE    the game -> TITLE after a game over, END after the ending
  *   4 END.EXE   the ending movie and the staff roll -> TITLE
- *   5 VS.EXE    versus mode: not built yet, back to TITLE
+ *   5 VS.EXE    versus mode -> TITLE
  *
  * A program's .data and .bss start over on each run, as loading it from disc
  * did (port/platform/images.c). The front-end programs' globals carry the prefix
@@ -47,7 +47,7 @@ static const char *const program_names[PROGRAM_COUNT] = {
 };
 static const char *const program_options[PROGRAM_COUNT] = { "str", "title", "optxt", "st", "end", "vs" };
 
-/* where --skip-frontend (and VS.EXE, not built yet) leads */
+/* where --skip-frontend leads */
 static const u8 program_skip_to[PROGRAM_COUNT] = {
     PROGRAM_TITLE, PROGRAM_OPTXT, PROGRAM_ST, PROGRAM_ST, PROGRAM_TITLE, PROGRAM_TITLE,
 };
@@ -58,6 +58,8 @@ int prg_str_main(void);
 int prg_title_main(void);
 int prg_optxt_main(void);
 int prg_end_main(void);
+int prg_vs_main(void);
+void prg_vs_port_vs_bounds_init(void); /* game/units/vs/rdata_bss_bounds.c */
 void port_st_bounds_init(void);
 void intro_skip_program(int program); /* port/sdk/intro_skip.h */
 void menu_load_reset(void); /* port/sdk/menu_load.h */
@@ -72,6 +74,7 @@ static const FrontendProgram frontend[PROGRAM_COUNT] = {
     [PROGRAM_TITLE] = { "prg_title", prg_title_main },
     [PROGRAM_OPTXT] = { "prg_optxt", prg_optxt_main },
     [PROGRAM_END] = { "prg_end", prg_end_main },
+    [PROGRAM_VS] = { "prg_vs", prg_vs_main },
 };
 
 static int program_by_option(const char *name) {
@@ -113,6 +116,9 @@ static void run_frontend(int program, int run) {
     port_log("[programs] running %s\n", program_names[program]);
     port_image_reset(frontend[program].image);
     port_frontend_start(program, run);
+    if (program == PROGRAM_VS) {
+        prg_vs_port_vs_bounds_init();
+    }
     audio_trace_pause(1); /* --spu-trace: ST.EXE's LIBSND only, as tools/state-compare's */
     if (program == PROGRAM_TITLE) {
         /* (where TITLE.EXE keeps its picture: decomp src/frontend/title/main.c, load_title_data) */
@@ -146,6 +152,7 @@ _Noreturn void port_programs_run(void) {
     }
     for (;;) {
         port_program_current = program;
+        render_program_changed(); /* (the field of view is ST.EXE's only) */
         menu_load_reset(); /* a menu load in progress belongs to the program before this one (port/sdk/menu_load.c) */
         intro_skip_program(program); /* the boot movies' skip (port/sdk/intro_skip.c) */
         if (program == until) {
@@ -164,12 +171,8 @@ _Noreturn void port_programs_run(void) {
         } else {
             int next = program < PROGRAM_COUNT ? program_skip_to[program] : PROGRAM_TITLE;
 
-            if (program == PROGRAM_VS) {
-                port_log("[programs] VS.EXE (versus mode) is not ported yet: back to TITLE.EXE\n");
-            } else {
-                port_log("[programs] %s skipped (--skip-frontend): on to %s\n",
-                    program < PROGRAM_COUNT ? program_names[program] : "?", program_names[next]);
-            }
+            port_log("[programs] %s skipped (--skip-frontend): on to %s\n",
+                program < PROGRAM_COUNT ? program_names[program] : "?", program_names[next]);
             if (program == PROGRAM_TITLE) {
                 *MAILBOX_BYTE_1 = 0; /* a new game, not "continue" */
             }

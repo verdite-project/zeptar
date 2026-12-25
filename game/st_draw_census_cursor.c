@@ -18,7 +18,7 @@
 
 void port_census_packet_region(void **lo, void **hi) {
     *lo = packet_buffers;
-    *hi = (u8 *)packet_buffers + 2 * 0x20000; /* gfx_init: two buffers of PACKET_WORDS (0x20000 bytes) */
+    *hi = packet_buffers + 2 * PACKET_WORDS; /* gfx_init: two buffers */
 }
 
 void port_census_cursor(int scratch, void **cur, void **lo, void **hi, int *buf) {

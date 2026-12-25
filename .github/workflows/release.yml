@@ -42,14 +42,64 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+  # libverdot, which runs mods' scripts (docs/PACKAGING.md, "The script engine"): Godot, built from the source and
+  # patches Verdot pins, both systems' on Ubuntu 22.04 (its glibc is the oldest the AppImage runs on). Kept between runs
+  # until one of those changes.
+  engine:
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    strategy:
+      matrix:
+        system: [linux, windows]
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      LLVM_MINGW: "20260616"
+      LLVM_MINGW_SHA256: 534b92e067b22a6b4441f48ae9240a3341b17825d04d577eab0cf85c44b4deda
+    steps:
+      - name: Tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git g++ python3 python3-pip pkg-config xz-utils
+          git config --global --add safe.directory '*'
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - id: kept
+        uses: actions/cache@v4
+        with:
+          path: out/verdot/${{ matrix.system }}
+          key: libverdot-${{ matrix.system }}-${{ env.LLVM_MINGW }}-${{ hashFiles('third_party/verdot/runtime/**', 'third_party/verdot/tools/build_runtime.py') }}
+      - name: Download llvm-mingw
+        if: matrix.system == 'windows' && steps.kept.outputs.cache-hit != 'true'
+        run: |
+          lm="llvm-mingw-$LLVM_MINGW-ucrt-ubuntu-22.04-x86_64"
+          curl -fsSL -o /tmp/lm.tar.xz "https://github.com/mstorsjo/llvm-mingw/releases/download/$LLVM_MINGW/$lm.tar.xz"
+          echo "$LLVM_MINGW_SHA256  /tmp/lm.tar.xz" | sha256sum -c -
+          mkdir -p /opt/llvm-mingw && tar -xJf /tmp/lm.tar.xz -C /opt/llvm-mingw --strip-components=1
+          echo /opt/llvm-mingw/bin >> "$GITHUB_PATH"
+      - name: Build
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          pip3 install scons==4.9.1
+          python3 third_party/verdot/tools/build_runtime.py --system ${{ matrix.system }} --out out/verdot --jobs "$(nproc)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libverdot-${{ matrix.system }}
+          path: out/verdot/${{ matrix.system }}
+          if-no-files-found: error
+
   linux:
-    needs: version
+    needs: [version, engine]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           submodules: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: libverdot-linux
+          path: out/verdot/linux
       - name: Package
         run: scripts/package-linux.sh "${{ needs.version.outputs.version }}"
       - uses: actions/upload-artifact@v4
@@ -59,7 +109,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    needs: version
+    needs: [version, engine]
     runs-on: windows-latest
     env:
       LLVM_MINGW: "20260616"
@@ -89,6 +139,10 @@ jobs:
           tools="$(cygpath -m "$RUNNER_TEMP/tools")"
           echo "$tools/$lm/bin" >> "$GITHUB_PATH"
           echo "$tools/ninja" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v4
+        with:
+          name: libverdot-windows
+          path: out/verdot/windows
       - name: Package
         run: scripts/package-windows.sh "${{ needs.version.outputs.version }}"
       - uses: actions/upload-artifact@v4
@@ -132,6 +186,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: zeptar-*
           path: dist
           merge-multiple: true
       # Every file's checksum, for the launcher's update (docs/LAUNCHER.md, "Updates"). The owner signs it
@@ -168,6 +223,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: zeptar-*
           path: dist
           merge-multiple: true
       - name: Zip each package with the password

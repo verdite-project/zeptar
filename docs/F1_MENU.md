@@ -80,12 +80,20 @@ live; none needs a restart.
 | | Video and Voices | `video_volume` (new) | 0..100 % | yes: heard while dragging (in the mix) |
 | | Mute Footsteps | `mute_footsteps` (new) | 0, 1 | yes: the player's own steps from the next one on ([AUDIO.md](AUDIO.md) "Mute Footsteps") |
 | Gameplay | Game Speed | `game_speed` | 60..150 %; 100 is the PS1's limit and the default | yes ([GAMEPLAY.md](GAMEPLAY.md)) |
+| | Run Button | `run_button` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
+| | Walk Speed | `walk_speed` (new) | 50..100 % | yes, with Run Button |
 | | Seamless Doors | `seamless_doors` (new) | 0, 1 | yes (native, modern; [SEAMLESS.md](SEAMLESS.md)) |
 | | Graphics: Geometry Fixes | `geometry_fixes` (new) | 0, 1 | yes (native, modern; the picture, and a stair it evens out; [GEOMETRY_FIXES.md](GEOMETRY_FIXES.md)) |
 | | Skip Blackout | `skip_area_blackout` (new) | 0, 1 | yes (native, modern; display only; [GAMEPLAY.md](GAMEPLAY.md)) |
 | | Auto Unlock | `auto_key` | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | Shield Size | `shield_size` (new) | 60..100 % | yes: while dragging (native, modern; display only; [M2_FEATURES.md](M2_FEATURES.md)) |
 | | Transparent Shield | `shield_ghost` (new) | 0, 1 | yes (native, modern; display only) |
+| | Versus Mode: Opponent | `versus_opponent` (new) | a second player, or the computer at three levels | yes: in a fight too, where the second controller or the computer takes over ([VERSUS.md](VERSUS.md)) |
+| | Round Time | `versus_time` (new) | 30 s (the PS1's), 45, 60, 75, 99, no limit | from the next round |
+| | Player 1 Damage, Player 2 Damage | `versus_damage_1p`, `versus_damage_2p` (new) | 10..400 % | yes |
+| | 2D Controls | `versus_2d` (new) | 0, 1 | yes |
+| | Balanced Creatures | `versus_balance` (new) | 0, 1 | from the next round |
+| | Versus Button Prompts | `versus_prompts` (new) | 0, 1 | yes |
 | | Gameplay Fixes: Weapon Elements, Focus and Speed Gauges, Magic Attack Display | `fix_weapon_element`, `fix_focus_speed`, `fix_magic_attack_display` | 0, 1 | yes ([STATS.md](STATS.md)) |
 | Interface | Menu Size | `ui_scale` (new) | 50..200 % (the developers' menu: over the display's scaling; the player menu: its rows' and help's text) | yes |
 | | Two-Handed Note | `two_handed_note` | 0, 1 | yes, either renderer, not part of the PS1 look ([STATS.md](STATS.md)) |
@@ -231,7 +239,7 @@ the sidebar:
 - **Unlocking turns nothing on**: Cheats holds the rows as they were (all off by default). Hiding it again leaves
   them as they are.
 - **What it holds**, in order ([GAMEPLAY.md](GAMEPLAY.md), "Cheats", says what each does in the game):
-  - **Player**: Invincible, Enemies Ignore You, Infinite MP and Walk Speed, off at every start, never saved.
+  - **Player**: Invincible, Enemies Ignore You, Infinite MP and Move Speed, off at every start, never saved.
   - **Automap** and **Extended Stats** (the shared rows marked `CHEAT`): the automap's Reveal Map, Items, Mechanisms, Creatures,
     Secrets and Hints (the guide's hand-written hints), and the extended stats' Spoilers (its last level names
     creatures' weaknesses before you meet them). No other section shows them. The developers' menu (Shift+F1) shows
@@ -459,7 +467,8 @@ actions, under Defaults, the three control schemes ([CONTROLS.md](CONTROLS.md) s
 and Keyboard Only Defaults put that scheme's keys back (the key slots; mouse look on, or off for Keyboard Only),
 Controller Defaults the selected Controller Layout's buttons (the controller slots); the other slots are kept, and a note names the
 scheme picked last. The actions are the game's features by name, in groups: Movement, Hands,
-Items, View, System, Menus and, with its cheat on, Cinematic Camera. A key may have one action in play and another in
+Items, View, System, Menus, Versus Mode: Player 1 and Player 2 (its fights' keys, CONTROLS.md "Versus mode") and, with
+its cheat on, Cinematic Camera. A key may have one action in play and another in
 menus; one whose two actions work at the same time is drawn red, and its row's note says which (`port_actions_clash`). The
 port's fixed ways out (Enter, Escape, the mouse's two buttons in menus) are named above the groups. The game's own
 BUTTON option is taken over: it opens Key Bindings here, on the first action's first controller slot ([CONTROLS.md](CONTROLS.md),

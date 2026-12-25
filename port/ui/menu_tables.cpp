@@ -138,7 +138,7 @@ const Row graphics_rows[] = {
      "stays where it is.",
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
     {"fov", "Field of View",
-     "FOV in degrees, measured at 4:3. Wider screens see more at the sides; 56 is the PS1 default.",
+     "FOV in degrees, measured at 4:3. Wider screens see more at the sides; 56 is the PS1 default. Versus mode keeps its own view.",
      // (render.h: FOV_MIN, FOV_MAX)
      RowKind::slider, nullptr, 0, 40, 110, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW, true},
     // lighting (docs/M2_LIGHTING.md)
@@ -195,11 +195,28 @@ const Choice stats_spoilers[] = {{"Figures only", "0"}, {"Hidden effects", "1"},
 const Choice stats_sides[] = {{"Both sides", "auto"}, {"Left", "left"}, {"Right", "right"}};
 const int game_speeds[] = {60, 75, 100, 125, 150}; // (port/host.h: PORT_GAME_SPEED_MIN, MAX)
 
+const int walk_speeds[] = {50, 60, 70, 75, 80, 85, 90, 95, 100};
+const Choice versus_opponents[] = {{"Second player", "0"}, {"Computer: easy", "1"}, {"Computer: normal", "2"},
+    {"Computer: hard", "3"}};
+const Choice versus_times[] = {{"30 seconds (PS1)", "30"}, {"45 seconds", "45"}, {"60 seconds", "60"}, {"75 seconds", "75"},
+    {"99 seconds", "99"}, {"No limit", "0"}};
+const int versus_damages[] = {10, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400};
+
 const Row gameplay_rows[] = {
     {nullptr, "World", "", RowKind::heading},
     {"game_speed", "Game Speed",
      "Speed of movement, enemies and timers. Audio is not affected. 100% is the default; 75% is a typical PS1 speed.",
      RowKind::slider, nullptr, 0, 60, 150, 1, "%d%%", 0, true, game_speeds, COUNT(game_speeds)},
+    {nullptr, "Running", "", RowKind::heading},
+    {"run_button", "Run Button",
+     "Hold Run (Key Bindings, under Movement) to run, as in King's Field II and III. Running drains the weapon and magic "
+     "gauges and lowers your defense, and you cannot attack. Run the weapon gauge empty and it stays empty for 2 "
+     "seconds after you stop.",
+     RowKind::toggle},
+    {"walk_speed", "Walk Speed",
+     "How fast you walk while Run Button is on, and running with it. 100% is the original speed; 80% is about the speed of "
+     "King's Field II and III.",
+     RowKind::slider, nullptr, 0, 50, 100, 1, "%d%%", 0, true, walk_speeds, COUNT(walk_speeds)},
     {nullptr, "Quality of Life", "", RowKind::heading},
     {"seamless_doors", "Seamless Doors",
      "Doors to other areas open onto the next area, seen through the doorway and walked into, with no loading "
@@ -226,6 +243,21 @@ const Row gameplay_rows[] = {
      "magic and weapon gauges faster.", RowKind::toggle},
     {"fix_magic_attack_display", "Magic Attack Display", "EQUIP INFO shows the magic attack a spell actually hits "
      "with. Display only.", RowKind::toggle},
+    {nullptr, "Versus Mode", "", RowKind::heading},
+    {"versus_opponent", "Opponent", "Who player 1 fights. Also on versus mode's own menu.", RowKind::choice, versus_opponents,
+     COUNT(versus_opponents)},
+    {"versus_time", "Round Time", "How long a round lasts. The music loops in rounds longer than the PS1's 30 seconds. Applies "
+     "from the next round on.", RowKind::choice, versus_times, COUNT(versus_times)},
+    {"versus_damage_1p", "Player 1 Damage", "How much damage player 1's creature does.", RowKind::slider, nullptr, 0, 10,
+     400, 5, "%d%%", 0, true, versus_damages, COUNT(versus_damages)},
+    {"versus_damage_2p", "Player 2 Damage", "How much damage player 2's or the computer's creature does.", RowKind::slider,
+     nullptr, 0, 10, 400, 5, "%d%%", 0, true, versus_damages, COUNT(versus_damages)},
+    {"versus_2d", "2D Controls", "Like a 2D fighting game: the creatures always face each other. Left and right walk toward "
+     "or away from the opponent, up and down walk around it, as seen on the screen.", RowKind::toggle},
+    {"versus_balance", "Balanced Creatures", "Health and damage changed for each creature so that fights are less one-sided. "
+     "No creature can win with a single attack. Applies from the next round on.", RowKind::toggle},
+    {"versus_prompts", "Versus Button Prompts", "Shows what each button does along the bottom of versus mode's menus.",
+     RowKind::toggle},
 };
 
 const Row menu_rows[] = {
@@ -249,7 +281,8 @@ const Row interface_rows[] = {
      "Lists potions first in the item use menu.",
      RowKind::toggle},
     {"fast_menu_loads", "Instant Menus",
-     "ARRANGE ITEMS, CREATURE BOOK and EQUIP INFO open and close without a loading screen.",
+     "ARRANGE ITEMS, CREATURE BOOK and EQUIP INFO open and close without a loading screen. Versus mode's "
+     "menus and creature list load at once.",
      RowKind::toggle},
     {nullptr, "HUD", "", RowKind::heading},
     {"status_display", "Status Timers",

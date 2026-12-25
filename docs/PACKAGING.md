@@ -8,9 +8,9 @@ disc ([LAUNCHER.md](LAUNCHER.md)).
 
 | Package | Made by | Holds |
 |---|---|---|
-| `Zeptar-VERSION-win-x64.zip` | `scripts/package-windows.sh` (on Windows, llvm-mingw's clang on PATH, as CI's windows job) | `Zeptar-VERSION-win-x64/`: `zeptar.exe`, `zeptar-launcher.exe`, `SDL3.dll`, `README.txt`, `licenses/` |
+| `Zeptar-VERSION-win-x64.zip` | `scripts/package-windows.sh` (on Windows, llvm-mingw's clang on PATH, as CI's windows job) | `Zeptar-VERSION-win-x64/`: `zeptar.exe`, `zeptar-launcher.exe`, `SDL3.dll`, the script engine (`libverdot.dll`, `libc++.dll`, `libunwind.dll`, `verdot/`), `README.txt`, `licenses/` |
 | `Zeptar-VERSION-win-x64-setup.exe` | `packaging/windows/make-installer.ps1` (Inno Setup, `zeptar.iss`) from the zip | the same, installed per user in `%LOCALAPPDATA%\Programs\Zeptar` (no administrator); Start menu: Zeptar, and Zeptar launcher (`--launcher`) |
-| `Zeptar-VERSION-x86_64.AppImage` | `scripts/package-linux.sh` (podman or docker; `packaging/appimage/Containerfile`, Ubuntu 22.04, glibc 2.35) | `zeptar`, `zeptar-launcher` (SDL3 and the C++ runtime linked in), the README and licences; `AppRun` starts the launcher |
+| `Zeptar-VERSION-x86_64.AppImage` | `scripts/package-linux.sh` (podman or docker; `packaging/appimage/Containerfile`, Ubuntu 22.04, glibc 2.35) | `zeptar`, `zeptar-launcher` (SDL3 and the C++ runtime linked in), the script engine (`libverdot.so`, `verdot/`), the README and licences; `AppRun` starts the launcher |
 
 Each build is the test builds' optimisation (RelWithDebInfo) without debug info (`-s`), with `-DZEPTAR_VERSION=VERSION`
 so the launcher knows its version (its updates; `zeptar-launcher --version` says `Zeptar launcher VERSION`, and the
@@ -20,6 +20,16 @@ Monocypher, Kenney's Input Prompts (CC0). `docs/release/README.txt` is the playe
 icon (`packaging/appimage/zeptar.svg`) is our own drawing in the F1 menu's colours.
 
 The installer's `AppId` (`zeptar.iss`) is Zeptar's alone: never change it, and never give another port this one.
+
+## The script engine
+
+Mods' scripts run in `libverdot`, Godot built as a library from the source and patches Verdot pins
+(`third_party/verdot/runtime`). A package without it would play but run no mod's scripts, so `packaging/mods.sh` refuses
+to make one. `release.yml`'s `engine` job builds both systems' (about 5 minutes each, kept until Verdot's pins change).
+For a package made here, build it first into `out/verdot` (needs SCons; the Linux one on Ubuntu 22.04, so that it needs no
+newer glibc than the AppImage; the Windows one with llvm-mingw on PATH):
+
+    python3 third_party/verdot/tools/build_runtime.py --system linux --out out/verdot
 
 ## The tag is the version
 

@@ -25,6 +25,7 @@
 #include <port/mod_title.h>
 #include <port/movie.h>
 #include <port/savestate.h>
+#include <port/versus.h>
 
 static XaDecoder decoder;
 static int last_file = -1, last_channel = -1;
@@ -107,6 +108,9 @@ void port_xa_sector(const unsigned char *raw) {
         last_channel = channel;
     }
     frames = xa_decode_sector(&decoder, raw + 12, (unsigned char)coding, pcm, &rate, &channels);
+    if (port_program_current == XA_PROGRAM_VS && rate == 37800 && channels == 2) {
+        port_versus_music_frames(channel, played, pcm, frames);
+    }
     played++;
     if (port_program_current == XA_PROGRAM_TITLE && port_mod_title()->music != NULL) {
         return; /* (a mod's own plays: port_mod_title_music_begin) */

@@ -163,6 +163,10 @@ int port_controls_take_quick_use(void) {
     return 0;
 }
 
+int port_controls_run_held(void) {
+    return 0;
+}
+
 int port_controls_quick_menu_asked(void) {
     return 1; /* (no keys of the port's: the game's buttons are its own) */
 }
@@ -202,4 +206,20 @@ void port_hook_menu_load(void) {
 
 void port_hook_menu_screen(int screen) {
     (void)screen;
+}
+
+/* versus mode's menus (port/include/port/versus.h): no mouse */
+#include <string.h>
+#include <port/versus.h>
+
+int port_versus_menu(int width, PortVersusMouse *mouse) {
+    (void)width;
+    memset(mouse, 0, sizeof *mouse);
+    return 0;
+}
+
+void port_versus_menu_done(void) {
+}
+
+void port_controls_versus_fight(void) {
 }

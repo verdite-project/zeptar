@@ -86,12 +86,14 @@ const struct {
     const char *heading;
     int first, last;
 } binding_groups[] = {
-    {"Movement", PORT_ACT_FORWARD, PORT_ACT_TURN_RIGHT},
+    {"Movement", PORT_ACT_FORWARD, PORT_ACT_RUN},
     {"Hands", PORT_ACT_RIGHT_HAND, PORT_ACT_SWAP_LEFT},
     {"Items", PORT_ACT_INTERACT, PORT_ACT_QUICK_ITEMS},
     {"View", PORT_ACT_LOOK_UP, PORT_ACT_MAP},
     {"System", PORT_ACT_MENU, PORT_ACT_RELEASE_MOUSE},
     {"Menus", PORT_ACT_MENU_UP, PORT_ACT_TIDY},
+    {"Versus Mode: Player 1", PORT_ACT_VERSUS_1P, PORT_ACT_VERSUS_2P - 1},
+    {"Versus Mode: Player 2", PORT_ACT_VERSUS_2P, PORT_ACT_COUNT - 1},
     {"Cinematic Camera", PORT_ACT_CINEMATIC, PORT_ACT_LAND}, // (last: only listed with the cheat on, row_count)
 };
 
@@ -275,11 +277,17 @@ const OwnRow mods_now = {
     "", "", RowKind::note, nullptr, nullptr, 0, 1, 1, nullptr, nullptr, []() -> std::string {
         if (port_mods_count() == 0) {
             return port_mods_restart_needed() ? "Restart Zeptar to install the mod."
-                                              : "No mods installed. Drop a mod's .stmod file on this window, then restart Zeptar.";
+                                              : "No mods installed. Get some from verdite.org, or drop a mod's .stmod file on this window and restart Zeptar.";
         }
         return port_mods_restart_needed() ? "Restart Zeptar to apply your changes."
                                           : "Drop a mod's .stmod file on this window to install it. Turning mods on or off takes effect after a restart.";
     },
+};
+
+const OwnRow get_mods = {
+    "Get Mods",
+    "Opens Zeptar's mods on verdite.org in your browser. Install on a mod's page gives it to Zeptar's launcher.",
+    RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { open_mods_site(); },
 };
 
 const OwnRow open_mods_folder = {
@@ -327,9 +335,9 @@ const OwnRow infinite_mp = {
     "Infinite MP", "Magic costs nothing. Turns off when the game closes.", RowKind::toggle, port_cheat_infinite_mp,
     port_cheat_set_infinite_mp,
 };
-const OwnRow walk_speed = {
-    "Walk Speed", "How fast you walk. 100% is the game's own; lower is good for a slow walk on film.", RowKind::number,
-    port_cheat_walk_speed, port_cheat_set_walk_speed, PORT_WALK_SPEED_MIN, PORT_WALK_SPEED_MAX, 5, describe_percent,
+const OwnRow move_speed = {
+    "Move Speed", "How fast you walk and run. 100% is the game's own; lower is good for a slow walk on film.", RowKind::number,
+    port_cheat_move_speed, port_cheat_set_move_speed, PORT_MOVE_SPEED_MIN, PORT_MOVE_SPEED_MAX, 5, describe_percent,
 };
 
 // ---- Filming: the run's only, nothing saved ----
@@ -572,7 +580,7 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
             words(RowKind::note, "Cheats and spoilers. All off by default. Click the name five more times to hide this "
                                  "section.");
             words(RowKind::heading, "Player");
-            for (const OwnRow *row : {&invincible, &enemies_ignore, &infinite_mp, &walk_speed}) {
+            for (const OwnRow *row : {&invincible, &enemies_ignore, &infinite_mp, &move_speed}) {
                 own(*row);
             }
             for (const auto &group : cheat_groups) {
@@ -659,6 +667,10 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
                     actions("Mods", PORT_ACT_COUNT, port_controls_action_count() - 1);
                 }
                 actions(group.heading, group.first, group.last);
+                if (group.first == PORT_ACT_VERSUS_2P) {
+                    words(RowKind::note, "These are for the fights; versus mode's menus use the Menus keys above. Player "
+                                         "2's controller buttons are the second controller's.");
+                }
             }
             break;
         }
@@ -677,6 +689,7 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
                 }
             }
             words(RowKind::heading, "Folder");
+            own(get_mods);
             own(open_mods_folder);
             break;
         case Source::report:
@@ -1211,7 +1224,8 @@ bool PlayerRows::slot_shared(int section, int row, int slot) const {
     }
     for (int a = 0; a < port_controls_action_count(); a++) {
         for (int s = 0; s < PORT_CONTROLS_MAX_BINDS && a != l.action; s++) {
-            if (std::strcmp(port_controls_binding(a, s), name) == 0 && key_clash(a, l.action)) {
+            if (std::strcmp(port_controls_binding(a, s), name) == 0 && key_clash(a, l.action) &&
+                !(port_controls_name_is_pad(name) && port_actions_two_controllers(a, l.action))) {
                 return true;
             }
         }

@@ -13,7 +13,7 @@ disc is built in.
 - git, for the submodules: the decomp, and Verdot (`third_party/verdot`), whose Zeptar classes mods' scripts use. Scripts
   also need Verdot's `libverdot` (`third_party/verdot/runtime` builds it), looked for in `out/verdot/linux` or
   `out/verdot/windows` (`ST_VERDOT_PREBUILT` names another folder); without it the game builds, with scripts off.
-  The packages carry what the build found (`packaging/mods.sh`).
+  The packages must have it (`packaging/mods.sh`; [PACKAGING.md](PACKAGING.md), The script engine).
 - SDL3 (the window, OpenGL, input, sound). An installed SDL3 is used when CMake finds
   it; otherwise the build fetches the pinned release (3.2.30, checked by
   SHA-256): on Windows SDL's MinGW development package, whose `SDL3.dll` is
@@ -111,7 +111,7 @@ and the state comparison name.
 | `--area-export AREA\|list:DIR` | write an area's lists and models for the editor, then exit ([AREA_FILES.md](AREA_FILES.md)) |
 | `--invincible` | no HP lost and no death, this run only ([GAMEPLAY.md](GAMEPLAY.md), "Cheats") |
 | `--enemies-ignore` | creatures never notice the player, this run only |
-| `--infinite-mp`, `--walk-speed 25..200` | the cheats of those names, this run only |
+| `--infinite-mp`, `--move-speed 25..200` | the cheats of those names, this run only |
 | `--film-mode`, `--hide-hud`, `--hide-hands`, `--freeze-world`, `--slow-motion 25..100` | the filming cheats, this run only ([GAMEPLAY.md](GAMEPLAY.md), "Filming") |
 | `--give LIST` | once in play: `equipment`, `items`, `stats`, `repair`, `restore` or `all`, comma separated |
 | `--cheat-test STEP[,...]` | the cheats' tests' steps in play |

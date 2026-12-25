@@ -51,6 +51,9 @@ void port_saves_choose(const PortSaveEntry *entry);
 void port_saves_choose_new_in(int slot);
 /* (NEW GAME) start the new game in this slot; clear: its saves deleted first (the player was warned) */
 void port_saves_choose_slot(int slot, int clear);
+/* (Load, from the title) a New Game+ from this cleared save, in the first unused slot; 0 when the save cannot be read (the
+ * screen stays open) */
+int port_saves_choose_new_game_plus(const PortSaveEntry *entry);
 /* the screen was opened by the title (CONTINUE, NEW GAME), not by the game in card_screen_run */
 int port_saves_from_title(void);
 /* some slot has a save (quick or manual) */

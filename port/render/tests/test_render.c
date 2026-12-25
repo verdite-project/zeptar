@@ -26,6 +26,7 @@
 
 #include "../../gpu/gpu.h"
 #include "../render.h"
+#include "../render_mesh.h"
 #include "../render_png.h"
 #include "../../gte/gte.h"
 #ifdef ST_HAVE_GL
@@ -2875,6 +2876,23 @@ static void test_texanim(void) {
     free(b);
 }
 
+/* a flat quad whose first half the GPU would leave out as too large: the other half has the face's one colour */
+static void test_flat_quad_half(void) {
+    static RPrim prims[4];
+    static r_u32 seq[4];
+    RDrawList list = { prims, seq, 0, 4, ~0u, 0, 0 };
+    const int x[4] = { -900, 200, 210, 220 }, y[4] = { 0, 0, 100, 100 };
+    const uint8_t uv[4][2] = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } };
+    const uint8_t colours[2][3] = { { 10, 20, 30 }, { 99, 99, 99 } }; /* (the second is not the face's) */
+    PsFace face = { 0 };
+
+    face.out = &list;
+    ps_emit(&face, 4, x, y, uv, colours, 0);
+    CHECK(list.count == 1 && prims[0].v[0].x == 200.0f, "%d faces, the first from %g", list.count, prims[0].v[0].x);
+    CHECK(prims[0].v[2].r == 10 && prims[0].v[2].g == 20 && prims[0].v[2].b == 30, "its colour: %d %d %d", prims[0].v[2].r,
+        prims[0].v[2].g, prims[0].v[2].b);
+}
+
 int main(int argc, char **argv) {
     const char *mode = argc > 2 ? argv[2] : "gl";
     int gpu = 77;
@@ -2891,6 +2909,7 @@ int main(int argc, char **argv) {
     test_fov();
     test_hands_fov();
     test_order();
+    test_flat_quad_half();
     test_message_dim();
     test_area_blackout();
     test_status_icons();

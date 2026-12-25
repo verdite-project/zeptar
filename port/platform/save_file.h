@@ -49,6 +49,8 @@ typedef struct {
     int play_seconds;
     int hp, mp;
     int sp_total, kills, items;
+    int cleared;          /* the game was finished in it (or before it) */
+    int plus;             /* which New Game+ it is, 0 none */
 } SaveFileFacts;
 void save_file_facts(const void *image, size_t size, SaveFileFacts *out);
 

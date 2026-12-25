@@ -18,7 +18,7 @@
 //
 // Keys: Up / Down move, Enter / Cross chooses, Escape / Circle backs out (the game's own cancel), Q / E or L1 / R1 the
 // slot before / after (a slot's saves), Delete / Square deletes the save (or, in the picker, the slot) after a warning
-// that it is for good, R / Triangle renames the slot (the picker; typed on the keyboard: Enter keeps, Escape cancels;
+// that it is for good, N / Triangle starts a New Game+ from a cleared save (the title's CONTINUE; asks first), R / Triangle renames the slot (the picker; typed on the keyboard: Enter keeps, Escape cancels;
 // an empty name is the automatic "Slot N"). The mouse: over a row focuses it, a click chooses it (a slot: its saves),
 // a right click backs out, the wheel scrolls; the prompts along the bottom can be clicked. The game's menu sounds
 // follow (the model's cues).
@@ -56,6 +56,8 @@ public:
     // the keys the screen has of its own (R: rename) and, while renaming, the typing; true when taken
     bool key(const SDL_Event &event);
     void rename_start();
+    // Triangle: the slot's name on the slots, New Game+ on a slot's saves
+    void third_button();
     // the pointer: over a slot or a row (focus), a click on one (data-slot-index / data-row), on a dialog's choice
     // (data-choice), on a prompt (data-action: delete, rename, back, choose)
     void point_at_row(int row);
@@ -103,7 +105,7 @@ public:
     std::string describe() const;
 
 private:
-    enum class Dialog { none, overwrite, delete_save, delete_slot, rename, new_game_over };
+    enum class Dialog { none, overwrite, delete_save, delete_slot, rename, new_game_over, new_game_plus };
     struct Slot {
         int slot = 0;
         std::string name;
@@ -122,6 +124,8 @@ private:
     int row_count() const; // the rows that can be focused (Save: "Save as new" first)
     const PortSaveEntry *entry_at(int row) const;
     void choose_row();
+    bool can_start_plus() const; // the focused save was cleared, and the title waits (only it can start a new game)
+    void ask_plus();
     void confirm_dialog(bool yes);
     void select_slot(int index);
     void open_slot();     // (the picker) the focused slot's saves; (new game) start in it

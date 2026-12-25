@@ -2171,7 +2171,7 @@ bool event_now(const SDL_Event &e) {
     }
     if (menu.in_saves && e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.button == SDL_GAMEPAD_BUTTON_NORTH) {
         menu.device = Device::pad;
-        menu.saves->rename_start(); // (Triangle: the slot's name, typed on the keyboard)
+        menu.saves->third_button();
         log_focus();
         play_cue();
         return true;

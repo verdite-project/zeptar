@@ -1771,6 +1771,10 @@ ImFont *stats_look_font(bool shadow) {
     return shadow ? look.shadow : look.font[I_TEXT];
 }
 
+ImFont *stats_look_ink(StatsInk ink) {
+    return look.font[ink == STATS_INK_DIM ? I_DIM : ink == STATS_INK_TITLE ? I_TITLE : I_TEXT];
+}
+
 bool stats_view_wanted() {
     look_setup();
     bool wanted = want_now(nullptr) || two_handed_shown() || (!shot_vblanks.empty() && shot_next < shot_vblanks.size());

@@ -1,0 +1,14 @@
+# The Run Button (CMakeLists.txt, run_button; docs/GAMEPLAY.md): area 0's start (in play from vblank ~197), W held
+# throughout: walk, run (the attack pressed meanwhile), walk; then the shield up while running, and Shift held standing
+300 key down W
+400 key down Left Shift
+450 button down Mouse Left
+454 button up Mouse Left
+500 key up Left Shift
+700 key down Left Shift
+720 button down Mouse Right
+780 button up Mouse Right
+820 key up Left Shift
+840 key up W
+1050 key down Left Shift
+1110 key up Left Shift

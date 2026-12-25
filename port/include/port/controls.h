@@ -34,6 +34,7 @@ enum {
     PORT_ACT_STRAFE_RIGHT, /* step right */
     PORT_ACT_TURN_LEFT,
     PORT_ACT_TURN_RIGHT,
+    PORT_ACT_RUN,          /* held: run, with the Run Button on (game/st_run.c) */
     PORT_ACT_LOOK_UP,
     PORT_ACT_LOOK_DOWN,
     PORT_ACT_LOOK_CENTER,  /* level the view (L2 and R2 together) */
@@ -78,7 +79,7 @@ enum {
     PORT_ACT_CINEMATIC,    /* fly / land */
     PORT_ACT_HIDE_HUD,     /* the HUD out of the picture / back (cheats.h) */
     PORT_ACT_FREEZE,       /* the world held / let go */
-    PORT_ACT_FLY_UP,       /* while it flies only, as are all that follow: what else their keys do then waits */
+    PORT_ACT_FLY_UP,       /* while it flies only, as are the rest up to LAND: what else their keys do then waits */
     PORT_ACT_FLY_DOWN,
     PORT_ACT_FLY_FAST,
     PORT_ACT_ZOOM_IN,
@@ -86,8 +87,34 @@ enum {
     PORT_ACT_ADD_MARK,     /* a mark of the camera path here */
     PORT_ACT_PLAY_PATH,    /* fly the path / stop */
     PORT_ACT_LAND,         /* the player put down here */
+    /* versus mode's fights (VS.EXE; its menus take the menus' actions): player 1's, then player 2's, in one order.
+     * A controller button of player 2's is the second controller's */
+    PORT_ACT_VERSUS_1P,
+    PORT_ACT_VERSUS_1P_UP = PORT_ACT_VERSUS_1P,
+    PORT_ACT_VERSUS_1P_DOWN,
+    PORT_ACT_VERSUS_1P_LEFT,
+    PORT_ACT_VERSUS_1P_RIGHT,
+    PORT_ACT_VERSUS_1P_ATTACK,
+    PORT_ACT_VERSUS_1P_SPECIAL,
+    PORT_ACT_VERSUS_1P_GUARD,
+    PORT_ACT_VERSUS_1P_SWITCH,
+    PORT_ACT_VERSUS_1P_FACE,
+    PORT_ACT_VERSUS_1P_PAUSE,
+    PORT_ACT_VERSUS_2P,
+    PORT_ACT_VERSUS_2P_UP = PORT_ACT_VERSUS_2P,
+    PORT_ACT_VERSUS_2P_DOWN,
+    PORT_ACT_VERSUS_2P_LEFT,
+    PORT_ACT_VERSUS_2P_RIGHT,
+    PORT_ACT_VERSUS_2P_ATTACK,
+    PORT_ACT_VERSUS_2P_SPECIAL,
+    PORT_ACT_VERSUS_2P_GUARD,
+    PORT_ACT_VERSUS_2P_SWITCH,
+    PORT_ACT_VERSUS_2P_FACE,
+    PORT_ACT_VERSUS_2P_PAUSE,
     PORT_ACT_COUNT
 };
+
+#define PORT_VERSUS_ACTIONS (PORT_ACT_VERSUS_2P - PORT_ACT_VERSUS_1P) /* a player's */
 
 #define PORT_CONTROLS_MAX_BINDS 4 /* keys or buttons per action */
 #define PORT_CONTROLS_KEY_BINDS 2 /* the settings file's keys go into this many slots first, a controller's buttons into
@@ -230,6 +257,15 @@ int port_controls_in_play(void);
 int port_controls_fast_forward(void);
 /* pad 1's buttons from the keyboard, the mouse and the first controller's buttons, active high (LIBPAD's bit order) */
 unsigned int port_controls_pad_buttons(void);
+/* Versus mode (VS.EXE; docs/CONTROLS.md, "Versus mode"): a player's (0, 1) pad from the keyboard, the mouse and, for player
+ * 1, the first controller: in a fight each player's own bindings, in the menus the menus' (all on player 1's pad, which
+ * every one of its menus reads) */
+unsigned int port_controls_versus_buttons(int player);
+/* what a button of the second controller (SDL_GamepadButton; or trigger 0, 1), down or not, gives player 2 now */
+unsigned int port_controls_versus_pad2(int button, int down);
+unsigned int port_controls_versus_trigger2(int trigger, int down);
+/* a rebinding waits for a button of player 2's: a press on the second controller is taken too; 1 when it was one */
+int port_controls_listen_second(const void *sdl_event);
 /* (port/ui) the controller button (SDL_GamepadButton) was pressed on the Load screen the game's menu opened: 1 when it is
  * the one that closes that menu, which then closes once the screen has (the caller backs out of it) */
 int port_controls_leave_menu(int button);
@@ -295,6 +331,8 @@ int st_controls_hands_busy(void);
  * whether a use was */
 int port_controls_take_quick_steps(void);
 int port_controls_take_quick_use(void);
+/* (host) the run key is held (game/st_run.c) */
+int port_controls_run_held(void);
 /* (host) the PS1's own quick items (PORT_ACT_QUICK_ITEMS) were asked for lately: CIRCLE in the game's pressed word is
  * the player's, not a menu's key pressed as a scene ended */
 int port_controls_quick_menu_asked(void);

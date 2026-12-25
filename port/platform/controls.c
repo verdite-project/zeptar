@@ -36,6 +36,7 @@
 #include "../render/render.h"
 #include "../sdk/menu_load.h"
 #include "controls_int.h"
+#include <port/versus.h>
 #include "keys.h"
 
 /* the game's PAD_ACTION_* (src/game/input/pad.c, pad_set_default_buttons) */
@@ -92,6 +93,7 @@ static const struct {
     [PORT_ACT_STRAFE_RIGHT] = { "strafe_right", "Step Right", GAME_MOVE_RIGHT, 0 },
     [PORT_ACT_TURN_LEFT] = { "turn_left", "Turn Left", GAME_TURN_LEFT, 0 },
     [PORT_ACT_TURN_RIGHT] = { "turn_right", "Turn Right", GAME_TURN_RIGHT, 0 },
+    [PORT_ACT_RUN] = { "run", "Run (Hold)", GAME_NONE, 0 },
     [PORT_ACT_LOOK_UP] = { "look_up", "Look Up", GAME_LOOK_UP, 0 },
     [PORT_ACT_LOOK_DOWN] = { "look_down", "Look Down", GAME_LOOK_DOWN, 0 },
     [PORT_ACT_LOOK_CENTER] = { "look_center", "Level View", GAME_NONE, 0 },
@@ -141,6 +143,19 @@ static const struct {
     [PORT_ACT_ADD_MARK] = { "camera_mark", "Add Camera Mark", GAME_NONE, 0 },
     [PORT_ACT_PLAY_PATH] = { "camera_path", "Play Camera Path", GAME_NONE, 0 },
     [PORT_ACT_LAND] = { "land_here", "Land Here", GAME_NONE, 0 },
+#define VERSUS_PLAYER(P, ID)                                                                  \
+    [PORT_ACT_VERSUS_##P##_UP] = { ID "_up", "Walk Forward / Up", GAME_NONE, PAD_UP },         \
+    [PORT_ACT_VERSUS_##P##_DOWN] = { ID "_down", "Walk Back / Down", GAME_NONE, PAD_DOWN },    \
+    [PORT_ACT_VERSUS_##P##_LEFT] = { ID "_left", "Turn Left / Left", GAME_NONE, PAD_LEFT },    \
+    [PORT_ACT_VERSUS_##P##_RIGHT] = { ID "_right", "Turn Right / Right", GAME_NONE, PAD_RIGHT }, \
+    [PORT_ACT_VERSUS_##P##_ATTACK] = { ID "_attack", "Attack", GAME_NONE, PAD_TRIANGLE },      \
+    [PORT_ACT_VERSUS_##P##_SPECIAL] = { ID "_special", "Special", GAME_NONE, PAD_SQUARE },     \
+    [PORT_ACT_VERSUS_##P##_GUARD] = { ID "_guard", "Guard (Hold)", GAME_NONE, PAD_CIRCLE },    \
+    [PORT_ACT_VERSUS_##P##_SWITCH] = { ID "_switch", "Switch Attack", GAME_NONE, PAD_CROSS },     \
+    [PORT_ACT_VERSUS_##P##_FACE] = { ID "_face", "Face Opponent (Hold)", GAME_NONE, PAD_R1 },  \
+    [PORT_ACT_VERSUS_##P##_PAUSE] = { ID "_pause", "Pause", GAME_NONE, PAD_START }
+    VERSUS_PLAYER(1P, "versus_1p"),
+    VERSUS_PLAYER(2P, "versus_2p"),
 };
 
 /* the mods' (port_controls_add_action): their numbers follow the table's */
@@ -665,8 +680,25 @@ static int menu_screen_up(unsigned int vblanks) {
            port_vblank_count - menu_screen_vblank <= vblanks && !in_play();
 }
 
+/* versus mode's menus (port_versus_menu): one was up in the last while (its loads stall its loop), and what the mouse
+ * did since its last pass */
+#define VERSUS_PROGRAM 5
+#define VERSUS_FREE_VBLANKS 240
+#define VERSUS_STALE_VBLANKS 12 /* no pass for this long: a message that waits for a button, or a load */
+static int versus_menu;
+static unsigned int versus_menu_vblank;
+static PortVersusMouse versus_mouse;
+
+static int versus_menu_up(void) {
+    return menu_mouse && versus_menu && port_program_current == VERSUS_PROGRAM &&
+           port_vblank_count - versus_menu_vblank <= VERSUS_FREE_VBLANKS;
+}
+
 /* the pointer is free: a menu screen was up a moment ago, or the main menu or the pause screen is open */
 static int menu_wants_pointer(void) {
+    if (versus_menu_up()) {
+        return 1;
+    }
     return menu_mouse && port_program_current == 3 && !in_play() &&
            (menu_screen_up(MENU_FREE_VBLANKS) || st_controls_menu_open());
 }
@@ -1004,6 +1036,13 @@ int port_controls_event(const void *sdl_event) {
             }
             return 0;
         }
+        if (versus_menu_up()) {
+            versus_mouse.pressed |= e->button.button == SDL_BUTTON_LEFT;
+            versus_mouse.right |= e->button.button == SDL_BUTTON_RIGHT;
+            versus_mouse.middle |= e->button.button == SDL_BUTTON_MIDDLE;
+            held[code] = 1; /* (a message's any button: port_controls_versus_buttons) */
+            return 0;
+        }
         if (code == CODE_MOUSE + SDL_BUTTON_LEFT && menu_screen_up(MENU_VBLANKS)) {
             click_request = 1;
             left_down = 1;
@@ -1015,6 +1054,7 @@ int port_controls_event(const void *sdl_event) {
             release(CODE_MOUSE + e->button.button);
         }
         if (e->button.button == SDL_BUTTON_LEFT) {
+            versus_mouse.released = 1;
             release_request = left_down;
             left_down = 0;
         }
@@ -1042,7 +1082,7 @@ int port_controls_event(const void *sdl_event) {
         if (listen_action >= 0) {
             return listen_take(code);
         }
-        if (mouse_live() && menu_screen_up(MENU_VBLANKS)) {
+        if (mouse_live() && (menu_screen_up(MENU_VBLANKS) || versus_menu_up())) {
             /* in a menu the wheel scrolls (the screen's own steps), whatever it is bound to */
             if ((wheel_accum > 0.0f) != (e->wheel.y > 0.0f)) {
                 wheel_accum = 0.0f;
@@ -1053,6 +1093,7 @@ int port_controls_event(const void *sdl_event) {
 
                 wheel_accum -= (float)n;
                 wheel_notches += n;
+                versus_mouse.wheel += n;
             }
         } else if (mouse_live()) {
             /* a press a notch, however fast they come (a smooth wheel's small moves add up to one) */
@@ -1089,6 +1130,7 @@ int port_controls_event(const void *sdl_event) {
                 ptr_valid = 1;
                 hover_armed = 1;
                 hover_fails = 0;
+                versus_mouse.moved = 1;
                 if (left_down) {
                     drag_request = 1; /* (a slider follows) */
                 }
@@ -1305,6 +1347,10 @@ int port_controls_fast_forward(void) {
     return port_controls_action_held(PORT_ACT_FAST_FORWARD);
 }
 
+int port_controls_run_held(void) {
+    return !blocked && listen_action < 0 && action_held(PORT_ACT_RUN);
+}
+
 /* the combination keys. pad_read (src/game/input/pad.c) makes a combination of two presses of the hand, event and
  * magic/menu buttons in a row, the second within game_settings.combo_window vblanks of the first:
  * - a magic key (PAD_COMBO_CAST_*: magic/menu, then the hand): CIRCLE first, then the hand once the game has read
@@ -1483,8 +1529,8 @@ static int mm_released(const StMenuMouse *q, int x, int y) {
     return on == PRESS_CLEAR && q->kind == ST_MM_NONE && !st_menu_mouse_near(menu_screen, x, y);
 }
 
-/* the pointer in the screen's coordinates (far outside when there is none) */
-static void mm_point(int screen, int *x, int *y) {
+/* the pointer in a screen's coordinates, `width` by 240 (far outside when there is none) */
+static void pointer_at(int width, int *x, int *y) {
     double sx = -10000.0, sy = -10000.0;
     int w = virt_w, h = virt_h;
 
@@ -1492,10 +1538,37 @@ static void mm_point(int screen, int *x, int *y) {
         SDL_GetWindowSize(window, &w, &h);
     }
     if (ptr_valid) {
-        render_window_to_screen(w, h, ptr_x, ptr_y, st_menu_mouse_width(screen), 240, &sx, &sy);
+        render_window_to_screen(w, h, ptr_x, ptr_y, width, 240, &sx, &sy);
     }
     *x = (int)floor(sx);
     *y = (int)floor(sy);
+}
+
+static void mm_point(int screen, int *x, int *y) {
+    pointer_at(st_menu_mouse_width(screen), x, y);
+}
+
+int port_versus_menu(int width, PortVersusMouse *mouse) {
+    /* what came in while nothing looked (a load, another screen) is not this menu's */
+    int fresh = versus_menu_up() && port_vblank_count - versus_menu_vblank <= VERSUS_STALE_VBLANKS;
+    int live;
+
+    versus_menu = 1;
+    versus_menu_vblank = port_vblank_count;
+    live = menu_mouse && port_options.input == NULL && mouse_live() && ptr_valid;
+    *mouse = versus_mouse;
+    memset(&versus_mouse, 0, sizeof versus_mouse);
+    if (!live || !fresh) {
+        memset(mouse, 0, sizeof *mouse);
+    }
+    if (live) {
+        pointer_at(width, &mouse->x, &mouse->y);
+    }
+    return live;
+}
+
+void port_versus_menu_done(void) {
+    versus_menu = 0;
 }
 
 /* each vblank out of play: the buttons the mouse presses in a menu with the mouse's entries. `keys`: the
@@ -1732,6 +1805,238 @@ int port_controls_leave_menu(int button) {
         return 0;
     }
     controls_leave_start(1);
+    return 1;
+}
+
+/* ---- versus mode (VS.EXE) ------------------------------------------------------------------------------------------ */
+
+/* Its fights have bindings of their own, a set for each player (PORT_ACT_VERSUS_1P, _2P); its menus take the menus'
+ * bindings, as the game's own do. The fighters move every second vblank: none for longer, and it is a menu, the
+ * opening or the end of a round */
+#define VERSUS_FIGHT_VBLANKS 5
+static unsigned int versus_fight_vblank;
+static int versus_fight_seen, versus_was_fight = -1;
+
+void port_controls_versus_fight(void) {
+    versus_fight_vblank = port_vblank_count;
+    versus_fight_seen = 1;
+}
+
+static int versus_fight(void) {
+    return versus_fight_seen && port_vblank_count - versus_fight_vblank <= VERSUS_FIGHT_VBLANKS;
+}
+
+/* where a controller's buttons are on the PS1's pad: those with nothing bound to them */
+static const struct {
+    int button;
+    unsigned int pad;
+} versus_pad[] = {
+    { SDL_GAMEPAD_BUTTON_SOUTH, PAD_CROSS }, { SDL_GAMEPAD_BUTTON_EAST, PAD_CIRCLE },
+    { SDL_GAMEPAD_BUTTON_WEST, PAD_SQUARE }, { SDL_GAMEPAD_BUTTON_NORTH, PAD_TRIANGLE },
+    { SDL_GAMEPAD_BUTTON_BACK, PAD_SELECT }, { SDL_GAMEPAD_BUTTON_START, PAD_START },
+    { SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, PAD_L1 }, { SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, PAD_R1 },
+    { SDL_GAMEPAD_BUTTON_DPAD_UP, PAD_UP }, { SDL_GAMEPAD_BUTTON_DPAD_DOWN, PAD_DOWN },
+    { SDL_GAMEPAD_BUTTON_DPAD_LEFT, PAD_LEFT }, { SDL_GAMEPAD_BUTTON_DPAD_RIGHT, PAD_RIGHT },
+};
+
+static unsigned int versus_ps1_bits(int code) {
+    size_t i;
+
+    for (i = 0; i < sizeof versus_pad / sizeof versus_pad[0]; i++) {
+        if (code == CODE_PAD + versus_pad[i].button) {
+            return versus_pad[i].pad;
+        }
+    }
+    return code == CODE_TRIGGER ? PAD_L2 : code == CODE_TRIGGER + 1 ? PAD_R2 : 0;
+}
+
+/* in a fight: what a key or button gives a player */
+static unsigned int versus_fight_bits(int code, int player) {
+    int first = player == 0 ? PORT_ACT_VERSUS_1P : PORT_ACT_VERSUS_2P, a, moved = 0;
+    unsigned int bits = 0, ps1;
+
+    for (a = first; a < first + PORT_VERSUS_ACTIONS; a++) {
+        bits |= bound_to(code, a) ? actions[a].play : 0;
+    }
+    if (bits != 0 || code < CODE_PAD) {
+        return bits;
+    }
+    /* a button with nothing on it: the PS1's, unless the player has that one elsewhere */
+    ps1 = versus_ps1_bits(code);
+    for (a = first; a < first + PORT_VERSUS_ACTIONS; a++) {
+        moved |= actions[a].play == ps1;
+    }
+    return moved ? 0 : ps1;
+}
+
+/* a menu action's button on versus mode's screen; a key's, whose pages and lists the PS1 has each on other buttons */
+static unsigned int versus_action_bits(int action, int screen, int key) {
+    int entry = screen == PORT_VERSUS_SCREEN_ENTRY;
+
+    if (key) {
+        switch (action) {
+        case PORT_ACT_CANCEL:
+            return screen == PORT_VERSUS_SCREEN_PAUSE ? PAD_START : PAD_CIRCLE; /* (on with the fight) */
+        case PORT_ACT_PAGE_PREV:
+        case PORT_ACT_SCROLL_UP:
+            return entry ? PAD_L1 : PAD_R1;
+        case PORT_ACT_PAGE_NEXT:
+        case PORT_ACT_SCROLL_DOWN:
+            return entry ? PAD_R1 : PAD_R2;
+        case PORT_ACT_MENU_LEFT:
+        case PORT_ACT_MENU_RIGHT:
+            return entry ? controls_flip_bits(controls_menu_ps1_bits(action, 0)) : controls_menu_ps1_bits(action, 0);
+        default:
+            break;
+        }
+    }
+    return controls_menu_ps1_bits(action, 0);
+}
+
+/* in a menu: what a key or button gives, as in the game's own menus */
+static unsigned int versus_menu_bits(int code) {
+    int open, count, a, found = 0, fixed = controls_fixed_menu_action(code), pad = code >= CODE_PAD;
+    const PortVersusMoves *moves;
+    int screen = port_versus_screen_now(&open, &moves, &count);
+    unsigned int bits = 0;
+
+    if (!pad && code >= CODE_MOUSE) {
+        return 0; /* (the mouse: port_versus_menu) */
+    }
+    for (a = 0; a < PORT_ACT_COUNT && !controls_fixed_always(code); a++) {
+        if (port_action_context(a) == PORT_CONTEXT_MENU && bound_to(code, a)) {
+            bits |= versus_action_bits(a, screen, !pad);
+            found = 1;
+        }
+    }
+    if (!found && fixed >= 0) {
+        bits |= versus_action_bits(fixed, screen, !pad);
+        found = 1;
+    }
+    if (screen == PORT_VERSUS_SCREEN_PAUSE && (bound_to(code, PORT_ACT_VERSUS_1P_PAUSE) ||
+                                                  (!pad && bound_to(code, PORT_ACT_VERSUS_2P_PAUSE)))) {
+        return PAD_START; /* (the key that paused) */
+    }
+    return found ? bits : pad ? versus_ps1_bits(code) : 0;
+}
+
+const char *port_controls_versus_name(int player, unsigned int pad, int menu, int controller) {
+    int first = menu ? PORT_ACT_MENU_UP : player == 0 ? PORT_ACT_VERSUS_1P : PORT_ACT_VERSUS_2P;
+    int last = menu ? PORT_ACT_TIDY : first + PORT_VERSUS_ACTIONS - 1, open, count, a, s;
+    const PortVersusMoves *moves;
+    int screen = port_versus_screen_now(&open, &moves, &count);
+
+    follow_layout();
+    if (menu && !controller && (pad == PAD_CIRCLE || pad == PAD_START)) {
+        return code_name(SDL_SCANCODE_ESCAPE); /* (always goes back) */
+    }
+    for (a = first; a <= last; a++) {
+        if ((menu ? versus_action_bits(a, screen, !controller) : actions[a].play) != pad) {
+            continue;
+        }
+        for (s = 0; s < PORT_CONTROLS_MAX_BINDS; s++) {
+            int code = binds[a][s];
+
+            if (code != CODE_NONE && (code >= CODE_PAD) == (controller != 0)) {
+                return code_name(code);
+            }
+        }
+    }
+    for (s = 0; menu && controller && s < (int)(sizeof versus_pad / sizeof versus_pad[0]); s++) {
+        if (versus_pad[s].pad == pad) {
+            return code_name(CODE_PAD + versus_pad[s].button);
+        }
+    }
+    return "";
+}
+
+/* a press does one thing: what is held as a fight stops for the pause or the round's end, and would be another button
+ * there, does nothing until it is let go (and what is held as it goes on does not pause it) */
+static void versus_mode_changed(int fight) {
+    int c;
+
+    if (fight == versus_was_fight) {
+        return;
+    }
+    for (c = 0; versus_was_fight != -1 && c < CODE_COUNT; c++) {
+        unsigned int first = versus_fight_bits(c, 0), second = c < CODE_PAD ? versus_fight_bits(c, 1) : 0;
+
+        /* (player 2's keys go to the other pad in a menu, where the same button is a new press) */
+        if (held[c] && (fight ? ((first | second) & PAD_START) != 0 : second != 0 || first != versus_menu_bits(c))) {
+            swallowed[c] = 1;
+        }
+    }
+    versus_was_fight = fight;
+}
+
+unsigned int port_controls_versus_buttons(int player) {
+    int fight = versus_fight(), c;
+    unsigned int bits = 0;
+
+    if (player == 0) {
+        follow_layout();
+        versus_mode_changed(fight);
+        update_capture(); /* (the pointer goes free as a menu opens, and is held again in the fight) */
+    }
+    if (blocked || listen_action >= 0) {
+        return 0;
+    }
+    if (player == 0 && versus_menu_up() && port_vblank_count - versus_menu_vblank > VERSUS_STALE_VBLANKS) {
+        /* a message between the menus that waits for a button */
+        bits |= code_live(CODE_MOUSE + SDL_BUTTON_LEFT) ? PAD_CROSS : code_live(CODE_MOUSE + SDL_BUTTON_RIGHT) ? PAD_CIRCLE : 0;
+    }
+    if (player != 0 && !fight) {
+        return 0; /* (the keyboard's menu keys are on player 1's pad: every menu reads both) */
+    }
+    for (c = 0; c < (player == 0 ? CODE_COUNT : CODE_PAD); c++) { /* (the second controller's: port_controls_versus_pad2) */
+        if ((held[c] || c == CODE_WHEEL_UP || c == CODE_WHEEL_DOWN) && code_live(c)) {
+            bits |= fight ? versus_fight_bits(c, player) : versus_menu_bits(c);
+        }
+    }
+    return bits;
+}
+
+/* the second controller's, which `held` does not have: a press does one thing here too */
+static unsigned int versus_second(int code, int down) {
+    enum { UP, IN_MENU, IN_FIGHT, SWALLOWED };
+    static unsigned char state[CODE_COUNT - CODE_PAD];
+    unsigned char *s = &state[code - CODE_PAD];
+    int now = versus_fight() ? IN_FIGHT : IN_MENU;
+    unsigned int fight = versus_fight_bits(code, 1);
+
+    if (!down) {
+        *s = UP;
+    } else if (*s == UP || blocked || listen_action >= 0) {
+        *s = blocked || listen_action >= 0 ? SWALLOWED : now;
+    } else if (*s != SWALLOWED && *s != now) {
+        *s = (now == IN_FIGHT ? (fight & PAD_START) != 0 : fight != versus_menu_bits(code)) ? SWALLOWED : now;
+    }
+    return *s == IN_FIGHT ? fight : *s == IN_MENU ? versus_menu_bits(code) : 0;
+}
+
+unsigned int port_controls_versus_pad2(int button, int down) {
+    return versus_second(CODE_PAD + button, down);
+}
+
+unsigned int port_controls_versus_trigger2(int trigger, int down) {
+    return versus_second(CODE_TRIGGER + trigger, down);
+}
+
+int port_controls_listen_second(const void *sdl_event) {
+    int code;
+
+    if (!port_controls_listening() || listen_action < PORT_ACT_VERSUS_2P || listen_action >= PORT_ACT_COUNT ||
+            listen_kind == PORT_LISTEN_KEYS) {
+        return 0;
+    }
+    code = press_code(sdl_event);
+    if (code < CODE_PAD) {
+        return 0;
+    }
+    binds[listen_action][listen_slot] = code;
+    port_log("[controls] %s slot %d = %s (the second controller)\n", port_controls_action_id(listen_action), listen_slot,
+        code_name(code));
+    listen_action = -1;
     return 1;
 }
 
@@ -1992,6 +2297,8 @@ void port_controls_state_loaded(void) {
     combo_ps1 = pad_layout == PORT_LAYOUT_CLASSIC; /* (a window open in the state: whose press it was is not known) */
     left_down = 0;
     controls_synth_skip(); /* (--kbm-events: the events before the state's vblank belong to the run that saved it) */
+    versus_fight_seen = 0;
+    versus_was_fight = -1;
     was_in_play = -1;
     was_paused = port_program_current == 3 && st_controls_menu_open();
     paused_vblank = port_vblank_count;

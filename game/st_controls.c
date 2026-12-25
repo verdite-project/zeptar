@@ -24,6 +24,7 @@
 #include <game/world/lighting.h>
 #include <port/cinematic.h>
 #include <port/controls.h>
+#include <port/gameplay.h>
 #include <port/host.h>
 #include <port/platform.h>
 #include <port/sticks.h>
@@ -63,6 +64,7 @@ void port_hook_player_update_look(void) {
         }
     }
     st_quick_items_tick();
+    st_run_tick();
     port_controls_applied(yaw, pitch, viewer.view_rot.vy & 0xfff, signed_pitch(viewer.view_rot.vx));
     if (port_controls_log) {
         port_log("[kbm] vblank %u look yaw %d pitch %d pos %d %d %d held %04x mouse %d %d\n", port_vblank_count,

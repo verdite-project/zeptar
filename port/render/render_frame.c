@@ -76,6 +76,7 @@ static int shown_valid;
  * frame, a strip of a logo), and show movies with PutDispEnv alone. Their records are bracketed by
  * LIBGPU (docs/M2_FRONTEND.md): */
 extern int port_program_current; /* game/st_overlay.c: the running program (3 = ST.EXE) */
+static int vs_scene;         /* a frame of versus mode's fight is being recorded (render_rec_vs_begin) */
 static int fe_open;          /* `building` is a front-end record */
 static int fe_area[4];       /* its drawing area */
 static int fe_captured;      /* its frame buffer (and the textures) copied: at its first DrawPrim */
@@ -136,7 +137,8 @@ static void frame_open(int i) {
     f->pair_built = 0;
     f->vram_valid = 0;
     f->base_24 = 0;
-    f->front_end = (r_u8)(port_program_current >= 0 && port_program_current != 3);
+    f->front_end = (r_u8)(port_program_current >= 0 && port_program_current != 3 && !vs_scene);
+    f->versus = (r_u8)vs_scene;
     f->message_dim = 0;
     f->entry_fade_dark = -1;
     f->texanim_count = 0;
@@ -199,8 +201,9 @@ static int front_end(void) {
         program = port_program_current;
         fe_leave();
         fe_since_disp = 0;
+        vs_scene = 0;
     }
-    return port_program_current >= 0 && port_program_current != 3;
+    return port_program_current >= 0 && port_program_current != 3 && !vs_scene;
 }
 
 /* a slot that is not one of the kept records nor the one being built */
@@ -400,6 +403,32 @@ void port_hook_frame_draw(void) {
     walk_pending = 1; /* DrawOTag adds the table's 2D next (render_rec_ot) */
 }
 
+/* a frame of versus mode's fight: as gfx_begin_frame's and gfx_draw_ot's hooks, but the program is a front-end one, so
+ * its display and drawing environments are the frame's own only until its table is walked (vs_scene) */
+void render_rec_vs_begin(void) {
+    if (ring[0] == NULL) {
+        return;
+    }
+    (void)front_end(); /* (a program that has just started) */
+    fe_leave();
+    vs_scene = 1;
+    walk_pending = 0;
+    pend_base = -1;
+    pend_clip_empty = 0;
+    pend_cleared = 0;
+    frame_open(free_slot());
+}
+
+void render_rec_vs_end(const void *ot) {
+    if (building < 0) {
+        return;
+    }
+    link_ot0 = ot;
+    link_ot2_lo = link_ot2_hi = NULL;
+    frame_close();
+    walk_pending = 1;
+}
+
 /* ---- M2e: the ordering-table walk's record, the 3D packet ranges ------------------------------- */
 
 int render_walk_open(int *own) {
@@ -440,6 +469,7 @@ void render_walk_close(int own) {
     } else if (own && building >= 0) {
         frame_close();
     }
+    vs_scene = 0;
     range_count = 0;
 }
 
@@ -572,6 +602,10 @@ void render_ot_links(const void **ot0, const void **ot2_lo, const void **ot2_hi)
     *ot0 = link_ot0;
     *ot2_lo = link_ot2_lo;
     *ot2_hi = link_ot2_hi;
+}
+
+int render_walk_versus(void) {
+    return building >= 0 && ring[building]->versus;
 }
 
 unsigned int render_draw_mode(void) {
@@ -928,6 +962,7 @@ void render_records_reset(void) {
     building = -1;
     walk_pending = walk_reopened = 0;
     fe_open = fe_captured = fe_since_disp = 0;
+    vs_scene = 0;
     saved_lost = saved_id != 0; /* (a state loaded in a menu: its saved screen is not ours; black) */
     pend_base = -1;
     pend_clip_empty = 0;

@@ -5,6 +5,7 @@
  * on each simulated vertical blank. Memory card events are in card.c.
  */
 #include <kf/lib/null.h>
+#include <LIBSN.H>
 #include <psyq/kernel.h>
 #include <port/replay.h>
 #include <port/stubs.h>
@@ -134,4 +135,20 @@ void ExitCriticalSection(void) {}
 /* save states (port/include/port/savestate.h) */
 void port_api_state(PortStateIo *io) {
     PORT_STATE(io, events);
+}
+
+/* LIBSN's PCDRV files (LIBSN.H): no host to open them on */
+int PCopen(char *name, int flags, int perms) {
+    (void)name, (void)flags, (void)perms;
+    return -1;
+}
+
+int PCread(int fd, char *buf, int len) {
+    (void)fd, (void)buf, (void)len;
+    return -1;
+}
+
+int PCclose(int fd) {
+    (void)fd;
+    return -1;
 }

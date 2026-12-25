@@ -85,6 +85,7 @@ typedef enum {
     R_EMIT_WORLD,      /* M2c: the map blocks of one tick (port/render_world.h; port/render/render_world.c) */
     R_EMIT_MODEL,      /* M2d: one model part (port/render_model.h; port/render/render_model.c) */
     R_EMIT_2D,         /* M2e: the 2D primitives of one ordering-table walk (port/render/render_2d.c) */
+    R_EMIT_POINTS,     /* small squares in the world (port/render_points.h; port/render/render_points.c) */
     R_EMIT_COUNT
 } RenderEmitterId;
 
@@ -127,6 +128,8 @@ enum {
     R_PRIM_WHOLE = 1 << 12,     /* (modern) a seamless door's plane does not cut it (its leaf) */
     R_PRIM_NO_AO = 1 << 11,     /* (modern, scene layer) drawn after the ambient occlusion: neither casts nor takes it
                                    (ground items, also while a pick-up holds one) */
+    R_PRIM_BACK = 1 << 13,      /* (scene layer) what the PS1 has at the back of the OT (versus mode's arena, the flames
+                                   behind it, the shadows on its floor): drawn before the rest in the OT's order, no depth */
 };
 
 /* M2g: where a screen-space primitive sits in a picture wider than 4:3 (Hor+: the 3D widens, the 4:3
@@ -209,6 +212,10 @@ void render_rec_3d_end(const void *cursor);
  * decomp's StHudSprite). The ordering-table walk matches the HUD's primitives against them and anchors
  * them to the left or right edge of a widescreen picture. Called by the world hook every tick. */
 void render_rec_hud(const void *records, int count);
+/* Versus mode's fight (VS.EXE, game/units/vs/vs_render.c): its frames are records as ST.EXE's are, from the first of
+ * these to the walk of the table `ot` (its entry 0) after the second */
+void render_rec_vs_begin(void);
+void render_rec_vs_end(const void *ot);
 /* The message dim (docs/M2_2D.md "The message dim"): the tick shows an inscription's text (talk_show_message:
  * talk_overlay_mode 2, the card fading in, shown or fading out). Retail keeps the screen dimmed behind a spoken
  * line's card (mode 0) but not behind an inscription's; the native renderer adds the same dim in modern when

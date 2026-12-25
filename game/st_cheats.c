@@ -48,6 +48,7 @@
 #include <MEMORY.H>
 #include <port/cheats.h>
 #include <port/cinematic.h>
+#include <port/gameplay.h>
 #include <port/host.h>
 #include <port/names.h>
 #include <port/savestate.h>
@@ -127,17 +128,20 @@ static void hp_back(int hp) {
 
 void player_hit(u16 *damage, u16 scale, u16 effect, long *from) {
     int hp = viewer.hp;
+    StRunGuard guard;
 
     if (st_seam_blow(damage, scale, effect, (const VECTOR *)from)) {
         return; /* (through a seamless door: game/st_seam_fight.c) */
     }
+    st_run_guard_open(&guard); /* (a runner's defense: game/st_run.c) */
     if (!port_cheat_invincible() || viewer.state == VIEWER_STATE_DYING) {
         st_player_hit(damage, scale, effect, from);
-        return;
+    } else {
+        viewer.hp = HP_WHILE_HIT;
+        st_player_hit(damage, scale, effect, from);
+        hp_back(hp);
     }
-    viewer.hp = HP_WHILE_HIT;
-    st_player_hit(damage, scale, effect, from);
-    hp_back(hp);
+    st_run_guard_close(&guard);
 }
 
 void player_hit_in_radius(u16 *damage, u16 effect, long *pos, int min, int range, int kind) {

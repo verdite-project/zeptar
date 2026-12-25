@@ -39,6 +39,8 @@ enum {
                          RCpoly, clut_base added to the split ones */
 };
 
+#define R_MADE_BOTH_SIDES 1 /* (RModelPart.made) no back faces: retail builds these without NCLIP */
+#define R_MADE_FLAT 2       /* no texture */
 #define R_LEAF_UNSEEN 255 /* (RModelPart.fade) the one of the two that is not in the picture */
 
 /* MeshVertex (game/gfx/gfx.h): what the face loops read. For projected parts screen x, y, the
@@ -63,10 +65,11 @@ typedef struct {
     int ot_base;           /* sp->ot - the frame's OT (ot_cur; ot2_cur for the hands): the face's key is ot_base + z */
     int near_z, far_z;     /* faces are kept when near_z < z < far_z */
     r_u16 clut_base;       /* added to the split faces' CLUT (mesh_div) */
-    r_u16 pad1;
+    r_u16 fixed_key;       /* versus mode: every face at this OT entry, at the back of the table (0: by its depth): drawn
+                            * first, in the table's order, without depth */
     /* the GTE as the drawer had it */
     short rt[3][3];        /* rotation (4096 = 1.0): model space -> camera space */
-    short pad2;
+    short made;            /* versus mode: R_MADE_*, a part the port made of single polygons */
     int tr[3];             /* translation (camera space) */
     short llm[3][3];       /* light matrix */
     short lcm[3][3];       /* light colour matrix */
