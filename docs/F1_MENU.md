@@ -316,6 +316,22 @@ and the words beside it are on a 14dp line, so they are centred on the key's fac
 baseline alignment a key with a letter on it sat on its letter's baseline and an arrow key, which has no text, on its
 bottom edge, so Z, C, Enter and Esc sat a few pixels below the arrows.)
 
+### Keyboard and mouse pictures
+
+While the keys or the mouse were used last, a prompt shows them as Holyland's and Verdite1's menus do
+(`port/ui/key_pictures.h`): a black key as wide as on a keyboard with its label printed on it in Barlow Semi Condensed,
+and a mouse with the button lit (the wheel's two directions have an arrow). The F1 menu, Key Bindings, the setup, the
+Load and Save screens, the Guide's key tables, the hint and versus mode's prompts and controls window use them, each from
+the key that is bound. The map keeps its small pixel caps in the game's font, as does versus mode in a window too small
+for the letters (under about 480 lines).
+
+`key_caps.cpp` says what a key reads and how wide it is: an entry for the keys whose label is not their name, else the
+name in capitals, six letters at most (a number at its end kept: International 1 is INTE1), on a key wide enough for it.
+The letters cover ASCII, which is all SDL's key names use. The pictures are drawn in code at the size they are shown at
+(a key at 2560x1440 takes about 2 ms, once) and tinted red in Key Bindings where a key has two actions.
+`tools/make_key_letters.py` writes the letters from `third_party/barlow` (OFL). Tests: `st_player_menu_test`
+(`test_key_pictures`).
+
 ### Controller pictures
 
 Once a controller was used last (any button pressed, or one connected at the start or later), every prompt shows
@@ -454,7 +470,7 @@ BUTTON option is taken over: it opens Key Bindings here, on the first action's f
 | The focused row | `row-glow`: the lit lens's colours, fading out to the right |
 | Numbers | the option page's sound bar and knob |
 | Controller buttons | the BUTTON configuration's pad buttons (each with its CLUT); L3 / R3, the d-pad, Start and Select drawn |
-| Keys, mouse buttons | drawn (`port/ui/key_caps.h`, `game_art.h`'s `keycap:W`, `keycap-arrow:DIR`, `mouse:BUTTON`): a dark key as wide as on a keyboard (Enter 2.25 keys, Space 3), its label on it in the game's font (smaller when longer than two letters); a mouse with the button lit |
+| Keys, mouse buttons | drawn (`port/ui/key_pictures.h`): see "Keyboard and mouse pictures". The map's small caps are `game_art.h`'s `keycap:W`, `keycap-arrow:DIR`, `mouse:BUTTON` |
 | Title, sections, headings, keys | the game's font (STAT.T member 0, `st_names_font_glyph`), scaled by whole pixels; capitals only, as the game's (`font-family: st`) |
 | Rows, lists, notes, help | Cabin (`third_party/cabin`, SIL Open Font License, the face verdite1's menus use), in mixed case (`font-family: text`) |
 | Which face is which | one place: `faces` in `port/ui/menu_fonts.cpp` (a family not listed there is the game's font, so taking Cabin's line out puts the rows back in it) |
@@ -542,6 +558,7 @@ controls, so a key let go in a menu is not left held for the game.
 | `port/ui/save_text.h`, `.cpp` | A save's place and time in words, for General and the save screens |
 | `port/ui/guide.h`, `.cpp` | The Guide's topics in their markup, and their page as RML (the player menu) or blocks (the developers' tab) |
 | `port/ui/key_caps.h`, `.cpp` | How a key, mouse button or controller button is drawn: which picture, its label, its width |
+| `port/ui/key_pictures.h`, `.cpp`, `key_letters*` | The keys and the mouse as the menus' pictures, and the letters on them |
 | `port/ui/pad_glyphs.h`, `.cpp` | The controller's looks: the setting, Auto's choice by controller type, each Kenney family's code points |
 | `port/ui/pad_glyph_fonts.h`, `.cpp` | Kenney's fonts in Dear ImGui's atlas, for the automap's key lines |
 | `port/ui/pad_glyph_art.h`, `.cpp` | a Kenney glyph as a picture for the menus: FreeType, ink centred in a key's 16 dp box |
