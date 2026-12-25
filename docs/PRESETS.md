@@ -23,13 +23,12 @@ preset was picked (`preset = remake`) for F1 to show; it sets nothing by itself.
 | Page | What it asks |
 | --- | --- |
 | Presets | the three presets as cards; **Current Settings** (when there was a settings file); **Skip** (first start) or **Cancel** (run again) |
-| Lighting | Ambient Occlusion, Deeper Shadows, Darkness Shape, Smooth Shading, Vignette, Film Grain (the F1 rows themselves), and Compare: a panel at the left, a view of the game beside it (below). Not in the PS1 look, which turns them all off: Classic goes on to Controls, and the page stays dim in the sidebar |
+| Lighting | Ambient Occlusion, Deeper Shadows, Fog Shape, Smooth Shading, Vignette, Film Grain (the F1 rows themselves), and Compare: a panel at the left, a view of the game beside it (below). Not in the PS1 look, which turns them all off: Classic goes on to Controls, and the page stays dim in the sidebar |
 | Controls | Input Device: Keyboard and Mouse, Keyboard Only or Controller ([CONTROLS.md](CONTROLS.md) section 1). Picking one puts that scheme's default keys (or controller buttons) into Key Bindings at once, keeping the other kind's, and saves; it starts on the scheme picked last (on Controller when a controller was used). Then the mouse's sensitivity, look and invert (Keyboard and Mouse), a note naming the turn, look and interact keys as bound (Keyboard Only), or Controller Layout, Stick Controls, Button Prompts and a note on the controller (Controller). Cancel puts the bindings back too |
-| Display | Fullscreen, PS1 Look, Aspect Ratio, Interpolate, MSAA (the F1 rows themselves) |
+| Display | Fullscreen, PS1 Look, Aspect Ratio, Frame Interpolation, MSAA (the F1 rows themselves) |
 | Finish | Finish |
 
-Its title is SETUP where the F1 menu's is OPTIONS (`game-art:plate-setup`: the letters cut from the same row of the
-game's plates as OPTIONS, port/ui/game_art.cpp), first start and Run Setup alike.
+Its title is Setup and the page's name, first start and Run Setup alike.
 
 - **When**: at launch, the first vblank the menu has started (`setup_at_launch`, port/ui/menu.cpp), over STR.EXE's
   boot logo, while settings.ini's `setup_version` is below `PORT_SETUP_VERSION` (1). The menu's art and font are
@@ -47,7 +46,7 @@ game's plates as OPTIONS, port/ui/game_art.cpp), first start and Run Setup alike
 - **Existing players** (a settings.ini from before the setup, which has no `setup_version`): they see it once too,
   with a fourth card, **Current Settings**, which goes on with every value as it is. Nothing changes unless they pick
   a preset. Skip also leaves everything as it is.
-- **Again**: F1 > Display > Run Setup. Its Presets page has Cancel (and Escape there does the same), which puts
+- **Again**: F1 > General > Run Setup. Its Presets page has Cancel (and Escape there does the same), which puts
   back everything the setup changed. The help of Run Setup names the preset last picked ("Last preset").
 - **Done**: Finish, Skip or Cancel write `setup_version = 1`. Closing the game in the middle does not: the setup
   shows again next time. Raise `PORT_SETUP_VERSION` (`port/include/port/presets.h`) to show it to everyone again.
@@ -116,21 +115,21 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `scale` | Display > Internal Resolution | a | 1 | 0 | 0 | Classic: the PS1's 240 lines, also with the PS1 look turned off later. |
 | `msaa` | Graphics > MSAA | a | 0 | 4 | 4 | |
 | `supersample` | Graphics > Supersampling | c | - | - | - | Hardware: costs N x N the pixels, so it stays the player's call. |
-| `filter` | Graphics > 3D Textures | a | nearest | sharp | sharp | Crisp texels with smooth edges: the pixel art kept, without the stair steps. The default too (the owner's choice, 12-19; bicubic before). |
+| `filter` | Graphics > Texture Filter | a | nearest | sharp | sharp | Crisp texels with smooth edges: the pixel art kept, without the stair steps. The default too (the owner's choice, 12-19; bicubic before). |
 | `sharpness` | Graphics > Sharpness | a | 100 | 100 | 100 | Only with Sharp; its default everywhere. |
 | `texture_aa` | Graphics > Anisotropic Filtering | a | 1 | 4 | 4 | |
-| `filter_2d` | Graphics > 2D Graphics | a | nearest | nearest | nearest | Nearest is the better look for the pixel art too. |
-| `filter_picture` | Graphics > Movies | a | nearest | sharp | sharp | The same reason: no blur, and no uneven pixels at sizes that are not whole. The default too (12-19; bilinear before). |
+| `filter_2d` | Graphics > 2D Filter | a | nearest | nearest | nearest | Nearest is the better look for the pixel art too. |
+| `filter_picture` | Graphics > Movie Filter | a | nearest | sharp | sharp | The same reason: no blur, and no uneven pixels at sizes that are not whole. The default too (12-19; bilinear before). |
 | `draw_distance` | Graphics > Draw Distance | a\* | 1 | 1 | 1 | Borderline. The fog is the tower's atmosphere, and the M2 decision was retail fog by default. |
 | `fov` | Graphics > Field of View | a\* | 56 | 56 | 56 | Borderline. Wider changes what you see around you; 56 is the PS1's. |
 | `smooth_shading` | Graphics > Smooth Shading | a | 0 | 1 | 1 | |
 | `draw_to_fog` | Graphics > Reduce Pop-In | b | 0 | 0 | 1 | The fog stays where it is; only what it already shows is no longer cut off. |
 | `geometry_fixes` | Graphics > Geometry Fixes | b | 0 | 0 | 1 | The models mended: the picture, and the floor of a stair it evens out ([GEOMETRY_FIXES.md](GEOMETRY_FIXES.md)). |
 | `texture_deband` | Graphics > Texture Debanding | a | 0 | 1 | 1 | |
-| `dither` | Graphics > Dither | a | 0 | 1 | 1 | The 10-bit picture's dither (no banding), not the PS1's. |
+| `dither` | Graphics > Dithering | a | 0 | 1 | 1 | The 10-bit picture's dither (no banding), not the PS1's. |
 | `ssao` | Graphics > Ambient Occlusion | a\* | 0 | 0 | 0 | Borderline: a style, not a fix. Off by default. |
 | `darkness` | Graphics > Deeper Shadows | a\* | 0 | 0 | 0 | Borderline: a style. |
-| `fog_shape` | Graphics > Darkness Shape | a\* | planar | planar | planar | Borderline: radial is a different look, not a better one. |
+| `fog_shape` | Graphics > Fog Shape | a\* | planar | planar | planar | Borderline: radial is a different look, not a better one. |
 | `vignette` | Graphics > Vignette | a\* | 0 | 0 | 0 | Borderline: a style. |
 | `film_grain` | Graphics > Film Grain | a\* | 0 | 0 | 0 | Borderline: a style. |
 | `crt` | Display > CRT Filter | a\* | off | off | off | Borderline: a style. Classic too: the PS1 look is the PS1's own picture, and a CRT filter is a taste on top of it (it works with the PS1 look). |
@@ -141,16 +140,16 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `crt_glow` | Display > Glow | c | - | - | - | Personal: as Scanlines. |
 | `status_display` | Interface > Status Timers | b | 0 | 0 | 1 | Borderline: display only, but it tells you more (seconds left) than the PS1 did. |
 | `message_dim` | Graphics > Inscription Dimming | a | 0 | 1 | 1 | Fixes a PS1 flash; reads the same. |
-| `interpolate` | Display > Interpolate | a | 0 | 1 | 1 | The high frame rate. The game still ticks at its own rate. Classic sets it off itself: the PS1 look no longer does (12-13), so Classic's 20 fps is this row's. |
+| `interpolate` | Display > Frame Interpolation | a | 0 | 1 | 1 | The high frame rate. The game still ticks at its own rate. Classic sets it off itself: the PS1 look no longer does (12-13), so Classic's 20 fps is this row's. |
 | `vsync` | Display > V-Sync | c | - | - | - | Hardware. |
 | `frame_cap` | Display > Frame Cap | c | - | - | - | Hardware. |
-| `extrapolate_camera` | Display > Extrapolate Camera | a\* | 0 | 0 | 0 | Borderline: can overshoot, and is one of the mouse-jitter suspects (WRAPUP). |
+| `extrapolate_camera` | Display > Camera Prediction | a\* | 0 | 0 | 0 | Borderline: can overshoot, and is one of the mouse-jitter suspects (WRAPUP). |
 | `smooth_texture_anim` | Display > Smooth Texture Animation | a | 0 | 1 | 1 | Borderline but picture only: the lava moves between the ticks. |
 | `show_fps` | Display > FPS Counter | c | - | - | - | Personal. |
 | `volume` | Audio > Master Volume | c | - | - | - | Personal. |
 | `music_volume` | Audio > Music | c | - | - | - | Personal. |
 | `sfx_volume` | Audio > Sound Effects | c | - | - | - | Personal. |
-| `video_volume` | Audio > Video and Voices | c | - | - | - | Personal. |
+| `video_volume` | Audio > Movies and Voices | c | - | - | - | Personal. |
 | `mute_footsteps` | Audio > Mute Footsteps | c | - | - | - | Personal. |
 | `game_speed` | Gameplay > Game Speed | c | - | - | - | Borderline: the game's speed. Left alone, as holyland's presets leave game speed alone; the default is 100, the PS1's limit. |
 | `seamless_doors` | Gameplay > Seamless Doors | b | 0 | 0 | 1 | A change to play ([SEAMLESS.md](SEAMLESS.md)). |
@@ -159,7 +158,7 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `versus_time` | Gameplay > Round Time | b | 30 | 30 | 60 | Seconds. A change to play, versus mode only: with Balanced Creatures fights last longer ([VERSUS.md](VERSUS.md)). |
 | `versus_2d` | Gameplay > 2D Controls | b | 0 | 0 | 1 | A change to play, versus mode only ([VERSUS.md](VERSUS.md)). |
 | `versus_balance` | Gameplay > Balanced Creatures | b | 0 | 0 | 1 | A change to play, versus mode only ([VERSUS.md](VERSUS.md)). |
-| `versus_prompts` | Gameplay > Versus Button Prompts | b | 0 | 0 | 1 | Words the PS1 does not have, in versus mode's menus ([VERSUS.md](VERSUS.md)). |
+| `versus_prompts` | Gameplay > Button Prompts | b | 0 | 0 | 1 | Words the PS1 does not have, in versus mode's menus ([VERSUS.md](VERSUS.md)). |
 | `skip_area_blackout` | Gameplay > Skip Blackout | b | 0 | 0 | 1 | A convenience, though display only. |
 | `auto_key` | Gameplay > Auto Unlock | b | 0 | 0 | 1 | |
 | `potions_first` | Interface > Potions First | b | 0 | 0 | 1 | |
@@ -180,17 +179,17 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `ui_scale` | Interface > Menu Size | c | - | - | - | Personal. |
 | `controller_layout` | Controls > Controller Layout | b | classic | modern | modern | Classic is the PS1's own buttons; a preset that changes it puts the layout's buttons into Key Bindings. |
 | `stick_controls` | Controls > Stick Controls | b | tank | twin | twin | Both are analog. Classic keeps the PS1's layout; the others take the modern one (the owner's choice, though it changes how a controller plays in Classic + Visuals). |
-| `stick_turn_speed` | Controls > Stick Turn Speed | c | - | - | - | Personal. |
+| `stick_turn_speed` | Controls > Turn Speed | c | - | - | - | Personal. |
 | `stick_invert_x` | Controls > Invert Right Stick X | c | - | - | - | Personal. |
 | `stick_invert_y` | Controls > Invert Right Stick Y | c | - | - | - | Personal. |
 | `pad_glyphs` | Controls > Button Prompts | c | - | - | - | Personal (the controller in hand). |
 | `automap` | Interface > Automap | b | 0 | 0 | 1 | |
 | `automap_minimap` | Interface > Minimap | b | 1 | 1 | 1 | Shown only with the automap on: on in every preset, so turning the automap on later brings the minimap. |
 | `automap_pause` | Interface > Pause While Open | c | - | - | - | Personal. |
-| `automap_full_opacity` | Interface > Full Map Opacity | c | - | - | - | Personal. |
-| `automap_fog_reach` | Interface > Fog Reach | c | - | - | - | Personal. |
+| `automap_full_opacity` | Interface > Map Opacity | c | - | - | - | Personal. |
+| `automap_fog_reach` | Interface > Reveal Radius | c | - | - | - | Personal. |
 | `automap_trail` | Interface > Trail | c | - | - | - | Personal. |
-| `automap_trail_steps` | Interface > Recent Trail Length | c | - | - | - | Personal. |
+| `automap_trail_steps` | Interface > Trail Length | c | - | - | - | Personal. |
 | `automap_minimap_corner` | Interface > Position | c | - | - | - | Personal layout. |
 | `automap_minimap_size` | Interface > Size | c | - | - | - | Personal layout. |
 | `automap_minimap_zoom` | Interface > Range | c | - | - | - | Personal layout. |
@@ -211,13 +210,13 @@ Not in the list: the developers' menu's own keys (`debug`, `automap_cheat_ids`),
 
 - Draw distance and fog: retail (1x) in every preset, Remake included.
 - Field of view: the PS1's 56 everywhere.
-- Ambient occlusion, deeper shadows, radial darkness, vignette, film grain: off everywhere (styles, not upgrades).
+- Ambient occlusion, deeper shadows, radial fog, vignette, film grain: off everywhere (styles, not upgrades).
 - CRT filter: off everywhere, Classic included (a style; Classic is the PS1's picture as the console drew it, and
   the filter is one switch away in Display). Its Custom values are never touched.
 - Shield size and transparent shield: the PS1's everywhere.
 - Status timers: Remake only (they tell more than the PS1 did).
 - Smooth texture animation: picture only, so on in Classic + Visuals.
-- Extrapolate camera: off everywhere until the mouse jitter is understood.
+- Camera prediction: off everywhere until the mouse jitter is understood.
 - Game speed (`game_speed`): never touched.
 - Area name over the minimap: never touched.
 - Supersampling: never touched (hardware).

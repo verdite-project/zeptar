@@ -75,7 +75,7 @@ with straight alpha, so there the colours and textures are made straight). 900 x
 resizable. The pages and the style sheet (`launcher/res/`) and Cabin are carried inside the program
 (`launcher_files.h`, written by CMake).
 
-**The look** is the F1 menu's (`port/ui/res/menu.rcss`): the sidebar with ZEPTAR over the lit lens, SHADOW TOWER under
+**The look** is the F1 menu's as it was until that menu went to one font (docs/F1_MENU.md, "Its look"): the sidebar with ZEPTAR over the lit lens, SHADOW TOWER under
 it, the steps over their lenses (orange for the page's, blue for the rest); the heading in white with the page in
 orange; buttons as the menu's tiles with the orange bar; `#f88000` for the accent, `#c48460` for labels, `#909090`
 for values, Cabin for the text. The game's art and font are on the disc, which the launcher may not have yet, and no

@@ -105,7 +105,7 @@ banners are pictures of whole words, so it is put together from the letters of C
 Confirm, Back, Details, Tidy List or a click closes it; what is behind it gets no buttons meanwhile. Buttons are
 shown as the input used last has them (the F1 menu's Button Prompts for a controller), in a match of two players for both.
 
-Versus Button Prompts (`versus_prompts`, `--versus-prompts`; the Remake preset turns it on) shows what the buttons do
+Button Prompts (Versus Mode; `versus_prompts`, `--versus-prompts`; the Remake preset turns it on) shows what the buttons do
 along the bottom of versus mode's menus.
 
 ## 2D controls (`game/units/vs/vs_2d.c`)
