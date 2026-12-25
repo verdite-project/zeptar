@@ -58,7 +58,6 @@ constexpr int clut_blue = 507, clut_pink = 508, clut_orange = 509, clut_green = 
 enum class Blend {
     opaque, // ui_draw_image mode 0
     half,   // semi-transparent, abr 0: half the texel over half the screen
-    add,    // semi-transparent, abr 1: the texel added
 };
 
 // texel (u, v) of the page through a CLUT: 0 is see-through (the PS1's transparent black)
@@ -68,8 +67,7 @@ uint16_t texel(const Vram &vram, int u, int v, int clut_y) {
     return vram.at(clut_x + index, clut_y);
 }
 
-// A colour as straight RGBA, as the game would blend it (additive: alpha from the brightest channel, which over a
-// dark window gives what adding does)
+// A colour as straight RGBA, as the game would blend it
 void put(uint8_t *out, uint16_t colour, Blend blend) {
     if (colour == 0) {
         std::memset(out, 0, 4);
@@ -77,14 +75,6 @@ void put(uint8_t *out, uint16_t colour, Blend blend) {
     }
     int rgb[3] = {(colour & 31) << 3, (colour >> 5 & 31) << 3, (colour >> 10 & 31) << 3};
     bool semi = (colour & 0x8000) != 0;
-    if (blend == Blend::add && semi) {
-        int top = std::max({rgb[0], rgb[1], rgb[2], 1});
-        for (int c = 0; c < 3; c++) {
-            out[c] = uint8_t(rgb[c] * 255 / top);
-        }
-        out[3] = uint8_t(top);
-        return;
-    }
     for (int c = 0; c < 3; c++) {
         out[c] = uint8_t(rgb[c]);
     }
@@ -514,45 +504,12 @@ std::optional<ArtImage> drawn_art(std::string_view name) {
     return std::nullopt;
 }
 
-// The setup's SETUP plate, put together from the plate row's own letters (v 192: "DATALOAD OPTIONS SAVE ITEMUSE"):
-// S of OPTIONS, E of SAVE, T and P of OPTIONS, U of USE, two clear columns apart, four either side as OPTIONS has
-ArtImage plate_setup(const Vram &vram) {
-    const struct {
-        int u, w;
-    } letters[] = {{138, 7}, {182, 8}, {103, 9}, {228, 9}, {94, 8}}; // S E T U P
-    const int margin = 4, gap = 2;
-    int w = margin * 2 - gap;
-    for (const auto &l : letters) {
-        w += l.w + gap;
-    }
-    ArtImage image = blank(w, 16);
-    int x = margin;
-    for (const auto &l : letters) {
-        blit(image, x, 0, vram, l.u, 192, l.w, 16, clut_plates, Blend::add);
-        x += l.w + gap;
-    }
-    return image;
-}
-
-// LOAD and SAVE for the Load and Save screens (port/ui/save_screen.h): the words of the same row (LOAD from u 41, SAVE
-// from u 152, each 38 wide), four clear columns either side as OPTIONS has
-ArtImage plate_word(const Vram &vram, int u, int w) {
-    const int margin = 4;
-    ArtImage image = blank(w + margin * 2, 16);
-    blit(image, margin, 0, vram, u, 192, w, 16, clut_plates, Blend::add);
-    return image;
-}
-
 struct Named {
     const char *name;
     ArtImage (*cut)(const Vram &);
 };
 
 const Named pieces[] = {
-    {"plate-options", [](const Vram &v) { return piece(v, 80, 192, 70, 16, clut_plates, Blend::add); }},
-    {"plate-setup", plate_setup},
-    {"plate-load", [](const Vram &v) { return plate_word(v, 41, 38); }},
-    {"plate-save", [](const Vram &v) { return plate_word(v, 152, 38); }},
     {"plate-menu", [](const Vram &v) { return piece(v, 184, 160, 72, 24, clut_plates, Blend::half); }},
     {"slider", [](const Vram &v) { return piece(v, 0, 160, 96, 14, clut_plates, Blend::half); }},
     {"knob", [](const Vram &v) { return piece(v, 96, 160, 5, 5, clut_plates, Blend::opaque); }},

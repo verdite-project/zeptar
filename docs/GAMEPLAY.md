@@ -34,7 +34,7 @@ of another kind, a tick that came late, or a change of the speed: the count star
 how long after its vblank a tick's even time lies, and the pictures between the ticks are placed by the even times, so
 movement is even at every speed ([M2_HIGHFPS.md](M2_HIGHFPS.md) section 11). The cinematic camera moves by the same times.
 
-With Interpolate off a picture can only show a tick when it comes, so at the speeds between the four whole ones the
+With Frame Interpolation off a picture can only show a tick when it comes, so at the speeds between the four whole ones the
 movement is uneven: ticks stay on the screen for 2 or 3 vblanks by turns at 125%. At 60, 75, 100 and 150% it is even.
 
 Nothing in the decomp changes; the front end, the ending's movie and versus mode keep their own waits. The PS1 look

@@ -1,12 +1,10 @@
 // The player menu's fonts, chosen here and nowhere else (menu_fonts.cpp's `faces`): RmlUi's one font engine, which
 // hands each family of the style sheet (port/ui/res/menu.rcss) to the engine that draws it.
 //
-//   st    the game's own font (game_font.h): the port's name, the sections, OPTIONS, the headings, the keys
-//   text  Cabin (third_party/cabin, SIL Open Font License), drawn by RmlUi's FreeType engine as verdite1's menus
-//         are: the rows, their lists and the help, in mixed case, which read better than the game font's capitals
+//   text  Cabin, Regular and Bold (third_party/cabin, SIL Open Font License), drawn by RmlUi's FreeType engine as
+//         verdite1's menus are: everything the menu, the setup and the save screens write
 //
-// A family with no face in `faces` (or one whose file is missing) is the game's font, so `text` goes back to the
-// game font by taking its line out. Main thread (the menu's).
+// A family with no face in `faces` (or one whose file is missing) is the game's own font (game_font.h). Main thread (the menu's).
 #ifndef PORT_UI_MENU_FONTS_H
 #define PORT_UI_MENU_FONTS_H
 

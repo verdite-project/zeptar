@@ -184,7 +184,7 @@ void quit_let_go() {
 }
 
 const OwnRow save_slot = {
-    "Save Slot", "Slot used by the quick save options below. Quick saves and save points keep using the current slot.",
+    "Save Slot", "Slot used by the options below. The quick save key and save points use the current slot.",
     RowKind::choice, [] {
         slot_now();
         return chosen;
@@ -208,7 +208,7 @@ const OwnRow save_slot_newest = {
     [] { return "Newest save: " + newest_text(slot_now()); },
 };
 const OwnRow quick_save = {
-    "Quick Save", "Closes the menu and saves in the selected slot, which keeps its last three quick saves.",
+    "Quick Save", "Saves in the selected slot and closes the menu. Each slot keeps its last three quick saves.",
     RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr,
     [] {
         port_log("[menu] quick save in slot %d\n", slot_now().number);
@@ -219,7 +219,7 @@ const OwnRow quick_save = {
     [] {
         const Slot &s = slot_now();
         if (!is_current(s) && s.saves > 0) {
-            return s.name + " holds another playthrough. Load it first, or select New Slot.";
+            return s.name + " contains another playthrough. Load it first or select New Slot.";
         }
         if (!can_save()) {
             return std::string("Start or load a game first.");
@@ -228,8 +228,7 @@ const OwnRow quick_save = {
     },
 };
 const OwnRow quick_load = {
-    "Quick Load", "Closes the menu and loads the selected slot's newest quick save. Progress since the last save is "
-    "lost.",
+    "Quick Load", "Loads the selected slot's newest quick save. Progress since the last save is lost.",
     RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr,
     [] {
         port_log("[menu] quick load from slot %d\n", slot_now().number);
@@ -243,7 +242,7 @@ const OwnRow quick_load = {
     },
 };
 const OwnRow earlier_save = {
-    "Earlier Save", "Selects an older quick save of the slot.", RowKind::choice, [] { return earlier - 1; },
+    "Earlier Save", "Selects an older quick save in the slot.", RowKind::choice, [] { return earlier - 1; },
     [](int i) { earlier = i + 1; }, 0, 1, 1, nullptr, nullptr, nullptr, [] { return slot_now().quick.size() > 1; },
     [] { return std::max(int(slot_now().quick.size()) - 1, 0); },
     [](int i) {
@@ -260,7 +259,7 @@ const OwnRow earlier_save = {
     },
 };
 const OwnRow load_earlier_save = {
-    "Load Earlier Save", "Closes the menu and loads the save selected above. Progress since the last save is lost.",
+    "Load Earlier Save", "Loads the save selected in Earlier Save. Progress since the last save is lost.",
     RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr,
     [] {
         const PortSaveEntry &e = slot_now().quick[size_t(earlier)];
@@ -300,14 +299,14 @@ const OwnRow update_status = {
     "", "", RowKind::note, nullptr, nullptr, 0, 1, 1, nullptr, nullptr, [] { return std::string(port_update_status()); },
 };
 const OwnRow update_check = {
-    "Check for Updates", "Looks for a new release now. The launcher also checks while you play, at most once an hour.",
+    "Check for Updates", "Checks for a new release. The launcher also checks while you play, at most once an hour.",
     RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { port_update_check_start(); }, nullptr,
     [] { return port_update_check_blocked()[0] == 0; }, nullptr, nullptr,
     [] { return std::string(port_update_check_blocked()); },
 };
 const OwnRow update_now = {
     "Update",
-    "Closes the game, then the launcher downloads and installs the new release. Settings and saves are kept.",
+    "Closes the game and installs the new release with the launcher. Settings and saves are kept.",
     RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { port_update_start(); },
     [] {
         const std::string newer = port_update_newer();
@@ -319,7 +318,7 @@ const OwnRow update_now = {
     update_known, nullptr, nullptr, update_note,
 };
 const OwnRow update_skip = {
-    "Skip This Version", "Stops notices for this release. Newer releases still show.", RowKind::action, nullptr, nullptr,
+    "Skip This Version", "Hides the update notice for this release. Later releases still show one.", RowKind::action, nullptr, nullptr,
     0, 1, 1, nullptr, [] { port_update_skip(); }, nullptr, update_known, nullptr, nullptr, update_note,
 };
 

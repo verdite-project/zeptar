@@ -105,7 +105,7 @@ over the other three: what is heard of a sound is Master x its own slider.
 | Master Volume | `volume` (the key of the earlier single Volume) | `--volume N` | everything, the player menu's own sounds too | the device's samples (`audio_device_vblank`), the menu's stream's gain; not in `--dump-audio` |
 | Music | `music_volume` | `--music-volume N` | the XA of TITLE.EXE (TITLE.XA), OPTXT.EXE (OPTXT.XA) and VS.EXE (VS_BGM.XA, once the versus mode is ported) | the CD input's heard samples |
 | Sound Effects | `sfx_volume` | `--sfx-volume N` | every SPU voice and the reverb: all the sounds the game keys on, the menus' and the player menu's | `spu_render`'s output |
-| Video and Voices | `video_volume` | `--video-volume N` | the XA of STR.EXE and END.EXE (the .STR movies' sound, the staff roll's music among them) and of ST.EXE (the spoken lines) | the CD input's heard samples |
+| Movies and Voices | `video_volume` | `--video-volume N` | the XA of STR.EXE and END.EXE (the .STR movies' sound, the staff roll's music among them) and of ST.EXE (the spoken lines) | the CD input's heard samples |
 
 What is what in Shadow Tower (decomp paths under `decomp/`):
 

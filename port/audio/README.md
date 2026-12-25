@@ -35,7 +35,7 @@ runs the stream dry over and over, a periodic click (docs/AUDIO.md, "Clocks").
 
 LIBCD's `CdlSetfilter`/`CdlSetmode` (which XA channel plays, XA on/off) stay in the CD layer.
 
-Each stream follows a volume slider, Music or Video and Voices (`audio_stream_set_channel`; `port/movie/xa_out.c`
+Each stream follows a volume slider, Music or Movies and Voices (`audio_stream_set_channel`; `port/movie/xa_out.c`
 picks it by the program running). `cd_source` hands the SPU the streams' sum twice: as the SPU takes it in, and as it
 is heard, each stream at its slider's volume (docs/AUDIO.md, "Volume").
 

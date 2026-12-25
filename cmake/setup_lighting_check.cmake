@@ -167,7 +167,7 @@ elseif(WHAT STREQUAL "state")
     same_data(boot_with boot_plain)
     same_data(title_with title_fail)
 elseif(WHAT STREQUAL "again")
-    # the menu --ui-open opened closed again; in play F1, down to Display's last row (Run Setup)
+    # the menu --ui-open opened closed again; in play F1, down to General's last row (Run Setup)
     set(open F1)
     foreach(i RANGE 1 40)
         list(APPEND open S)
@@ -185,7 +185,7 @@ elseif(WHAT STREQUAL "again")
             string(APPEND want "preset visuals.*lighting view the game's.*ssao = 15.*darkness = 5.*ssao = 20.*")
         endif()
         run(${name} "${want}setup: cancelled, the settings put back.*closed" --skip-frontend --menu-pause-headless
-            --ui-open display --render-settings ${DIR}/${name}.ini --kbm-events ${DIR}/${name}.txt --max-vblanks 1502
+            --ui-open general --render-settings ${DIR}/${name}.ini --kbm-events ${DIR}/${name}.txt --max-vblanks 1502
             --save-state-at 1500:${DIR}/${name}.st)
         if(log MATCHES "setup preview:")
             message(FATAL_ERROR "${name}: a preview was made in play (${DIR}/${name}.log)")

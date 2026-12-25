@@ -37,7 +37,7 @@ const SetupRowRef lighting_rows[] = {
     own(SetupOwn::intro),
     {"graphics", "Ambient Occlusion", any, SetupOwn::none},
     {"graphics", "Deeper Shadows", any, SetupOwn::none},
-    {"graphics", "Darkness Shape", any, SetupOwn::none},
+    {"graphics", "Fog Shape", any, SetupOwn::none},
     {"graphics", "Smooth Shading", any, SetupOwn::none},
     {"graphics", "Vignette", any, SetupOwn::none},
     {"graphics", "Film Grain", any, SetupOwn::none},
@@ -48,8 +48,8 @@ const SetupRowRef lighting_rows[] = {
 const SetupRowRef controls_rows[] = {
     own(SetupOwn::intro),
     own(SetupOwn::device),
-    {"controls", "Mouse Sensitivity", keyboard, SetupOwn::none},
     {"controls", "Mouse Look", keyboard, SetupOwn::none},
+    {"controls", "Mouse Sensitivity", keyboard, SetupOwn::none},
     {"controls", "Invert Mouse Y", keyboard, SetupOwn::none},
     {"controls", "Controller Layout", pad, SetupOwn::none},
     {"controls", "Stick Controls", pad, SetupOwn::none},
@@ -64,7 +64,7 @@ const SetupRowRef display_rows[] = {
     {"display", "Fullscreen", any, SetupOwn::none},
     {"display", "PS1 Look", any, SetupOwn::none},
     {"display", "Aspect Ratio", any, SetupOwn::none},
-    {"display", "Interpolate", any, SetupOwn::none},
+    {"display", "Frame Interpolation", any, SetupOwn::none},
     {"graphics", "MSAA", any, SetupOwn::none},
     own(SetupOwn::next),
 };
@@ -79,13 +79,13 @@ struct Page {
 
 #define PAGE_ROWS(a) a, int(std::size(a))
 const Page pages[] = {
-    {"welcome", "Presets", "Every setting can be changed later in F1.", PAGE_ROWS(welcome_rows)},
+    {"welcome", "Presets", "Choose a preset. You can change every setting later with F1.", PAGE_ROWS(welcome_rows)},
     {"lighting", "Lighting", "Changes apply immediately.", PAGE_ROWS(lighting_rows)},
     {"controls", "Controls",
-     "Keyboard, mouse and controller all work at once. Choose a device to load its default bindings.",
+     "Choose a device to load its default bindings. All devices work at the same time.",
      PAGE_ROWS(controls_rows)},
     {"display", "Display", "Changes apply immediately.", PAGE_ROWS(display_rows)},
-    {"ready", "Finish", "Open the options any time with F1 (L3 + R3 on a controller).", PAGE_ROWS(ready_rows)},
+    {"ready", "Finish", "Open this menu at any time with F1 (L3 + R3 on a controller).", PAGE_ROWS(ready_rows)},
 };
 constexpr int page_count = int(std::size(pages));
 constexpr int lighting_page = 1;
@@ -96,23 +96,23 @@ struct OwnText {
     const char *label, *detail, *help;
 };
 const OwnText own_texts[] = {
-    {SetupOwn::card_classic, "Classic", "As the PS1 intended.", "4:3 at default frame rate. No QoL. No conveniences."},
+    {SetupOwn::card_classic, "Classic", "Original PS1 look and gameplay.",
+     "4:3 at 240p with the original frame rate, controller layout and gameplay."},
     {SetupOwn::card_visuals, "Classic + Visuals", "Modern visuals, original gameplay.",
-     "Visuals and twin-stick controls, no QoL or gameplay changes."},
-    {SetupOwn::card_remake, "Remake", "Modern visuals and every QoL feature.",
-     "Classic + Visuals with a host of QoL features. Including maps, extra stats, fixed gameplay bugs, autokeys, "
-     "etc."},
-    {SetupOwn::card_keep, "Current Settings", "Keep your current settings.",
+     "Widescreen, high resolution and high FPS, with twin-stick controls. Gameplay is unchanged."},
+    {SetupOwn::card_remake, "Remake", "Modern visuals, gameplay fixes and QoL features.",
+     "Classic + Visuals with the map, stats panels, gameplay fixes, Run Button, Auto Unlock and other QoL features."},
+    {SetupOwn::card_keep, "Current Settings", "No changes.",
      "Continues without changing any settings."},
-    {SetupOwn::skip, "Skip", "", "Starts the game with your current settings. Change them any time in F1."},
-    {SetupOwn::cancel, "Cancel", "", "Restores your previous settings and closes setup."},
-    {SetupOwn::compare, "Compare", "", "Shows the view with every setting on this page off. Settings are not changed."},
+    {SetupOwn::skip, "Skip", "", "Starts the game with your current settings. You can change them later with F1."},
+    {SetupOwn::cancel, "Cancel", "", "Restores your previous settings and closes the setup."},
+    {SetupOwn::compare, "Compare", "", "Previews the view with every setting on this page off. Your settings are not changed."},
     {SetupOwn::device, "Input Device", "",
-     "Loads the default bindings for this device. Every device works whichever you choose."},
+     "Loads the default bindings for the selected device. The other devices keep working."},
     {SetupOwn::pad_note, "Classic is the original PS1 layout. Remap buttons in F1 > Key Bindings.",
      "", ""},
-    {SetupOwn::next, "Next", "", "Go to the next page."},
-    {SetupOwn::finish, "Finish", "", "Closes setup and continues to the game."},
+    {SetupOwn::next, "Next", "", "Goes to the next page."},
+    {SetupOwn::finish, "Finish", "", "Closes the setup and continues to the game."},
 };
 
 const OwnText *own_text(SetupOwn own) {
@@ -145,7 +145,7 @@ std::string keys_note() {
     };
     return key(PORT_ACT_TURN_LEFT) + " and " + key(PORT_ACT_TURN_RIGHT) + " turn, " + key(PORT_ACT_LOOK_UP) +
            " and " + key(PORT_ACT_LOOK_DOWN) + " look up and down, " + key(PORT_ACT_INTERACT) +
-           " interacts, " + key(PORT_ACT_RIGHT_HAND) + " attacks. Key Bindings has the rest.";
+           " interacts, " + key(PORT_ACT_RIGHT_HAND) + " attacks. The other keys are listed in F1 > Key Bindings.";
 }
 
 bool is_card(SetupOwn own) {

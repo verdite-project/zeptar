@@ -15,7 +15,7 @@ FIRST START
      Mouse, Keyboard Only or Controller), check Display, then choose Finish. Later starts go straight into the game.
 
 KEYS (Keyboard and Mouse; change the scheme or rebind in F1 > Key Bindings)
-  F1                 Options (all settings; Display > Run Setup runs Setup again)
+  F1                 Options (all settings; General > Run Setup runs Setup again)
   W A S D, mouse     Move, turn and look (or the arrow keys, PageUp, PageDown)
   Mouse buttons      Right hand (attack), left hand
   1, 2               Magic, right or left hand

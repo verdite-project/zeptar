@@ -1263,8 +1263,8 @@ if(ST_SDL3)
     set_target_properties(st_player_menu_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_player_menu_test PRIVATE -Wall -Wextra)
     add_test(NAME st_player_menu_test COMMAND st_player_menu_test)
-    # the settings rows' gates (port/ui/menu_tables.cpp row_blocked): the PS1 look leaves Interpolate and the high frame
-    # rate's rows usable (docs/M2_HIGHFPS.md section 10)
+    # the settings rows' gates (port/ui/menu_tables.cpp row_blocked): the PS1 look leaves Frame Interpolation and the
+    # high frame rate's rows usable (docs/M2_HIGHFPS.md section 10); each option of another row off with it
     add_executable(st_menu_rows_test port/ui/tests/test_menu_rows.cpp port/ui/menu_tables.cpp)
     target_include_directories(st_menu_rows_test PRIVATE port/include port/ui)
     set_target_properties(st_menu_rows_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
@@ -1685,7 +1685,7 @@ if(ST_SDL3)
         "1280x720, [^
 ]*ui_display_000500.png.*1280x720, [^
 ]*ui_tools_000560.png")
-    # the player menu (F1, port/ui/player_menu.h): its pages in the game's art and its two fonts (Cabin loaded:
+    # the player menu (F1, port/ui/player_menu.h): its pages in the game's art and its font (Cabin loaded:
     # port/ui/menu_fonts.h), the developers' menu beside it (dev-TAB), and its keys and mouse
     # (tools/kbm/player_menu_events.txt)
     st_disc_test(player_menu_shot COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
@@ -1746,7 +1746,7 @@ if(ST_SDL3)
         --max-vblanks 1040 --renderer native --window 1280x720 --render-settings none --ui-open bindings
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_bindings.txt)
     set_tests_properties(player_menu_bindings PROPERTIES PASS_REGULAR_EXPRESSION
-        "bindings, row 10 .Walk Forward.*forward slot 0 = K\n.*forward slot 2 = Pad a\n.*forward slot 2 emptied\n.*rebinding cancelled\n.*bindings, row 10 .Walk Forward.\n.*forward slot 0 emptied\n.*rebinding gave up.*Walk Forward., closed"
+        "bindings, row 8 .Walk Forward.*forward slot 0 = K\n.*forward slot 2 = Pad a\n.*forward slot 2 emptied\n.*rebinding cancelled\n.*bindings, row 8 .Walk Forward.\n.*forward slot 0 emptied\n.*rebinding gave up.*Walk Forward., closed"
         FAIL_REGULAR_EXPRESSION "RmlUi:|slot [0-9] = J")
     # ... and takes the wheel, a side button and a trigger (tools/kbm/player_menu_rebind.txt)
     st_disc_test(player_menu_rebind COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
@@ -1785,7 +1785,7 @@ if(ST_SDL3)
         --max-vblanks 640 --renderer native --window 1280x720 --render-settings none --ui-open bindings
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_mouse_rest.txt)
     set_tests_properties(player_menu_mouse_rest PROPERTIES PASS_REGULAR_EXPRESSION
-        "row 13 .Step Right.*row 15 .*row 16 .Run .Hold..*row 18 .*row 25 .*row 28 .Use Quick Item.\n.*bindings, row 21 .Left-Hand Magic."
+        "row 12 .Turn Left.*row 13 .*row 14 .Run .Hold..*row 16 .*row 23 .*row 26 .Use Quick Item.\n.*bindings, row 20 .Swap Right Hand."
         FAIL_REGULAR_EXPRESSION "RmlUi:")
     # closed and opened again under a held mouse button, pressed again, the section changed before the release (a
     # sanitizer build sees a freed row used, tools/kbm/player_menu_press_held.txt)
@@ -1798,7 +1798,7 @@ if(ST_SDL3)
         --max-vblanks 720 --renderer native --window 1280x720 --render-settings none --ui-open display
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_events.txt)
     set_tests_properties(player_menu_input PROPERTIES PASS_REGULAR_EXPRESSION
-        "display, row 5 .*graphics, row 1 .*audio, row 1 .*graphics, row 1 .*graphics, row 2 .Supersampling., its list open.*graphics, row 2 .Supersampling.\n.*display, row 4 .*display, row 6 .Aspect Ratio., its list open.*display, row 6 .Aspect Ratio.\n.*closed\n"
+        "display, row 4 .*graphics, row 1 .*audio, row 1 .*graphics, row 1 .*graphics, row 2 .Supersampling., its list open.*graphics, row 2 .Supersampling.\n.*display, row 3 .Aspect Ratio.\n.*display, row 3 .Aspect Ratio., its list open.*display, row 3 .Aspect Ratio.\n.*closed\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|\\[menu\\] [a-z_]+ = ")
     # the Guide (tools/kbm/player_menu_guide.txt): Down moves through the topics, Return gives a long page the keys and
     # Down scrolls it, Escape gives them back, Down moves on, Escape closes
@@ -1832,7 +1832,7 @@ if(ST_SDL3)
         --mods ${CMAKE_SOURCE_DIR}/tools/mods_test --max-vblanks 460 --renderer native --window 1280x720
         --render-settings none --ui-open mods --ui-shot mods@440 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render)
     set_tests_properties(player_menu_mods PROPERTIES PASS_REGULAR_EXPRESSION
-        "another-game: This mod is for another game.\n.*needs-another: It needs not-here, which is not on.\n.*plain 1.2\n.*with-code: off\n"
+        "another-game: This mod is for another game.\n.*needs-another: Requires not-here, which is off or not installed.\n.*plain 1.2\n.*with-code: off\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|Sanitizer")
     # a mod's settings there, changed with the keys and kept (tools/kbm/player_menu_mod_settings.txt)
     st_disc_test(player_menu_mod_settings COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
@@ -1853,7 +1853,7 @@ if(ST_SDL3)
         --max-vblanks 560 --renderer native --window 1280x720 --render-settings none --ui-open map
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_cheats.txt)
     set_tests_properties(player_menu_cheats PROPERTIES PASS_REGULAR_EXPRESSION
-        "cheat rows shown: none\n.*name clicked .4 of 5.\n.*name clicked .5 of 5.\n.*cheats_shown = 1\n.*cheat rows shown: Invincible, Enemies Ignore You, Infinite MP, Move Speed, Reveal Map, Items, Mechanisms, Creatures, Secrets, Hints, Spoilers, Area, Place, Teleport, All Equipment, All Items, Max Stats, Repair Equipment, Restore HP and MP, Give Everything, Film Mode, Hide HUD, Hide Hands, Freeze World, Slow Motion, Cinematic Camera, Flight Speed, Move Smoothing, Look Smoothing, Camera Sway, Path Time, Remove Last Mark, Clear Marks\n.*player menu: general, .*player menu: guide, .*player menu: mods, .*player menu: report, .*player menu: cheats, row [0-9]+ .Invincible."
+        "cheat rows shown: none\n.*name clicked .4 of 5.\n.*name clicked .5 of 5.\n.*cheats_shown = 1\n.*cheat rows shown: Invincible, Enemies Ignore You, Infinite MP, Move Speed, Restore HP and MP, Repair Equipment, All Equipment, All Items, Max Stats, Give Everything, Area, Place, Teleport, Reveal Map, Items, Mechanisms, Creatures, Secrets, Hints, Spoilers, Film Mode, Hide HUD, Hide Hands, Freeze World, Slow Motion, Cinematic Camera, Flight Speed, Move Smoothing, Look Smoothing, Camera Sway, Path Time, Remove Last Mark, Clear Marks\n.*player menu: general, .*player menu: guide, .*player menu: mods, .*player menu: report, .*player menu: cheats, row [0-9]+ .Invincible."
         FAIL_REGULAR_EXPRESSION "RmlUi:|cheat rows shown: [A-Z][^\n]*\n.*name clicked .1 of 5")
     # the sidebar's hover (cmake/player_menu_hover.cmake)
     st_disc_test(player_menu_hover COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}

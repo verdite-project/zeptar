@@ -290,8 +290,8 @@ alone, a slower slot), ctest `render_texanim` (area 3 at 240 Hz: pictures moved)
 Decision of 12-13 (WRAPUP "PS1 mode: allow an fps unlock"): the PS1 look (`ps1_look`) is the **picture**: 320x240,
 the GTE's whole-pixel vertices (the wobble), affine texturing with retail's subdivision, OT order, 15-bit colour
 and dither, 4:3. The frame rate is the player's: with `interpolate` on, the PS1 look gets in-between pictures, the
-frame cap and vsync, Extrapolate Camera and Smooth Texture Animation as without it. Until 12-13 the PS1 look forced
-20 fps (`high_rate()` in platform_sdl.c, the gate in `draw_record`, and the F1 menu greyed Interpolate and the rows
+frame cap and vsync, Camera Prediction and Smooth Texture Animation as without it. Until 12-13 the PS1 look forced
+20 fps (`high_rate()` in platform_sdl.c, the gate in `draw_record`, and the F1 menu greyed Frame Interpolation and the rows
 under it). Classic (docs/PRESETS.md) sets `interpolate = 0` itself, so a Classic start is still 20 fps; a player who
 turns the PS1 look on later keeps the frame rate they had.
 
@@ -380,4 +380,4 @@ speed. In real time (`--realtime`, 125%, a 60, 120 and 240 Hz display) the turn 
 
 **What stays uneven.** With the mouse lead off, the mouse's turn is taken by the ticks as they come, 2 or 3 vblanks of
 movement by turns, so a steady turn with the mouse is uneven at those speeds; the keys' and the sticks' turns are per
-tick and stay even. With Interpolate off the ticks themselves are uneven ([GAMEPLAY.md](GAMEPLAY.md)).
+tick and stay even. With Frame Interpolation off the ticks themselves are uneven ([GAMEPLAY.md](GAMEPLAY.md)).

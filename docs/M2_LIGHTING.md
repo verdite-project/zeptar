@@ -93,16 +93,16 @@ front of a wall darkens it, not at all as an item) and `test_order`.
 ## 4. Settings (the F1 menu)
 
 Every key goes through `set_option` / `render_get_option` (render.c), the settings file and the command line.
-The F1 menu has a "Lighting" block in `graphics_rows` (port/ui/menu.cpp).
+The F1 menu has them under Graphics: "Textures" (Texture Debanding), "Lighting" and "Post-Processing" (port/ui/menu_tables.cpp).
 
 | Key | Option | Values | Default | Menu row |
 | --- | --- | --- | --- | --- |
 | `smooth_shading` | `--smooth-shading` | 0, 1 (or off, on) | 1 | toggle "Smooth Shading" |
 | `texture_deband` | `--texture-deband` | 0, 1 | 1 | toggle "Texture Debanding" |
-| `dither` | `--dither` | 0, 1 | 1 | toggle "Dither" |
+| `dither` | `--dither` | 0, 1 | 1 | toggle "Dithering" |
 | `ssao` | `--ssao` | 0 .. 100 (or off) | 0 | slider "Ambient Occlusion" |
 | `darkness` | `--darkness` | 0 .. 100 | 0 | slider "Deeper Shadows" |
-| `fog_shape` | `--fog-shape` | planar, radial | planar | choice "Darkness Shape" |
+| `fog_shape` | `--fog-shape` | planar, radial | planar | choice "Fog Shape" |
 | `vignette` | `--vignette` | 0 .. 100 | 0 | slider "Vignette" |
 | `film_grain` | `--film-grain` | 0 .. 100 | 0 | slider "Film Grain" |
 

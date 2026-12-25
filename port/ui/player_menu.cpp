@@ -148,14 +148,19 @@ enum class Device { keyboard, pad };
 
 // at most (less only on a window under 600 x 360 pixels). The dp is fitted to the picture as the other ports fit
 // theirs: the window and a margin (600 x 360 dp) as large as fits, so 3 pixels at 1080 lines and 4 at 1440 on a wide
-// picture, and the width's 600th on a 4:3 one (the window then centred with room above and below)
-constexpr int window_dp_w = 576, window_dp_h = 336;
-constexpr int panel_dp_w = 240; // the setup's Lighting page: a panel at the left, the game's view beside it
+// picture, and the width's 600th on a 4:3 one (the window then higher, up to window_dp_h_most: more rows show)
+constexpr int window_dp_w = 576, window_dp_h_most = 432;
+constexpr int panel_dp_w = 256; // the setup's Lighting page: a panel at the left, the game's view beside it
 constexpr float fit_dp_w = 600.0f, fit_dp_h = 360.0f;
-// The reading text's size (the rows, their lists and the help, menu_fonts.h's `text`) at Menu Size 100%: 25 pixels
-// at 1440 lines (4 a dp), the size the owner chose in play; and a row's line at least, 12dp, so a one-line row's text
-// sits centred in its 14dp row. Menu Size scales the text alone
-constexpr float text_dp = 6.25f, text_line_dp = 12.0f;
+// The reading text's size (the rows, their lists and the help) at Menu Size 100%: 30 pixels at 1440 lines (4 a dp),
+// 15 at 720; on a smaller picture at least text_least_px pixels, up to text_most_grow times its size (longer texts then
+// wrap). A row's line is text_line_dp at least, so a one-line row's text sits centred in its 15dp row. Menu Size
+// scales this text; the sidebar's, the prompts' and the title's (side_dp...) with it, between around_least and around_most,
+// as their room is fixed
+constexpr float text_dp = 7.5f, text_line_dp = 13.0f, text_least_px = 13.0f, text_most_grow = 1.35f;
+constexpr float text_floor_px = 10.0f;   // (at any Menu Size: smaller cannot be read)
+constexpr float narrow_help_most = 1.3f; // (the Lighting panel's help has room for five lines)
+constexpr float side_dp = 8.0f, prompt_dp = 7.0f, title_dp = 12.0f, around_least = 0.85f, around_most = 1.2f;
 constexpr uint64_t pointer_freed_ms = 100;
 constexpr uint64_t pad_delay_ms = 350, pad_repeat_ms = 85;
 // The preview (PreviewWatch): the menu (its window and the shade behind it) fades to preview_opacity while a setting
@@ -164,7 +169,7 @@ constexpr float preview_opacity = 0.0f;
 constexpr uint64_t preview_out_ms = 150, preview_in_ms = 120;
 // the Guide's page: a key's scroll, in lines of its text; the right stick's at full tilt, in lines a second
 constexpr float guide_key_lines = 3.0f, guide_stick_lines = 24.0f;
-// The clicks on the ZEPTAR name that show the Cheats section, as holyland's on its logo (port/ui/player_ui.cpp,
+// The clicks on the Zeptar name that show the Cheats section, as holyland's on its logo (port/ui/player_ui.cpp,
 // LOGO_CLICKS_FOR_CHEATS...): five in a row, each within 1.5 s of the last, show it (or hide it again); each click
 // lights the name up for a moment, the fifth for longer
 constexpr int logo_clicks_for_cheats = 5;
@@ -192,7 +197,7 @@ struct Menu {
     // the Load and Save screens (save_screen.h), in this window while the game waits in card_screen_run
     std::unique_ptr<SaveScreen> saves;
     bool in_saves = false;
-    int body_saves = 0; // the body's classes "saves" (1) and "saves save" (2), as last set
+    int body_saves = 0; // the body's class "saves", as last set: the Load screen (1), Save (2), New Game (3), or none
     std::string dialog_rml;
     ModPage page; // a mod's page (mod_page.h), in this window while it shows
     bool in_page = false;
@@ -208,7 +213,8 @@ struct Menu {
     int window_w = 0, window_h = 0;
     bool narrow = false; // (size_window) the Lighting page's panel
     bool no_help = false;
-    float text_size = 0.0f; // the reading text's Menu Size (size_context)
+    float text_size = 0.0f; // the reading text's size, over text_dp (size_text)
+    bool text_narrow = false; // (size_text) as set for the Lighting page's panel
     int mouse_x = -1, mouse_y = -1; // where the mouse last was (mouse_moved)
     bool left_held = false; // RmlUi has the left button down (its release does not come here once the menu is closed)
     uint64_t opened_ms = 0;
@@ -507,7 +513,7 @@ void click_logo() {
 }
 
 // The setup gone through (Finish, Skip, or Cancel): not shown again until PORT_SETUP_VERSION is raised. At the first
-// start the menu closes and play goes on; run again from F1, the menu stays, on Display
+// start the menu closes and play goes on; run again from F1, the menu stays, on General's Run Setup
 void end_setup() {
     char version[16];
     std::snprintf(version, sizeof version, "%d", PORT_SETUP_VERSION);
@@ -520,7 +526,10 @@ void end_setup() {
     render_get_option("preset", preset, sizeof preset);
     port_log("[menu] setup done: setup_version %d, preset %s\n", PORT_SETUP_VERSION, preset);
     if (again) {
-        menu.model->open_at(0);
+        int section = 0, row = -1;
+        if (menu.rows->find("general", "Run Setup", section, row)) {
+            menu.model->open_at_slot(section, row, 0);
+        }
         menu.scroll_wanted = true;
     } else {
         close();
@@ -903,13 +912,11 @@ std::string sections_rml() {
     for (int s = 0; s < rows.section_count(); s++) {
         bool lit = s == model().section();
         bool ahead = menu.in_setup && !menu.setup->page_open(s);
-        // (a title longer than the sidebar's 12 letters, Report a Problem, in a smaller size on one line)
-        const char *size = std::strlen(rows.section_title(s)) > 12 ? " long" : "";
-        out += "<section" + attr("data-section", s) +
-               (lit ? std::string(" class=\"lit") + size + "\""
-                    : ahead ? std::string(" class=\"ahead") + size + "\""
-                            : *size ? std::string(" class=\"long\"") : std::string()) +
-               "><lens/>";
+        // (the Guide begins what is not a page of settings; Quit is apart from everything)
+        const char *id = rows.section_id(s);
+        const bool apart = !menu.in_setup && (std::strcmp(id, "guide") == 0 || std::strcmp(id, "quit") == 0);
+        out += "<section" + attr("data-section", s) + " class=\"" + (lit ? "lit " : ahead ? "ahead " : "") +
+               (apart ? "apart" : "") + "\"><lens/>" + (lit ? "<bar/>" : "");
         escaped(out, rows.section_title(s));
         out += "</section>";
     }
@@ -917,32 +924,40 @@ std::string sections_rml() {
 }
 
 void value_rml(std::string &out, const ViewRows &rows, int s, int r, const RowShape &shape, bool focused) {
-    std::string arrow_left = "<arrow" + attr("data-row", r) + attr("data-step", -1) + ">&lt;</arrow>";
-    std::string arrow_right = "<arrow" + attr("data-row", r) + attr("data-step", 1) + ">&gt;</arrow>";
+    // the focused row's arrows, `spent` where the value is at its end. The left one stands before the value's own
+    // column (menu.rcss arrow.left), so the value does not move as the focus comes and goes
+    auto arrows = [&](bool first, bool last) {
+        if (!focused) {
+            return std::string();
+        }
+        out += "<arrow" + attr("data-row", r) + attr("data-step", -1) + " class=\"left" + (first ? " spent" : "") +
+               "\">&lt;</arrow>";
+        return "<arrow" + attr("data-row", r) + attr("data-step", 1) + (last ? " class=\"spent\"" : "") + ">&gt;</arrow>";
+    };
     switch (shape.kind) {
-    case RowKind::toggle:
-        out += std::string("<opt") + (shape.current ? " class=\"taken\"" : "") + ">On</opt>";
-        out += std::string("<opt") + (!shape.current ? " class=\"taken\"" : "") + ">Off</opt>";
+    case RowKind::toggle: {
+        std::string right = arrows(shape.current == 0, shape.current != 0);
+        out += shape.current != 0 ? "On" : "<off>Off</off>";
+        out += right;
         break;
-    case RowKind::choice:
-        if (focused) {
-            out += arrow_left;
-        }
+    }
+    case RowKind::choice: {
+        std::string right = arrows(shape.current == 0, shape.current == shape.choice_count - 1);
         escaped(out, rows.value_text(s, r));
-        if (focused) {
-            out += arrow_right;
-        }
+        out += right;
         break;
+    }
     case RowKind::number: {
         char knob[96];
         std::snprintf(knob, sizeof knob, "<img class=\"knob\" src=\"game-art:knob\" style=\"left: %.1fdp;\"/>",
                       4.0f + rows.number_fraction(s, r) * 83.0f);
-        out += focused ? arrow_left : "<arrow class=\"unlit\">&lt;</arrow>";
+        const float at = rows.number_fraction(s, r);
+        std::string right = arrows(at <= 0.0f, at >= 1.0f);
         out += "<slider" + attr("data-row", r) + attr("data-bar", 1) + "><img class=\"bar\" src=\"game-art:slider\"/>" +
                std::string(knob) + "<lit/></slider><number>";
         escaped(out, rows.value_text(s, r));
         out += "</number>";
-        out += focused ? arrow_right : "<arrow class=\"unlit\">&gt;</arrow>";
+        out += right;
         break;
     }
     case RowKind::binding:
@@ -987,7 +1002,12 @@ std::string rows_rml() {
             out += shape.kind == RowKind::note ? "<note"
                                                : r == 0 ? "<heading class=\"first\"" : "<heading";
             out += " id=\"row-" + std::to_string(r) + "\">";
+            // (over a group of key bindings: the names of the slots' columns too)
+            const bool columns = shape.kind == RowKind::heading && r + 1 < rows.row_count(s) &&
+                                 rows.shape(s, r + 1).kind == RowKind::binding;
+            out += columns ? "<group>" : "";
             escaped(out, rows.label(s, r));
+            out += columns ? "</group><cols><col>Keyboard and Mouse</col><col>Controller</col></cols>" : "";
             out += shape.kind == RowKind::heading ? "</heading>" : "</note>";
             continue;
         }
@@ -1011,7 +1031,7 @@ std::string rows_rml() {
             escaped(out, detail);
             out += "</detail>";
         }
-        out += "</label><value>";
+        out += shape.kind == RowKind::number ? "</label><value class=\"number\">" : "</label><value>";
         value_rml(out, rows, s, r, shape, focused);
         out += "</value></row>";
         if (focused && model.list_open()) {
@@ -1097,35 +1117,35 @@ std::string setup_prompts_rml() {
     std::string out;
     const SetupFlow &setup = *menu.setup;
     if (setup.model().list_open()) {
-        out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "MOVE");
-        out += prompt_rml({"Return"}, {"Pad a"}, "CONFIRM");
-        out += prompt_rml({"Escape"}, {"Pad b"}, "CANCEL");
+        out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Move");
+        out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
+        out += prompt_rml({"Escape"}, {"Pad b"}, "Cancel");
         return out;
     }
     int s = setup.page(), r = setup.model().row();
     RowShape shape = r >= 0 ? setup.shape(s, r) : RowShape{};
-    out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "MOVE");
+    out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Move");
     if (shape.kind == RowKind::choice || shape.kind == RowKind::number || shape.kind == RowKind::toggle) {
-        out += prompt_rml({"Left", "Right"}, {"Pad dpleftright"}, "CHANGE");
+        out += prompt_rml({"Left", "Right"}, {"Pad dpleftright"}, "Change");
     } else {
-        out += prompt_rml({"Return"}, {"Pad a"}, "CONFIRM");
+        out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
     }
     if (setup.on_lighting()) {
-        out += prompt_rml({menu_key(PORT_ACT_DETAILS, "Delete")}, {"Pad x"}, "COMPARE");
+        out += prompt_rml({menu_key(PORT_ACT_DETAILS, "Delete")}, {"Pad x"}, "Compare");
     }
     if (s == 0) {
         if (setup.pages_reached() > 0) { // (a card was picked before: on again without one)
-            out += prompt_rml({menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad rightshoulder"}, "NEXT");
+            out += prompt_rml({menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad rightshoulder"}, "Next");
         }
         if (setup.again()) {
-            out += prompt_rml({"Escape"}, {"Pad b"}, "CANCEL");
+            out += prompt_rml({"Escape"}, {"Pad b"}, "Cancel");
         }
         return out;
     }
     if (!setup.on_lighting()) { // (no room in the panel; its keys work, and Next is there)
-        out += prompt_rml({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, "PAGES");
+        out += prompt_rml({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, "Pages");
     }
-    out += prompt_rml({"Escape"}, {"Pad b"}, "BACK");
+    out += prompt_rml({"Escape"}, {"Pad b"}, "Back");
     return out;
 }
 
@@ -1281,9 +1301,9 @@ std::string prompts_rml() {
     }
     std::string out;
     if (menu.in_page) {
-        out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "MOVE");
-        out += prompt_rml({"Return"}, {"Pad a"}, "CONFIRM");
-        out += prompt_rml({"Escape"}, {"Pad b"}, "CLOSE");
+        out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Move");
+        out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
+        out += prompt_rml({"Escape"}, {"Pad b"}, "Close");
         return out;
     }
     const PlayerRows &rows = *menu.rows;
@@ -1291,45 +1311,45 @@ std::string prompts_rml() {
     if (int left = rows.listen_left_ms(); left > 0) {
         // waiting for a binding's press: what ends the wait
         bool pad_slot = PlayerRows::slot_is_pad(menu.model->slot());
-        out += std::string("<prompt class=\"wait\">") + (pad_slot ? "PRESS A BUTTON" : "PRESS A KEY") + "</prompt>";
-        out += "<prompt>" + key_rml("Delete") + "CLEAR</prompt>";
-        out += "<prompt>" + key_rml("F1") + key_rml("Escape") + "CANCEL</prompt>";
+        out += std::string("<prompt class=\"wait\">") + (pad_slot ? "Press a Button" : "Press a Key") + "</prompt>";
+        out += "<prompt>" + key_rml("Delete") + "Clear</prompt>";
+        out += "<prompt>" + key_rml("F1") + key_rml("Escape") + "Cancel</prompt>";
         if (!pad_slot && menu.device == Device::pad) {
-            out += "<prompt>" + key_rml("Pad b") + "CANCEL</prompt>";
+            out += "<prompt>" + key_rml("Pad b") + "Cancel</prompt>";
         }
         return out;
     }
     if (menu.model->list_open()) {
-        out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "MOVE");
-        out += prompt_rml({"Return"}, {"Pad a"}, "CONFIRM");
-        out += prompt_rml({"Escape"}, {"Pad b"}, "CANCEL");
+        out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Move");
+        out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
+        out += prompt_rml({"Escape"}, {"Pad b"}, "Cancel");
         return out;
     }
     RowShape shape = r >= 0 ? rows.shape(s, r) : RowShape{};
     if (menu.guide_reading) {
         // (the Guide's page has the keys: they scroll it; Back gives them to the topics again)
-        out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "SCROLL");
-        out += prompt_rml({"Escape"}, {"Pad b"}, "BACK");
-        out += prompt_rml({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, "SECTIONS");
+        out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Scroll");
+        out += prompt_rml({"Escape"}, {"Pad b"}, "Back");
+        out += prompt_rml({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, "Sections");
         return out;
     }
-    out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "MOVE");
+    out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Move");
     if (shape.kind == RowKind::topic && guide_page_scrolls()) {
-        out += prompt_rml({"Return"}, {"Pad a"}, "READ");
+        out += prompt_rml({"Return"}, {"Pad a"}, "Read");
     }
     if (shape.kind == RowKind::binding) {
-        out += prompt_rml({"Return"}, {"Pad a"}, "CONFIRM");
-        out += prompt_rml({"Delete"}, {"Pad x"}, "CLEAR");
+        out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
+        out += prompt_rml({"Delete"}, {"Pad x"}, "Clear");
     } else if (shape.kind == RowKind::choice || shape.kind == RowKind::number || shape.kind == RowKind::toggle) {
-        out += prompt_rml({"Left", "Right"}, {"Pad dpleftright"}, "CHANGE");
+        out += prompt_rml({"Left", "Right"}, {"Pad dpleftright"}, "Change");
         if (shape.kind == RowKind::choice) {
-            out += prompt_rml({"Return"}, {"Pad a"}, "CONFIRM");
+            out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
         }
     } else if (shape.kind == RowKind::action) {
-        out += prompt_rml({"Return"}, {"Pad a"}, "CONFIRM");
+        out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
     }
-    out += prompt_rml({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, "SECTIONS");
-    out += prompt_rml({"Escape"}, {"Pad b"}, "CLOSE");
+    out += prompt_rml({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, "Sections");
+    out += prompt_rml({"Escape"}, {"Pad b"}, "Close");
     return out;
 }
 
@@ -1345,11 +1365,11 @@ void set_part(const char *id, std::string &last, std::string now) {
 
 // The sidebar's foot: the build, and under it the newer release when one is known (port/include/port/update_notice.h)
 std::string version_rml() {
-    std::string out = "ZEPTAR " ZEPTAR_STRING(ZEPTAR_BUILD);
+    std::string out = "Zeptar " ZEPTAR_STRING(ZEPTAR_BUILD);
     const char *newer = port_update_newer();
     if (newer[0] != 0) {
         out += "<br/><span class=\"update-out\">";
-        escaped(out, "NEW: " + std::string(newer));
+        escaped(out, "Update: " + std::string(newer));
         out += "</span>";
     }
     return out;
@@ -1381,13 +1401,8 @@ void write_saves_page() {
     int body = menu.saves->save() ? 2 : menu.saves->new_game() ? 3 : 1;
     if (menu.body_saves != body) {
         menu.document->SetClass("saves", true);
-        menu.document->SetClass("save-mode", body == 2);
         menu.document->SetClass("saves-wide", true); // (no sidebar: the rows take its room)
-        menu.document->SetClass("new-game", body == 3);   // (no LOAD / SAVE plate: the game has no NEW GAME one)
         menu.body_saves = body;
-        if (Rml::Element *plate = menu.document->GetElementById("plate")) {
-            plate->SetAttribute("src", body == 2 ? "game-art:plate-save" : "game-art:plate-load");
-        }
     }
     if (menu.no_help) {
         menu.no_help = false;
@@ -1419,13 +1434,10 @@ void write_page() {
     }
     if (menu.body_saves != 0) {
         menu.document->SetClass("saves", false);
-        menu.document->SetClass("save-mode", false);
         menu.document->SetClass("saves-wide", false);
-        menu.document->SetClass("new-game", false);
         menu.document->SetClass("dialog", false);
         menu.body_saves = 0;
         menu.body_page = false;
-        menu.body_setup = !menu.in_setup; // (the plate set again below)
         set_part("dialog", menu.dialog_rml, "");
     }
     menu.rows->tick();
@@ -1433,7 +1445,6 @@ void write_page() {
     if (menu.body_page != menu.in_page) {
         menu.body_page = menu.in_page;
         menu.document->SetClass("saves-wide", menu.in_page); // (no sidebar)
-        menu.document->SetClass("new-game", menu.in_page);   // (no plate)
         menu.document->SetClass("mod-page", menu.in_page);
     }
     if (menu.in_setup || std::strcmp(menu.rows->section_id(menu.model->section()), "quit") != 0) {
@@ -1442,9 +1453,6 @@ void write_page() {
     if (menu.body_setup != menu.in_setup) {
         menu.document->SetClass("setup", menu.in_setup);
         menu.body_setup = menu.in_setup;
-        if (Rml::Element *plate = menu.document->GetElementById("plate")) { // (SETUP for the setup, else OPTIONS)
-            plate->SetAttribute("src", menu.in_setup ? "game-art:plate-setup" : "game-art:plate-options");
-        }
     }
     if (int body = !on_lighting() ? 0 : menu.view == SetupView::shown ? 2 : 1; body != menu.body_lighting) {
         menu.document->SetClass("lighting", body != 0);
@@ -1454,7 +1462,7 @@ void write_page() {
     light_logo();
     set_part("sections", menu.sections_rml, sections_rml());
     set_part("heading", menu.heading_rml, [] {
-        std::string out;
+        std::string out = menu.in_setup ? "<crumb>Setup</crumb>" : "";
         escaped(out, view().section_title(model().section()));
         return out;
     }());
@@ -1546,7 +1554,7 @@ void size_window(float w, float h) {
     bool narrow = on_lighting();
     // (in whole tiles, as the game's windows are)
     int ww = std::clamp(int(w) - 16, 208, narrow ? panel_dp_w : window_dp_w) / 16 * 16;
-    int wh = std::clamp(int(h) - 16, 160, window_dp_h) / 16 * 16;
+    int wh = std::clamp(int(h) - 16, 160, window_dp_h_most) / 16 * 16;
     if (ww == menu.window_w && wh == menu.window_h && narrow == menu.narrow) {
         return;
     }
@@ -2252,13 +2260,16 @@ bool event_now(const SDL_Event &e) {
 
 namespace {
 
-// The reading text at Menu Size `size` (1 is 100%): the rows' and the help's font-size and line, which their
-// TrueType text inherits (the game font's parts have their own sizes in menu.rcss)
-void size_text(float size) {
-    if (size == menu.text_size) {
+// The text at Menu Size `size` (1 is 100%), `ratio` pixels a dp: the font-size and line of the rows and the help, and
+// of the sidebar and the prompts around them, which the style sheet's own sizes (em) go by
+void size_text(float size, float ratio) {
+    size = std::max(size, std::min(size * std::clamp(text_least_px / (text_dp * ratio), 1.0f, text_most_grow), 2.0f));
+    size = std::max(size, text_floor_px / (text_dp * ratio));
+    if (size == menu.text_size && menu.narrow == menu.text_narrow) {
         return;
     }
     menu.text_size = size;
+    menu.text_narrow = menu.narrow;
     // (a row's line at least text_line_dp, so rows keep their height; the help's paragraphs closer, as holyland's
     // are)
     float px = text_dp * size;
@@ -2269,8 +2280,22 @@ void size_text(float size) {
         rows->SetAttribute("style", style);
     }
     if (Rml::Element *help = menu.document->GetElementById("help")) {
+        px = text_dp * (menu.narrow ? std::min(size, narrow_help_most) : size);
         std::snprintf(style, sizeof style, "font-size: %.2fdp; line-height: %.2fdp;", double(px), double(px * 1.45f));
         help->SetAttribute("style", style);
+    }
+    menu.document->SetClass("large", size > 1.4f); // (the values' column wider: menu.rcss)
+    const struct {
+        const char *id;
+        float dp, most;
+    } parts[] = {{"sections", side_dp, around_most}, {"prompts", prompt_dp, around_most}, {"heading", title_dp, 1.4f},
+                 {"dialog", text_dp, around_most}};
+    for (const auto &part : parts) {
+        if (Rml::Element *element = menu.document->GetElementById(part.id)) {
+            std::snprintf(style, sizeof style, "font-size: %.2fdp;",
+                          double(part.dp * std::clamp(size, around_least, part.most)));
+            element->SetAttribute("style", style);
+        }
     }
 }
 
@@ -2286,7 +2311,7 @@ void size_context(int w, int h, float size) {
     menu.context->SetDensityIndependentPixelRatio(ratio);
     set_key_scale(ratio * std::max(1.0f, ImGui::GetIO().DisplayFramebufferScale.y));
     size_window(view.x / ratio, view.y / ratio);
-    size_text(size > 0.1f ? size : 1.0f);
+    size_text(size > 0.1f ? size : 1.0f, ratio);
 }
 
 // The hint's size and place while the menu is closed: a dp of one HUD pixel (the 320 x 240 screen in the picture's
@@ -2352,7 +2377,7 @@ void draw(int w, int h, float size) {
         return;
     }
     if (!menu.in_setup && !menu.in_saves && !menu.in_page && take_setup_request()) {
-        open_setup(true, nullptr); // (Display's Run Setup)
+        open_setup(true, nullptr); // (General's Run Setup)
     }
     if (take_close_request()) {
         close(); // (Quick Save, Quick Load, Teleport)

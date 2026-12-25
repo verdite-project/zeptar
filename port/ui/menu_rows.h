@@ -30,12 +30,20 @@ enum : unsigned {
     NEEDS_HIGH_RATE = 1u << 4, // only with interpolation on (the high frame rate's display loop)
     DEV_ONLY = 1u << 5,        // the developers' menu's alone (Shift+F1): the player menu leaves it out
     CHEAT = 1u << 6,           // a cheat or a spoiler: the player menu shows it only in its Cheats section, which
-                               // five clicks on its ZEPTAR name show (the developers' menu shows it where it is)
+                               // five clicks on its Zeptar name show (the developers' menu shows it where it is)
     NEEDS_CRT_CUSTOM = 1u << 7, // the CRT filter's own values: only with CRT Filter set to Custom
     NEEDS_TWIN_STICK = 1u << 9, // only with Stick Controls set to Twin-Stick
     NEEDS_VULKAN = 1u << 10,    // only in a build with the Vulkan backend (cmake/vulkan.cmake)
     PREVIEW = 1u << 8,          // the picture behind the menu shows it: the player menu fades out while it is
                                 // changed, so the change can be seen (player_menu.cpp, "The preview")
+    SUB = 1u << 11,           // an option of the row above it: the player menu sets it in
+    NEEDS_SHARP = 1u << 12,   // only with Texture Filter set to Sharp
+    NEEDS_TEXELS = 1u << 13,  // only with Texture Filter set to Sharp or Nearest
+    NEEDS_RUN = 1u << 14,     // only with Run Button on
+    NEEDS_MAP = 1u << 15,     // only with the automap on
+    NEEDS_MINIMAP = 1u << 16, // only with the minimap on
+    NEEDS_TRAIL = 1u << 17,   // only with the automap's Trail set to Recent
+    NEEDS_STATS = 1u << 18,   // only with the stats panels on
 };
 
 struct Choice {
@@ -71,7 +79,7 @@ struct Tab {
 const Tab *settings_tabs(int *count);
 // This Menu's rows (Pause While Open, Menu Size): the developers' menu draws them in its Tools tab
 const Row *menu_option_rows(int *count);
-// why a row cannot apply now ("Needs Interpolate on."), or nullptr: it can
+// why a row cannot apply now ("Requires Frame Interpolation."), or nullptr: it can
 const char *row_blocked(const Row &row, bool headless);
 // the last change's line ("Saved to ...", or why not) while it shows (a few seconds), else nullptr
 const char *menu_status_now();

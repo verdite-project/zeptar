@@ -38,7 +38,7 @@ API). The Windows programs are not code-signed, so SmartScreen may warn about an
 3. On **Controls**, choose the input device: **Keyboard and Mouse**, **Keyboard Only** or **Controller**. Then check
    **Display** and choose **Finish**.
 
-Change any setting later in the options menu (**F1**); **F1 > Display > Run Setup** runs Setup again. Later starts go straight into
+Change any setting later in the options menu (**F1**); **F1 > General > Run Setup** runs Setup again. Later starts go straight into
 the game. Preset details: [docs/PRESETS.md](docs/PRESETS.md).
 
 ## Controls

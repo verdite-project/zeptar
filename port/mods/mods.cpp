@@ -1608,9 +1608,9 @@ std::string why_not_used(const Mod &mod) {
     case Standing::other_game:
         return "This mod is for another game.";
     case Standing::unreadable:
-        return "Its mod.json is missing or cannot be read.";
+        return "The mod.json file is missing or unreadable.";
     case Standing::needs_other:
-        return "It needs " + mod.missing + ", which is not on.";
+        return "Requires " + mod.missing + ", which is off or not installed.";
     case Standing::used:
     case Standing::off:
         break;
