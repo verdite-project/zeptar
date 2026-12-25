@@ -36,6 +36,14 @@ enum : unsigned {
     NEEDS_VULKAN = 1u << 10,    // only in a build with the Vulkan backend (cmake/vulkan.cmake)
     PREVIEW = 1u << 8,          // the picture behind the menu shows it: the player menu fades out while it is
                                 // changed, so the change can be seen (player_menu.cpp, "The preview")
+    SUB = 1u << 11,           // an option of the row above it: the player menu sets it in
+    NEEDS_SHARP = 1u << 12,   // only with Texture Filter set to Sharp
+    NEEDS_TEXELS = 1u << 13,  // only with Texture Filter set to Sharp or Nearest
+    NEEDS_RUN = 1u << 14,     // only with Run Button on
+    NEEDS_MAP = 1u << 15,     // only with the automap on
+    NEEDS_MINIMAP = 1u << 16, // only with the minimap on
+    NEEDS_TRAIL = 1u << 17,   // only with the automap's Trail set to Recent
+    NEEDS_STATS = 1u << 18,   // only with the stats panels on
 };
 
 struct Choice {

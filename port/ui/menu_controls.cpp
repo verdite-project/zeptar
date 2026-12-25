@@ -55,15 +55,15 @@ void mouse_settings() {
         port_controls_set_mouse_lead(lead);
         save();
     }
-    ImGui::TextColored(colour_dim, "Mouse lead: the picture turns with the mouse at once, before the game's next tick.");
-    ImGui::TextColored(colour_dim, "%s lets the mouse go; a click takes it back.", port_controls_first_key(PORT_ACT_RELEASE_MOUSE));
+    ImGui::TextColored(colour_dim, "Mouse lead turns the view with the mouse immediately instead of once per game update.");
+    ImGui::TextColored(colour_dim, "%s releases the mouse; click the window to capture it again.", port_controls_first_key(PORT_ACT_RELEASE_MOUSE));
     bool menus = port_controls_menu_mouse() != 0;
     if (ImGui::Checkbox("Mouse in menus", &menus)) {
         port_controls_set_menu_mouse(menus);
         save();
     }
-    ImGui::TextColored(colour_dim, "In the game's menus the pointer is free: hover moves the cursor, a click confirms the");
-    ImGui::TextColored(colour_dim, "entry under it, the wheel scrolls, right-click goes back. Off: clicks confirm, back.");
+    ImGui::TextColored(colour_dim, "Mouse in menus enables the pointer: hovering moves the cursor, a click confirms, the wheel");
+    ImGui::TextColored(colour_dim, "scrolls and a right-click goes back. When off, clicks only confirm or go back.");
 }
 
 // the other actions `name` would also do at the same press (port_actions_clash), comma-separated
@@ -137,7 +137,7 @@ void bindings() {
         ImGui::EndTable();
     }
     if (clashes > 0) {
-        ImGui::TextColored(colour_warn, "Highlighted keys are bound to more than one action: each press does both.");
+        ImGui::TextColored(colour_warn, "Highlighted keys are bound to more than one action. Each press does both.");
     }
     ImGui::TextColored(colour_dim, "Click a binding, then press the key, mouse button or controller button within 5 s (Escape or F1 cancels, Delete empties it). Right-click clears.");
     ImGui::TextColored(colour_dim, "A key can have one action in play and another in menus.");
@@ -154,11 +154,11 @@ void bindings() {
         port_controls_reset_defaults();
         save();
     }
-    ImGui::TextColored(colour_dim, "Picked last: %s.", port_scheme_title(port_controls_scheme()));
+    ImGui::TextColored(colour_dim, "Last applied: %s.", port_scheme_title(port_controls_scheme()));
     ImGui::Spacing();
-    ImGui::TextColored(colour_dim, "Out of play a controller's left stick is the d-pad.");
+    ImGui::TextColored(colour_dim, "In menus the controller's left stick acts as the D-pad.");
     ImGui::TextColored(colour_dim, "Fast forward runs the game at 5x speed while it is held.");
-    ImGui::TextColored(colour_dim, "In menus Enter or a click always confirms, Escape or a right-click always goes back.");
+    ImGui::TextColored(colour_dim, "In menus Enter or a click always confirms, and Escape or a right-click always goes back.");
     ImGui::TextColored(colour_dim, "On two-page screens (the area list, a creature's entry) left and right flip the pages.");
 }
 

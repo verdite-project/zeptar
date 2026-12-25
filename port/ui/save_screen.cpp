@@ -81,14 +81,14 @@ std::string played_when(const std::string &stamp) {
 
 std::string kind_name(const PortSaveEntry &e) {
     if (e.kind == SAVE_KIND_QUICK) {
-        return "QUICK";
+        return "Quick Save";
     }
-    return "SAVE " + std::to_string(e.number);
+    return "Save " + std::to_string(e.number);
 }
 
-// "NEW GAME+", "NEW GAME+2"...
+// "New Game+", "New Game+2"...
 std::string plus_name(int plus) {
-    return "NEW GAME+" + (plus > 1 ? std::to_string(plus) : std::string());
+    return "New Game+" + (plus > 1 ? std::to_string(plus) : std::string());
 }
 
 // which New Game+ a save is, and that it was cleared, after its name in the row
@@ -98,7 +98,7 @@ std::string marks_rml(const PortSaveEntry &e) {
         out += "<tag class=\"plus\">" + plus_name(e.facts.plus) + "</tag>";
     }
     if (e.facts.cleared) {
-        out += "<tag class=\"cleared\">CLEARED</tag>";
+        out += "<tag class=\"cleared\">Cleared</tag>";
     }
     return out;
 }
@@ -136,7 +136,7 @@ std::string thumb_rml(const PortSaveEntry &e, float box_w, float box_h, const ch
         return std::string("<thumbbox class=\"") + cls + "\"><img src=\"save-thumb:" + std::to_string(e.time) + "|" +
                esc(e.thumb) + "\" style=\"" + style + "\"/></thumbbox>";
     }
-    return std::string("<thumbbox class=\"") + cls + " none\"><nothumb>NO PICTURE</nothumb></thumbbox>";
+    return std::string("<thumbbox class=\"") + cls + " none\"><nothumb>No picture</nothumb></thumbbox>";
 }
 
 std::string prompt(std::initializer_list<const char *> keys, std::initializer_list<const char *> pad, bool use_pad,
@@ -643,16 +643,16 @@ std::string SaveScreen::describe() const {
 // ---- The page ----------------------------------------------------------------------------------------------------
 std::string SaveScreen::heading_rml() const {
     if (new_game_) {
-        return "NEW GAME: CHOOSE A SLOT";
+        return "<crumb>New Game</crumb>Choose a Slot";
     }
     if (picker_) {
-        return "SAVE SLOTS";
+        return "<crumb>Load</crumb>Save Slots";
     }
     if (slots_.empty()) {
         return "";
     }
     const Slot &s = slots_[size_t(slot_)];
-    return esc(s.name) + (s.fresh ? " (NEW)" : "");
+    return std::string(save_ ? "<crumb>Save</crumb>" : "<crumb>Load</crumb>") + esc(s.name) + (s.fresh ? " (New)" : "");
 }
 
 std::string SaveScreen::side_rml() const {
@@ -669,10 +669,10 @@ std::string SaveScreen::rows_rml() const {
             bool focused = slot_ < 0;
             out += "<row id=\"row-0\"" + attr("data-row", 0) + " class=\"save new" + (focused ? " focused" : "") + "\">";
             out += focused ? "<glow/>" : "";
-            out += "<thumbbox class=\"small none\"><plus>+</plus></thumbbox><st1><tag>NEW SLOT</tag>Slot " +
+            out += "<thumbbox class=\"small none\"><plus>+</plus></thumbbox><st1><tag>New Slot</tag>Slot " +
                    std::to_string(new_slot_) + "</st1><st2>Other slots are kept</st2></row>";
             if (!slots_.empty()) {
-                out += "<heading>OR OVERWRITE A SLOT</heading>";
+                out += "<heading>Overwrite a Slot</heading>";
             }
         }
         for (size_t i = 0; i < slots_.size(); i++) {
@@ -685,7 +685,7 @@ std::string SaveScreen::rows_rml() const {
             if (sl.has_quick) {
                 out += thumb_rml(sl.quick, 48.0f, 27.0f, "small");
             } else {
-                out += "<thumbbox class=\"small none\"><nothumb>NO PICTURE</nothumb></thumbbox>";
+                out += "<thumbbox class=\"small none\"><nothumb>No picture</nothumb></thumbbox>";
             }
             std::string played = played_when(sl.last_played);
             out += "<st1>" + (played.empty() ? std::string() : "<when>Played " + esc(played) + "</when>") +
@@ -705,14 +705,14 @@ std::string SaveScreen::rows_rml() const {
         out += "<row id=\"row-0\"" + attr("data-row", 0) + " class=\"save new" + (focused ? " focused" : "") + "\">";
         out += focused ? "<glow/>" : "";
         const Slot *s = cur();
-        out += "<thumbbox class=\"small none\"><plus>+</plus></thumbbox><st1><tag>SAVE AS NEW</tag>";
+        out += "<thumbbox class=\"small none\"><plus>+</plus></thumbbox><st1><tag>New Save</tag>";
         out += s != nullptr ? "in " + esc(s->name) + (s->fresh ? " (new slot)" : "") : std::string();
         out += "</st1><st2>" + std::string(s != nullptr && s->slot != port_save_slot()
-                                               ? "Saving here makes this your active slot"
-                                               : "New save in this slot; other saves are kept") +
+                                               ? "Saving here makes this the active slot"
+                                               : "Other saves are kept") +
                "</st2></row>";
         if (!saves_.empty()) {
-            out += "<heading>SAVES</heading>";
+            out += "<heading>Saves</heading>";
         }
     } else if (slots_.empty() || saves_.empty()) {
         out += "<note>No saves in this slot yet.</note>";
@@ -722,11 +722,11 @@ std::string SaveScreen::rows_rml() const {
     for (int r = save_ ? 1 : 0; r < row_count(); r++) {
         const PortSaveEntry &e = *entry_at(r);
         if (!save_ && e.kind == SAVE_KIND_QUICK && !quick_heading) {
-            out += "<heading class=\"first\">QUICK SAVES</heading>";
+            out += "<heading class=\"first\">Quick Saves</heading>";
             quick_heading = true;
         }
         if (!save_ && e.kind == SAVE_KIND_MANUAL && !manual_heading) {
-            out += std::string("<heading") + (quick_heading ? "" : " class=\"first\"") + ">SAVES</heading>";
+            out += std::string("<heading") + (quick_heading ? "" : " class=\"first\"") + ">Saves</heading>";
             manual_heading = true;
         }
         bool focused = r == row_;
@@ -752,7 +752,7 @@ std::string SaveScreen::rows_rml() const {
 std::string SaveScreen::help_rml() const {
     std::string out;
     if (new_game_ && cur() == nullptr) {
-        out += "<h>New slot</h><p>Starts the new game in Slot " + std::to_string(new_slot_) +
+        out += "<h>New Slot</h><p>Starts the new game in Slot " + std::to_string(new_slot_) +
                ". Other slots and their saves are kept.</p>";
         return out;
     }
@@ -767,7 +767,7 @@ std::string SaveScreen::help_rml() const {
             out += thumb_rml(s.has_quick ? s.quick : s.newest, 140.0f, 79.0f, "big");
             out += "<p>" + std::to_string(s.saves) + (s.saves == 1 ? " save" : " saves") + ". Latest: " +
                    esc(save_place(s.newest.facts.area)) + ", " + esc(save_when(s.newest.time)) + ".</p>";
-            out += "<p class=\"keys\">Starting a new game here permanently deletes these saves (you confirm first).</p>";
+            out += "<p class=\"keys\">Starting a new game here permanently deletes these saves, after a confirmation.</p>";
         } else {
             out += "<p>Empty slot. The new game starts here.</p>";
         }
@@ -782,20 +782,20 @@ std::string SaveScreen::help_rml() const {
         } else {
             out += "<p>No saves in this slot yet.</p>";
         }
-        out += std::string("<p class=\"keys\">") + (s.slot == port_save_slot() ? "Your active slot. " : "") +
-               "Enter shows the slot's saves. Loading one makes this your active slot.</p>";
+        out += std::string("<p class=\"keys\">") + (s.slot == port_save_slot() ? "This is the active slot. " : "") +
+               "Open the slot to see its saves. Loading one makes this the active slot.</p>";
         return out;
     }
     if (save_ && row_ == 0) {
-        out += "<h>Save as new</h><p>Saves your current position as a new save in " + esc(s.name) +
-               (s.fresh ? " (new slot)" : "") + ". Saves are kept until deleted.</p>";
+        out += "<h>New Save</h><p>Adds a new save to " + esc(s.name) +
+               (s.fresh ? " (new slot)" : "") + ". Other saves are kept.</p>";
         if (s.slot != port_save_slot()) {
             char now[128];
             port_save_slot_name(port_save_slot(), now, sizeof now);
             out += "<p class=\"keys\">Active slot: " + esc(now) + ". Saving here makes " + esc(s.name) +
-                   " the active slot (quick saves go there too).</p>";
+                   " the active slot, which quick saves also use.</p>";
         } else {
-            out += "<p class=\"keys\">Change Slot: choose another slot or a new one.</p>";
+            out += "<p class=\"keys\">Change Slot selects another slot or a new one.</p>";
         }
         return out;
     }
@@ -835,20 +835,20 @@ std::string SaveScreen::dialog_rml() const {
     }
     std::string out = "<dh>";
     if (dialog_ == Dialog::rename) {
-        out += "RENAME SLOT</dh><typed>" + esc(typed_) + "<caret>|</caret></typed>";
+        out += "Rename Slot</dh><typed>" + esc(typed_) + "<caret>|</caret></typed>";
         out += "<dp>Type a name. Enter to keep, Escape to cancel. Empty: \"Slot " +
                std::to_string(slots_[size_t(slot_)].slot) + "\".</dp>";
         return out;
     }
     const PortSaveEntry *e = entry_at(row_);
     if (dialog_ == Dialog::overwrite) {
-        out += "OVERWRITE THIS SAVE?</dh>";
+        out += "Overwrite This Save?</dh>";
         if (e != nullptr) {
             out += "<dp>" + esc(kind_name(*e)) + ", " + esc(save_place(e->facts.area)) + ", " +
                    esc(save_when(e->time)) + "</dp>";
         }
     } else if (dialog_ == Dialog::delete_save) {
-        out += "DELETE THIS SAVE?</dh>";
+        out += "Delete This Save?</dh>";
         if (e != nullptr) {
             out += "<dp>" + esc(kind_name(*e)) + ", " + esc(save_place(e->facts.area)) + ", " +
                    esc(save_when(e->time)) + "</dp>";
@@ -856,25 +856,25 @@ std::string SaveScreen::dialog_rml() const {
         out += "<dp class=\"warn\">This cannot be undone.</dp>";
     } else if (dialog_ == Dialog::new_game_over && cur() != nullptr) {
         const Slot &s = *cur();
-        out += "START A NEW GAME IN THIS SLOT?</dh><dp>" + esc(s.name) + ": " + std::to_string(s.saves) +
+        out += "Overwrite This Slot?</dh><dp>" + esc(s.name) + ": " + std::to_string(s.saves) +
                (s.saves == 1 ? " save" : " saves") + "</dp>";
         out += "<dp class=\"warn\">All saves in this slot are deleted. This cannot be undone.</dp>";
     } else if (dialog_ == Dialog::new_game_plus && e != nullptr) {
-        out += "START " + plus_name(next_plus(*e)) + "?</dh>";
-        out += "<dp>You keep your gear, consumables, Cunes, creature book and versus creatures.</dp>";
-        out += "<dp>Stats, keys, story items, Soul Pods and the whole tower start over.</dp>";
-        out += "<dp>It starts in Slot " + std::to_string(new_slot_) + " (new). This save stays as it is.</dp>";
+        out += "Start " + plus_name(next_plus(*e)) + "?</dh>";
+        out += "<dp>Your gear, consumables, Cunes, creature book and versus creatures are kept.</dp>";
+        out += "<dp>Stats, keys, story items, Soul Pods and the tower are reset.</dp>";
+        out += "<dp>The new game starts in Slot " + std::to_string(new_slot_) + " (new). This save is not changed.</dp>";
     } else if (cur() != nullptr) {
         const Slot &s = *cur();
-        out += "DELETE THIS SLOT?</dh><dp>" + esc(s.name) + ": " + std::to_string(s.saves) +
+        out += "Delete This Slot?</dh><dp>" + esc(s.name) + ": " + std::to_string(s.saves) +
                (s.saves == 1 ? " save" : " saves") + "</dp>";
         out += "<dp class=\"warn\">All saves in this slot are deleted. This cannot be undone.</dp>";
     }
     out += "<choices>";
     for (int c = 0; c < 2; c++) {
-        const char *yes = dialog_ == Dialog::overwrite ? "OVERWRITE" : dialog_ == Dialog::new_game_over ? "DELETE AND START" : dialog_ == Dialog::new_game_plus ? "START" : "DELETE";
+        const char *yes = dialog_ == Dialog::overwrite ? "Overwrite" : dialog_ == Dialog::new_game_over ? "Delete and Start" : dialog_ == Dialog::new_game_plus ? "Start" : "Delete";
         out += "<choice" + attr("data-choice", c) + (c == dialog_choice_ ? " class=\"lit\"><lens/>" : ">") +
-               (c == 0 ? yes : "CANCEL") + "</choice>";
+               (c == 0 ? yes : "Cancel") + "</choice>";
     }
     out += "</choices>";
     return out;
@@ -917,39 +917,39 @@ std::string prompt(std::initializer_list<const char *> keys, std::initializer_li
 std::string SaveScreen::prompts_rml(bool pad) const {
     std::string out;
     if (dialog_ == Dialog::rename) {
-        out += "<prompt class=\"wait\">TYPE A NAME</prompt>";
-        out += prompt({"Return"}, {"Return"}, false, "CONFIRM", "choose");
-        out += prompt({"Escape"}, {"Escape"}, false, "CANCEL", "back");
+        out += "<prompt class=\"wait\">Type a Name</prompt>";
+        out += prompt({"Return"}, {"Return"}, false, "Confirm", "choose");
+        out += prompt({"Escape"}, {"Escape"}, false, "Cancel", "back");
         return out;
     }
     if (dialog_ != Dialog::none) {
-        out += prompt({"Left", "Right"}, {"Pad dpleftright"}, pad, "MOVE", nullptr);
-        out += prompt({"Return"}, {"Pad a"}, pad, "CONFIRM", "choose");
-        out += prompt({"Escape"}, {"Pad b"}, pad, "CANCEL", "back");
+        out += prompt({"Left", "Right"}, {"Pad dpleftright"}, pad, "Move", nullptr);
+        out += prompt({"Return"}, {"Pad a"}, pad, "Confirm", "choose");
+        out += prompt({"Escape"}, {"Pad b"}, pad, "Cancel", "back");
         return out;
     }
-    out += prompt({"Up", "Down"}, {"Pad dpupdown"}, pad, "MOVE", nullptr);
+    out += prompt({"Up", "Down"}, {"Pad dpupdown"}, pad, "Move", nullptr);
     if (save_) {
-        out += prompt({"Return"}, {"Pad a"}, pad, "SAVE", "choose");
-        out += prompt({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, pad, "CHANGE SLOT", "slot-next");
-        out += prompt({"Delete"}, {"Pad x"}, pad, "DELETE", "delete");
+        out += prompt({"Return"}, {"Pad a"}, pad, "Save", "choose");
+        out += prompt({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, pad, "Change Slot", "slot-next");
+        out += prompt({"Delete"}, {"Pad x"}, pad, "Delete", "delete");
     } else if (new_game_) {
-        out += prompt({"Return"}, {"Pad a"}, pad, "START", "choose");
-        out += prompt({"Delete"}, {"Pad x"}, pad, "DELETE SLOT", "delete");
-        out += prompt({"R"}, {"Pad y"}, pad, "RENAME", "rename");
+        out += prompt({"Return"}, {"Pad a"}, pad, "Start", "choose");
+        out += prompt({"Delete"}, {"Pad x"}, pad, "Delete Slot", "delete");
+        out += prompt({"R"}, {"Pad y"}, pad, "Rename", "rename");
     } else if (picker_) {
-        out += prompt({"Return"}, {"Pad a"}, pad, "OPEN", "choose");
-        out += prompt({"Delete"}, {"Pad x"}, pad, "DELETE SLOT", "delete");
-        out += prompt({"R"}, {"Pad y"}, pad, "RENAME", "rename");
+        out += prompt({"Return"}, {"Pad a"}, pad, "Open", "choose");
+        out += prompt({"Delete"}, {"Pad x"}, pad, "Delete Slot", "delete");
+        out += prompt({"R"}, {"Pad y"}, pad, "Rename", "rename");
     } else {
-        out += prompt({"Return"}, {"Pad a"}, pad, "LOAD", "choose");
+        out += prompt({"Return"}, {"Pad a"}, pad, "Load", "choose");
         if (can_start_plus()) {
             out += prompt({"N"}, {"Pad y"}, pad, plus_name(next_plus(*entry_at(row_))).c_str(), "new-game-plus");
         }
-        out += prompt({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, pad, "CHANGE SLOT", "slot-next");
-        out += prompt({"Delete"}, {"Pad x"}, pad, "DELETE", "delete");
+        out += prompt({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, pad, "Change Slot", "slot-next");
+        out += prompt({"Delete"}, {"Pad x"}, pad, "Delete", "delete");
     }
-    out += prompt({"Escape"}, {"Pad b"}, pad, "BACK", "back");
+    out += prompt({"Escape"}, {"Pad b"}, pad, "Back", "back");
     return out;
 }
 

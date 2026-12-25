@@ -14,14 +14,16 @@ namespace player_menu {
 
 namespace {
 
-// The TrueType faces: the style sheet's family, and its file in ui_files (cmake/rmlui.cmake carries
+// The TrueType faces: the style sheet's family and weight, and the file in ui_files (cmake/rmlui.cmake carries
 // third_party/cabin/*.ttf). Every other family is the game's font. (Kenney's controller fonts, also carried, are drawn
 // into pictures: pad_glyph_fonts.h.)
 const struct {
     const char *family;
     const char *file;
+    Rml::Style::FontWeight weight;
 } faces[] = {
-    {"text", "Cabin-Regular.ttf"},
+    {"text", "Cabin-Regular.ttf", Rml::Style::FontWeight::Normal},
+    {"text", "Cabin-Bold.ttf", Rml::Style::FontWeight::Bold},
 };
 
 const UiFile *ui_file(const char *name) {
@@ -56,7 +58,7 @@ void MenuFonts::Initialize() {
         const UiFile *file = ui_file(face.file);
         if (file == nullptr ||
             !truetype_->LoadFontFace(Rml::Span<const Rml::byte>(file->data, file->size), 0, face.family,
-                                     Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Normal, false)) {
+                                     Rml::Style::FontStyle::Normal, face.weight, false)) {
             port_log("[menu] the font %s did not load: its text is in the game's font\n", face.file);
         }
     }

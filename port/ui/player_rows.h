@@ -111,6 +111,8 @@ public:
     bool is_guide(int section) const override;
     int guide_topic(int section, int row) const override;
     float number_fraction(int section, int row) const override;
+    // "sub": an option of the row above it, set in under it
+    std::string row_class(int section, int row) const override;
     // a setting the picture behind the menu shows (menu::PREVIEW): the menu fades out while it changes
     bool previews(int section, int row) const;
     // a binding's slot: the key or button's name as the settings file has it ("W", "Mouse Left", "Pad a"), or empty
@@ -178,7 +180,7 @@ private:
     bool drag_applied_ = false; // a live row was applied while held
 };
 
-// Display's Run Setup was pressed (since the last call): the menu opens the setup
+// General's Run Setup was pressed (since the last call): the menu opens the setup
 bool take_setup_request();
 // a row asks for the menu to close, for play to go on (Quick Save, Quick Load, Teleport): at the next picture
 void request_close();

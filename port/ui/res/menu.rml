@@ -17,13 +17,12 @@
 		<img id="window-art"/>
 		<!-- the sidebar: the port's name, the sections, the version -->
 		<div id="side">
-			<div id="name"><lens/>ZEPTAR</div>
-			<div id="subtitle">SHADOW TOWER</div>
+			<div id="name">Zeptar</div>
+			<div id="subtitle">Shadow Tower</div>
 			<div id="sections"></div>
 			<div id="version"></div>
 		</div>
 		<div id="top">
-			<img id="plate" src="game-art:plate-options"/>
 			<div id="heading"></div>
 			<div id="status"></div>
 		</div>

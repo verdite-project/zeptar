@@ -72,7 +72,7 @@ const SectionSpec section_specs[] = {
 // the Cheats section's headings, each over the shared tables' cheat rows whose keys start so
 const struct {
     const char *keys, *heading;
-} cheat_groups[] = {{"automap_", "Automap"}, {"stats_", "Extended Stats"}};
+} cheat_groups[] = {{"automap_", "Map"}, {"stats_", "Extended Stats"}};
 
 // older ids (--ui-open, --ui-shot), the section their rows are in now and the heading over them there
 const struct {
@@ -87,7 +87,7 @@ const struct {
     int first, last;
 } binding_groups[] = {
     {"Movement", PORT_ACT_FORWARD, PORT_ACT_RUN},
-    {"Hands", PORT_ACT_RIGHT_HAND, PORT_ACT_SWAP_LEFT},
+    {"Combat", PORT_ACT_RIGHT_HAND, PORT_ACT_SWAP_LEFT},
     {"Items", PORT_ACT_INTERACT, PORT_ACT_QUICK_ITEMS},
     {"View", PORT_ACT_LOOK_UP, PORT_ACT_MAP},
     {"System", PORT_ACT_MENU, PORT_ACT_RELEASE_MOUSE},
@@ -169,6 +169,13 @@ void saved() {
     port_controls_save();
 }
 
+// (what the mouse's looking goes by does nothing with it off)
+bool mouse_looks() {
+    return port_controls_mouse_look() != 0;
+}
+std::string needs_mouse_look() {
+    return mouse_looks() ? "" : "Requires Mouse Look.";
+}
 // the sensitivity in hundredths (1.00: 0.15 degrees a mouse count)
 const OwnRow sensitivity = {
     "Mouse Sensitivity", "How fast the view turns with the mouse.",
@@ -177,23 +184,26 @@ const OwnRow sensitivity = {
     [](int v) { port_controls_set_mouse_sensitivity(v / 100.0); saved(); },
     5, 500, 5,
     [](int v, char *out, size_t size) { std::snprintf(out, size, "%d.%02d", v / 100, v % 100); },
+    nullptr, nullptr, mouse_looks, nullptr, nullptr, needs_mouse_look,
 };
 const OwnRow mouse_look = {
-    "Mouse Look", "The mouse turns and looks up and down.", RowKind::toggle,
+    "Mouse Look", "Turns and looks up and down with the mouse.", RowKind::toggle,
     [] { return port_controls_mouse_look(); }, [](int v) { port_controls_set_mouse_look(v); saved(); },
 };
 const OwnRow invert_y = {
     "Invert Mouse Y", "Moving the mouse forward looks down.", RowKind::toggle,
     [] { return port_controls_mouse_invert_y(); }, [](int v) { port_controls_set_mouse_invert_y(v); saved(); },
+    0, 1, 1, nullptr, nullptr, nullptr, mouse_looks, nullptr, nullptr, needs_mouse_look,
 };
 const OwnRow mouse_lead = {
-    "Low-Latency Mouse", "The view follows the mouse instantly instead of once per game update.",
+    "Low-Latency Mouse", "Turns the view with the mouse immediately instead of once per game update.",
     RowKind::toggle, [] { return port_controls_mouse_lead(); },
     [](int v) { port_controls_set_mouse_lead(v); saved(); },
+    0, 1, 1, nullptr, nullptr, nullptr, mouse_looks, nullptr, nullptr, needs_mouse_look,
 };
 const OwnRow menu_mouse = {
     "Mouse in Menus",
-    "Point and click in the game's menus.",
+    "Enables the mouse pointer in the game's menus.",
     RowKind::toggle, [] { return port_controls_menu_mouse(); },
     [](int v) { port_controls_set_menu_mouse(v); saved(); },
 };
@@ -204,17 +214,17 @@ void pick_scheme(int scheme) {
 }
 const OwnRow scheme_keyboard_mouse = {
     "Keyboard and Mouse Defaults",
-    "Restores the default keys and mouse buttons and turns on Mouse Look. Controller buttons are kept.",
+    "Restores the default keys and mouse buttons and turns on Mouse Look. Controller buttons are not changed.",
     RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { pick_scheme(PORT_SCHEME_KEYBOARD_MOUSE); },
 };
 const OwnRow scheme_keyboard = {
     "Keyboard Only Defaults",
     "Restores keys for playing without a mouse (Q/E turn, R/V look, F interacts) and turns off Mouse Look. "
-    "Controller buttons are kept.",
+    "Controller buttons are not changed.",
     RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { pick_scheme(PORT_SCHEME_KEYBOARD); },
 };
 const OwnRow scheme_controller = {
-    "Controller Defaults", "Restores the default buttons of the selected Controller Layout. Keys are kept.", RowKind::action, nullptr,
+    "Controller Defaults", "Restores the default buttons of the selected Controller Layout. Keys are not changed.", RowKind::action, nullptr,
     nullptr, 0, 1, 1, nullptr, [] { pick_scheme(PORT_SCHEME_CONTROLLER); },
 };
 const OwnRow scheme_now = {
@@ -243,7 +253,7 @@ const OwnRow fixed_keys = {
     "", "", RowKind::note, nullptr, nullptr, 0, 1, 1, nullptr, nullptr, [] {
         return "In menus, " + key_or_dash(PORT_ACT_MENU_UP) + ", " + key_or_dash(PORT_ACT_MENU_LEFT) + ", " +
                key_or_dash(PORT_ACT_MENU_DOWN) + ", " + key_or_dash(PORT_ACT_MENU_RIGHT) +
-               " and the arrows move. Enter, " + keys_of(PORT_ACT_CONFIRM, ", ") + " or a click confirms. Escape, " +
+               " and the arrow keys move. Enter, " + keys_of(PORT_ACT_CONFIRM, ", ") + " or a click confirms. Escape, " +
                keys_of(PORT_ACT_CANCEL, ", ") + " or a right-click goes back.";
     },
 };
@@ -255,20 +265,22 @@ const OwnRow release_mouse_note = {
 bool setup_requested = false;
 const OwnRow run_setup = {
     "Run Setup",
-    "Opens the first-start setup to choose a preset. Cancel restores your settings.",
+    "Opens the first-start setup, where you can choose a preset. Cancel restores your current settings.",
     RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { setup_requested = true; },
 };
 
 // ---- Report a Problem (port/include/port/problem_report.h) ----
 const OwnRow make_report = {
     "Create Report",
-    "Saves a report (.zip) and opens the GitHub issue form and the report's folder. Drag the file into the form.\n"
-    "Contains the log, PC details and settings, with user and computer names removed. Nothing is sent automatically.",
+    "Saves a report (.zip), then opens its folder and the GitHub issue form. Attach the file to the form.\n"
+    "The report contains the log, PC details and settings, without user and computer names. Nothing is sent "
+    "automatically.",
     RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { port_report_start(); },
 };
 const OwnRow include_quick = {
     "Include Quick Save",
-    "Adds the current slot's latest quick save to the report, posted with the issue. Turns off at the next start.",
+    "Adds the current slot's latest quick save to the report. It becomes public with the issue. Turns off at the next "
+    "start.",
     RowKind::toggle, [] { return port_report_include_quick(); }, [](int v) { port_report_set_include_quick(v); },
 };
 
@@ -277,16 +289,16 @@ const OwnRow mods_now = {
     "", "", RowKind::note, nullptr, nullptr, 0, 1, 1, nullptr, nullptr, []() -> std::string {
         if (port_mods_count() == 0) {
             return port_mods_restart_needed() ? "Restart Zeptar to install the mod."
-                                              : "No mods installed. Get some from verdite.org, or drop a mod's .stmod file on this window and restart Zeptar.";
+                                              : "No mods installed. Download mods from verdite.org, or drop a .stmod file on this window and restart Zeptar.";
         }
         return port_mods_restart_needed() ? "Restart Zeptar to apply your changes."
-                                          : "Drop a mod's .stmod file on this window to install it. Turning mods on or off takes effect after a restart.";
+                                          : "Changes take effect after a restart. Drop a .stmod file on this window to install a mod.";
     },
 };
 
 const OwnRow get_mods = {
     "Get Mods",
-    "Opens Zeptar's mods on verdite.org in your browser. Install on a mod's page gives it to Zeptar's launcher.",
+    "Opens the Zeptar mods page on verdite.org in your browser. Mods installed from there go through the launcher.",
     RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { open_mods_site(); },
 };
 
@@ -321,7 +333,7 @@ bool game_has_run() {
     return st_teleport_ready() != 0; // (the disc's arrival points are known: a game was started or loaded)
 }
 const OwnRow invincible = {
-    "Invincible", "You take no damage and cannot die. Turns off when the game closes.", RowKind::toggle,
+    "Invincible", "Prevents all damage and death. Turns off when the game closes.", RowKind::toggle,
     [] { return port_cheat_invincible(); }, [](int v) { port_cheat_set_invincible(v); },
 };
 const OwnRow enemies_ignore = {
@@ -397,12 +409,12 @@ std::string give_note() {
     return game_has_run() ? port_cheat_message() : "Start or load a game first.";
 }
 const OwnRow give_equipment = {
-    "All Equipment", "Adds one of every weapon, armor piece and accessory you do not have.", RowKind::action, nullptr,
+    "All Equipment", "Adds one of each weapon, armor piece and accessory you do not own.", RowKind::action, nullptr,
     nullptr, 0, 1, 1, nullptr, [] { port_cheat_give(PORT_GIVE_EQUIPMENT); }, nullptr, game_has_run, nullptr, nullptr,
     give_note,
 };
 const OwnRow give_items = {
-    "All Items", "Fills usable items and cunes to 99. Keys and story items are not included.", RowKind::action,
+    "All Items", "Fills usable items and Cunes to 99. Keys and story items are not included.", RowKind::action,
     nullptr, nullptr, 0, 1, 1, nullptr, [] { port_cheat_give(PORT_GIVE_ITEMS); }, nullptr, game_has_run, nullptr,
     nullptr, give_note,
 };
@@ -443,12 +455,12 @@ void describe_seconds(int hundredths, char *out, size_t size) {
 }
 
 const OwnRow cinematic_camera = {
-    "Cinematic Camera", "Flies a free camera through walls with the HUD hidden. Your character stays put and takes no "
-    "damage. Off again at the next start.",
+    "Cinematic Camera", "Free camera that passes through walls, with the HUD hidden. Your character stays in place and "
+    "takes no damage. Turns off when the game closes.",
     RowKind::toggle, port_cinematic_enabled, port_cinematic_set_enabled,
 };
 const OwnRow flight_speed = {
-    "Flight Speed", "Camera speed. Fly Fast is four times as fast.", RowKind::number, port_cinematic_speed,
+    "Flight Speed", "Camera speed. The Fly Fast key multiplies it by four.", RowKind::number, port_cinematic_speed,
     port_cinematic_set_speed, PORT_CINEMATIC_SPEED_MIN, PORT_CINEMATIC_SPEED_MAX, 100, nullptr, nullptr, nullptr,
     cinematic_on,
 };
@@ -464,9 +476,13 @@ const OwnRow look_smoothing = {
 };
 const OwnRow *const cinematic_rows[] = {&cinematic_camera, &flight_speed, &move_smoothing, &look_smoothing};
 
+// the rows of its own that are an option of the row above them, set in under it (the shared tables' own: menu::SUB)
+const OwnRow *const sub_rows[] = {&sensitivity,    &invert_y,       &mouse_lead,       &flight_speed,
+                                  &move_smoothing, &look_smoothing, &load_earlier_save};
+
 // the keys that fly the camera, as they are bound now
 std::string cinematic_keys() {
-    return keys_of(PORT_ACT_CINEMATIC, " or ") + " starts and ends the flight. " + keys_of(PORT_ACT_FLY_UP, " or ") + " and " +
+    return keys_of(PORT_ACT_CINEMATIC, " or ") + " starts and stops the camera. " + keys_of(PORT_ACT_FLY_UP, " or ") + " and " +
            keys_of(PORT_ACT_FLY_DOWN, " or ") + " go up and down, " + keys_of(PORT_ACT_FLY_FAST, " or ") + " goes faster.";
 }
 
@@ -506,16 +522,20 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
             if (const menu::Tab *tab = shared_tab(spec.id)) {
                 add_setting_rows(tab->rows, tab->row_count);
             }
-            if (std::strcmp(spec.id, "display") == 0) {
-                words(RowKind::heading, "Setup");
-                own(run_setup);
-            }
             break;
         case Source::cheats:
-            words(RowKind::note, "Cheats and spoilers. All off by default. Click the name five more times to hide this "
-                                 "section.");
+            words(RowKind::note, "Cheats and spoilers. Click the Zeptar name five times to hide this section.");
             words(RowKind::heading, "Player");
             for (const OwnRow *row : {&invincible, &enemies_ignore}) {
+                own(*row);
+            }
+            words(RowKind::heading, "Give");
+            for (const OwnRow *row : {&give_restore, &give_repair, &give_equipment, &give_items, &give_stats,
+                                      &give_all}) {
+                own(*row);
+            }
+            words(RowKind::heading, "Teleport");
+            for (const OwnRow *row : {&teleport_to_area, &teleport_to_place, &teleport_now}) {
                 own(*row);
             }
             for (const auto &group : cheat_groups) {
@@ -523,15 +543,6 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
                 if (const menu::Tab *tab = shared_tab("interface")) {
                     add_setting_rows(tab->rows, tab->row_count, true, group.keys);
                 }
-            }
-            words(RowKind::heading, "Teleport");
-            for (const OwnRow *row : {&teleport_to_area, &teleport_to_place, &teleport_now}) {
-                own(*row);
-            }
-            words(RowKind::heading, "Give");
-            for (const OwnRow *row : {&give_equipment, &give_items, &give_stats, &give_repair, &give_restore,
-                                      &give_all}) {
-                own(*row);
             }
             words(RowKind::heading, "Cinematic Camera");
             for (const OwnRow *row : cinematic_rows) {
@@ -544,14 +555,16 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
                                       &load_earlier_save, &open_saves_folder}) {
                 own(*row);
             }
+            int count = 0;
+            const menu::Row *rows = menu::menu_option_rows(&count);
+            add_setting_rows(rows, count); // (Menu: Pause While Open)
             words(RowKind::heading, "Updates");
             for (const OwnRow *row : {&update_status, &update_check, &update_now, &update_skip}) {
                 own(*row);
             }
-            int count = 0;
-            const menu::Row *rows = menu::menu_option_rows(&count);
-            add_setting_rows(rows, count); // (Menu: Pause While Open)
-            words(RowKind::note, "Shift+F1 opens the developer menu (save states, teleport, frame times).");
+            words(RowKind::heading, "Setup");
+            own(run_setup);
+            words(RowKind::note, "Shift+F1 opens the developer menu.");
             break;
         }
         case Source::quit:
@@ -559,26 +572,22 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
             break;
         case Source::controls:
             words(RowKind::heading, "Mouse");
-            for (const OwnRow *row : {&sensitivity, &mouse_look, &invert_y, &mouse_lead, &menu_mouse}) {
+            for (const OwnRow *row : {&mouse_look, &sensitivity, &invert_y, &mouse_lead, &menu_mouse}) {
                 own(*row);
             }
             own(release_mouse_note);
-            words(RowKind::heading, "Controller");
             if (const menu::Tab *tab = shared_tab(spec.id)) {
-                add_setting_rows(tab->rows, tab->row_count); // (the layout, the sticks, Button Prompts)
+                add_setting_rows(tab->rows, tab->row_count); // (Controller, Sticks)
             }
-            words(RowKind::note, "In play the sticks walk and look. In menus the left stick acts as the D-pad.");
-            words(RowKind::note, "Remap buttons in Key Bindings. The game's BUTTON option opens it too.");
+            words(RowKind::note, "In menus the left stick acts as the D-pad. Change buttons in Key Bindings.");
             words(RowKind::heading, "Menu Keys");
             own(fixed_keys);
             break;
         case Source::bindings: {
-            words(RowKind::note, "Each action has two key slots and two controller slots.");
-            words(RowKind::note, "Press Enter, then the new key within 5 seconds. Delete clears a slot; F1 or Escape "
-                                 "cancels.");
-            words(RowKind::note, "A key can have one action in play and another in menus. Keys in red have two actions at "
-                                 "once.");
-            words(RowKind::note, "In menus Enter always confirms and Escape always goes back.");
+            words(RowKind::note, "Press Enter on a slot, then press the new key within 5 seconds. Delete clears a slot. F1 "
+                                 "or Escape cancels.");
+            words(RowKind::note, "A key can have one action in play and another in menus. Red keys have two actions at the "
+                                 "same time.");
             words(RowKind::heading, "Defaults");
             own(scheme_now);
             for (const OwnRow *row : {&scheme_keyboard_mouse, &scheme_keyboard, &scheme_controller}) {
@@ -599,8 +608,8 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
                 }
                 actions(group.heading, group.first, group.last);
                 if (group.first == PORT_ACT_VERSUS_2P) {
-                    words(RowKind::note, "These are for the fights; versus mode's menus use the Menus keys above. Player "
-                                         "2's controller buttons are the second controller's.");
+                    words(RowKind::note, "These keys apply during fights. Versus mode's menus use the Menus keys above. "
+                                         "Player 2's buttons are on the second controller.");
                 }
             }
             break;
@@ -619,15 +628,15 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
                     section.lines.push_back(Line{kind_of(its.kind), "", its.label, nullptr, nullptr, -1, i, s});
                 }
             }
-            words(RowKind::heading, "Folder");
+            words(RowKind::heading, "Add Mods");
             own(get_mods);
             own(open_mods_folder);
             break;
         case Source::report:
-            words(RowKind::note, "Something wrong? A report helps us find and fix it.");
+            words(RowKind::note, "Creates a file to attach to a bug report on GitHub.");
             own(make_report);
             own(include_quick);
-            words(RowKind::note, "Reports are kept in the reports folder of Zeptar's data folder.");
+            words(RowKind::note, "Reports are saved in the reports folder of Zeptar's data folder.");
             break;
         case Source::guide:
             for (int topic = 0; topic < guide_topic_count(); topic++) {
@@ -979,6 +988,13 @@ std::string PlayerRows::label(int section, int row) const {
     return l.text.empty() ? l.label : l.text;
 }
 
+std::string PlayerRows::row_class(int section, int row) const {
+    const Line &l = line(section, row);
+    const bool sub = l.setting != nullptr ? (l.setting->needs & menu::SUB) != 0
+                                          : std::find(std::begin(sub_rows), std::end(sub_rows), l.own) != std::end(sub_rows);
+    return sub ? "sub" : "";
+}
+
 bool PlayerRows::previews(int section, int row) const {
     const Line &l = line(section, row);
     return l.setting != nullptr && l.setting->key != nullptr && (l.setting->needs & menu::PREVIEW);
@@ -1050,7 +1066,7 @@ std::string PlayerRows::help(int section, int row) const {
         return mod_about(port_mods_get(l.mod));
     }
     if (l.own == &update_now && !port_update_by_launcher()) {
-        return "Opens the release page in your browser. Start Zeptar from the launcher to update automatically.";
+        return "Opens the release page in your browser. To update automatically, start Zeptar from the launcher.";
     }
     if (l.own != nullptr) {
         return l.own->help;
@@ -1097,7 +1113,7 @@ std::string PlayerRows::help_note(int section, int row) const {
             }
         }
         if (!also.empty()) {
-            return also + " is also bound to another action that works at the same time.";
+            return also + " is also bound to another action active at the same time.";
         }
     }
     return "";
