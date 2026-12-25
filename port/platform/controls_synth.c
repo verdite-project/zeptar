@@ -33,6 +33,11 @@ static const char *synth_path;
 static SynthEvent *synth;
 static int synth_count, synth_room, synth_next;
 
+/* the two numbers of a motion or move line (no "nan", no "inf", no more than a mouse can do: they become ints) */
+static int read_point(const char *line, float *x, float *y) {
+    return sscanf(line, " %*u %*s %f %f", x, y) == 2 && *x >= -1e6f && *x <= 1e6f && *y >= -1e6f && *y <= 1e6f;
+}
+
 /* `line`'s event into *s: 1, 0 when the line has none, -1 when it cannot be read (logged) */
 static int read_line(const char *line, SynthEvent *s) {
     unsigned int vblank;
@@ -91,11 +96,11 @@ static int read_line(const char *line, SynthEvent *s) {
         s->e.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
         s->e.gaxis.axis = (Uint8)axis;
         s->e.gaxis.value = (Sint16)SDL_clamp(value, SDL_JOYSTICK_AXIS_MIN, SDL_JOYSTICK_AXIS_MAX);
-    } else if (strcmp(kind, "motion") == 0 && sscanf(line, " %*u %*s %f %f", &x, &y) == 2) {
+    } else if (strcmp(kind, "motion") == 0 && read_point(line, &x, &y)) {
         s->e.type = SDL_EVENT_MOUSE_MOTION;
         s->e.motion.xrel = x;
         s->e.motion.yrel = y;
-    } else if (strcmp(kind, "move") == 0 && sscanf(line, " %*u %*s %f %f", &x, &y) == 2) {
+    } else if (strcmp(kind, "move") == 0 && read_point(line, &x, &y)) {
         /* the pointer to (x, y) of the window (--kbm-window's, headless), as it moves free in a menu */
         s->e.type = SDL_EVENT_MOUSE_MOTION;
         s->e.motion.which = MM_SYNTH_ID;

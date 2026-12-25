@@ -2411,6 +2411,10 @@ set_tests_properties(state_audio_movie PROPERTIES FIXTURES_REQUIRED state_audio_
 st_disc_test(kbm_headless
     COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC} -DDIR=${CMAKE_BINARY_DIR}/test_kbm
         -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/kbm_events.txt -P ${CMAKE_SOURCE_DIR}/cmake/kbm_check.cmake)
+st_disc_test(kbm_events_nan COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --max-vblanks 10
+    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/not_a_number.txt)
+set_tests_properties(kbm_events_nan PROPERTIES PASS_REGULAR_EXPRESSION "cannot read .400 motion nan 1"
+    ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_kbm/data")
 # the cinematic camera (docs/F1_MENU.md "Cinematic Camera"): by its keys, through walls to a far room, a quick save in
 # flight; in the comparison build the whole state off, on and after a flight
 set(cinematic_tests keys sticks wall quick_save)
