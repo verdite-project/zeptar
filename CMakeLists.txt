@@ -1388,6 +1388,9 @@ st_disc_test(area_export_list COMMAND zeptar --disc ${ST_TEST_DISC} --headless -
 # the mods' scripts in the game (tools/scripts_test): events, what they ask, saves, an endless one, a reload
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_FOUND)
+    # the random player (docs/FUZZING.md): a short run, twice from its seed and once from its file, all three the same
+    st_disc_test(fuzz_smoke COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/fuzz/fuzz.py --exe $<TARGET_FILE:zeptar>
+        --disc ${ST_TEST_DISC} --twice --runs 1 --seed 3 --ticks 2000 -j 1 --out ${CMAKE_BINARY_DIR}/test_fuzz)
     # New Game+ from a cleared save: what is brought and collected, all else as in a new game
     st_disc_test(new_game_plus COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/new_game_plus_test.py
         $<TARGET_FILE:zeptar> ${ST_TEST_DISC} ${CMAKE_BINARY_DIR}/test_new_game_plus)

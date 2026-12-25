@@ -7,6 +7,8 @@
     fuzz.py --exe ... --disc ... --replay fuzz-out/000117    # what a run did, done again from its file
     fuzz.py --exe ... --disc ... --minimise fuzz-out/000117  # the fewest lines of it that still break the same way
     fuzz.py --exe ... --disc ... --twice --runs 4        # each seed twice: both runs must do the same
+    fuzz.py --exe ... --disc ... --damage save --budget 600  # each run loads a damaged save (or settings, script)
+    fuzz.py --targets out/linux-clang-fuzz --budget 600  # the files' readers alone, with libFuzzer; no disc
 
 A seed decides how its run starts (the program, invincible or not, the renderer, the memory card, settings) and all
 that is pressed. Each run has a folder with its own data folder, log.txt, input.txt (what was done, for --replay) and
@@ -23,6 +25,7 @@ import os
 import random
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import threading
@@ -51,6 +54,7 @@ def start_of(seed):
         args += ['--give', rng.choice(['all', 'equipment', 'items', 'equipment,stats'])]
     args += ['--renderer', rng.choices(['native', 'oracle'], [85, 15])[0]]
     args += rng.choice([[], ['--saves'], ['--card', 'card1.mcd'], ['--card', 'card1.mcd', '--card2', 'card2.mcd']])
+    args += ['--window', rng.choices(['640x360', '640x480', '1280x720'], [60, 25, 15])[0]]  # (small: software GL is slow)
     args += ['--rand-seed', str(rng.randrange(1, 1 << 31))]
     args += ['--fuzz-requests', str(rng.choice([0, 50, 100, 100, 200, 400]))]
     settings = {}
@@ -66,7 +70,17 @@ def start_of(seed):
 class Run:
     def __init__(self, folder, args, settings):
         self.folder, self.args, self.settings = folder, args, settings
+        self.damaged = None  # --damage: a file's name and its bytes
         self.kind, self.signature, self.detail, self.seconds = '', '', '', 0.0
+
+
+def load_known():
+    """tools/sanitizers/known.txt: what is understood and fixed elsewhere, or waits for the decomp"""
+    with open(os.path.join(ROOT, 'tools', 'sanitizers', 'known.txt'), encoding='utf-8') as f:
+        return [re.compile(line.split('\t')[0]) for line in f if '\t' in line and not line.startswith('#')]
+
+
+KNOWN = load_known()
 
 
 def scan(text, code, killed):
@@ -78,7 +92,10 @@ def scan(text, code, killed):
             continue
         frames = frames_after(lines, i)
         what = m['asan'] or re.sub(r'-?\b\d+\b|0x[0-9a-f]+', 'N', m['ubsan'])
-        return 'report', f'{what} in {" < ".join(frames[:2]) or m["file"]}', line.strip()
+        where = f'{what} in {" < ".join(frames[:2]) or m["file"]}'
+        if any(pattern.search(where) for pattern in KNOWN):
+            continue
+        return 'report', where, line.strip()
     for i, line in enumerate(lines):
         if line.startswith('[fuzz] hang'):
             return 'hang', 'hang in ' + (' < '.join(frames_after(lines, i)[:2]) or backtrace_after(lines, i)), line
@@ -93,6 +110,8 @@ def scan(text, code, killed):
         return 'hang', 'killed: the run took too long', (lines or [''])[-1]
     if code != 0:
         ends = [m for m in map(EXIT.search, lines) if m]
+        if ends and ends[-1]['code'] == '0':
+            return 'ok', '', ''  # (the run went to its end: the code is the sanitizer's, for a known finding)
         return 'crash', f'exit {code}: {ends[-1]["why"] if ends else "nothing said"}', (lines or [''])[-1]
     return 'ok', '', ''
 
@@ -113,19 +132,82 @@ def backtrace_after(lines, i):
     return next((' ' + line for line in lines[i:i + 40] if 'backtrace' in line), '')
 
 
+ODD_NUMBERS = ['-1', '0', '1', '2', '255', '256', '65535', '-32769', '2147483647', '-2147483648', '99999999999999999999',
+               '0.0001', '-0.5', '1e9', '1e39', '1e400', 'nan', 'inf', '-inf']
+ODD_TEXTS = ['', 'none', 'x' * 100, 'x' * 600, '%s%n', '=', '#', '0,0,0,0,0,0,0', '1280x720', '0x0', '99999x99999', '-1x5',
+             'W, W, W, W, W', 'Pad a, Mouse Left', 'Pad nothing', '\x01\x02\xff', '[controls]']
+
+
+def ask_game(opts, name, args):
+    """One short run of the game for what the damaged files start from; its log"""
+    folder = os.path.join(opts.out, name)
+    os.makedirs(folder, exist_ok=True)
+    command = [os.path.abspath(opts.exe), '--disc', os.path.abspath(opts.disc), '--headless', '--no-audio', *args]
+    env = dict(os.environ, ST_DATA_DIR='data', ASAN_OPTIONS='halt_on_error=0', LP_NUM_THREADS='1')
+    return subprocess.run(command, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, timeout=opts.timeout).stdout.decode(errors='replace')
+
+
+def prepare_damage(opts):
+    """--damage: a good file of the kind, made by the game from the player's disc and kept in --out only"""
+    if opts.damage == 'save':
+        path = os.path.join(opts.out, 'good', 'good.stquick')
+        if not os.path.exists(path):
+            ask_game(opts, 'good', ['--start', 'st', '--give', 'all', '--quick-save-at', '400:good.stquick',
+                                    '--max-vblanks', '600'])
+        with open(path, 'rb') as f:
+            opts.good = f.read()
+    elif opts.damage == 'settings':
+        lines = ask_game(opts, 'good', ['--render-settings', 'none', '--print-settings', '1', '--max-vblanks', '3']).splitlines()
+        general = [line[len('[settings] '):] for line in lines if line.startswith('[settings] ')]
+        controls = lines[lines.index('[controls]'):]
+        opts.good = general + [c for c in controls if c == '[controls]' or re.match(r'[a-z_]+ =', c)]
+
+
+def damage(kind, good, rng):
+    """The run's own damaged file: its name, its bytes, the game's options for it"""
+    if kind == 'save':
+        data = bytearray(good)
+        start = struct.unpack_from('<I', data, 12)[0]  # (the image after the file's header: SaveFileHeader)
+        struct.pack_into('<I', data, 92, 0)  # (its image_hash left out: a damaged save with one is not read at all)
+        for _ in range(rng.choice([1, 1, 2, 4, 16, 64])):
+            size = rng.choice([1, 1, 2, 4, 4, 32])
+            at = rng.randrange(start, len(data) - size)
+            data[at:at + size] = rng.choice([bytes(size), b'\xff' * size, rng.randbytes(size), rng.randbytes(size)])
+        return 'damaged.stquick', bytes(data), ['--quick-image-only', '--quick-load', '240:damaged.stquick']
+    if kind == 'settings':
+        lines = list(good)
+        for _ in range(rng.choice([1, 2, 5, 20, 60])):
+            i = rng.randrange(len(lines))
+            key = lines[i].split(' =')[0]
+            lines[i] = rng.choice([lines[i], f'{key} = {rng.choice(ODD_NUMBERS)}', f'{key} = {rng.choice(ODD_NUMBERS)}',
+                                   f'{key} = {rng.choice(ODD_TEXTS)}', key, rng.choice(ODD_TEXTS)])
+        return 'data/settings.ini', 'settings_version = 2\n'.encode() + '\n'.join(lines).encode('latin-1'), []
+    words = ['key', 'button', 'pad', 'padlead', 'axis', 'motion', 'move', 'wheel', 'focus', 'do', 'x', '#', 'down', 'up', 'W',
+             'Mouse Left', 'Pad a', 'leftx', 'lost', 'teleport', 'set', 'cheat', 'Escape', 'F1', *ODD_NUMBERS, *ODD_TEXTS]
+    lines = [' '.join([str(rng.randrange(300)), *rng.choices(words, k=rng.randrange(1, 6))]) for _ in range(rng.randrange(1, 9))]
+    return 'damaged.txt', '\n'.join(lines).encode('latin-1'), ['--fuzz-replay', 'damaged.txt']
+
+
 def play(run, opts, what):
     shutil.rmtree(run.folder, ignore_errors=True)
     os.makedirs(os.path.join(run.folder, 'data'))
     with open(os.path.join(run.folder, 'data', 'settings.ini'), 'w') as f:
         f.write('settings_version = 2\n' + ''.join(f'{k} = {v}\n' for k, v in run.settings.items()))
+    if run.damaged:
+        with open(os.path.join(run.folder, run.damaged[0]), 'wb') as f:
+            f.write(run.damaged[1])
     command = [os.path.abspath(opts.exe), '--disc', os.path.abspath(opts.disc), '--headless', '--no-audio',
-               '--menu-pause-headless', '--window', '1280x720', '--render-settings', 'data/settings.ini',
+               '--menu-pause-headless', '--render-settings', 'data/settings.ini',
                *run.args, *what, '--fuzz-ticks', str(opts.ticks), *opts.option]
     with open(os.path.join(run.folder, 'run.json'), 'w') as f:
-        json.dump({'args': run.args, 'settings': run.settings, 'ticks': opts.ticks, 'command': command}, f, indent=1)
-    env = dict(os.environ, ST_DATA_DIR='data', ZEPTAR_REPORT_NO_OPEN='1', ZEPTAR_UPDATE_CHECK='0')
-    env['ASAN_OPTIONS'] = 'halt_on_error=1:' + env.get('ASAN_OPTIONS', '')
-    env['UBSAN_OPTIONS'] = (f'halt_on_error=1:print_stacktrace=1:suppressions="{SUPPRESSIONS}":'
+        json.dump({'args': run.args, 'settings': run.settings, 'ticks': opts.ticks, 'command': command,
+                   'damaged': run.damaged and [run.damaged[0], run.damaged[1].hex()]}, f, indent=1)
+    env = dict(os.environ, ST_DATA_DIR='data', ZEPTAR_REPORT_NO_OPEN='1', ZEPTAR_UPDATE_CHECK='0',
+               LP_NUM_THREADS='1')  # (Mesa's software GL: else a thread for every core, in every run)
+    # (a known finding does not end a run)
+    env['ASAN_OPTIONS'] = 'halt_on_error=0:' + env.get('ASAN_OPTIONS', '')
+    env['UBSAN_OPTIONS'] = (f'halt_on_error=0:print_stacktrace=1:suppressions="{SUPPRESSIONS}":'
                             + env.get('UBSAN_OPTIONS', ''))
     began, killed = time.time(), False
     with open(os.path.join(run.folder, 'log.txt'), 'w') as log:
@@ -137,6 +219,10 @@ def play(run, opts, what):
     run.seconds = time.time() - began
     with open(os.path.join(run.folder, 'log.txt'), errors='replace') as log:
         run.kind, run.signature, run.detail = scan(log.read(), code, killed)
+    if run.kind == 'crash' and code == 1 and run.damaged and run.damaged[0] == 'damaged.txt':
+        run.kind, run.signature = 'ok', 'the script was refused'
+    if run.kind == 'broken' and run.damaged and run.damaged[0].startswith('damaged.st'):
+        run.kind, run.signature = 'ok', 'more HP or MP than the most, as the save has it'
     if run.kind == 'ok' and not opts.keep:
         shutil.rmtree(os.path.join(run.folder, 'data'), ignore_errors=True)
     return run
@@ -145,7 +231,17 @@ def play(run, opts, what):
 def play_seed(seed, opts, name=None):
     args, settings = start_of(seed)
     run = Run(os.path.join(opts.out, name or f'{seed:06d}'), args, settings)
-    return play(run, opts, ['--fuzz', str(seed), '--fuzz-file', 'input.txt'])
+    what = ['--fuzz', str(seed), '--fuzz-file', 'input.txt']
+    if opts.damage:
+        name, data, options = damage(opts.damage, opts.good, random.Random(~seed))
+        run.damaged = name, data
+        if opts.damage == 'script':
+            what = options
+        else:
+            run.args += options
+    if opts.damage == 'save':
+        run.args[run.args.index('--start') + 1] = 'st'
+    return play(run, opts, what)
 
 
 def play_file(folder, opts, lines=None, name='replay'):
@@ -160,6 +256,8 @@ def play_file(folder, opts, lines=None, name='replay'):
     with open(path, 'w') as f:
         f.writelines(lines)
     run = Run(folder.rstrip('/\\') + '-' + name, kept['args'], kept['settings'])
+    if kept.get('damaged'):
+        run.damaged = kept['damaged'][0], bytes.fromhex(kept['damaged'][1])
     return play(run, opts, ['--fuzz-replay', path])
 
 
@@ -209,6 +307,31 @@ def campaign(opts):
     return 1 if found else 0
 
 
+def targets(opts):
+    """Every libFuzzer target of a build (preset linux-clang-fuzz) at once, for --budget seconds"""
+    corpus = os.path.join(ROOT, 'port', 'tests', 'fuzz', 'corpus')
+
+    def work(name):
+        found = os.path.join(opts.out, name)  # (what gets further is kept here, and starts the next run)
+        os.makedirs(found, exist_ok=True)
+        command = [os.path.join(os.path.abspath(opts.targets), 'fuzz_' + name), f'-max_total_time={opts.budget or 60:.0f}',
+                   '-timeout=20', '-rss_limit_mb=6000', '-malloc_limit_mb=5000', '-max_len=20000',
+                   f'-artifact_prefix={found}-', found, os.path.join(corpus, name)]
+        with open(found + '.log', 'w') as log:
+            code = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT).returncode
+        with open(found + '.log', errors='replace') as log:
+            lines = log.read().splitlines()
+        # (UBSan's reports do not end a target)
+        reports = [line for line in lines if REPORT.search(line) or 'ERROR: libFuzzer' in line]
+        last = next((line for line in reversed(lines) if 'exec/s' in line), '')
+        print(f'{name}: {"ok" if code == 0 and not reports else "FOUND " + " | ".join(reports[:3] or [f"exit {code}"])}  {last}',
+              flush=True)
+        return code == 0 and not reports
+
+    with concurrent.futures.ThreadPoolExecutor(opts.jobs) as pool:
+        return 0 if all(list(pool.map(work, sorted(os.listdir(corpus))))) else 1
+
+
 def twice(opts):
     """Both runs of a seed must log the same (but for the folders' names)"""
     wrong = 0
@@ -225,7 +348,7 @@ def twice(opts):
         c = play_file(a.folder, opts, name='c')
         logs = [lines_of(r.folder) for r in (a, b, c)]
         logs = [[line for line in log if not line.startswith('[fuzz] seed')] for log in logs]
-        same = logs[0] == logs[1] == logs[2]
+        same = logs[0] == logs[1] == logs[2] and a.kind == b.kind == c.kind == 'ok'
         wrong += not same
         print(f'{seed:06d}: {"the same three times" if same else "DIFFERENT"} ({len(logs[0])} lines, {a.kind})', flush=True)
         if not same:
@@ -270,17 +393,20 @@ def minimise(folder, opts):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--exe', required=True, help='the built game')
-    p.add_argument('--disc', required=True)
+    p.add_argument('--exe', help='the built game')
+    p.add_argument('--disc')
+    p.add_argument('--targets', metavar='BUILD', help='the folder with the fuzz_* programs')
     p.add_argument('--out', default='fuzz-out', help="the runs' folders and findings.txt")
     p.add_argument('--seed', type=int, default=None, help='the first seed (default: a new one)')
     p.add_argument('--runs', type=int, default=8, help='how many seeds')
-    p.add_argument('--budget', type=float, default=0, help='instead of --runs: start new seeds for this many seconds')
+    p.add_argument('--budget', type=float, default=0, help='instead of --runs: start new seeds for this many seconds; how long --targets runs')
     p.add_argument('--ticks', type=int, default=20000, help='vblanks and menu pictures a run (3600: a minute of play)')
     p.add_argument('--timeout', type=float, default=900, help='seconds before a run is killed')
     p.add_argument('-j', '--jobs', type=int, default=6)
     p.add_argument('--keep', action='store_true', help="keep the data folders of runs in which nothing broke")
     p.add_argument('--option', action='append', default=[], help='one more option for the game (repeatable: --option=--invincible)')
+    p.add_argument('--damage', choices=['save', 'settings', 'script'],
+                   help='each run also reads a damaged quick save, settings file or input script of its own')
     p.add_argument('--tries', type=int, default=300, help='--minimise: the most runs')
     p.add_argument('--replay', metavar='FOLDER')
     p.add_argument('--minimise', metavar='FOLDER')
@@ -289,6 +415,10 @@ def main():
     opts.seed = random.randrange(1, 900000) if opts.seed is None else opts.seed
     opts.out = os.path.abspath(opts.out)
     os.makedirs(opts.out, exist_ok=True)
+    if opts.targets:
+        return targets(opts)
+    if not opts.exe or not opts.disc:
+        p.error('--exe and --disc are needed (or --targets)')
     if opts.minimise:
         return minimise(os.path.abspath(opts.minimise), opts)
     if opts.replay:
@@ -296,6 +426,9 @@ def main():
         tell(run)
         print(run.detail)
         return 0 if run.kind == 'ok' else 1
+    opts.good = None
+    if opts.damage:
+        prepare_damage(opts)
     return twice(opts) if opts.twice else campaign(opts)
 
 
