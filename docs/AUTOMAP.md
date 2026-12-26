@@ -378,47 +378,66 @@ The port's widescreen keeps each record at its distance from its edge (`port/ren
 gauges, the ailments and both timer columns at the picture's left or right edge, the quick item row centred), so
 measured inward from an edge the HUD is the same at every aspect ratio.
 
-**The layout** (`port/automap/status_hud.c`): the minimap and the status timers (below) are one block in the
-minimap's corner, with the area's name and its world's drawn over the minimap (below). The top corners start
-under the gauges' frames (y 42 + 4). The block moves inward along its edge
-just far enough to clear every icon the game draws on its side at its height, with 4 logical pixels between: the
-ailments and timed effects while the game draws them (the switch off, the PS1 look, the oracle) and the damage
-numbers. It slides there in about a sixth of a second and comes back only after 4 seconds with nothing needing it,
-so damage numbers in a fight or an effect ending and starting again do not make it bounce. With nothing showing it
-sits in its corner as before; it is never moved for icons that are off. While the quick item row would be under it,
-it fades out; it also fades with the HUD (`hud_fade`, [ON_SCREEN.md](ON_SCREEN.md)). Everything is stepped once a vblank from the game's state, so headless pictures are the same every run.
+**The layout** (`port/automap/status_hud.c`): the minimap sits in its corner, with the area's name and its world's
+drawn over it (below). The top corners start under the gauges' frames (y 42 + 4), the top left one under the status
+row too (below) while it shows. The minimap moves inward along its edge just far enough to clear every icon the game
+draws on its side at its height, with 4 logical pixels between: the ailments and timed effects at the screen's edges
+(the switch off, the PS1 look, the oracle) and the damage numbers. Both moves take about a sixth of a second and are
+undone only after 4 seconds with nothing needing them, so damage numbers in a fight or an effect ending and starting
+again do not make it bounce. It is never moved for icons that are off. While the quick item row would be under it, it
+fades out; it also fades with the HUD (`hud_fade`, [ON_SCREEN.md](ON_SCREEN.md)). Everything is stepped once a vblank
+from the game's state, so headless pictures are the same every run.
 
-**The status timers** (`status_display`, default on; `port/ui/status_view.cpp`): with the native renderer in its
-modern look, the game's icons leave the screen's edges (`render_2d.c` `status_icon` leaves those records' primitives
-out; the game draws them as ever) and show as a list by the minimap: each one's icon, the seconds left and a bar of
-the time left (an effect with no timer, such as the durability warning, shows its icon alone). Above the minimap in a
-bottom corner, under it in a top one, lined up with its outer edge and as wide as it; with the minimap not shown the
-list takes the minimap's place in its corner. When there are more rows than fit between the gauges and the minimap,
-the list goes on in a column further in. It fades in at once and out over half a second after the last one ends.
-The behaviour is holyland's timers by the minimap (`port/overlay/stats_timers.cpp` there), with the game's icons in
-place of names. The seconds are the timer's ticks at the game's speed (`game_speed`; 20 a second at 100%), rounded up; the bar is the share left of the
-whole time the timer lasts, read from game memory alone, so a state load, a quick load or an area change keeps it:
-every timer starts with the level 0 and a peak (`item_use.c`, `player_damage.c`; a hit again or a refresh sets the
-level 20 and the same peak) and lasts `2 * peak` ticks. While the peak is set it is the peak itself; once it clears
-(the second half) it is the peak the timer starts with (`game/st_status_hud.c` `timer_start_peak`): the item's
-constant (the torch: 3000 or 18000 by its flag), or for poison, paralysis, darkness and slow the game's own clamp by
-the status recovery and the status time scale (`player_damage.c` `limits:`), as the player's stats are now. The look is read out of VRAM at run time: the icons are
-the records' own textures with the HUD's tints, texel by texel, and the seconds are in the game's menu font, both at the
-HUD's own pixel size, so nothing is lost in a 320 x 240 picture; the box is
-a game window (`port/ui/stats_view.cpp` `stats_look_box`, the tiles out of VRAM, at half the game's tile size): a
-black wash, the window's body as one even rectangle in the middle tile's colour, and `ui_draw_window`'s frame lines
-over it, so it stays clean at any number of rows and columns (the whole tiles stretched to the box left their bevel
-rows as bands and their seams as lines inside it). The minimap's border is the same frame's lines (`stats_look_border`: of the
+**The status row** (`status_display`, default on; `port/render/render_status_row.c`): with the native renderer in its
+modern look, the game's status icons stand side by side close under the HP gauge, from its left end (x 13, y 38) to the
+right, in their records' order (the ailments, then the timed effects, the durability warning last), closing up when one
+ends. Every icon has a cell of the same size, 16 with 2 between; the seventh starts a second line, as six are the
+gauge's length.
+
+- **The game's own HUD, moved.** The icons are the primitives the game drew this tick, matched to their records in the
+  2D walk (`render_2d.c` `status_icon`), with their texture and tint. So they fade with the HUD, go with
+  it when it is hidden, and pass through the CRT filter; no overlay draws them. The game draws them as ever.
+- **No background.** The timed effects' pictures are painted on a dark square of one colour. The row finds the colour
+  most of a picture's edge has and leaves out its texels (a step of 31 a channel either way) from the edge inward, and
+  lone specks among them; the same colour inside the figure stays. All the icons are drawn opaque (the
+  game blends them), so that a dark part is dark in a bright place too. A mod's picture in the
+  added textures' memory is drawn whole.
+- **Pixel perfect, and all of a size** (`row_grid`). The ailments' pictures are 16 x 16 texels, the timed effects' 24 x 24,
+  so in cells of one size a texel of the second is two thirds of one of the first. Each is a whole number of the screen's
+  pixels, the nearest to that, so no texel is wider than its neighbour:
+
+  | Lines | HUD pixel | Ailment texel, picture | Timed effect texel, picture |
+  | --- | --- | --- | --- |
+  | 720 | 3 | 3, 48 | 2, 48 |
+  | 1080 | 4.5 | 4, 64 | 3, 72 |
+  | 1440 | 6 | 6, 96 | 4, 96 |
+  | 2160 | 9 | 9, 144 | 6, 144 |
+
+  Each figure (what the picture shows without its background) is in the middle of its cell. With `supersample` it is the
+  finished picture's pixels that count. Under 480 lines a timed effect's texels cannot be whole.
+- **The clock.** The part of an effect's time that has passed is dark on the icon itself, clockwise from the top, as a
+  clock's hand would go round. The icon is cut along the hand, not at its texels, so the edge is a straight line at any
+  resolution. An effect with no timer (the durability warning) stays bright.
+- **How much is left** is the share of the whole time the timer lasts (`port_status_left`), read from game memory alone,
+  so a state load, a quick load or an area change keeps it: every timer starts with the level 0 and a peak
+  (`item_use.c`, `player_damage.c`; a hit again or a refresh sets the level 20 and the same peak) and lasts `2 * peak`
+  ticks. While the peak is set it is the peak itself; once it clears (the second half) it is the peak the timer starts
+  with (`game/st_status_hud.c` `timer_start_peak`): the item's constant (the torch: 3000 or 18000 by its flag), or for
+  poison, paralysis, darkness and slow the game's own clamp by the status recovery and the status time scale
+  (`player_damage.c` `limits:`), as the player's stats are now.
+
+Off, the PS1 look or the oracle: the game's icons in the game's places, all bright.
+
+The minimap's border is a game window's frame lines, out of VRAM (`port/ui/stats_view.cpp` `stats_look_border`: of the
 outer tiles only their outer quarter, as every texel of the tiles is the window's half-transparent body, which would
-wash the map over), in every corner, so the two match. It is drawn over the map on an opaque backing, and the map
-is clipped to its inner edge, so nothing of the map shows under it; the minimap's opacity fades both together; the full map has the game's window ("The look"). Off, the
-PS1 look or the oracle: the game's icons.
+wash the map over). It is drawn over the map on an opaque backing, and the map is clipped to its inner edge, so nothing
+of the map shows under it; the minimap's opacity fades both together; the full map has the game's window ("The look").
 
 `--status-test [VBLANK:]NAME[,...]` puts statuses on once in play, as the game's own code does (tests and pictures
 only): `poison`, `poison2`, `poison3`, `paralysis`, `paralysis2`, `dark`, `dark2`, `slow`, `curse`, `t5`, `t5long`
 (the long torch), `t7` .. `t12`, `durability`, or the groups `ailments`, `timed`, `all`; each timer at the peak the
-game starts it with (`timer_start_peak`). `--status-log N` prints the rows every N vblanks: ticks left, of how many,
-the bar and the seconds.
+game starts it with (`timer_start_peak`). `--status-log N` prints the timers every N vblanks: ticks left, of how many,
+the share and the seconds.
 
 ### The area's name over the minimap
 
@@ -529,7 +548,7 @@ command line wins over the file.
 | `automap_minimap_zoom` | 1..8 | 3 | blocks from its centre to its edge |
 | `automap_minimap_opacity` | 20..100 | 85 | the minimap's opacity |
 | `automap_minimap_area_name` | 0, 1 | 1 | the area's name and its world's over the minimap, in the game's font ("The area's name over the minimap"); `--automap-area-name 0\|1` |
-| `status_display` | 0, 1 | 1 | the status timers by the minimap in place of the game's icons (native, modern; display only; `--status-display 0\|1`) |
+| `status_display` | 0, 1 | 1 | the status icons in a row under the HP gauge darkening clockwise as the time passes, in place of the game's places (native, modern; display only; `--status-display 0\|1`) |
 | `automap_fog_reach` | 1..6 | 3 | how far around the player the fog clears, in blocks (4096 units, 16 m), across and as far up or down ("The fog of war"); `--automap-fog-reach N` |
 | `automap_trail` | `off`, `recent`, `full` (or 0, 1, 2) | `full` | the trail the player's walking leaves ("The trail"); `--automap-trail MODE` |
 | `automap_trail_steps` | 10..400 | 60 | the Recent trail's length in steps of 2048 units (about 2 a second of walking); `--automap-trail-steps N` |

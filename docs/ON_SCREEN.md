@@ -15,7 +15,7 @@ icons at the sides, damage numbers at the lower left, the quick item row at the 
 | Mods' texts and pictures | the mod's | where the mod puts them ([MODS.md](MODS.md)) | `port/platform/osd.c` |
 | FPS counter ("60 FPS") | `show_fps` | over the MP gauge, ending where it ends | `port/ui/menu.cpp` |
 | Hint ("F1 OPTIONS") | - | under the MP gauge, ending where it ends, 8 seconds at the start of play | `port/ui/player_menu.cpp` ([F1_MENU.md](F1_MENU.md)) |
-| Status timers | `status_display` | by the minimap: the game's icons at their own size, seconds, a bar | `port/ui/status_view.cpp` ([AUTOMAP.md](AUTOMAP.md)) |
+| Status row | `status_display` | under the HP gauge: the game's own icons, moved by the renderer, darkening clockwise as their time passes | `port/render/render_status_row.c` ([AUTOMAP.md](AUTOMAP.md)) |
 | Minimap | `automap` | a corner; not held to the rule (a map needs finer lines) | `port/ui/automap_view.cpp` ([AUTOMAP.md](AUTOMAP.md)) |
 | Pick-up card | `stats_overlay` | beside an item held up, at two thirds of the HUD's size: its lines would not fit at the whole | `port/ui/stats_view.cpp` ([STATS.md](STATS.md)) |
 | Two-Handed Note, the shops' EQUIPPED | `two_handed_note`, `stats_overlay` | on the game's own pages, in their font and size | `port/ui/stats_view.cpp` |
@@ -32,7 +32,7 @@ What a message leaves out goes to the log: where exactly a teleport went, why a 
 KF4 holyland's (its issue 302).
 
 With Dim or Hide, the HUD fades after 4 seconds in which nothing it shows happened: HP and MP, the two gauges, the status icons
-or the status timers, and the minimap go together, in 0.8 seconds, to a quarter (Dim) or to nothing (Hide). They are back in an
+and the minimap go together, in 0.8 seconds, to a quarter (Dim) or to nothing (Hide). They are back in an
 eighth of a second when
 
 - you swing, guard, draw a bow or cast, and until the gauges have filled again;

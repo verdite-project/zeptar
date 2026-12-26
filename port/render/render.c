@@ -22,6 +22,7 @@
 #include <port/controls.h>
 #include <port/gameplay.h>
 #include <port/hud_fade.h>
+#include <port/status_hud.h>
 #include <port/stats.h>
 #include <port/versus.h>
 #include <port/host.h>
@@ -2368,6 +2369,7 @@ typedef struct {
     float wide;
     int box_x, box_w;
     int msaa;
+    float pixels;      /* RDrawCtx.pixels */
 } RView;
 
 /* M2h: the last picture's interpolation (the picture log reads it) */
@@ -2430,6 +2432,8 @@ static void draw_view(const RenderSettings *s, const RFrame *cur, const RFrame *
     ctx.wide = wide;
     ctx.ip = NULL;
     ctx.hud_faded = s->ps1_look ? 0.0f : 1.0f - port_hud_fade_alpha();
+    ctx.status_left = port_status_left;
+    ctx.pixels = v->pixels;
     ctx.seam_leaf = cur != NULL && cur->seam.on ? cur->seam.here.leaf : 0;
     ctx.seam_scene = 0;
     ctx.seam_crossed = cur != NULL && prev != NULL && render_seam_crossed(cur, prev);
@@ -2699,6 +2703,13 @@ static int saved_shape(int slot) {
     return slots[slot].shape;
 }
 
+/* RDrawCtx.pixels of a picture drawn h lines high (supersampled ones are filtered down after) */
+static float picture_pixels(const RenderSettings *s, int h) {
+    int ss = s->ps1_look || s->supersample < 1 ? 1 : s->supersample;
+
+    return (float)h / (240.0f * (float)ss);
+}
+
 /* the saved screen as slot `slot` draws it (built once per saved screen, at w x h: the 4:3 box of the
  * pillarboxed menus, or the whole widescreen picture `wide` (M2g: a saved picture of play, Hor+)): the target
  * that holds it, or -1 */
@@ -2719,6 +2730,7 @@ static int saved_screen(int slot, int w, int h, const RenderSettings *s, int msa
     v.box_x = 0;
     v.box_w = 0;
     v.msaa = msaa;
+    v.pixels = picture_pixels(s, h);
     if (draw_record(next, w, h, s, f, NULL, 0, slot, slots[slot].snap_id != 0 ? old : -1, &v) != 0) {
         return -1;
     }
@@ -2783,6 +2795,7 @@ static int draw_picture(int slot, int w, int h, int ps1_look, unsigned int draw_
     }
     v.wide = ps1_look || wide < 1.0f ? 1.0f : wide;
     v.msaa = !ps1_look && s.msaa > 1 ? s.msaa : 0;
+    v.pixels = picture_pixels(&s, h);
     v.box_w = 0;
     v.box_x = 0;
     if (cur != NULL && cur->base == R_BASE_SNAPSHOT) {

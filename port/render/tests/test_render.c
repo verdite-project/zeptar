@@ -23,6 +23,8 @@
 
 #include <port/host.h>
 #include <port/render_hooks.h>
+#include <port/status_hud.h>
+#include <port/status_row.h>
 
 #include "../../gpu/gpu.h"
 #include "../render.h"
@@ -397,8 +399,7 @@ static int blackout_case(int drawn, int packet_level, int option, int ps1_look, 
     return l->count;
 }
 
-/* the status timers (port/include/port/status_hud.h): with status_display on, in modern, the 2D items the walk
- * matched to a status icon's HUD record (4-12, 37-44) are left out; every other HUD record is drawn. case_faded: the
+/* the HUD's records as 2D items, two flat quads at (16, 16). case_faded: the
  * HUD's fade (RDrawCtx.hud_faded); case_pads: what is left of each of the first two primitives drawn */
 static float case_faded;
 static int case_pads[2];
@@ -461,19 +462,11 @@ static int status_case(int hud_a, int hud_b, int option, int ps1_look) {
     return l.count;
 }
 
-static void test_status_icons(void) {
+static void test_hud_fade_records(void) {
     int n;
 
-    n = status_case(4 + 1, 1, 1, 0);
-    CHECK(n == 1, "status_display on: the poison icon (record 4) left out, the gauge drawn (%d primitives)", n);
-    n = status_case(44 + 1, 37 + 1, 1, 0);
-    CHECK(n == 0, "status_display on: the timed icons and the durability warning left out (%d primitives)", n);
-    n = status_case(36 + 1, 13 + 1, 1, 0);
-    CHECK(n == 2, "status_display on: the HP label and other records drawn (%d primitives)", n);
     n = status_case(4 + 1, 12 + 1, 0, 0);
-    CHECK(n == 2, "status_display 0: the PS1's icons (%d primitives)", n);
-    n = status_case(4 + 1, 12 + 1, 1, 1);
-    CHECK(n == 2, "the PS1 look: the PS1's icons (%d primitives)", n);
+    CHECK(n == 2, "every record drawn (%d primitives)", n);
     /* the HUD's fade when idle (port/include/port/hud_fade.h) */
     CHECK(case_pads[0] == 0 && case_pads[1] == 0, "no fade: whole");
     case_faded = 0.75f;
@@ -486,6 +479,221 @@ static void test_status_icons(void) {
     n = status_case(4 + 1, 1, 0, 1);
     CHECK(n == 2 && case_pads[0] == 0, "the PS1 look: nothing fades (%d primitives)", n);
     case_faded = 0.0f;
+    render_records_reset();
+}
+
+/* the status row (render_status_row.c): three icons as the game draws them (sprites, 24 x 24 and 16 x 16 texels), a
+ * timed effect's before the ailments' in the walk, and the HP label; `left` of the first ailment's time */
+#define ROW_POISON 4
+#define ROW_CURSE 12
+#define ROW_LABEL 13
+#define ROW_TIMED 41
+#define ROW_HALF_OFF (0.5f - 1.0f / 256.0f) /* (the vertex shaders' PIX, taken off so that corners are on pixels) */
+static float case_pixels; /* RDrawCtx.pixels */
+static int row_case(int option, int ps1_look, float left, RDrawList *l) {
+    static const struct {
+        int record, x, y, size;
+        r_u32 tpage, uv;
+    } icons[] = { { ROW_TIMED, 283, 40, 24, 0x11e, 24 }, { ROW_POISON, 291, 144, 16, 0x19, 0x7fe2f000u },
+        { ROW_CURSE, 291, 208, 16, 0x19, 0x7fe2f040u }, { ROW_LABEL, 13, 16, 16, 0x19, 0x7fe2a070u } };
+    enum { COUNT = sizeof icons / sizeof icons[0], WORDS = 4 };
+    const r_u32 size = (r_u32)(sizeof(R2DHeader) + COUNT * (sizeof(R2DItem) + WORDS * sizeof(r_u32)));
+    float share[PORT_STATUS_RECORDS];
+    RenderSettings s;
+    RDrawCtx ctx = { 0 };
+    const RFrame *f;
+    const RChunk *c;
+    unsigned char *at;
+    int k;
+
+    render_records_init();
+    port_hook_frame_begin();
+    at = render_rec_alloc(R_EMIT_2D, R_ID(R_KIND_UI, 0, 0, 0), size);
+    if (at == NULL) {
+        return -1;
+    }
+    ((R2DHeader *)(void *)at)->count = COUNT;
+    ((R2DHeader *)(void *)at)->words = (size - (r_u32)sizeof(R2DHeader)) / 4u;
+    at += sizeof(R2DHeader);
+    for (k = 0; k < COUNT; k++) {
+        const r_u32 w[WORDS] = { 0x66606060u, (r_u32)icons[k].y << 16 | (r_u32)icons[k].x, icons[k].uv,
+            (r_u32)icons[k].size << 16 | (r_u32)icons[k].size };
+        R2DItem *it = (R2DItem *)(void *)at;
+
+        memset(it, 0, sizeof *it);
+        it->nwords = WORDS;
+        it->layer = R_LAYER_2D;
+        it->mode = 0xe1000000u | icons[k].tpage;
+        it->anchor = R_ANCHOR_RIGHT;
+        it->hud = (r_u8)(icons[k].record + 1);
+        memcpy(it + 1, w, sizeof w);
+        at += sizeof *it + sizeof w;
+    }
+    port_hook_frame_draw();
+    f = render_latest();
+    c = f != NULL && f->chunk_count > 0 ? (const RChunk *)(const void *)(f->arena + f->offsets[0]) : NULL;
+    if (c == NULL) {
+        return -1;
+    }
+    for (k = 0; k < PORT_STATUS_RECORDS; k++) {
+        share[k] = -1.0f;
+    }
+    share[ROW_POISON] = left;
+    memset(&s, 0, sizeof s);
+    s.status_display = option;
+    s.ps1_look = ps1_look;
+    ctx.cur = f;
+    ctx.t = 1.0f;
+    ctx.settings = &s;
+    ctx.wide = 1.0f;
+    ctx.status_left = share;
+    ctx.pixels = case_pixels;
+    ctx.hud_faded = case_faded;
+    memset(l, 0, sizeof *l);
+    l->path_mask = R_PATH_ALL;
+    render_2d_draw(&ctx, c, NULL, l);
+    return l->count;
+}
+
+static void row_free(RDrawList *l) {
+    free(l->prims);
+    free(l->seq);
+}
+
+/* the light (red) of the row's first icon at (x, y) from its middle, logical pixels; -1 none, -2 drawn twice */
+static int row_light(const RDrawList *l, float x, float y) {
+    float px = 13.0f - ROW_HALF_OFF + 8.0f + x, py = 38.0f - ROW_HALF_OFF + 8.0f + y;
+    int k, e, light = -1;
+
+    for (k = 0; k < l->count; k++) {
+        const RPrim *p = &l->prims[k];
+        float w[3], area;
+
+        if (p->flags & R_PRIM_QUAD) {
+            continue; /* (the HP label) */
+        }
+        for (e = 0; e < 3; e++) {
+            const RVertex *a = &p->v[(e + 1) % 3], *b = &p->v[(e + 2) % 3];
+
+            w[e] = (b->x - a->x) * (py - a->y) - (b->y - a->y) * (px - a->x);
+        }
+        area = w[0] + w[1] + w[2];
+        if (area != 0.0f && w[0] / area > 0.0f && w[1] / area > 0.0f && w[2] / area > 0.0f) {
+            float r = (w[0] * p->v[0].r + w[1] * p->v[1].r + w[2] * p->v[2].r) / area;
+
+            light = light == -1 ? (int)(r + 0.5f) : -2;
+        }
+    }
+    return light;
+}
+
+/* the first icon with `passed` of its time gone: at 100 turns round it, dark before the hand and bright after it */
+static void check_clock(float passed) {
+    RDrawList l;
+    int k;
+
+    row_case(1, 0, 1.0f - passed, &l);
+    for (k = 0; k < 100; k++) {
+        float turn = ((float)k + 0.37f) / 100.0f, x = sinf(turn * 6.2831853f) * 6.1f, y = -cosf(turn * 6.2831853f) * 6.1f;
+        int light = row_light(&l, x, y), want = turn < passed ? 27 : 96;
+
+        if (fabsf(turn - passed) < 0.01f) {
+            continue; /* (the hand itself) */
+        }
+        CHECK(light == want, "%.2f passed: at %.2f of a turn %d, not %d", (double)passed, (double)turn, light, want);
+    }
+    row_free(&l);
+}
+
+/* the pictures in VRAM: the timed effect's (tpage 0x11e, 15-bit), a square of one colour, a speck on it, a figure of 8 x 8
+ * with a hole in it; the ailments' (tpage 0x19, 4-bit), full squares of 16 x 16 */
+static void row_picture(void) {
+    int x, y;
+
+    for (y = 0; y < 24; y++) {
+        for (x = 0; x < 24; x++) {
+            int figure = x >= 8 && x < 16 && y >= 8 && y < 16, hole = x == 12 && y == 12;
+
+            vram_store[(256 + y) * VRAM_STORE_W + 896 + 24 + x] =
+                (figure && !hole) || (x == 20 && y == 5) ? 0xffff : 0x98a5;
+        }
+    }
+    for (y = 0; y < 16; y++) {
+        for (x = 0; x < 20; x++) {
+            vram_store[(496 + y) * VRAM_STORE_W + 576 + x] = 0x1111;
+        }
+    }
+    vram_store[(0x7fe2 >> 6) * VRAM_STORE_W + (0x7fe2 & 63) * 16 + 1] = 0xffff;
+}
+
+/* at `pixels` a logical pixel every corner that is a texel's lies on a whole pixel of the screen, every texel of the
+ * ailments `side` wide and of the timed effect `timed`; both pictures in cells of one size */
+static void check_grid(float pixels, float side, float timed) {
+    RDrawList l;
+    int k, c;
+
+    case_pixels = pixels;
+    row_case(1, 0, 1.0f, &l);
+    for (k = 0; k < l.count - 1; k++) {
+        const RPrim *p = &l.prims[k];
+
+        for (c = 0; c < 3; c++) {
+            float x = (p->v[c].x + ROW_HALF_OFF) * pixels, y = (p->v[c].y + ROW_HALF_OFF) * pixels;
+
+            CHECK(fabsf(x - roundf(x)) < 0.01f && fabsf(y - roundf(y)) < 0.01f, "%.2f: a corner at %.3f, %.3f",
+                (double)pixels, (double)x, (double)y);
+        }
+        CHECK(fabsf((p->v[1].x - p->v[0].x) * pixels - (p->v[1].u - p->v[0].u) * (p->tpage == 0x11e ? timed : side)) < 0.01f,
+            "%.2f: texels %.0f and %.0f wide", (double)pixels, (double)side, (double)timed);
+    }
+    row_free(&l);
+    case_pixels = 0.0f;
+}
+
+static void test_status_row(void) {
+    RDrawList l;
+    int n, k;
+
+    row_picture();
+    n = row_case(1, 0, -1.0f, &l);
+    CHECK(n == 2 * (8 + 16 + 16) + 1, "a run a line of each figure, two triangles each, and the HP label (%d)", n);
+    if (n == 81) {
+        CHECK(l.prims[16].v[0].x == 13.0f - ROW_HALF_OFF && l.prims[16].v[0].y == 38.0f - ROW_HALF_OFF,
+            "poison first, under the HP gauge");
+        CHECK(l.prims[48].v[0].x == 31.0f - ROW_HALF_OFF && l.prims[48].v[0].y == 38.0f - ROW_HALF_OFF, "the curse beside it");
+        CHECK(!(l.prims[16].flags & R_PRIM_SEMI) && !(l.prims[0].flags & R_PRIM_SEMI), "opaque");
+        CHECK(l.prims[0].v[0].u == 32.0f && l.prims[0].v[1].u == 40.0f, "the timed effect last, only its figure");
+        CHECK(fabsf((l.prims[0].v[0].x + l.prims[0].v[1].x) * 0.5f - 57.0f) <= 1.0f, "in its cell's middle, to a pixel");
+        CHECK(l.prims[0].anchor == R_ANCHOR_LEFT && l.prims[16].anchor == R_ANCHOR_LEFT, "at the picture's left edge");
+        CHECK(l.prims[80].v[0].x == 13.0f && l.prims[80].v[0].y == 16.0f, "the HP label where it was");
+    }
+    row_free(&l);
+
+    check_grid(2.0f, 2.0f, 1.0f);
+    check_grid(3.0f, 3.0f, 2.0f);
+    check_grid(4.5f, 4.0f, 3.0f);
+    check_grid(6.0f, 6.0f, 4.0f);
+    check_grid(9.0f, 9.0f, 6.0f);
+    check_grid(1000.0f / 240.0f, 4.0f, 3.0f);
+    for (k = 0; k <= 20; k++) {
+        check_clock((float)k / 20.0f);
+    }
+
+    case_faded = 0.5f;
+    row_case(1, 0, 1.0f, &l);
+    for (k = 0; k < l.count - 1; k++) {
+        CHECK(l.prims[k].pad >= 127 && l.prims[k].pad <= 128, "the HUD half faded: every piece of the icons alike (%d)", l.prims[k].pad);
+    }
+    case_faded = 0.0f;
+    row_free(&l);
+
+    n = row_case(0, 0, 0.5f, &l);
+    CHECK(n == 4 && l.prims[1].v[0].x == 291.0f && l.prims[1].v[0].y == 144.0f, "status_display 0: the PS1's places");
+    row_free(&l);
+    n = row_case(1, 1, 0.5f, &l);
+    CHECK(n == 4 && l.prims[1].v[0].x == 291.0f && l.prims[1].v[0].y == 144.0f, "the PS1 look: the PS1's places");
+    row_free(&l);
+    CHECK(port_status_row_bottom(6) == 54 && port_status_row_bottom(7) == 72, "the seventh icon starts a second line");
     render_records_reset();
 }
 
@@ -2932,7 +3140,8 @@ int main(int argc, char **argv) {
     test_flat_quad_half();
     test_message_dim();
     test_area_blackout();
-    test_status_icons();
+    test_hud_fade_records();
+    test_status_row();
     test_hud_gauges();
     test_hud_damage();
     test_interp();

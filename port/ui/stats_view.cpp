@@ -302,8 +302,8 @@ void draw_box(ImDrawList *dl, ImVec2 a, ImVec2 size, int inside_alpha) {
 // a window frame at a, size about whole tiles of t pixels (each tile stretched a little to fill it exactly): a black
 // wash of `wash` (0: none), then the tiles as ui_draw_window lays them, the middle ones too when `middle`; all at
 // `alpha`. `edge_only`: of the outer ring's tiles only their outer quarter (the frame's lines: every texel of the tiles
-// is the window's half-transparent body, the lines are the outer 4 of 16), nothing inside it. Also the status timers'
-// box's and the minimap's lines (port/ui/status_view.cpp, stats_look_box and stats_look_border)
+// is the window's half-transparent body, the lines are the outer 4 of 16), nothing inside it. Also the full map's
+// window and the minimap's border (port/ui/map_style.cpp, port/ui/status_view.cpp: stats_look_box, stats_look_border)
 void draw_frame_tiles(ImDrawList *dl, ImVec2 a, ImVec2 size, float t, float alpha, int wash, bool middle,
                       bool edge_only) {
     int cols = std::max(2, (int)(size.x / t + 0.5f)), rows = std::max(4, (int)(size.y / t + 0.5f));

@@ -14,7 +14,7 @@ struct ImVec2;
 bool stats_view_wanted();
 // a game window at a, size, at `alpha`, for any size: a black wash of `wash` (0..255, 0 none), the window's body as
 // one even rectangle (the middle tile's colour), and ui_draw_window's frame lines (stats_look_border) in tiles of
-// about `tile` pixels; the status timers' box (port/ui/status_view.cpp)
+// about `tile` pixels; the full map's window (port/ui/map_style.cpp)
 void stats_look_box(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha, int wash);
 // only the frame's lines (the outer quarter of the outer tiles), nothing over what is inside: the minimap's border
 void stats_look_border(ImDrawList *dl, ImVec2 a, ImVec2 size, float tile, float alpha);
