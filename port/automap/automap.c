@@ -236,7 +236,7 @@ const char *port_automap_usage(void) {
            "                    DIR/area_NN.txt, then exit\n"
            "  --status-test [VBLANK:]NAME[,...]  puts statuses on once in play (tests, pictures): poison[2|3],\n"
            "                    paralysis[2], dark[2], slow, curse, t5[long], t7 .. t12, durability; ailments, timed, all\n"
-           "  --status-log N    the status timers' rows (ticks left, of all, the bar) every N vblanks\n";
+           "  --status-log N    the statuses' timers (ticks left, of all, the share) every N vblanks\n";
 }
 
 const PortAutomapPlan *port_automap_plan(void) {

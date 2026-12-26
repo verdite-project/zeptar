@@ -1,5 +1,5 @@
 /*
- * The game's status icons and the port's status timers (docs/AUTOMAP.md "The minimap and the status icons").
+ * The game's status icons and the port's status row (docs/AUTOMAP.md "The minimap and the status icons").
  *
  * Retail draws its status icons from fixed records of hud_sprites (decomp src/game/core/main.c; hud_update and
  * world_render_frame, src/game/ui/hud.c and src/game/world/world_frame.c), on a 320 x 240 screen:
@@ -19,9 +19,10 @@
  * - game/st_status_hud.c (game side, read only but for the test option): copies the records, the timers and the
  *   HUD's switches into a PortStatusHud at the vblank;
  * - port/automap/status_hud.c (host): the poll, the minimap's shift out of the icons' way (stepped a vblank at a
- *   time, so headless pictures are the same every run), the timers' bars, --status-test;
- * - port/ui/status_view.cpp: the status timers' drawing (the switch status_display) and the layout for the
- *   minimap (port/ui/automap_view.cpp).
+ *   time, so headless pictures are the same every run), what is left of each timer, --status-test;
+ * - port/render/render_status_row.c: the status row (the switch status_display): the game's own icons drawn under the
+ *   HP gauge, side by side, the part of each one's time that has passed dark;
+ * - port/ui/status_view.cpp: the layout for the minimap (port/ui/automap_view.cpp).
  *
  * Safe to include from game-side code.
  */
@@ -33,6 +34,7 @@ extern "C" {
 #endif
 
 #define PORT_STATUS_MAX 13 /* the 5 ailments, the 7 timed effects and the durability warning */
+#define PORT_STATUS_RECORDS 46 /* hud_sprites */
 #define PORT_STATUS_SCREEN_W 320
 #define PORT_STATUS_SCREEN_H 240
 
@@ -75,37 +77,22 @@ typedef struct {
     float x0, y0, x1, y1;
 } PortStatusRect;
 
-/* the minimap's block (the minimap, the status timers by it) in its corner, in edge coordinates of its side */
+/* the minimap in its corner, in edge coordinates of its side */
 typedef struct {
     int corner;           /* automap_minimap_corner: 0 top right, 1 bottom right, 2 top left, 3 bottom left */
     int right, bottom;
     int minimap;          /* the minimap is drawn */
     float side;           /* the minimap's side (logical pixels) */
     float map_x, map_y;   /* its top-left corner's edge distance and y (the edge distance of its outer side) */
-    float shift;          /* how far it and the timers moved inward out of the icons' way (in map_x already) */
+    float shift;          /* how far it moved inward out of the icons' way (in map_x already) */
+    float drop;           /* how far it moved down out of the status row's way (top left only; in map_y already) */
     int name;             /* the area's name is drawn over the minimap (automap_minimap_area_name) */
-    int timers;           /* the status timers' rows shown (0: none) */
-    float timers_alpha;   /* their fade, 0 .. 1 */
-    float list_x, list_y, list_w, list_h; /* the timers' box (edge distance of its outer side, y, size) */
-    int list_rows;        /* rows a column */
 } PortStatusLayout;
-
-/* one row of the status timers */
-typedef struct {
-    PortStatusIcon icon;
-    float fraction;       /* of the ticks its timer lasts in all (full_frames), left; 0 .. 1 */
-    int seconds;          /* left, rounded up (port_status_seconds); -1 no timer */
-} PortStatusRow;
 
 /* layout sizes (logical pixels) */
 #define PORT_STATUS_MARGIN 6.0f      /* the minimap's distance from the picture's edges (2.5% of 240) */
-#define PORT_STATUS_GAP 4.0f         /* kept between the minimap (or the timers) and an icon or the gauges */
+#define PORT_STATUS_GAP 4.0f         /* kept between the minimap and an icon or the gauges */
 #define PORT_STATUS_TOP 42.0f        /* the gauges' frames' bottom (records 23, 24: y 32, 10 high) */
-/* (whole pixels of the HUD, so a 320 x 240 picture shows every texel) */
-#define PORT_STATUS_ROW 16.0f        /* a row: the 16-high icon; beside it the seconds over a 2-high bar */
-#define PORT_STATUS_ROW_GAP 1.0f
-#define PORT_STATUS_ROW_W 44.0f      /* icon 16, gap 4, then 4 digits of 6 */
-#define PORT_STATUS_PAD 5.0f         /* the timers' box, inside its frame */
 
 /* a timer's game ticks as seconds, rounded up, at a game speed in percent (100: 20 ticks a second) */
 static inline int port_status_seconds(int ticks, int speed) {
@@ -113,14 +100,15 @@ static inline int port_status_seconds(int ticks, int speed) {
 }
 
 extern PortStatusHud port_status_hud;     /* the last poll's */
-extern PortStatusLayout port_status_layout; /* the minimap's and the timers' place, stepped a vblank at a time */
-extern PortStatusRow port_status_rows[PORT_STATUS_MAX];
-extern int port_status_row_count;          /* rows shown (while fading out: the last ones, at 0 left) */
+extern PortStatusLayout port_status_layout; /* the minimap's place, stepped a vblank at a time */
+/* by hud_sprites record: the share of its timer left, 0 .. 1 (of the whole time from game memory, so a load or an area
+ * change keeps it); -1 for a record with no timer or not drawn */
+extern float port_status_left[PORT_STATUS_RECORDS];
 
 /* the vblank poll (port/platform/savestate.c host_vblank), after the automap's */
 void port_status_hud_vblank(void);
-/* the status timers in place of the game's icons now: the switch on (status_display), the native renderer in
- * its modern look (render_2d.c leaves the icons out then) */
+/* the status row in place of the game's places for its icons now: the switch on (status_display), the native renderer
+ * in its modern look */
 int port_status_display_on(void);
 /* --status-test [VBLANK:]NAME[,NAME...] (port/platform/main.c): 1 taken */
 int port_status_hud_parse_option(int argc, char **argv, int *i);

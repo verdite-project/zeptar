@@ -705,10 +705,25 @@ static void lerp_gauge(const R2DItem *it, const R2DItem *was, float t, RDrawList
 }
 
 /* the status icons' records (src/game/core/main.c hud_sprites: 4-12 the ailments, 37-44 the timed effects and the
- * durability warning): left out while the status timers show them by the minimap (status_display, modern;
- * port/include/port/status_hud.h). Display only: the game draws them as ever */
+ * durability warning): drawn in a row under the HP gauge with status_display on (modern; render_status_row.c). Display
+ * only: the game draws them as ever */
 static int status_icon(int hud) {
     return (hud >= 4 + 1 && hud <= 12 + 1) || (hud >= 37 + 1 && hud <= 44 + 1);
+}
+
+/* the status icons among the items, bit i: hud_sprites record i */
+static unsigned long long status_icons(const unsigned char *const *items, r_u32 n) {
+    unsigned long long shown = 0;
+    r_u32 i;
+
+    for (i = 0; i < n; i++) {
+        int hud = ((const R2DItem *)(const void *)items[i])->hud;
+
+        if (status_icon(hud)) {
+            shown |= 1ull << (hud - 1);
+        }
+    }
+    return shown;
 }
 
 /* the records that fade with the HUD (port/include/port/hud_fade.h): the gauges, the numbers and the status icons; not
@@ -739,14 +754,19 @@ static void emit_2d(const RDrawCtx *ctx, const R2DItem *it, const RChunk *prev, 
     }
 }
 
-/* one item, faded when it is the HUD's and the HUD fades (left: 255 all of it seen, 0 none) */
-static void draw_item(const RDrawCtx *ctx, const R2DItem *it, const RChunk *prev, int left, RDrawList *out) {
+/* one item, faded when it is the HUD's and the HUD fades (left: 255 all of it seen, 0 none); row: the records that
+ * the status row takes (0: none, all where the game puts them) */
+static void draw_item(const RDrawCtx *ctx, const R2DItem *it, const RChunk *prev, int left, unsigned long long row,
+    RDrawList *out) {
     int from = out->count, fades = left < 255 && !ctx->settings->ps1_look && hud_fades(it->hud);
 
     if (fades && left <= 0) {
         return;
     }
     emit_2d(ctx, it, prev, out);
+    if (row != 0 && status_icon(it->hud)) {
+        render_status_row_place(out, from, row, it->hud - 1, ctx->status_left, ctx->pixels);
+    }
     if (fades) {
         fade_prims(out, from, left);
     }
@@ -758,7 +778,8 @@ void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev
     static const unsigned char **items;
     static r_u32 cap;
     r_u32 i, n = 0, skip = (r_u32)-1;
-    int dim, no_icons, left = 255 - (int)(ctx->hud_faded * 255.0f + 0.5f);
+    unsigned long long row = 0;
+    int dim, left = 255 - (int)(ctx->hud_faded * 255.0f + 0.5f);
 
     if (chunk->size < sizeof *h) {
         return;
@@ -786,7 +807,9 @@ void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev
     }
     /* the layers drawn in the walk's order are added in it; the scene's, ordered by the pipeline as an
      * OT (the last added first within an entry), in reverse */
-    no_icons = ctx->settings->status_display && !ctx->settings->ps1_look;
+    if (ctx->settings->status_display && !ctx->settings->ps1_look) {
+        row = status_icons(items, n);
+    }
     dim = ctx->cur != NULL && ctx->cur->message_dim && ctx->settings->message_dim && !ctx->settings->ps1_look &&
           chunk->id == R_ID(R_KIND_UI, 0, 0, 0);
     if (ctx->cur != NULL && ctx->cur->entry_fade_dark >= 0 && ctx->settings->skip_area_blackout &&
@@ -811,18 +834,18 @@ void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev
             emit_message_dim(out);
             dim = 0;
         }
-        if (i == skip || (no_icons && status_icon(it->hud)) || (ctx->no_hud && it->hud != 0)) {
+        if (i == skip || (ctx->no_hud && it->hud != 0)) {
             continue;
         }
         if (it->layer != R_LAYER_SCENE) {
-            draw_item(ctx, it, prev, left, out);
+            draw_item(ctx, it, prev, left, row, out);
         }
     }
     for (i = n; i-- > 0;) {
         const R2DItem *it = (const R2DItem *)(const void *)items[i];
 
         if (it->layer == R_LAYER_SCENE && i != skip) {
-            draw_item(ctx, it, prev, left, out);
+            draw_item(ctx, it, prev, left, row, out);
         }
     }
 }

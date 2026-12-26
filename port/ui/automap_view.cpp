@@ -1895,7 +1895,7 @@ void draw_minimap(const PortAutomapPlayer &player, ImVec2 g0, ImVec2 g1) {
     draw_player(dl, v, player, std::fmax(5.0f, side * 0.045f));
     end();
     dl->PopClipRect();
-    status_view_frame(g1.x - g0.x, g1.y - g0.y, lo, hi, alpha, palette.back); // the status timers' frame
+    status_view_frame(g1.x - g0.x, g1.y - g0.y, lo, hi, alpha, palette.back);
     draw_minimap_name(player, in_lo, in_hi, g1.x - g0.x, g1.y - g0.y, 1.0f);
     for (int i = first; fade < 1.0f && i < dl->VtxBuffer.Size; i++) { // (everything on it fades alike)
         ImU32 &c = dl->VtxBuffer[i].col;

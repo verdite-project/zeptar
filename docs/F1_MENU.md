@@ -276,7 +276,7 @@ For recording: a take without the game's figures in it. All of them off at each 
 | Row | Range | Does |
 | --- | --- | --- |
 | Film Mode | Off, On | the Cinematic Camera, Hide HUD, Invincible, Infinite MP and Enemies Ignore You together |
-| Hide HUD (H) | Off, On | no gauges, icons, damage numbers, minimap, status timers, notices or FPS counter |
+| Hide HUD (H) | Off, On | no gauges, icons, damage numbers, minimap, notices or FPS counter |
 | Hide Hands | Off, On | no hands, weapons or shield |
 | Freeze World (N) | Off, On | creatures, objects, items and shots hold still; you and the camera move |
 | Slow Motion | 25% to 100% | the game slower, the camera and the music not |

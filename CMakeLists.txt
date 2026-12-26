@@ -597,6 +597,7 @@ add_library(st_render OBJECT
     port/render/render_model.c
     port/render/render_2d.c
     port/render/render_points.c
+    port/render/render_status_row.c
     port/render/render_mesh.c
     port/render/render_frame.c
     port/render/render_interp.c
@@ -1951,8 +1952,8 @@ if(ST_SDL3)
 ]*.*1280x720, [^
 ]*amap_full_000900.png.*1280x720, [^
 ]*amap_mini_001000.png")
-    # the status timers (docs/AUTOMAP.md "The minimap and the status icons"): every status on at vblank 900, the
-    # minimap in the bottom right corner; the timers by it, and with status_display 0 the game's icons
+    # the status row (docs/AUTOMAP.md "The minimap and the status icons"): every status on at vblank 900, the
+    # minimap in the bottom right corner; the row under the HP gauge, and with status_display 0 the game's places
     configure_file(tools/state_tests/status_hud_settings.ini ${CMAKE_BINARY_DIR}/test_automap/status_hud_settings.ini
         COPYONLY)
     st_disc_test(status_hud_shot COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend

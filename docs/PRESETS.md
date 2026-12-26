@@ -138,7 +138,7 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `crt_mask_kind` | Display > Mask Type | c | - | - | - | Personal: as Scanlines. |
 | `crt_curvature` | Display > Curvature | c | - | - | - | Personal: as Scanlines. |
 | `crt_glow` | Display > Glow | c | - | - | - | Personal: as Scanlines. |
-| `status_display` | Interface > Status Timers | b | 0 | 0 | 1 | Borderline: display only, but it tells you more (seconds left) than the PS1 did. |
+| `status_display` | Interface > Status Timers | b | 0 | 0 | 1 | Borderline: display only, but it tells you more (how much time is left) than the PS1 did. |
 | `hud_fade` | Interface > HUD Fade | a\* | off | off | off | Borderline: a style; the PS1 always shows its HUD. |
 | `message_dim` | Graphics > Inscription Dimming | a | 0 | 1 | 1 | Fixes a PS1 flash; reads the same. |
 | `interpolate` | Display > Frame Interpolation | a | 0 | 1 | 1 | The high frame rate. The game still ticks at its own rate. Classic sets it off itself: the PS1 look no longer does (12-13), so Classic's 20 fps is this row's. |

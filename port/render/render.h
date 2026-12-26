@@ -127,9 +127,9 @@ typedef struct {
                              (docs/GEOMETRY_FIXES.md; 0, default: the Remake preset turns it on) */
     int skip_area_blackout; /* native, modern: the world shows through the 2 seconds of black the area entry fade
                              draws before an area's title (1, default; display only); 0 or the PS1 look: retail's */
-    int status_display;   /* native, modern: the game's status icons (ailments right, timed effects left) replaced by
-                             the status timers by the minimap: icon, bar and seconds left (1, default; display only;
-                             port/include/port/status_hud.h); 0 or the PS1 look: retail's icons */
+    int status_display;   /* native, modern: the game's status icons (ailments right, timed effects left) in a row under
+                             the HP gauge, darkening clockwise as the time passes (1, default; display only;
+                             render_status_row.c); 0 or the PS1 look: retail's places */
     int hud_fade;         /* native, modern: the HUD fades when idle, PORT_HUD_FADE_* (port/hud_fade.h; 0 off, default;
                              display only); 0 or the PS1 look: always shown */
     int game_speed;       /* the game's speed in percent of the PS1's 20 ticks a second (100, default):
@@ -507,6 +507,8 @@ typedef struct {
     const RInterp *ip;        /* M2h: the picture's interpolation (NULL: none: the comparison, the saved screen,
                                  interpolation off) */
     float hud_faded;          /* the HUD's fade when idle (port/hud_fade.h): 0 all of it seen, 1 none */
+    float pixels;             /* pixels of the finished picture a logical pixel (4.5 at 1080 lines); 0: not known */
+    const float *status_left; /* by hud_sprites record: the share of a status's time left (port_status_left), -1 none; NULL: none */
     int seam_leaf;            /* seamless doors: the leaf's creature slot, not cut at the doorway (0: none) */
     const r_u32 *seam_guests; /* (a kept scene) RSeam.guests */
     const void *seam_cut;     /* a seamless door's plane (RSeamCut) in the picture's camera; NULL: none */
@@ -568,6 +570,11 @@ typedef struct {
 
 void render_points_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RDrawList *out);
 void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RDrawList *out);
+/* render_status_row.c: the status icon out->prims[from..] (one textured quad, HUD record `record`) moved to its place in
+ * the status row, without its background, the part of its time that has passed dark, clockwise from the top. shown: the
+ * records in the row (bit i: record i), which fill it in their order; left: by record, the share of its time left (-1,
+ * or NULL: no timer, all bright); pixels: RDrawCtx.pixels, on whose grid the icons' texels are kept */
+void render_status_row_place(RDrawList *out, int from, unsigned long long shown, int record, const float *left, float pixels);
 /* the message dims render_2d_draw has added (docs/M2_2D.md "The message dim"; the exit report) */
 unsigned long render_2d_message_dims(void);
 /* the area entry fade's black quads render_2d_draw has left out (skip_area_blackout, docs/GAMEPLAY.md), and the

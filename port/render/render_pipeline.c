@@ -591,7 +591,7 @@ void render_build(const RDrawCtx *ctx, RDrawList *list, RDrawOut *out) {
             if ((p->flags & R_PRIM_WHOLE) != 0 && p->pad != 0) { /* (its depth too: what is behind it stays behind) */
                 add_batch(out, first, count, RB_BLEND_HALF, test, write, RB_PASS_ALL, merge);
             } else if ((flags & RGV_FADED) != 0) { /* (additive, half or opaque: all by the shader's colour and alpha) */
-                add_batch(out, first, count, RB_BLEND_ADD, test, 0, RB_PASS_ALL, 0);
+                add_batch(out, first, count, RB_BLEND_ADD, test, 0, RB_PASS_ALL, merge);
             } else if (!(p->flags & R_PRIM_SEMI)) {
                 add_batch(out, first, count, RB_BLEND_OFF, test, write, RB_PASS_ALL, merge);
             } else if ((p->abr & 3) == 2) {
