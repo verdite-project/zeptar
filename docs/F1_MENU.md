@@ -181,7 +181,7 @@ The section ids for `--ui-open` / `--ui-shot` are `display, graphics, audio, con
 general, guide, mods, report, quit`, and `cheats` while it is shown. The sections that were folded into others on 2026-12-19
 keep their ids: `framerate` opens Display at Frame Rate, `map` Interface at Map, `updates` General at Updates and
 `menu` General at Menu (`section_aliases`, `port/ui/player_rows.cpp`). `setup` and `setup-PAGE` (welcome, lighting,
-controls, display, ready) open the first-start setup's pages.
+controls, buttons, display, qol, ready) open the first-start setup's pages.
 
 ### General
 

@@ -1,10 +1,14 @@
-# setup_at_launch (CMakeLists.txt): the setup opens over STR.EXE's boot logo; Enter on Classic, C to Display, C to
-# Finish, Enter on Finish
+# setup_at_launch (CMakeLists.txt): the setup opens over STR.EXE's boot logo; Enter on Classic, C through Buttons,
+# Display and Quality of Life to Finish, Enter on Finish
 100 key down Return
 102 key up Return
 140 key down C
 142 key up C
-180 key down C
-182 key up C
+165 key down C
+167 key up C
+190 key down C
+192 key up C
+215 key down C
+217 key up C
 260 key down Return
 262 key up Return

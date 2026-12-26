@@ -27,3 +27,7 @@ function:cd_queue_sync_callback
 # search's last pass reads voice_status[-1], the byte before the 24 states (menu_vab_head's last), as on the PS1.
 bounds:hud_draw_round_wins
 bounds:sound_play_tone
+# U6. Two rows of one struct read as one array, as on the PS1: the attribute points' base[2][7] and bonus[2][7] as
+# [0][0..13], and a magic's attribute 14..16 of attributes_clamped[14], which is the next row's first three.
+bounds:menu_attribute_points_run
+bounds:player_compute_derived_stats

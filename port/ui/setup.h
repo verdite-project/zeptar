@@ -1,7 +1,7 @@
 // The first-start setup (docs/PRESETS.md, docs/F1_MENU.md "The first-start setup"): the shape holyland's, citadel's
 // and verdite1's share (holyland docs/port/PLAYER_UI.md "The first-start setup", citadel port/ui/setup_model.hpp):
 // in the player menu's own window, a Welcome with the presets as cards (Classic, Classic + Visuals, Remake), then a
-// page per subject the player walks to the end (Controls, Display, Ready). A card applies its preset at once (the
+// page per subject the player walks to the end (Controls, Buttons, Display, Quality of Life, Ready). A card applies its preset at once (the
 // game behind shows it) and goes on; the pages' rows are the player menu's own (found by section id and label), so
 // each behaves and saves as in F1.
 //
@@ -10,6 +10,7 @@
 //                   again from F1) puts back what the setup changed and closes
 //   Lighting        the lighting rows in a narrow panel beside the game's view (its own, or the preview:
 //                   setup_preview.h), and Compare; passed over while the PS1 look (Classic) has no use for them
+//   Buttons         the hands, their magic and swaps, the quick items: Key Bindings' own rows, the same keys
 //   Other pages     the rows move as the player menu's; Next, Q / E, L1 / R1, Start go on and back; Back (Esc,
 //                   Circle) goes back a page
 //   Ready           Finish
@@ -38,6 +39,7 @@ enum class SetupResult { stay, done };
 enum class SetupOwn {
     none,
     intro,        // the page's words under its title
+    heading,      // a group's name: the ref's label
     card_classic, // the Welcome's cards: the preset, then the next page
     card_visuals,
     card_remake,
@@ -60,7 +62,7 @@ enum class SetupView { none, loading, shown };
 
 struct SetupRowRef {
     const char *section_id; // a player menu row: its section and label
-    const char *label;
+    const char *label;      // (or a heading's words)
     SetupDevice device;
     SetupOwn own;
 };
@@ -110,7 +112,7 @@ public:
     bool again() const {
         return start_ == SetupStart::again;
     }
-    // the page of that id ("welcome", "lighting", "controls", "display", "ready"), or -1
+    // the page of that id (page_ids), or -1
     static int page_of(const char *id);
     static const char *page_ids();
 
@@ -121,10 +123,8 @@ public:
     void choose(int section, int row, int choice) override;
     void step(int section, int row, int delta) override;
     void activate(int section, int row) override;
-    void listen(int, int, int) override {
-    }
-    void clear(int, int, int) override {
-    }
+    void listen(int section, int row, int slot) override;
+    void clear(int section, int row, int slot) override;
     bool drag(int section, int row, float fraction) override;
     void drag_end(int section, int row) override;
     const char *section_id(int section) const override;
@@ -138,6 +138,10 @@ public:
         return true;
     }
     float number_fraction(int section, int row) const override;
+    std::string slot_name(int section, int row, int slot) const override;
+    bool slot_shared(int section, int row, int slot) const override;
+    bool listening(int section, int row, int slot) const override;
+    int listen_left_ms() const override;
     std::string row_class(int section, int row) const override;
     std::string row_detail(int section, int row) const override;
 

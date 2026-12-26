@@ -1,8 +1,8 @@
 # The first-start setup and its presets
 
 On the first start Zeptar shows a short setup in the F1 menu's window: pick a preset, tune the lighting over a still
-view of the game, check the controls and the
-display, and play. The other ports do the same (holyland, citadel and verdite1 all have one; this one copies their
+view of the game, check the controls, the
+buttons, the display and the optional features, and play. The other ports do the same (holyland, citadel and verdite1 all have one; this one copies their
 shape). Code: `port/ui/setup.h` (the pages and their flow), `port/render/presets.c` (the values below).
 
 ## The presets
@@ -25,10 +25,12 @@ preset was picked (`preset = remake`) for F1 to show; it sets nothing by itself.
 | Presets | the three presets as cards; **Current Settings** (when there was a settings file); **Skip** (first start) or **Cancel** (run again) |
 | Lighting | Ambient Occlusion, Deeper Shadows, Fog Shape, Smooth Shading, Vignette, Film Grain (the F1 rows themselves), and Compare: a panel at the left, a view of the game beside it (below). Not in the PS1 look, which turns them all off: Classic goes on to Controls, and the page stays dim in the sidebar |
 | Controls | Input Device: Keyboard and Mouse, Keyboard Only or Controller ([CONTROLS.md](CONTROLS.md) section 1). Picking one puts that scheme's default keys (or controller buttons) into Key Bindings at once, keeping the other kind's, and saves; it starts on the scheme picked last (on Controller when a controller was used). Then the mouse's sensitivity, look and invert (Keyboard and Mouse), a note naming the turn, look and interact keys as bound (Keyboard Only), or Controller Layout, Stick Controls, Button Prompts and a note on the controller (Controller). Cancel puts the bindings back too |
+| Buttons | The hands (attack and guard, magic, swap), Interact and the quick items: Key Bindings' own rows, set and cleared the same way. It starts on the column of the device picked on Controls. Cancel puts them back. Picking another device or preset afterwards loads that one's defaults again |
 | Display | Fullscreen, PS1 Look, Aspect Ratio, Frame Interpolation, MSAA (the F1 rows themselves) |
+| Quality of Life | The optional features as the preset set them, each to turn on or off: Run Button, Seamless Doors, Skip Blackout, Auto Unlock, Automap, Minimap; Instant Menus, Potions First, Two-Handed Note, Item Stats, Status Timers; the three gameplay fixes. Those the PS1 look cannot show are dim there |
 | Finish | Finish |
 
-Its title is Setup and the page's name, first start and Run Setup alike.
+Its title is the page's name alone, first start and Run Setup alike.
 
 - **When**: at launch, the first vblank the menu has started (`setup_at_launch`, port/ui/menu.cpp), over STR.EXE's
   boot logo, while settings.ini's `setup_version` is below `PORT_SETUP_VERSION` (1). The menu's art and font are
@@ -52,7 +54,7 @@ Its title is Setup and the page's name, first start and Run Setup alike.
   shows again next time. Raise `PORT_SETUP_VERSION` (`port/include/port/presets.h`) to show it to everyone again.
 - **Never in tests**: not headless, not under a test's input (`--kbm-events`, `--input`), not with `--ui-shot` or
   `--ui-open`, as the hint. `--first-start` shows it in any run; `--ui-shot setup@V` / `setup-PAGE@V` takes its
-  picture (pages: welcome, lighting, controls, display, ready).
+  picture (pages: welcome, lighting, controls, buttons, display, qol, ready).
 - **`--preset classic|visuals|remake`** applies a preset over the settings file at the start and saves it there, as a
   card does (and marks the setup as done). The command line's own options still win over it.
 
@@ -235,6 +237,8 @@ Not in the list: the developers' menu's own keys (`debug`, `automap_cheat_ids`),
   and the files written are the same with the preview, without it and (from the boot) without the setup, in the
   opening movie and in a new game; Run Setup in play shows the game's view and Cancel puts every setting back;
   Classic passes the page.
+- `setup_buttons` (`tools/kbm/setup_buttons.txt`): on the Buttons page a key is bound and another emptied, on Quality of
+  Life a feature is turned on.
 - `setup_at_launch` (`tools/kbm/setup_at_launch.txt`): `--first-start` from the boot, no `--skip-frontend`: the
   setup opens at vblank 1 in STR.EXE, its sounds come from the disc's bank, Classic and Finish go through before the
   title.

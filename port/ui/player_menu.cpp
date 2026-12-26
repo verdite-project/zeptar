@@ -870,9 +870,9 @@ void right_click() {
     }
     Rml::Element *over = menu.context->GetHoverElement();
     int slot = 0, row = 0;
-    if (!menu.in_setup && !menu.in_page && find_attribute(over, "data-slot", slot) && find_attribute(over, "data-row", row)) {
-        menu.model->click_slot(row, slot);
-        menu.model->press(MenuInput::clear);
+    if (!menu.in_page && find_attribute(over, "data-slot", slot) && find_attribute(over, "data-row", row)) {
+        model().click_slot(row, slot);
+        model().press(MenuInput::clear);
         return;
     }
     press(MenuInput::back);
@@ -1111,10 +1111,25 @@ std::string prompt_rml(std::initializer_list<const char *> keys, std::initialize
     return out + what + "</prompt>";
 }
 
+// while a binding's slot waits for its press: what ends the wait
+std::string listen_prompts_rml() {
+    const bool pad_slot = PlayerRows::slot_is_pad(model().slot());
+    std::string out = std::string("<prompt class=\"wait\">") + (pad_slot ? "Press a Button" : "Press a Key") + "</prompt>";
+    out += "<prompt>" + key_rml("Delete") + "Clear</prompt>";
+    out += "<prompt>" + key_rml("F1") + key_rml("Escape") + "Cancel</prompt>";
+    if (!pad_slot && menu.device == Device::pad) {
+        out += "<prompt>" + key_rml("Pad b") + "Cancel</prompt>";
+    }
+    return out;
+}
+
 // The setup's keys: moving, changing, going on and back a page (citadel's setup_prompts_rml)
 std::string setup_prompts_rml() {
     std::string out;
     const SetupFlow &setup = *menu.setup;
+    if (setup.listen_left_ms() > 0) {
+        return listen_prompts_rml();
+    }
     if (setup.model().list_open()) {
         out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Move");
         out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
@@ -1128,6 +1143,9 @@ std::string setup_prompts_rml() {
         out += prompt_rml({"Left", "Right"}, {"Pad dpleftright"}, "Change");
     } else {
         out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
+    }
+    if (shape.kind == RowKind::binding) {
+        out += prompt_rml({"Delete"}, {"Pad x"}, "Clear");
     }
     if (setup.on_lighting()) {
         out += prompt_rml({menu_key(PORT_ACT_DETAILS, "Delete")}, {"Pad x"}, "Compare");
@@ -1307,16 +1325,8 @@ std::string prompts_rml() {
     }
     const PlayerRows &rows = *menu.rows;
     int s = menu.model->section(), r = menu.model->row();
-    if (int left = rows.listen_left_ms(); left > 0) {
-        // waiting for a binding's press: what ends the wait
-        bool pad_slot = PlayerRows::slot_is_pad(menu.model->slot());
-        out += std::string("<prompt class=\"wait\">") + (pad_slot ? "Press a Button" : "Press a Key") + "</prompt>";
-        out += "<prompt>" + key_rml("Delete") + "Clear</prompt>";
-        out += "<prompt>" + key_rml("F1") + key_rml("Escape") + "Cancel</prompt>";
-        if (!pad_slot && menu.device == Device::pad) {
-            out += "<prompt>" + key_rml("Pad b") + "Cancel</prompt>";
-        }
-        return out;
+    if (rows.listen_left_ms() > 0) {
+        return listen_prompts_rml();
     }
     if (menu.model->list_open()) {
         out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Move");
@@ -1458,7 +1468,7 @@ void write_page() {
     light_logo();
     set_part("sections", menu.sections_rml, sections_rml());
     set_part("heading", menu.heading_rml, [] {
-        std::string out = menu.in_setup ? "<crumb>Setup</crumb>" : "";
+        std::string out;
         escaped(out, view().section_title(model().section()));
         return out;
     }());

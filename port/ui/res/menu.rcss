@@ -197,7 +197,7 @@ section.lit bar {
 	background-color: #f88000;
 }
 
-/* ---- The title: the section's name (in the setup and the save screens after the screen's own) ------------------- */
+/* ---- The title: the section's name (in the save screens after the screen's own) ------------------- */
 #top {
 	position: absolute;
 	left: 126dp;
