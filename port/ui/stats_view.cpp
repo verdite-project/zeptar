@@ -252,68 +252,53 @@ void draw_page(Canvas &canvas, const StatsSheet &sheet) {
 
 // ---- In play: the item held up --------------------------------------------------------------------------------------
 
-constexpr int card_width = 112, card_rows = 12;
-// under the gauges, and at the screen's last lines: the item comes up between them, nearer or farther
-constexpr int held_name_y = 48, held_card_y = 64, held_description_y = 218;
+// under the gauges, and the screen's last lines: the item comes up between them, nearer or farther
+constexpr int held_name_y = 48, held_last_y = 218, held_row_height = 13;
 
-// its rows, the attributes two to one
-std::vector<PageRow> card_content(const StatsSheet &sheet) {
-    std::vector<PageRow> rows;
-    for (const StatsFigure &figure : sheet.figures) {
-        const bool half = figure.group == StatsGroup::attribute;
-        if (half && !rows.empty() && rows.back().figures.size() == 1 && rows.back().figures[0].group == figure.group) {
-            rows.back().figures.push_back(figure);
-        } else {
-            rows.push_back({{figure}, {Ink::text, ""}});
-        }
+// a dark band behind words `width` wide around `middle`, fading out at both ends: a long weapon crosses them
+void draw_shade(Canvas &canvas, int middle, int y, int width, int height) {
+    constexpr int fade = 24, dark = 150;
+    const int left = middle - width / 2 - fade, whole = width + 2 * fade;
+    for (int x = 0; x < whole; x++) {
+        const int from_end = std::min(x, whole - 1 - x) + 1;
+        canvas.fill(left + x, y, 1, height, {0, 0, 0, uint8_t(dark * std::min(from_end, fade) / fade)});
     }
-    for (const StatsNote &note : sheet.notes) {
-        for (const std::string &line : hud::wrap(Font::page, note.text, card_width - 14)) {
-            rows.push_back({{}, {note.ink, line}});
+}
+
+// what fits: figures and a mod's long description in as many rows as they take (the sheet shortened a ring's spells to one)
+std::vector<hud::Row> held_rows(const StatsSheet &sheet) {
+    std::vector<hud::Row> rows;
+    for (const hud::Row &row : sheet.held) {
+        if (row.size() == 1) {
+            for (const std::string &line : hud::wrap(Font::page, row[0].text, held_row_most)) {
+                rows.push_back({{row[0].ink, line}});
+            }
+        } else {
+            const std::vector<hud::Row> parts = hud::flow(Font::page, row, held_row_most);
+            rows.insert(rows.end(), parts.begin(), parts.end());
         }
     }
     return rows;
 }
 
-void draw_card_row(Canvas &canvas, int x, int y, const PageRow &row) {
-    for (size_t i = 0; i < row.figures.size(); i++) {
-        const StatsFigure &figure = row.figures[i];
-        const int at = x + int(i) * 52, width = figure.group == StatsGroup::attribute ? 46 : card_width - 14;
-        canvas.text(Font::page, at, y, figure.label, Ink::dim);
-        canvas.text_right(Font::page, at + width, y, figure.value, Ink::text);
-    }
-    canvas.text(Font::page, x, y, row.words.text, row.words.ink);
-}
-
-// the rows from `from` that one window holds, at x
-void draw_card_window(Canvas &canvas, int x, const std::vector<PageRow> &rows, size_t from) {
-    const size_t to = std::min(rows.size(), from + card_rows);
-    // (whole tiles of the game's window, which is 4 high at the least)
-    const int height = std::max(64, (8 + 12 * int(to - from) + 8 + 15) / 16 * 16);
-    hud::window(canvas, x, held_card_y, card_width, height, 120);
-    for (size_t i = from; i < to; i++) {
-        draw_card_row(canvas, x + 7, held_card_y + 8 + 12 * int(i - from), rows[i]);
-    }
-}
-
-// its name over the item and what it does under it; a piece of equipment's figures at the right, the rest at the left
+// its name over the item and what it does under it, up from the last line
 void draw_held(Canvas &canvas, const StatsSheet &sheet) {
     const int middle = canvas.width() / 2;
     (void)offer_pages(sheet.screen, 0);
+    draw_shade(canvas, middle, held_name_y - 2, hud::text_width(Font::page, sheet.title), 16);
     canvas.text_middle(Font::page, middle, held_name_y, sheet.title, Ink::text); // (orange is lost on a brown floor)
-    // (the disc's are a line each; a mod's may be longer: up from the last line)
-    const std::vector<std::string> lines = hud::wrap(Font::page, sheet.description, 288);
-    int y = held_description_y - 12 * (int(lines.size()) - 1);
-    for (const std::string &line : lines) {
-        canvas.text_middle(Font::page, middle, y, line, Ink::text);
-        y += 12;
+    const std::vector<hud::Row> rows = held_rows(sheet);
+    if (rows.empty()) {
+        return;
     }
-    const std::vector<PageRow> rows = card_content(sheet);
-    if (!rows.empty()) {
-        draw_card_window(canvas, canvas.width() - 6 - card_width, rows, 0);
+    int widest = 0, y = held_last_y - held_row_height * (int(rows.size()) - 1);
+    for (const hud::Row &row : rows) {
+        widest = std::max(widest, hud::row_width(Font::page, row));
     }
-    if (rows.size() > card_rows) {
-        draw_card_window(canvas, 6, rows, card_rows);
+    draw_shade(canvas, middle, y - 2, widest, held_row_height * int(rows.size()) + 3);
+    for (const hud::Row &row : rows) {
+        canvas.row_middle(Font::page, middle, y, row);
+        y += held_row_height;
     }
 }
 

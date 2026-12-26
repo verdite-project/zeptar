@@ -5,7 +5,8 @@
 // - Special: what the item does that no screen shows (regeneration, double damage, drain, light, seal, its element
 //   and what that element does from this slot, the shield's figures that count only while raised), its durability
 //   and repair price; a ring's magics (the spells it lets you equip, with the spell card's figures).
-// - An item held up in play: its name; a piece of equipment's own figures, a consumable the game's own description.
+// - An item held up in play: its name; the figures a piece of equipment changes most, a ring's spells, what is
+//   wrong with it; a consumable the game's own description.
 #include "stats_sheet.h"
 
 #include <algorithm>
@@ -56,9 +57,14 @@ public:
         sheet_.against = shown;
         log(logged);
     }
-    void description(const std::string &text) {
-        sheet_.description = text;
-        log(text);
+    // (nothing for an empty row)
+    void held(const hud::Row &row) {
+        for (const hud::Words &words : row) {
+            log(words.text);
+        }
+        if (!row.empty()) {
+            sheet_.held.push_back(row);
+        }
     }
     void note(Ink ink, const std::string &text) {
         sheet_.notes.push_back({ink, text});
@@ -428,6 +434,24 @@ int spell_level(const StatsRetail &x, int kind) {
     return x.magic_base + game.spell_element_damage[kind][e] + a / 6;
 }
 
+// the spells ring `item` lets you equip, the disc's then the mods'; none for any other item
+std::vector<int> spells_of_ring(int item) {
+    std::vector<int> out;
+    if (items[item].category != STATS_CAT_RING) {
+        return out;
+    }
+    const int spells = st_names_ring_spells(item);
+    for (int k = 0; spells > 0 && k < STATS_SPELLS; k++) {
+        if ((spells >> k & 1) != 0 && spell_shots(k) != 0) {
+            out.push_back(k);
+        }
+    }
+    std::array<unsigned short, PORT_MAGIC_OF_RING> added{};
+    const int count = port_magic_of_ring(item, added.data());
+    out.insert(out.end(), added.begin(), added.begin() + count);
+    return out;
+}
+
 // one of a ring's magics on the ring's card
 void write_ring_spell(Writer &w, const StatsRetail &x, int kind) {
     w.special(Ink::text, spell_name(kind));
@@ -524,19 +548,11 @@ void write_special(Writer &w, const Focus &f, const StatsDerived &with, const St
         }
         // a ring: the magics it lets you equip (the disc's spell word for the ring, as the equip screen's magic list
         // and EQUIP INFO's ring grid read it), each with what the spell card shows: the game has no description
-        int spells = cat == STATS_CAT_RING ? st_names_ring_spells(f.item) : -1;
-        std::array<unsigned short, PORT_MAGIC_OF_RING> added{};
-        const int added_count = cat == STATS_CAT_RING ? port_magic_of_ring(f.item, added.data()) : 0;
-        if (spells > 0 || added_count > 0) {
+        if (const std::vector<int> spells = spells_of_ring(f.item); !spells.empty()) {
             any = true;
             w.special(Ink::title, "Magic");
-            for (int k = 0; k < STATS_SPELLS; k++) {
-                if (spells > 0 && (spells >> k & 1) != 0 && spell_shots(k) != 0) {
-                    write_ring_spell(w, with.retail, k);
-                }
-            }
-            for (int i = 0; i < added_count; i++) {
-                write_ring_spell(w, with.retail, added[static_cast<std::size_t>(i)]);
+            for (int spell : spells) {
+                write_ring_spell(w, with.retail, spell);
             }
         }
     }
@@ -575,63 +591,84 @@ const char *consumable_description(int id) {
     return what != nullptr && what[0] != 0 ? what : nullptr;
 }
 
-// a held item's hidden effect in a few words; empty for none
-std::string bonus_short(int k, int n) {
-    if (k == 0 || (n == 0 && k != STATS_BONUS_SEAL)) {
-        return "";
-    }
+// a held item's hidden effect in a few words when it does harm, else empty
+std::string harm_short(int k, int n) {
     switch (k) {
-    case STATS_BONUS_HP_REGEN: return words("HP regen %d", n);
-    case STATS_BONUS_MP_REGEN: return words("MP regen %d", n);
-    case STATS_BONUS_DOUBLE_DAMAGE: return words("Double damage %d%%", n * 5);
-    case STATS_BONUS_LIGHT: return n == 2 ? "Darkens vision" : "Brightens vision";
-    case STATS_BONUS_AILMENT_SHORTEN: return words("Shorter ailments %d", n);
-    case STATS_BONUS_HP_DRAIN: return words("Drains HP %d%%", n);
-    case STATS_BONUS_MP_DRAIN: return words("Drains MP %d%%", n);
+    case STATS_BONUS_HP_DRAIN: return n != 0 ? words("Drains HP %d%%", n) : "";
+    case STATS_BONUS_MP_DRAIN: return n != 0 ? words("Drains MP %d%%", n) : "";
+    case STATS_BONUS_LIGHT: return n == 2 ? "Darkens vision" : "";
     case STATS_BONUS_SEAL: return "Seals magic";
     default: return "";
     }
 }
 
-// a held piece of equipment: only what it gives itself (its part of the figures: worn against its slot empty, the rest of
-// the gear kept), the figures that are not zero
-void write_held_equipment(Writer &w, const StatsItem &it, const StatsDerived &with, const StatsDerived &without) {
-    const StatsRetail &a = with.retail, &b = without.retail;
-    auto part = [&w](StatsGroup group, const std::string &label, int d) {
-        if (d != 0) {
-            w.value(group, label, words("%+d", d), label);
-        }
-    };
+// one of a held item's figures; what changes nothing to speak of (one point) is left out
+void add_held(hud::Row &row, const std::string &label, int d) {
+    if (d > 1 || d < -1) {
+        row.push_back({d > 0 ? Ink::text : Ink::bad, words("%s %+d", label.c_str(), d)});
+    }
+}
+
+hud::Row held_attacks(const StatsDerived &with, const StatsDerived &without) {
+    hud::Row row;
     for (int i = 0; i < 3; i++) {
-        part(StatsGroup::gear, damage_kind_name(i), a.weapon_attack[i] - b.weapon_attack[i]);
+        add_held(row, damage_kind_name(i), with.retail.weapon_attack[i] - without.retail.weapon_attack[i]);
     }
     for (int e = 0; e < 6; e++) {
-        part(StatsGroup::gear, element_label(e, "atk"), element_attack(with, e) - element_attack(without, e));
+        add_held(row, element_name(e), element_attack(with, e) - element_attack(without, e));
     }
-    part(StatsGroup::gear, "Defense", a.armour_defence - b.armour_defence);
-    part(StatsGroup::gear, "Magic def", a.magic_defence - b.magic_defence);
-    part(StatsGroup::more, "Shield up", a.shield_defence - b.shield_defence);
-    for (int e = 0; e < 6; e++) {
-        part(StatsGroup::element, element_label(e, "def"), a.element_defence[e] - b.element_defence[e]);
-    }
-    for (int i = 0; i < 14; i++) {
-        part(StatsGroup::attribute, attribute_short(i), it.attributes[i]);
-    }
-    if (it.kind[2] >= STATS_BONUS_ELEMENT && it.kind[2] < STATS_BONUS_ELEMENT + 6 && it.amount[2] != 0) {
-        const char *name = element_name(it.kind[2] - STATS_BONUS_ELEMENT);
-        w.value(StatsGroup::more, name, std::to_string(it.amount[2]), name);
-    }
-    w.value(StatsGroup::more, "WGT", weight_text(it.weight), "Weight");
-    if (it.max_durability != 0) {
-        w.value(StatsGroup::more, "DURA", words("%d/%d", it.durability, it.max_durability), "Durability");
+    return row;
+}
+
+hud::Row held_protection(const StatsRetail &with, const StatsRetail &without) {
+    hud::Row row;
+    add_held(row, "Defense", with.armour_defence - without.armour_defence);
+    add_held(row, "Magic def", with.magic_defence - without.magic_defence);
+    add_held(row, "Shield", with.shield_defence - without.shield_defence);
+    return row;
+}
+
+hud::Row held_health(const StatsRetail &with, const StatsRetail &without) {
+    hud::Row row;
+    add_held(row, "Max HP", with.max_hp - without.max_hp);
+    add_held(row, "Max MP", with.max_mp - without.max_mp);
+    return row;
+}
+
+// what is wrong with it: nearly worn out, a hidden effect that does harm
+hud::Row held_warnings(const StatsItem &it) {
+    hud::Row row;
+    if (it.durability * 4 < it.max_durability) {
+        row.push_back({Ink::bad, words("Dura %d/%d", it.durability, it.max_durability)});
     }
     if (port_stats_option("stats_spoilers") >= 1) {
         for (int j = 0; j < 3; j++) {
-            if (const std::string effect = bonus_short(it.kind[j], it.amount[j]); !effect.empty()) {
-                w.note(Ink::text, effect);
+            if (const std::string harm = harm_short(it.kind[j], it.amount[j]); !harm.empty()) {
+                row.push_back({Ink::bad, harm});
             }
         }
     }
+    return row;
+}
+
+// a held piece of equipment: only what it gives itself (its part of the figures: worn against its slot empty, the rest of
+// the gear kept)
+void write_held_equipment(Writer &w, int item, const StatsDerived &with, const StatsDerived &without) {
+    hud::Row spells;
+    for (int spell : spells_of_ring(item)) {
+        spells.push_back({Ink::text, spell_name(spell)});
+    }
+    const hud::Row attacks = held_attacks(with, without), warnings = held_warnings(items[item]);
+    hud::Row protection = held_protection(with.retail, without.retail), health = held_health(with.retail, without.retail);
+    health.insert(health.end(), warnings.begin(), warnings.end());
+    if (!spells.empty() || !attacks.empty()) { // (two rows: one of them for all the rest)
+        protection.insert(protection.end(), health.begin(), health.end());
+        health.clear();
+    }
+    w.held(hud::shortened(hud::Font::page, spells, held_row_most));
+    w.held(attacks);
+    w.held(protection);
+    w.held(health);
 }
 
 // what is not worn: the game's own description (USE ITEM's line; no spoiler, the game shows it), then the measured
@@ -1020,11 +1057,11 @@ void write_focus(Writer &w, const Focus &f) {
         write_status(w, figures.now);
     } else if (f.pick_up && is_equipment(items[f.item].category)) {
         w.title(item_name(f.item));
-        write_held_equipment(w, items[f.item], figures.with, figures.without);
+        write_held_equipment(w, f.item, figures.with, figures.without);
     } else if (f.pick_up) {
         w.title(item_name(f.item));
         if (const char *what = consumable_description(f.item); what != nullptr) {
-            w.description(what);
+            w.held({{Ink::text, what}});
         }
     } else {
         write_item(w, f, figures);

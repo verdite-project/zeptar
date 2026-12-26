@@ -73,6 +73,28 @@ void test_text() {
     CHECK(at(canvas, 2, 1).a == 255 && at(canvas, 2, 1).r > at(canvas, 9, 9).r && at(canvas, 11, 5) == nothing);
 }
 
+// rows of words: broken between them, or the rest counted
+void test_rows() {
+    const hud::Row row = {{Ink::text, "AAAA"}, {Ink::bad, "BB"}, {Ink::text, "CCC"}};
+    CHECK(hud::row_width(Font::page, {}) == 0 && hud::row_width(Font::page, row) == 9 * 6 + 2 * hud::row_gap);
+    const std::vector<hud::Row> all = hud::flow(Font::page, row, 78), two = hud::flow(Font::page, row, 77);
+    CHECK(all.size() == 1 && all[0].size() == 3);
+    CHECK(two.size() == 2 && two[0].size() == 2 && two[1].size() == 1 && two[1][0].text == "CCC");
+    CHECK(hud::flow(Font::page, row, 1).size() == 3 && hud::flow(Font::page, {}, 100).empty());
+    CHECK(hud::shortened(Font::page, row, 78).size() == 3);
+    const hud::Row longer = {{Ink::text, "AAAA"}, {Ink::text, "BB"}, {Ink::text, "CCCCCCCCCC"}}; // 120 wide ("+1 MORE": 47)
+    const hud::Row two_left = hud::shortened(Font::page, longer, 107), one_left = hud::shortened(Font::page, longer, 106);
+    CHECK(two_left.size() == 3 && two_left[1].text == "BB" && two_left[2].text == "+1 MORE");
+    CHECK(one_left.size() == 2 && one_left[0].text == "AAAA" && one_left[1].text == "+2 MORE");
+    CHECK(hud::shortened(Font::page, {}, 10).empty());
+
+    Canvas canvas;
+    canvas.reset(320);
+    canvas.row_middle(Font::page, 160, 10, row); // 78 wide: 121 .. 199
+    CHECK(at(canvas, 120, 10) == nothing && at(canvas, 121, 10) == white && at(canvas, 146, 10) == nothing);
+    CHECK(at(canvas, 157, 10).g < 255 && at(canvas, 157, 10).a == 255 && at(canvas, 198, 10) == white);
+}
+
 // nothing outside is written (the sanitizer build sees it) and what is inside is
 void test_edges() {
     Canvas canvas;
@@ -127,6 +149,7 @@ void test_pictures() {
 
 int main() {
     test_words();
+    test_rows();
     test_text();
     test_edges();
     test_blending();

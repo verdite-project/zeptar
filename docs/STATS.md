@@ -67,7 +67,7 @@ other screens, the first slot of its category (right hand for weapons, right rin
 
 The screens: the equip screen's item lists; the shops' BUY, TRADE and REPAIR lists and their confirm box; the
 arrange lists and icon grid; the equip info's item list; the equip info's figure page (More figures, below); in play,
-an item held up by a pick-up (its name over it, a consumable's description under it, equipment's figures in a window at the right). A screen with nothing under its
+an item held up by a pick-up (its name over it, what it does under it: An item held up, below). A screen with nothing under its
 cursor (an empty slot's "none", an empty list) shows nothing.
 
 ### What the panels show
@@ -168,6 +168,17 @@ summary, then bullets and small tables. It describes the game as it runs, odd pa
 always hits as the first element; FOCUS does not shorten the recast; a ward quarters its element's level, the poison
 ward stops poison damage and poisoning; recovery and ailment-shortening gear never shorten a curse). Attribute and
 element names come off the disc.
+
+An item held up in play has its name over it and at most a few words under it: enough to tell whether it is worth a look
+on the equip screen, which has the rest and compares it. What it gives itself, worn against its slot empty:
+
+- a ring's spells, as many as fit in a row (then "+2 MORE");
+- attack: slash, smash, pierce and the elements. The attributes behind them (SLA, SMH, PIR) would say it twice;
+- defense, magic defense, the shield's, max HP and max MP, for weapons too: most give about as much defense as a helmet
+  (5 or so; the LIVING AXE 37) and several hundred max HP;
+- in red, durability under a quarter, and the hidden effects that do harm (drains, a seal, darkened sight; spoiler level 1).
+
+A change of one point is left out, and so are the element defenses, the weight and the harmless hidden effects.
 
 Creature book (the entry page; the book shows type, HP, Soul Points, size, attack and defence ranges, traits and
 the kill bonuses): what each damage kind does to it, from its record's weights (`creature_calc_damage`: a level L
@@ -306,6 +317,7 @@ first, so a schedule with combat or casting stops matching at its first refill.
 | `stats_guide` (disc, SDL3) | `--ui-shot guide@500,guide:ailments@540,guide:damage:end@580`: the Guide drawn, a topic chosen by id, a page at its end |
 | `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, E: its name and own figures |
 | `stats_pickup_potion` (disc, SDL3) | the same floor, facing a HEALING POTION (284), E: its name and the game's description |
+| `stats_pickup_weapon`, `stats_pickup_ring` (disc, SDL3) | area 2's floor at 240 lines: a sword nearly worn out (attack, defense, max HP, its durability in red), a ring (its two spells first) |
 
 `--stats-test` steps (each at its vblank, in play): `V:equiv:N[:SEED]`, `V:give:ID`, `V:own:ID` (given and out of
 the bag: the equip info lists only items out of it), `V:equip:SLOT:ID` (as the equip screen puts it, then

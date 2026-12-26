@@ -35,6 +35,19 @@ int text_width(Font font, std::string_view text);
 // `text` broken at its spaces into lines of at most `width`; a word longer than that has a line of its own
 std::vector<std::string> wrap(Font font, std::string_view text, int width);
 
+// Words of one colour, some of them to a row
+struct Words {
+    Ink ink = Ink::text;
+    std::string text;
+};
+using Row = std::vector<Words>;
+inline constexpr int row_gap = 12; // between two of a row
+int row_width(Font font, const Row &row);
+// `words` in rows of at most `width`, in their order; none is broken
+std::vector<Row> flow(Font font, const Row &words, int width);
+// one row of at most `width`: the first of `words`, then how many are left out ("+2 MORE")
+Row shortened(Font font, const Row &words, int width);
+
 class Canvas {
 public:
     // cleared, `columns` wide
@@ -56,6 +69,8 @@ public:
     void text_right(Font font, int right, int y, std::string_view text, Ink ink);
     // the same around `middle`
     void text_middle(Font font, int middle, int y, std::string_view text, Ink ink);
+    // a row of words around `middle`
+    void row_middle(Font font, int middle, int y, const Row &row);
     // another canvas over all of this one, its columns stretched to these, at `opacity` 0..1
     void lay(const Canvas &over, float opacity);
 

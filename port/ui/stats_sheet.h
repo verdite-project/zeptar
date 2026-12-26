@@ -28,20 +28,19 @@ struct StatsFigure {
     hud::Ink change_ink = hud::Ink::good;
 };
 
-struct StatsNote {
-    hud::Ink ink;
-    std::string text;
-};
+using StatsNote = hud::Words;
+
+inline constexpr int held_row_most = 300; // how wide a row over play may be: a 4:3 screen's 320 columns with an edge
 
 struct StatsSheet {
     enum class Layout { none, equip, page, held }; // over the equip screen's figures, a page of its own, an item held up
     Layout layout = Layout::none;
     int screen = 0;            // PORT_FOCUS_*
     std::string title, against; // the item, and what it is compared with ("VS SHORT SWORD")
-    std::string description;    // a held item's, the game's own words; empty: none
     std::vector<StatsFigure> figures;
     std::vector<StatsNote> notes;   // about the figures
     std::vector<StatsNote> special; // what it does that no screen shows
+    std::vector<hud::Row> held;     // Layout::held: what the item does in a few words, a row for each kind of them
 
     bool blank() const { return figures.empty() && notes.empty() && special.empty(); }
 };

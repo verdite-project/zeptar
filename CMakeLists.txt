@@ -2590,7 +2590,7 @@ if(ST_SDL3)
     # More figures, then a weapon from the right hand's list), the arrange lists, a pick-up in play (area 1's floor)
     set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
         --stats-log)
-    foreach(screen shop shop_item trade trade_worn repair repair_worn equip_info arrange pickup pickup_potion spell ring_magic ring_spells
+    foreach(screen shop shop_item trade trade_worn repair repair_worn equip_info arrange pickup pickup_potion pickup_weapon pickup_ring spell ring_magic ring_spells
             soul_pod book book_left book_here book_met pages_equip pages_shop guide)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
     endforeach()
@@ -2663,9 +2663,22 @@ if(ST_SDL3)
         --auto-key-test 400:warp:1:287744:261044:260300:2048
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
     set_tests_properties(stats_pickup PROPERTIES PASS_REGULAR_EXPRESSION
-        "holding item 77 .*panel pick-up 77: [^|]+ \\| [^|]+ [+][0-9]+ \\|.*Weight [0-9.]+ \\| Durability [0-9]+/[0-9]+.*stats_000780.png"
+        "holding item 77 .*panel pick-up 77: [^|]+ \\| Defense [+][0-9]+ \\| Magic def [+][0-9]+ \\| Max HP [+][0-9]+ \\| Max MP [+][0-9]+\n.*stats_000780.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # a consumable picked up (a HEALING POTION on area 1's floor): its card gives the game's own description
+    # a weapon nearly worn out, and a ring with its two spells (area 2's floor), at 240 lines
+    st_disc_test(stats_pickup_weapon COMMAND zeptar ${stats_run} --render-scale 1 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup_weapon
+        --max-vblanks 820 --teleport 250:2:1 --auto-key-test 500:warp:2:236544:265908:278208:2048
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
+    set_tests_properties(stats_pickup_weapon PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel pick-up 41: [^|]+ \\| [^|]+ [+]101 \\| [^|]+ [+]55 \\| [^|]+ [+]48 \\| Defense [+]5 \\| Max HP [+]409 \\| Dura 5/24\n.*stats_000780.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_pickup_ring COMMAND zeptar ${stats_run} --render-scale 1 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup_ring
+        --max-vblanks 820 --teleport 250:2:1 --auto-key-test 500:warp:2:292480:265908:265280:0
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
+    set_tests_properties(stats_pickup_ring PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel pick-up 221: [^|]+ \\| [A-Z ]+ \\| [A-Z ]+ \\| Magic def [+]13 \\| Max MP [+]213\n.*stats_000780.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     st_disc_test(stats_pickup_potion COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup_potion
         --max-vblanks 820 --auto-key-test 400:warp:1:287232:261044:264000:0
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)

@@ -119,6 +119,35 @@ std::vector<std::string> wrap(Font font, std::string_view text, int width) {
     return lines;
 }
 
+int row_width(Font font, const Row &row) {
+    int width = row.empty() ? 0 : row_gap * (int(row.size()) - 1);
+    for (const Words &words : row) {
+        width += text_width(font, words.text);
+    }
+    return width;
+}
+
+std::vector<Row> flow(Font font, const Row &words, int width) {
+    std::vector<Row> out;
+    for (const Words &next : words) {
+        if (out.empty() || row_width(font, out.back()) + row_gap + text_width(font, next.text) > width) {
+            out.emplace_back();
+        }
+        out.back().push_back(next);
+    }
+    return out;
+}
+
+Row shortened(Font font, const Row &words, int width) {
+    Row row = words;
+    for (size_t kept = words.size(); kept > 0 && row_width(font, row) > width;) {
+        kept--;
+        row.assign(words.begin(), words.begin() + std::ptrdiff_t(kept));
+        row.push_back({Ink::text, "+" + std::to_string(words.size() - kept) + " MORE"});
+    }
+    return row;
+}
+
 void Canvas::reset(int columns) {
     width_ = std::max(columns, 0);
     blank_ = true;
@@ -198,6 +227,13 @@ void Canvas::text_right(Font font, int right, int y, std::string_view words, Ink
 
 void Canvas::text_middle(Font font, int middle, int y, std::string_view words, Ink ink) {
     text(font, middle - text_width(font, words) / 2, y, words, ink);
+}
+
+void Canvas::row_middle(Font font, int middle, int y, const Row &row) {
+    int x = middle - row_width(font, row) / 2;
+    for (const Words &words : row) {
+        x = text(font, x, y, words.text, words.ink) + row_gap;
+    }
 }
 
 void Canvas::lay(const Canvas &over, float opacity) {
