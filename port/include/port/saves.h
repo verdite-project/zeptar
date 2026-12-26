@@ -29,6 +29,8 @@ int port_take_over_card_screen(int *result, int arg);
 #define PORT_SAVES_LOAD_STATE 4 /* a quick save's exact state is being loaded (it replaces the machine): wait */
 #define PORT_SAVES_GO 5         /* (the title) the picker chose: the title's own choice goes ahead */
 
+/* before port_saves_open to save: where the player stands and how they are, which the Save screen shows */
+void port_saves_here(const PortQuickInfo *info);
 /* the card screen is about to run, to save (save 1) or load: 1 when the port's screen opens in its place */
 int port_saves_open(int save);
 /* each vblank while it is open: PORT_SAVES_ */

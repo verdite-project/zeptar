@@ -30,6 +30,7 @@
 #include "player_rows.h"
 #include "rml_imgui.h"
 #include "save_screen.h"
+#include "save_view.h"
 #include "setup.h"
 #include "setup_preview.h"
 #include "guide_tab.h"
@@ -51,6 +52,7 @@
 extern "C" {
 int render_view_has_world(void); // (port/render/render.h: the setup's Lighting page)
 void render_lighting_bypass(int on);
+void render_window_to_screen(int win_w, int win_h, double x, double y, int screen_w, int screen_h, double *sx, double *sy);
 void render_window_picture(int win_w, int win_h, double *left, double *top, double *width, double *height);
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 extern unsigned int port_vblank_count;
@@ -194,11 +196,12 @@ struct Menu {
     SetupView view = SetupView::none;
     bool was_lighting = false; // (update_lighting's last)
     int body_lighting = 0;
-    // the Load and Save screens (save_screen.h), in this window while the game waits in card_screen_run
+    // the Load and Save screens (save_screen.h), in this menu's place while the game waits in card_screen_run: drawn on the
+    // HUD's canvas (draw_saves), the page below hidden
     std::unique_ptr<SaveScreen> saves;
     bool in_saves = false;
-    int body_saves = 0; // the body's class "saves", as last set: the Load screen (1), Save (2), New Game (3), or none
-    std::string dialog_rml;
+    SaveView saves_view;
+    float wheel = 0.0f; // (the save screens) what the wheel turned and no row was moved for yet
     ModPage page; // a mod's page (mod_page.h), in this window while it shows
     bool in_page = false;
     bool body_page = false; // the body's classes for it, as last set
@@ -591,41 +594,93 @@ bool on_name(Rml::Element *element) {
     return false;
 }
 
-// the prompt's action (data-action) the element is or is in, or ""
-std::string action_of(Rml::Element *element) {
-    for (; element != nullptr; element = element->GetParentNode()) {
-        if (Rml::Variant *value = element->GetAttribute("data-action")) {
-            return value->Get<Rml::String>();
-        }
-    }
-    return "";
+// (the Load and Save screens) what of them is at a point of the window
+SaveSpot saves_spot(const SaveSheet &sheet, int x, int y) {
+    const Rml::Vector2i window = menu.context->GetDimensions(); // (the pointer's units: size_context)
+    double sx = -1.0, sy = -1.0;
+    render_window_to_screen(window.x, window.y, x, y, 320, hud::rows, &sx, &sy);
+    return save_spot_at(sheet, int(std::floor(sx)), int(std::floor(sy)));
 }
 
-// (the Load and Save screens) a press on a prompt, a dialog's choice, a slot or a save
-void saves_pointer(Rml::Element *target) {
-    int value = 0;
-    if (std::string action = action_of(target); !action.empty()) {
-        menu.saves->click_action(action);
-    } else if (find_attribute(target, "data-choice", value)) {
-        menu.saves->click_choice(value);
-    } else if (find_attribute(target, "data-slot-index", value)) {
-        menu.saves->click_slot(value);
-    } else if (find_attribute(target, "data-row", value)) {
-        menu.saves->click_row(value);
+void saves_pointed(int x, int y) {
+    const SaveSpot spot = saves_spot(menu.saves->sheet(false), x, y);
+    if (spot.kind == SaveSpot::Kind::row) {
+        menu.saves->point_at_row(spot.index);
+    } else if (spot.kind == SaveSpot::Kind::choice) {
+        menu.saves->point_at_choice(spot.index);
+    }
+}
+
+void saves_clicked(int x, int y) {
+    // (the prompts as they are on the screen: the controller's buttons take another width)
+    const SaveSheet sheet = menu.saves->sheet(menu.device == Device::pad);
+    const SaveSpot spot = saves_spot(sheet, x, y);
+    menu.device = Device::keyboard; // (the mouse's prompts are the keyboard's)
+    switch (spot.kind) {
+    case SaveSpot::Kind::nothing:
+        return;
+    case SaveSpot::Kind::row:
+        menu.saves->click_row(spot.index);
+        break;
+    case SaveSpot::Kind::scroll_up:
+        menu.saves->point_at_row(sheet.first - 1);
+        break;
+    case SaveSpot::Kind::scroll_down:
+        menu.saves->point_at_row(sheet.first + SaveSheet::rows_shown);
+        break;
+    case SaveSpot::Kind::choice:
+        menu.saves->click_choice(spot.index);
+        break;
+    case SaveSpot::Kind::prompt:
+        menu.saves->click_action(sheet.prompts[size_t(spot.index)].action);
+        break;
     }
     log_focus();
+}
+
+// The save screens' mouse: true when the event was one of its own. The wheel moves the focus a row a notch, as in the
+// game's menus
+bool saves_mouse(const SDL_Event &e) {
+    switch (e.type) {
+    case SDL_EVENT_MOUSE_MOTION: {
+        const int x = int(e.motion.x), y = int(e.motion.y);
+        const bool moved = x != menu.mouse_x || y != menu.mouse_y;
+        menu.mouse_x = x;
+        menu.mouse_y = y;
+        // (just after the screen opens, the motion is SDL's as it frees the pointer, not the player's)
+        if (moved && (menu.headless || SDL_GetTicks() - menu.opened_ms >= pointer_freed_ms)) {
+            menu.device = Device::keyboard;
+            saves_pointed(x, y);
+        }
+        return true;
+    }
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        if (e.button.button == SDL_BUTTON_LEFT) {
+            saves_clicked(menu.mouse_x, menu.mouse_y);
+        } else if (e.button.button == SDL_BUTTON_RIGHT) {
+            press(MenuInput::back);
+        }
+        return true;
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        return !menu.left_held; // (one RmlUi has down since before the screen is let go of there)
+    case SDL_EVENT_MOUSE_WHEEL:
+        menu.wheel += e.wheel.y;
+        for (; menu.wheel >= 1.0f; menu.wheel -= 1.0f) {
+            menu.saves->press(MenuInput::up);
+        }
+        for (; menu.wheel <= -1.0f; menu.wheel += 1.0f) {
+            menu.saves->press(MenuInput::down);
+        }
+        return true;
+    default:
+        return false;
+    }
 }
 
 void PointerEvents::ProcessEvent(Rml::Event &event) {
     Rml::Element *target = event.GetTargetElement();
     int value = 0, row = 0;
     menu.device = Device::keyboard; // (the mouse's prompts are the keyboard's)
-    if (menu.in_saves) {
-        if (event.GetId() == Rml::EventId::Mousedown && event.GetParameter<int>("button", 0) == 0) {
-            saves_pointer(target);
-        }
-        return;
-    }
     MenuModel &m = model();
     if (m.dragging()) {
         return; // (a held bar keeps the focus and takes the pointer until the release)
@@ -693,13 +748,6 @@ void mouse_moved(int x, int y) {
         return;
     }
     menu.device = Device::keyboard; // (the mouse's prompts are the keyboard's)
-    if (menu.in_saves) {
-        int over = 0;
-        if (find_attribute(menu.context->GetHoverElement(), "data-row", over)) {
-            menu.saves->point_at_row(over);
-        }
-        return;
-    }
     if (model().dragging()) {
         return; // (a held bar keeps the focus)
     }
@@ -864,10 +912,6 @@ bool is_input(Uint32 type) {
 
 // a right click on a binding's slot empties it; anywhere else it is Back
 void right_click() {
-    if (menu.in_saves) {
-        press(MenuInput::back);
-        return;
-    }
     Rml::Element *over = menu.context->GetHoverElement();
     int slot = 0, row = 0;
     if (!menu.in_page && find_attribute(over, "data-slot", slot) && find_attribute(over, "data-row", row)) {
@@ -1384,18 +1428,10 @@ std::string version_rml() {
     return out;
 }
 
-// The Load or Save screen's page (save_screen.h): its slots in the sections' place, its saves in the rows', the save's
-// picture and figures in the help, a dialog over the window when one asks
 // the prompts' pictures, logged when they change (the tests: each screen's prompts in the look in use): the
 // controller's look (pad_glyphs.h pad_look_name), or "keys"
-void log_prompts(const char *where, const std::string &rml) {
+void log_prompts(const char *where, const std::string &kind) {
     static std::string last;
-    std::string kind = "keys";
-    constexpr std::string_view pad = "game-art:pad:";
-    if (size_t at = rml.find(pad); at != std::string::npos) {
-        size_t from = at + pad.size();
-        kind = rml.substr(from, rml.find(':', from) - from);
-    }
     std::string now = std::string(where) + " prompts: " + kind;
     if (now != last) {
         last = now;
@@ -1403,54 +1439,19 @@ void log_prompts(const char *where, const std::string &rml) {
     }
 }
 
-void write_saves_page() {
-    int body = menu.saves->save() ? 2 : menu.saves->new_game() ? 3 : 1;
-    if (menu.body_saves != body) {
-        menu.document->SetClass("saves", true);
-        menu.document->SetClass("saves-wide", true); // (no sidebar: the rows take its room)
-        menu.body_saves = body;
-    }
-    if (menu.no_help) {
-        menu.no_help = false;
-        menu.document->SetClass("no-help", false);
-    }
-    if (menu.body_guide) {
-        menu.body_guide = false;
-        menu.document->SetClass("guide", false);
-        menu.guide_topic = -1;
-        menu.guide_reading = false;
-    }
-    menu.document->SetClass("dialog", menu.saves->dialog_open());
-    set_part("sections", menu.sections_rml, menu.saves->side_rml());
-    set_part("heading", menu.heading_rml, menu.saves->heading_rml());
-    set_part("rows", menu.rows_rml, menu.saves->rows_rml());
-    set_part("help", menu.help_rml, menu.saves->help_rml());
-    set_part("dialog", menu.dialog_rml, menu.saves->dialog_rml());
-    set_part("version", menu.version_rml, version_rml());
-    set_part("status", menu.status_rml, menu.saves->status_rml());
-    set_part("prompts", menu.prompts_rml, menu.saves->prompts_rml(menu.device == Device::pad));
-    log_prompts("saves", menu.prompts_rml);
+std::string prompts_kind(const std::string &rml) {
+    constexpr std::string_view pad = "game-art:pad:";
+    const size_t at = rml.find(pad), from = at + pad.size();
+    return at == std::string::npos ? "keys" : rml.substr(from, rml.find(':', from) - from);
 }
 
 void write_page() {
     pad_look_now(); // (the controller's pictures in the setting's look, before any prompt is written)
-    if (menu.in_saves) {
-        write_saves_page();
-        return;
-    }
-    if (menu.body_saves != 0) {
-        menu.document->SetClass("saves", false);
-        menu.document->SetClass("saves-wide", false);
-        menu.document->SetClass("dialog", false);
-        menu.body_saves = 0;
-        menu.body_page = false;
-        set_part("dialog", menu.dialog_rml, "");
-    }
     menu.rows->tick();
     model().rows_changed();
     if (menu.body_page != menu.in_page) {
         menu.body_page = menu.in_page;
-        menu.document->SetClass("saves-wide", menu.in_page); // (no sidebar)
+        menu.document->SetClass("no-side", menu.in_page);
         menu.document->SetClass("mod-page", menu.in_page);
     }
     if (menu.in_setup || std::strcmp(menu.rows->section_id(menu.model->section()), "quit") != 0) {
@@ -1493,13 +1494,13 @@ void write_page() {
     set_part("version", menu.version_rml, version_rml());
     set_part("status", menu.status_rml, status_rml());
     set_part("prompts", menu.prompts_rml, prompts_rml());
-    log_prompts(menu.in_setup ? "setup" : "menu", menu.prompts_rml);
+    log_prompts(menu.in_setup ? "setup" : "menu", prompts_kind(menu.prompts_rml));
 }
 
 // The focused row (and its open list) into view after a key moved it; not after the pointer did
 void scroll_to_focus() {
     Rml::Element *rows = menu.document->GetElementById("rows");
-    int page = menu.in_saves ? -2 : menu.in_setup ? -3 - model().section() : model().section();
+    int page = menu.in_setup ? -3 - model().section() : model().section();
     if (rows != nullptr && page != menu.scrolled_page) {
         menu.scrolled_page = page;
         rows->SetScrollTop(0.0f); // (another section starts at its top, not where the last one was scrolled to)
@@ -1515,20 +1516,6 @@ void scroll_to_focus() {
         // (each picture until a key moves the focus: the page's height settles over a picture or two)
         menu.scroll_wanted = false;
         rows->SetScrollTop(rows->GetScrollHeight());
-        return;
-    }
-    if (menu.in_saves) {
-        if (!menu.scroll_wanted) {
-            return;
-        }
-        menu.scroll_wanted = false;
-        Rml::ScrollIntoViewOptions nearest(Rml::ScrollAlignment::Nearest, Rml::ScrollAlignment::Nearest);
-        if (Rml::Element *slot = menu.document->GetElementById("slot-" + std::to_string(menu.saves->focused_slot()))) {
-            slot->ScrollIntoView(nearest);
-        }
-        if (Rml::Element *element = menu.document->GetElementById("row-" + std::to_string(menu.saves->focused_row()))) {
-            element->ScrollIntoView(nearest);
-        }
         return;
     }
     if (menu.top_row >= 0 && !menu.in_setup) {
@@ -1725,7 +1712,7 @@ void show_menu(float shown) {
             element->SetProperty(property, value);
         }
     };
-    for (const char *id : {"shade", "window-art", "side", "top", "help", "prompts", "dialog"}) {
+    for (const char *id : {"shade", "window-art", "side", "top", "help", "prompts"}) {
         fade(menu.document->GetElementById(id), "opacity", opacity);
     }
     fade(menu.document->GetElementById("window"), "background-color", wash);
@@ -1860,8 +1847,10 @@ bool open(const char *section_id) {
     }
     if (!menu.open) {
         menu.open = true;
-        menu.document->SetClass("closed", false);
-        menu.document->Show();
+        if (!menu.in_saves) { // (they are drawn on the HUD's canvas)
+            menu.document->SetClass("closed", false);
+            menu.document->Show();
+        }
         menu.scroll_wanted = true;
         menu.pad_held = -1;
         menu.hover_row = -1;
@@ -1933,7 +1922,7 @@ bool open_saves(int screen) {
     menu.in_saves = true;
     block_held(); // (the press that opened the screen does not also choose in it)
     menu.hover_row = -1;
-    menu.scroll_wanted = true;
+    menu.wheel = 0.0f;
     port_log("[menu] the %s screen opens (vblank %u)\n",
              screen == PORT_SAVES_SCREEN_SAVE ? "Save" : screen == PORT_SAVES_SCREEN_NEW_GAME ? "New game" : "Load",
              port_vblank_count);
@@ -1942,6 +1931,16 @@ bool open_saves(int screen) {
 
 bool in_saves() {
     return menu.in_saves;
+}
+
+void draw_saves(hud::Canvas &canvas) {
+    if (!menu.in_saves) {
+        return;
+    }
+    const bool pad = menu.device == Device::pad;
+    const PadLook look = pad_look_now(); // (the controller's pictures in the setting's look)
+    log_prompts("saves", pad ? pad_look_name(look) : "keys");
+    menu.saves_view.draw(canvas, menu.saves->sheet(pad), SDL_GetTicks());
 }
 
 bool open_mod_page() {
@@ -2174,6 +2173,10 @@ bool event_now(const SDL_Event &e) {
         play_cue();
         return true;
     }
+    if (menu.in_saves && saves_mouse(e)) {
+        play_cue();
+        return true;
+    }
     switch (e.type) {
     case SDL_EVENT_KEY_DOWN: {
         int input = key_input(e.key.scancode, e.key.mod);
@@ -2294,8 +2297,7 @@ void size_text(float size, float ratio) {
     const struct {
         const char *id;
         float dp, most;
-    } parts[] = {{"sections", side_dp, around_most}, {"prompts", prompt_dp, around_most}, {"heading", title_dp, 1.4f},
-                 {"dialog", text_dp, around_most}};
+    } parts[] = {{"sections", side_dp, around_most}, {"prompts", prompt_dp, around_most}, {"heading", title_dp, 1.4f}};
     for (const auto &part : parts) {
         if (Rml::Element *element = menu.document->GetElementById(part.id)) {
             std::snprintf(style, sizeof style, "font-size: %.2fdp;",
@@ -2348,6 +2350,9 @@ void draw(int w, int h, float size) {
     }
     guide_stick();
     size_context(w, h, size);
+    if (menu.in_saves) {
+        return; // (on the HUD's canvas: draw_saves)
+    }
     write_page(); // (the view as the picture under it was drawn)
     if (menu.in_setup) {
         update_lighting();

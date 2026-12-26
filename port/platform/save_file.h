@@ -65,6 +65,8 @@ void save_file_facts(const void *image, size_t size, SaveFileFacts *out);
 int save_thumb_capture(void);
 /* the kept thumbnail written to path (none kept: an old file there removed); 1 when written */
 int save_thumb_write(const char *path);
+/* the kept thumbnail's pixels (rows top first; until the next capture) and size; NULL: none is kept */
+const unsigned char *save_thumb_kept(int *w, int *h);
 /* the kept thumbnail let go of (it was a save's) */
 void save_thumb_forget(void);
 /* a thumbnail file's pixels (malloc'd, rows top first) and size; NULL when it does not read */

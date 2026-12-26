@@ -13,6 +13,8 @@
 //                row and column at the far edge (over the one before when the size is no multiple of 16); half
 //                see-through, as the game blends them. Its darkening wash is the style sheet's.
 //   plate-menu   the pause menu's gothic "Menu" (72x24)
+//   title-load, title-save  the memory card screen's title, "LOAD DATA", "SAVE DATA" (87x16), light on nothing
+//   title-new-game  "NEW GAME" from the same letters of the game's other titles (they have no W: an M turned over)
 //   slider       the option page's sound bar (96x14), half see-through
 //   knob         its knob (5x5)
 //   pad-triangle, pad-circle, pad-cross, pad-square, pad-l1, pad-r1, pad-l2, pad-r2  the button pictures the

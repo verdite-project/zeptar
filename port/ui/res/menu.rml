@@ -28,8 +28,6 @@
 		<!-- the focused row's help: its label, a sentence, a note -->
 		<div id="help"></div>
 		<div id="prompts"></div>
-		<!-- the Load and Save screens' questions (port/ui/save_screen.cpp): write over, delete, a slot's name -->
-		<div id="dialog"></div>
 	</div>
 </body>
 </rml>

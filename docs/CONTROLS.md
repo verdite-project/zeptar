@@ -487,7 +487,7 @@ The trade-off:
 
 ## 4. Mouse in menus
 
-(The Load and Save screens, which take the memory card screen's place, are the F1 menu's kind: their keys and
+(The Load and Save screens, which take the memory card screen's place, are the port's own: their keys and
 mouse are in [SAVE_STATES.md](SAVE_STATES.md), "Save screens".)
 
 On by default (`menu_mouse = 1` in `[controls]`, the F1 menu's Controls tab "Mouse in menus", `--menu-mouse 0|1`).

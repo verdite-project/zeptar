@@ -77,6 +77,10 @@ int port_take_over_card_screen(int *result, int arg) {
     PortQuickInfo info;
 
     (void)arg;
+    if (save) {
+        info_now(&info);
+        port_saves_here(&info);
+    }
     if (!port_saves_open(save)) {
         return 0; /* the game's own card screen */
     }

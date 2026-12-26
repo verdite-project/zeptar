@@ -48,6 +48,7 @@
 #include <port/quicksave.h>
 
 extern "C" {
+#include "../platform/osd.h"
 // (port/include/port/host.h and savestate.h are C only: _Noreturn) the save states' side the menu uses
 int port_save_slot(void); // (port/platform/save_slots.h)
 int port_saves_wants_menu(void); // (port/platform/saves.h)
@@ -1240,6 +1241,7 @@ extern "C" int menu_init(void *sdl_window, int menu_gpu, int is_headless) {
     gpu = gpus[menu_gpu];
     ready = true;
     render_set_hud(draw_hud);
+    port_osd_set_menu(hud_view_draw_on_oracle);
     if (player_menu::started()) {
         player_menu::context_ready(); // (the graphics API switched: RmlUi lives on, its textures move over)
     } else if (!player_menu::start(headless)) {
@@ -1265,6 +1267,7 @@ extern "C" void menu_shutdown(void) {
         return;
     }
     render_set_hud(nullptr);
+    port_osd_set_menu(nullptr);
     gpu->shutdown();
     player_menu::context_lost(); // (before the context goes: the player menu's textures are taken back from it)
     map_style::context_lost();   // (and the automap's)

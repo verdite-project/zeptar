@@ -90,22 +90,21 @@ Tests: `save_slots` (`cmake/save_slots.cmake`), `menu_save_slots` (`cmake/menu_s
 
 The game's memory card screen (`card_screen_run`: the save points, the save prompt, the pause menu's "Load data",
 the title's CONTINUE, the load after a game over) is taken over by the port's Load and Save screens
-(`port/ui/save_screen.cpp`, in the F1 menu's style). The decomp marks the place: `KF_PORT_TAKE_OVER(card_screen,
+(`port/ui/save_screen.cpp`), which look like the card screen: "The look" below. The decomp marks the place: `KF_PORT_TAKE_OVER(card_screen,
 arg)` at the top of `card_screen_run` expands to nothing in the retail build (the byte match stays), and to a call
 of `port_take_over_card_screen` (`game/st_saves.c`) in the port, which returns what the card screen would have
 (1: a save or a load done, 0: backed out, with `viewer.card_screen_done` set as the card screen sets it).
 
-- **Load**: first the slot picker: every `saves/slotNN` folder as a row (scrolling, no limit), with the picture of
-  its newest quick save, its name, "World - Region" of its newest save, SP, play time and when it was last played;
-  the focus starts on the current slot. Enter shows that slot's saves (no sidebar: the rows take the window's
-  width): its quick saves (newest first), then its manual saves (newest first). Each row: its picture, QUICK or
-  SAVE N, the place ("Human World - Forgotten Region"), the date saved, SP, play time, HP and MP, kills, items; the
-  side panel shows the focused one larger. At a large Menu Size a long place wraps under the date and the figures
-  wrap a whole figure at a time: nothing is cut off or runs under the date. A quick save loads as
-  F4 does (its exact state when it pairs, else its data, "What F4 loads"); a manual save is the game's own save data,
-  loaded through `save_unpack_data` as the card's. A load from another slot makes it the current slot.
-- **Save**: the current slot's manual saves, "Save as new" at the top, laid out as the Load screen's (no sidebar,
-  the rows the window's width). Writing over one asks first. Z / C (Previous / Next Page, LB / RB, or a click on the SLOT prompt) choose
+- **Load**: first the slot picker: every `saves/slotNN` folder as a row (four in view, scrolling, no limit) with its name and the
+  world and region of its newest save; beside the rows the focused slot's picture (its newest quick save's), how many
+  saves it has, SP, play time and when it was last played. The focus starts on the current slot. Enter shows that
+  slot's saves: its quick saves (newest first), then its manual saves (newest first). Each row: QUICK or SAVE N, the
+  date saved, world and region, NG+ and CLEARED; beside them the focused save's picture, HP, MP, SP, play time, kills
+  and items. A quick save loads as F4 does (its exact state when it pairs, else its data, "What F4 loads"; the line at
+  the bottom says which); a manual save is the game's own save data, loaded through `save_unpack_data` as the card's.
+  A load from another slot makes it the current slot.
+- **Save**: the current slot's manual saves, NEW SAVE at the top with where the player stands beside it (picture, place, HP,
+  MP, play time: `port_saves_here`), laid out as the Load screen's. Writing over one asks first. Z / C (Previous / Next Page, LB / RB, or a click on the SLOT prompt) choose
   another slot to save in: every slot, then a new one (the first unused number, "SLOT N (NEW)"); the title shows the
   slot saved in. A save in another slot makes it the current slot (F2 saves there from then on). The save is
   written through `save_pack_data` as the card's (the same bytes: test `save_screens`), with
@@ -141,12 +140,18 @@ of `port_take_over_card_screen` (`game/st_saves.c`) in the port, which returns w
 - **Rename**: a slot's name, typed in the slot picker (R, or the controller's Y); empty goes back to
   "Slot N".
 - Keys: arrows / d-pad move, Enter, E / A chooses, Escape / B backs out, Z / C or LB / RB change the slot,
-  Delete / X deletes, R / Y renames (the picker), N / Y starts a New Game+ (a cleared save); the mouse points and clicks, the wheel scrolls; the game's menu
-  sounds. F1, F2, F4 and the other keys of `keys.c` do nothing while a screen is open.
+  Delete / X deletes, R / Y renames (the picker), N / Y starts a New Game+ (a cleared save); the mouse points and clicks (rows, arrows, prompts, YES and NO), the
+  wheel moves the focus; the game's menu sounds. F1, F2, F4 and the other keys of `keys.c` do nothing while a screen is open.
 - **Pictures** (`.stthumb`): the play picture when F2 is pressed or the Save screen opens, at most 256x144 (the
   picture's shape: 4:3 is 192x144), RGBA, behind a 16-byte header (`STTHUMB`, then the width and height, u16 at 8
   and 10). The native renderer's last picture shown, or the oracle's display; a picture almost all black (a fade)
   is not kept. Older quick saves have none ("NO PICTURE").
+- **The look** (`port/ui/save_view.cpp`): the card screen's panel, boxes, question and title (its letters off the disc; NEW GAME is
+  put together from them) in the game's font, on the HUD's canvas ([ON_SCREEN.md](ON_SCREEN.md)): all of it is in the 4:3
+  screen's 320 x 240 pixels, so it is whole at 240 lines, follows the internal resolution and goes through the CRT
+  filter. Menu Size does not change it. The game behind is darkened. A long name passes by while it has the focus and
+  is cut short elsewhere. The oracle renderer has it too (`port_osd_set_menu`). `save_screen.h` says what is on a screen as
+  words (`save_sheet.h`), `save_view.h` draws that and says what is under the pointer.
 - **Where the card screen still runs**: with `--card` (the developers' memory cards), `--input` replays, `--timing`
   and `--state-out` runs, and headless runs without `--saves` or `--saves-pick`, so the PCSX-Redux comparisons and
   the card tests run the game's own screen as before. The card saves are not imported (owner's decision,
@@ -185,7 +190,7 @@ ST.EXE has set the new game up and before it loads anything (`KF_PORT_HOOK(start
   NEW GAME+, NEW GAME+2, ...
 - The pause menu's and the game over's Load screens show CLEARED, but only the title can start one.
 
-Test: `new_game_plus` (`tools/new_game_plus_test.py`): the first quick save is byte for byte a new game's but for the table's left side and
+Tests: `st_save_screen_test` (the screens' words and places on made-up saves), `new_game_plus` (`tools/new_game_plus_test.py`): the first quick save is byte for byte a new game's but for the table's left side and
 what counts as collected.
 
 ### Where they work

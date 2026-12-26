@@ -58,6 +58,12 @@ int prompt(Canvas &canvas, int x, int y, std::string_view binding, std::string_v
     return canvas.text(Font::page, x + button(canvas, x, y, binding) + 4, y + 2, words, Ink::text);
 }
 
+void art_at(Canvas &canvas, int x, int y, std::string_view name) {
+    if (const ArtImage *image = art(std::string(name))) {
+        canvas.picture(*image, x, y);
+    }
+}
+
 void lens(Canvas &canvas, int x, int y, int w) {
     if (const ArtImage *light = art("row-lit")) {
         canvas.stretched(*light, x, y, w, 10);

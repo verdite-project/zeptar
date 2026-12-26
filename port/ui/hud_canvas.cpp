@@ -119,6 +119,34 @@ std::vector<std::string> wrap(Font font, std::string_view text, int width) {
     return lines;
 }
 
+// how many characters of `text` fit in `width`
+static size_t fitting(Font font, std::string_view text, int width) {
+    size_t count = 0;
+    while (count < text.size() && text_width(font, text.substr(0, count + 1)) <= width) {
+        count++;
+    }
+    return count;
+}
+
+std::string cut_short(Font font, std::string_view text, int width) {
+    if (text_width(font, text) <= width) {
+        return std::string(text);
+    }
+    return std::string(text.substr(0, fitting(font, text, width - text_width(font, "..")))) + "..";
+}
+
+std::string passing(Font font, std::string_view text, int width, uint64_t ms) {
+    constexpr uint64_t rest_ms = 1000, letter_ms = 160;
+    size_t last = 0; // the first letter in view once the end is
+    while (last < text.size() && text_width(font, text.substr(last)) > width) {
+        last++;
+    }
+    const uint64_t moving_ms = last * letter_ms, at = ms % (rest_ms + moving_ms + rest_ms);
+    const size_t from = at < rest_ms ? 0 : std::min(last, size_t((at - rest_ms) / letter_ms) + (last > 0 ? 1 : 0));
+    const std::string_view rest = text.substr(from);
+    return std::string(rest.substr(0, fitting(font, rest, width)));
+}
+
 int row_width(Font font, const Row &row) {
     int width = row.empty() ? 0 : row_gap * (int(row.size()) - 1);
     for (const Words &words : row) {

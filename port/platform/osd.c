@@ -228,11 +228,20 @@ int port_osd_has_pictures(void) {
     return port_screen_texts_in_view(port_vblank_count) && port_screen_pictures_count() > 0;
 }
 
+static void (*draw_menu)(unsigned char *rgba, int w, int h);
+
+void port_osd_set_menu(void (*draw)(unsigned char *rgba, int w, int h)) {
+    draw_menu = draw;
+}
+
 void port_osd_draw(unsigned char *rgba, int w, int h) {
     if (port_osd_has_pictures()) {
         port_screen_pictures_draw(rgba, w, h);
     }
     port_osd_draw_texts(rgba, w, h);
+    if (draw_menu != NULL) {
+        draw_menu(rgba, w, h);
+    }
 }
 
 /* a message's place, in pixels of the 320 x 240 screen */

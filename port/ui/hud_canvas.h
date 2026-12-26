@@ -35,6 +35,12 @@ int text_width(Font font, std::string_view text);
 // `text` broken at its spaces into lines of at most `width`; a word longer than that has a line of its own
 std::vector<std::string> wrap(Font font, std::string_view text, int width);
 
+// `text` whole, or as much of its start as fits in `width` with two dots after it
+std::string cut_short(Font font, std::string_view text, int width);
+// `text` whole, or the part of it in view `ms` after it began to pass by: its start for a second, then on by a letter at a
+// time to its end, a second there, and from the start again
+std::string passing(Font font, std::string_view text, int width, uint64_t ms);
+
 // Words of one colour, some of them to a row
 struct Words {
     Ink ink = Ink::text;

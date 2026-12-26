@@ -826,7 +826,7 @@ if(ST_SDL3)
     set(ST_PLAYER_MENU_SOURCES port/ui/player_menu.cpp port/ui/player_rows.cpp port/ui/general_rows.cpp port/ui/mod_page.cpp
         port/ui/menu_model.cpp port/ui/save_text.cpp
         port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/key_caps.cpp port/ui/button_art.cpp port/ui/button_letters.cpp port/ui/rml_imgui.cpp
-        port/ui/pad_glyphs.cpp port/ui/map_style.cpp port/ui/setup.cpp port/ui/setup_preview.cpp port/ui/save_screen.cpp
+        port/ui/pad_glyphs.cpp port/ui/map_style.cpp port/ui/setup.cpp port/ui/setup_preview.cpp port/ui/save_screen.cpp port/ui/save_view.cpp
         port/ui/hud_canvas.cpp port/ui/hud_art.cpp port/ui/hud_view.cpp port/ui/stats_sheet.cpp port/ui/stats_names.cpp
         port/ui/stats_view.cpp port/ui/versus_view.cpp
         port/ui/guide.cpp ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
@@ -1303,6 +1303,14 @@ if(ST_SDL3)
     set_target_properties(st_hud_canvas_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_hud_canvas_test PRIVATE -Wall -Wextra)
     add_test(NAME st_hud_canvas_test COMMAND st_hud_canvas_test)
+    # the Load, Save and New Game screens (port/ui/save_screen.h, save_view.h) on made-up saves
+    add_executable(st_save_screen_test port/ui/tests/test_save_screen.cpp port/ui/save_screen.cpp port/ui/save_view.cpp
+        port/ui/save_text.cpp port/ui/hud_canvas.cpp)
+    target_include_directories(st_save_screen_test PRIVATE port/include port/ui
+        $<TARGET_PROPERTY:SDL3::SDL3,INTERFACE_INCLUDE_DIRECTORIES>)
+    set_target_properties(st_save_screen_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_compile_options(st_save_screen_test PRIVATE -Wall -Wextra)
+    add_test(NAME st_save_screen_test COMMAND st_save_screen_test)
     # the problem report's parts (port/report/tests/test_report.cpp): redaction, the issue link, a log's start and
     # end, a zip read back, a bundle's redaction; the update notice's logic on made-up update.json files
     add_executable(st_report_test port/report/tests/test_report.cpp port/report/report_text.cpp

@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <span>
 #include <string>
 
 #include "hud_art.h"
@@ -94,8 +95,12 @@ const RHudPicture *hud_view_draw(double aspect, float fps) {
         (void)player_menu::pad_look_now(); // (the buttons' pictures follow the controller in use)
     }
     reset_for(page, aspect, 320);
-    draw_page_screen(page, fps);
-    if (versus_view_wanted()) {
+    if (player_menu::in_saves()) {
+        player_menu::draw_saves(page); // (nothing else: it stands in for the game's own screen)
+    } else {
+        draw_page_screen(page, fps);
+    }
+    if (versus_view_wanted() && !player_menu::in_saves()) {
         reset_for(wide, aspect, 640);
         versus_view_draw(wide);
         wide.lay(page, 1.0f);
@@ -106,4 +111,23 @@ const RHudPicture *hud_view_draw(double aspect, float fps) {
     }
     picture = {shown->rgba().data(), shown->width(), hud::rows, shown == &wide ? 640 : 320};
     return &picture;
+}
+
+void hud_view_draw_on_oracle(unsigned char *rgba, int w, int h) {
+    static hud::Canvas canvas;
+    if (!player_menu::in_saves() || w <= 0 || h <= 0) {
+        return;
+    }
+    canvas.reset(320);
+    player_menu::draw_saves(canvas);
+    const std::span<const uint8_t> over = canvas.rgba();
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            const uint8_t *from = &over[(size_t(y * hud::rows / h) * 320 + size_t(x * 320 / w)) * 4];
+            unsigned char *to = &rgba[(size_t(y) * size_t(w) + size_t(x)) * 4];
+            for (int c = 0; c < 3; c++) {
+                to[c] = static_cast<unsigned char>((from[c] * from[3] + to[c] * (255 - from[3])) / 255);
+            }
+        }
+    }
 }

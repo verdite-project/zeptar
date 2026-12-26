@@ -16,8 +16,6 @@
 #include "game_art.h"
 #include "game_font.h"
 
-extern "C" unsigned char *save_thumb_read(const char *path, int *w, int *h); // (port/platform/save_file.h)
-
 namespace player_menu {
 
 namespace {
@@ -57,33 +55,7 @@ struct Loaded {
     int width, height;
 };
 
-// a save's thumbnail (port/platform/save_file.h, .stthumb): "save-thumb:<its time>|<its file>"
-constexpr std::string_view thumb_prefix = "save-thumb:";
-
-std::optional<Loaded> thumbnail(std::string_view source) {
-    std::string_view rest = source.substr(thumb_prefix.size());
-    size_t bar = rest.find('|');
-    if (bar == std::string_view::npos) {
-        return std::nullopt;
-    }
-    std::string path(rest.substr(bar + 1));
-    int w = 0, h = 0;
-    unsigned char *pixels = save_thumb_read(path.c_str(), &w, &h);
-    if (pixels == nullptr) {
-        return std::nullopt;
-    }
-    ArtImage image;
-    image.width = w;
-    image.height = h;
-    image.rgba.assign(pixels, pixels + size_t(w) * size_t(h) * 4);
-    std::free(pixels);
-    return Loaded{std::move(image), w, h};
-}
-
 std::optional<Loaded> image_of(std::string_view source) {
-    if (source.substr(0, thumb_prefix.size()) == thumb_prefix) {
-        return thumbnail(source);
-    }
     if (source.substr(0, art_prefix.size()) == art_prefix) {
         std::string_view name = source.substr(art_prefix.size());
         std::optional<ArtImage> art = button_art(name);
