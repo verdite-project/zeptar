@@ -40,7 +40,7 @@ set_target_properties(st_rmlui PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED 
 # program as arrays: ui_files.cpp (port/ui/ui_files.h)
 function(st_ui_files out_cpp)
     file(GLOB files CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/port/ui/res/*.rml ${CMAKE_SOURCE_DIR}/port/ui/res/*.rcss
-        ${CMAKE_SOURCE_DIR}/third_party/cabin/*.ttf ${CMAKE_SOURCE_DIR}/third_party/kenney_input_prompts/*.ttf)
+        ${CMAKE_SOURCE_DIR}/third_party/cabin/*.ttf)
     list(SORT files)
     set(body "// Written by cmake/rmlui.cmake from port/ui/res/: do not edit\n#include \"ui_files.h\"\n\n")
     set(table "")

@@ -117,7 +117,7 @@ is included. Third-party code in `third_party/` keeps its own license; the packa
 - The verdite-project team behind Zeptar and shadow-tower-decomp: Acranon, Fatalis, Voicedrew11.
 - The launcher, problem reports and first-start setup come from the other Verdite ports: Verdite1, Holyland and
   Citadel.
-- Libraries and assets: SDL3, RmlUi, FreeType, Dear ImGui, cJSON, Monocypher, the Cabin and Barlow fonts, Kenney's Input Prompts.
+- Libraries and assets: SDL3, RmlUi, FreeType, Dear ImGui, cJSON, Monocypher, the Cabin font.
 
 ## Development
 

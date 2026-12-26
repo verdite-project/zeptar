@@ -1,9 +1,7 @@
-// What a key, mouse button or controller button is drawn as: a key as wide as on a keyboard and the label on it, a
-// mouse with that button lit, or a controller button as the game's own BUTTON-config picture where it has one. The
-// menus draw the keys and the mouse as key_pictures.h's pictures; the map draws the small pixel caps named here in the
-// game's own look (map_style.h key).
-// Pure: no RmlUi, SDL or disc here (port/ui/tests/test_player_menu.cpp checks it). The pictures are game_art.h's
-// generated ones (keycap:W, keycap-arrow:DIR, mouse:BUTTON, stick, dpad) and the disc's pad-* pieces.
+// What a key, mouse button or controller button is drawn as: a key as wide as on a keyboard with its label on it, a
+// mouse with that button lit, or a controller's button in the look the prompts use now, all in the game's own style
+// (button_art.h draws the pictures named here).
+// Pure: no RmlUi, SDL or disc here (port/ui/tests/test_player_menu.cpp checks it).
 #ifndef PORT_UI_KEY_CAPS_H
 #define PORT_UI_KEY_CAPS_H
 
@@ -15,15 +13,9 @@
 namespace player_menu {
 
 struct KeyCap {
-    std::string picture; // game-art name ("keycap:24", "pad-cross", "mouse:left")
-    std::string label;   // the words written on it ("ENTER"), or empty
-    int width = 16;      // in dp (game pixels), its picture's width
+    std::string picture; // its name (button_art.h): "key:16:57", "pad:xbox:a", "mouse:left"; empty: nothing
+    int width = 0;       // in dp (game pixels), its picture's
     int height = 16;
-    bool small_label = false; // more than one letter: written smaller, as a keyboard's legends are
-    // a controller button in a Kenney look (pad_glyphs.h): its font's class and code point (0: none); its picture is
-    // pad_glyph_picture's
-    const char *pad_class = nullptr;
-    unsigned pad_codepoint = 0;
 };
 
 // A binding's name as port_controls_binding gives it ("W", "Return", "Left Ctrl", "Mouse Left", "Wheel Up",
@@ -32,9 +24,12 @@ struct KeyCap {
 KeyCap key_cap(std::string_view name);
 KeyCap key_cap(std::string_view name, PadLook look);
 
-// A key's width on a keyboard, in dp (16 a key): Return 36, Space 48, Backspace 32, ...; at least wide enough for
-// `letters` letters of the label
-int key_width(std::string_view name, size_t letters);
+// The words on a keyboard's key ("ENTER", "W", an arrow's character: button_letters.h), six letters at most
+std::string key_label(std::string_view name);
+
+// A key, mouse button or controller button in the menu's pages (menu.rcss kc), by its binding's name; empty for an
+// empty name
+std::string key_rml(std::string_view name);
 
 } // namespace player_menu
 
