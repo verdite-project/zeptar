@@ -17,9 +17,9 @@
 //   knob         its knob (5x5)
 //   pad-triangle, pad-circle, pad-cross, pad-square, pad-l1, pad-r1, pad-l2, pad-r2  the button pictures the
 //                BUTTON configuration shows (16x16; the shoulders 32x16)
-//   (drawn here, not read from the disc: keycap:W (a key W x 16), keycap-arrow:up|down|left|right, mouse:left|right|
-//                middle|x1|x2|wheelup|wheeldown, stick (L3, R3), dpad:up|down|left|right|none, row-glow (the
-//                focused row's lit lens, fading out to the right): port/ui/key_caps.h names them)
+//   pad-up, pad-down, pad-left, pad-right  the d-pad's keys there (16x16)
+//                (button_art.h draws every other button from these)
+//   row-glow     the focused row's lit lens, fading out to the right, and spot-mid, spot-cap, spot-glow: drawn here
 //   row-lit, row-dim  the pause menu's lens under an entry (126x10): ui_draw_gouraud_quad's trapezoid, black at
 //                the top to orange (lit) or blue (dim) at the bottom, added light. Made from the game's recipe
 //                (menu_main_draw's points and colours), not read from the disc.
@@ -57,6 +57,19 @@ std::optional<Vram> vram_from_image_stream(std::span<const uint8_t> stream);
 
 // The image of that name (above) cut from a VRAM the menu art is in; nullopt for a name that is none
 std::optional<ArtImage> cut_game_art(const Vram &vram, std::string_view name);
+
+// The menus' page itself, for pictures made from its pieces (button_art.h): the 4-bit palette index at texel (u, v),
+// and a palette's colour (the pad's: the greys, and the four that end in a symbol's shades, indices 12 to 15)
+enum class MenuClut { grey, blue, pink, orange, green };
+struct MenuColour {
+    uint8_t r, g, b;
+};
+int menu_texel(const Vram &vram, int u, int v);
+MenuColour menu_colour(const Vram &vram, MenuClut clut, int index);
+
+// The disc's menu art as a VRAM, read once, the first time it is asked for; nullptr when the disc has none. Logs why
+// once
+const Vram *disc_vram();
 
 // The image of that name from the disc (read once, the first time any is asked for); nullopt when the disc has no
 // FDAT.T member 481 or the name is none. Logs why once.

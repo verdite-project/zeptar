@@ -360,7 +360,6 @@ const Row interface_rows[] = {
 
 // the controller's button pictures in the prompts (port/ui/pad_glyphs.h)
 const Choice pad_glyph_looks[] = {{"Auto", "auto"},
-                                  {"PlayStation (Original)", "game"},
                                   {"PlayStation", "playstation"},
                                   {"Xbox", "xbox"},
                                   {"Switch", "switch"}};

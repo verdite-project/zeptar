@@ -12,10 +12,9 @@
 #include "imgui.h"
 #include "imgui_internal.h" // (RegisterUserTexture)
 
+#include "button_art.h"
 #include "game_art.h"
 #include "game_font.h"
-#include "key_pictures.h"
-#include "pad_glyph_art.h"
 
 extern "C" unsigned char *save_thumb_read(const char *path, int *w, int *h); // (port/platform/save_file.h)
 
@@ -37,8 +36,6 @@ ImU32 straight(Rml::ColourbPremultiplied c) {
 // The game's art is drawn larger than its own pixels, and ImGui's backends sample smoothly: each of its texels goes
 // up as this many texels a side, so its pixels stay crisp (the size RmlUi is told stays the game's)
 constexpr int art_upscale = 4;
-// a Kenney controller picture's texels a dp (pad_glyph_art.h): enough for a 16-dp key at 2560x1440 and more
-constexpr int pad_glyph_texels = 8;
 
 ArtImage upscaled(const ArtImage &image, int by) {
     ArtImage out;
@@ -52,39 +49,6 @@ ArtImage upscaled(const ArtImage &image, int by) {
         }
     }
     return out;
-}
-
-// The game's pad pictures (pad-cross, pad-l1, ...) with their ink moved to the middle of their rows: the disc's pieces
-// sit a little high in their 16-pixel cells, and every picture on the key bar is centred on its line (the Kenney ones
-// too: pad_glyph_fonts.h)
-void centre_rows(ArtImage &image) {
-    int top = -1, bottom = -1;
-    for (int y = 0; y < image.height; y++) {
-        for (int x = 0; x < image.width; x++) {
-            const uint8_t *p = &image.rgba[(size_t(y) * size_t(image.width) + size_t(x)) * 4];
-            if (p[3] != 0 && p[0] + p[1] + p[2] > 60) { // (the pieces are opaque: their black is no ink)
-                top = top < 0 ? y : top;
-                bottom = y;
-                break;
-            }
-        }
-    }
-    if (top < 0) {
-        return;
-    }
-    int shift = (image.height - (bottom - top + 1)) / 2 - top;
-    if (shift == 0) {
-        return;
-    }
-    std::vector<uint8_t> out(image.rgba.size(), 0);
-    size_t row = size_t(image.width) * 4;
-    for (int y = 0; y < image.height; y++) {
-        int to = y + shift;
-        if (to >= 0 && to < image.height) {
-            std::memcpy(&out[size_t(to) * row], &image.rgba[size_t(y) * row], row);
-        }
-    }
-    image.rgba.swap(out);
 }
 
 // The image a source names (the game's art, the font) as it is drawn, and the size RmlUi is told; none
@@ -122,27 +86,14 @@ std::optional<Loaded> image_of(std::string_view source) {
     }
     if (source.substr(0, art_prefix.size()) == art_prefix) {
         std::string_view name = source.substr(art_prefix.size());
-        if (pad_glyph_of_picture(name)) { // (a controller button in a Kenney look: drawn from its font, smooth)
-            ArtImage glyph;
-            if (!pad_glyph_image(name, pad_glyph_texels, &glyph)) {
-                return std::nullopt;
-            }
-            int w = glyph.width / pad_glyph_texels, h = glyph.height / pad_glyph_texels;
-            return Loaded{std::move(glyph), w, h};
+        std::optional<ArtImage> art = button_art(name);
+        if (!art) {
+            art = game_art(name);
         }
-        if (std::optional<ArtImage> key = key_picture(name)) { // (a key or the mouse, drawn at its size on the screen)
-            int w = key->width, h = key->height;
-            return Loaded{std::move(*key), w, h};
-        }
-        std::optional<ArtImage> art = game_art(name);
         if (!art) {
             return std::nullopt;
         }
-        ArtImage drawn = upscaled(*art, art_upscale);
-        if (name.substr(0, 4) == "pad-") {
-            centre_rows(drawn); // (after the upscale: to a quarter of the game's pixel)
-        }
-        return Loaded{std::move(drawn), art->width, art->height};
+        return Loaded{upscaled(*art, art_upscale), art->width, art->height};
     }
     if (is_font_atlas_source(source)) {
         std::optional<ArtImage> atlas = font_atlas(source);

@@ -13,8 +13,8 @@
 #include "imgui_internal.h" // (RegisterUserTexture)
 
 #include "game_art.h"
-#include "key_pictures.h"
-#include "pad_glyph_fonts.h"
+#include "button_art.h"
+#include "key_caps.h"
 #include "stats_view.h"
 #include "ui_files.h"
 
@@ -72,7 +72,7 @@ Texture *art(const std::string &name, int by) {
     auto found = textures.find(name);
     if (found == textures.end()) {
         std::unique_ptr<Texture> made;
-        std::optional<ArtImage> image = player_menu::key_picture(name);
+        std::optional<ArtImage> image = player_menu::button_art(name);
         if (!image) {
             image = player_menu::game_art(name);
         }
@@ -542,65 +542,18 @@ void lens(ImVec2 lo, ImVec2 hi, ImU32 colour, float inset, float pixel) {
 }
 
 float key(float x, float y, float scale, const char *name, bool draw) {
-    player_menu::PadLook look = player_menu::current_pad_look();
-    player_menu::KeyCap cap = player_menu::key_cap(name, look);
-    if (cap.width <= 0) {
-        return 0.0f;
+    player_menu::KeyCap cap = player_menu::key_cap(name);
+    float w = (float)cap.width * scale;
+    if (!draw || cap.width <= 0) {
+        return w;
     }
     x = std::floor(x + 0.5f);
     y = std::floor(y + 0.5f);
-    if (cap.pad_class != nullptr) { // (a controller's in a Kenney look: smooth, from its font)
-        bool was = smooth;
-        if (draw) {
-            sampler(true);
-        }
-        // (draw_pad_prompt writes at a text line's top: a line whose capitals' middle is the key's)
-        ImVec2 at(draw ? x + scale : -10000.0f, y + 1.5f * scale);
-        float w = player_menu::draw_pad_prompt(dl, at, 12.0f * scale, IM_COL32(224, 224, 224, 255), look, {name}, "");
-        if (draw) {
-            sampler(was);
-        }
-        return w + scale;
-    }
-    // a key's label is written at the text's own size, so the key is as wide as it needs
-    float label_w = cap.label.empty() ? 0.0f : text_width(cap.label.c_str(), 1.0f);
-    bool keyboard = cap.picture.rfind("keycap:", 0) == 0;
-    if (keyboard) {
-        cap.width = std::min(96, std::max(cap.width, ((int)label_w + 7 + 3) / 4 * 4));
-        cap.picture = "keycap:" + std::to_string(cap.width);
-    }
-    float w = (float)cap.width * scale;
-    if (!draw) {
-        return w;
-    }
     sampler(!whole(scale));
     if (Texture *t = art(cap.picture, GROWN)) {
         image(t, ImVec2(x, y), ImVec2(x + w, y + (float)cap.height * scale), 0.0f, 0.0f, (float)t->width, (float)t->height,
               IM_COL32_WHITE);
     }
-    if (!cap.label.empty()) {
-        // (its last letter ends in a pixel of air)
-        text(x + std::floor((w - (label_w - 1.0f) * scale) * 0.5f), y + (keyboard ? 0.0f : 1.0f) * scale, scale,
-             IM_COL32(255, 255, 255, 255), cap.label.c_str(), EDGE_NONE);
-    }
-    return w;
-}
-
-float key_picture(ImDrawList *list, float x, float y, float height, const char *name) {
-    player_menu::KeyCap cap = player_menu::key_cap(name);
-    std::string picture = player_menu::key_picture_name(cap, (int)(height + 0.5f));
-    if (picture.empty()) {
-        return 0.0f;
-    }
-    begin(list, 0.5f); // (smooth: its letters are)
-    Texture *t = art(picture, 1);
-    float w = t != nullptr ? (float)t->width : 0.0f;
-    if (t != nullptr) {
-        x = std::floor(x + 0.5f);
-        y = std::floor(y + 0.5f);
-        image(t, ImVec2(x, y), ImVec2(x + w, y + (float)t->height), 0.0f, 0.0f, w, (float)t->height, IM_COL32_WHITE);
-    }
-    end();
     return w;
 }
 

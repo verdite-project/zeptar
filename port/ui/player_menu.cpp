@@ -23,7 +23,7 @@
 #include "general_rows.h"
 #include "guide.h"
 #include "menu_fonts.h"
-#include "key_pictures.h"
+#include "key_caps.h"
 #include "menu_model.h"
 #include "menu_rows.h"
 #include "mod_page.h"
@@ -1377,18 +1377,15 @@ std::string version_rml() {
 
 // The Load or Save screen's page (save_screen.h): its slots in the sections' place, its saves in the rows', the save's
 // picture and figures in the help, a dialog over the window when one asks
-// the prompts' pictures, logged when they change (the tests: each screen's prompts in the look in use): a Kenney
-// look's family, "game" (the game's own pictures), or "keys"
+// the prompts' pictures, logged when they change (the tests: each screen's prompts in the look in use): the
+// controller's look (pad_glyphs.h pad_look_name), or "keys"
 void log_prompts(const char *where, const std::string &rml) {
     static std::string last;
     std::string kind = "keys";
-    size_t at = rml.find("game-art:pad-glyph:");
-    if (at != std::string::npos) {
-        size_t from = at + 19, to = rml.find(':', from);
-        kind = rml.substr(from, to - from);
-    } else if (rml.find("game-art:pad-") != std::string::npos || rml.find("game-art:dpad") != std::string::npos ||
-               rml.find("game-art:stick") != std::string::npos) {
-        kind = "game";
+    constexpr std::string_view pad = "game-art:pad:";
+    if (size_t at = rml.find(pad); at != std::string::npos) {
+        size_t from = at + pad.size();
+        kind = rml.substr(from, rml.find(':', from) - from);
     }
     std::string now = std::string(where) + " prompts: " + kind;
     if (now != last) {
@@ -2022,7 +2019,7 @@ bool prompts_on_pad() {
 // ---- The controller's pictures (pad_glyphs.h) -----------------------------------------------------------------------
 namespace {
 int last_pad_type = SDL_GAMEPAD_TYPE_UNKNOWN; // SDL's type of the controller pressed last (none known: unknown)
-PadLook look_logged = PadLook::game;
+PadLook look_logged = PadLook::playstation;
 bool look_was_logged = false;
 } // namespace
 
@@ -2309,7 +2306,6 @@ void size_context(int w, int h, float size) {
     float ratio = std::max(1.0f, std::min(view.x / fit_dp_w, view.y / fit_dp_h));
     menu.context->SetDimensions(Rml::Vector2i(int(view.x), int(view.y)));
     menu.context->SetDensityIndependentPixelRatio(ratio);
-    set_key_scale(ratio * std::max(1.0f, ImGui::GetIO().DisplayFramebufferScale.y));
     size_window(view.x / ratio, view.y / ratio);
     size_text(size > 0.1f ? size : 1.0f, ratio);
 }
@@ -2323,7 +2319,6 @@ void size_hint(int w, int h, Rml::Element *hint) {
     float unit = view.y > 0.0f ? view.y / float(h) : 1.0f, k = float(height) / 240.0f; // (ImGui's units a pixel)
     float ratio = std::max(1.0f, std::floor(k)) * unit;
     menu.context->SetDensityIndependentPixelRatio(ratio);
-    set_key_scale(ratio / unit);
     char value[32];
     std::snprintf(value, sizeof value, "%.0fpx", double((float(w - left - width) + 13.0f * k) * unit));
     hint->SetProperty("right", value);

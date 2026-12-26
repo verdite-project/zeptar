@@ -198,7 +198,7 @@ static int name_index(const char *value, const char *const *names, int n, int *o
 }
 
 static const char *const hud_fade_names[PORT_HUD_FADE_COUNT] = { "off", "dim", "hide" };
-static const char *const pad_glyphs_names[] = { "auto", "game", "playstation", "xbox", "switch" };
+static const char *const pad_glyphs_names[] = { "auto", "playstation", "xbox", "switch" };
 static const char *const controller_layout_names[] = { "modern", "classic" }; /* PORT_LAYOUT_* */
 static const char *const stick_controls_names[] = { "tank", "twin" }; /* PORT_STICKS_* */
 
@@ -564,15 +564,9 @@ static int set_option(const char *key, const char *value) {
     } else if (strcmp(key, "two_handed_note") == 0) {
         return on_off(value, &render_settings.two_handed_note);
     } else if (strcmp(key, "pad_glyphs") == 0) {
-        int n;
-
-        for (n = 0; n < (int)(sizeof pad_glyphs_names / sizeof pad_glyphs_names[0]); n++) {
-            if (strcmp(value, pad_glyphs_names[n]) == 0) {
-                render_settings.pad_glyphs = n;
-                return 0;
-            }
-        }
-        return -1;
+        /* ("game": an older version's word for the game's own PlayStation buttons) */
+        return name_index(strcmp(value, "game") == 0 ? "playstation" : value, pad_glyphs_names,
+                          (int)(sizeof pad_glyphs_names / sizeof pad_glyphs_names[0]), &render_settings.pad_glyphs);
     } else if (strcmp(key, "controller_layout") == 0) {
         /* (the buttons follow in port/platform/controls.c; the sticks are the layout's until stick_controls is set) */
         if (name_index(value, controller_layout_names, PORT_LAYOUT_COUNT, &render_settings.controller_layout) != 0) {
@@ -1441,8 +1435,8 @@ static const char settings_template[] =
     "show_fps = 0\n"
     "ui_scale = 100\n"
     "# the controller's button pictures in the prompts (the F1 menu, the save screens, the setup, the hint, the\n"
-    "# automap): auto (the controller in use: a PlayStation's the game's own art, a Switch's the Switch's, any other\n"
-    "# the Xbox's), game (the game's own PlayStation art), playstation, xbox, switch (Kenney's pictures)\n"
+    "# automap): auto (the controller in use: a PlayStation's, a Switch's, any other the Xbox's), playstation (the\n"
+    "# game's own buttons), xbox, switch (drawn in the game's style)\n"
     "pad_glyphs = auto\n"
     "# the controller's buttons (docs/CONTROLS.md): modern (the hands on the triggers, magic on the shoulders, twin\n"
     "# sticks) or classic (the PS1's own layout). A change puts that layout's buttons into [controls]\n"

@@ -15,8 +15,7 @@ namespace player_menu {
 namespace {
 
 // The TrueType faces: the style sheet's family and weight, and the file in ui_files (cmake/rmlui.cmake carries
-// third_party/cabin/*.ttf). Every other family is the game's font. (Kenney's controller fonts, also carried, are drawn
-// into pictures: pad_glyph_fonts.h.)
+// third_party/cabin/*.ttf). Every other family is the game's font.
 const struct {
     const char *family;
     const char *file;

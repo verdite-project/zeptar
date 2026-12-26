@@ -64,9 +64,6 @@ void lens(ImVec2 lo, ImVec2 hi, ImU32 colour, float inset, float pixel);
 // a key, mouse button or controller button by its binding's name (key_caps.h), a key 16 * scale high; its width.
 // draw false: only the width
 float key(float x, float y, float scale, const char *name, bool draw = true);
-// a key or mouse button as the menus' picture (key_pictures.h), `height` pixels tall, for a page of its own (versus
-// mode's: outside begin and end); its width, 0 when the binding is neither
-float key_picture(ImDrawList *list, float x, float y, float height, const char *name);
 
 // ---- Icons --------------------------------------------------------------------------------------------------------
 enum Icon {

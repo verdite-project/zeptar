@@ -33,7 +33,6 @@
 #include "map_style.h"
 #include "menu_gpu.h"
 #include "menu_rows.h"
-#include "pad_glyph_fonts.h"
 #include "player_menu.h"
 #include "setup_preview.h"
 #include "stats_view.h"
@@ -232,14 +231,12 @@ void load_font() {
         if (FILE *file = std::fopen(path, "rb")) {
             std::fclose(file);
             if (io.Fonts->AddFontFromFileTTF(path, 18.0f)) {
-                player_menu::load_pad_glyph_fonts(); // (the automap's controller pictures, after the menu's font)
                 map_style::load_fonts();             // (and its sentences')
                 return;
             }
         }
     }
     io.Fonts->AddFontDefault();
-    player_menu::load_pad_glyph_fonts();
     map_style::load_fonts();
 }
 

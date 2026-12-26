@@ -88,7 +88,7 @@ live; none needs a restart.
 | | | Movies and Voices | `video_volume` (new) | 0..100 % | yes: heard while dragging (in the mix) |
 | | | Mute Footsteps | `mute_footsteps` (new) | 0, 1 | yes: the player's own steps from the next one on ([AUDIO.md](AUDIO.md) "Mute Footsteps") |
 | Controls | Controller | Controller Layout | `controller_layout` | modern, classic | yes: the next vblank; the controller slots of Key Bindings and Stick Controls become the layout's ([CONTROLS.md](CONTROLS.md) sections 1 and 5) |
-| | | Button Prompts (new) | `pad_glyphs` | auto, game, playstation, xbox, switch | yes: the next picture (see "Controller pictures") |
+| | | Button Prompts (new) | `pad_glyphs` | auto, playstation, xbox, switch | yes: the next picture (see "Controller looks") |
 | | Sticks | Stick Controls, Turn Speed, Invert Right Stick X, Invert Right Stick Y | `stick_controls`, `stick_turn_speed`, `stick_invert_x`, `stick_invert_y` | tank, twin; 100..300 %; 0, 1 | yes: the next tick ([CONTROLS.md](CONTROLS.md) section 5) |
 | Gameplay | Speed | Game Speed | `game_speed` | 60..150 %; 100 is the PS1's limit and the default | yes ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Run Button | `run_button` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
@@ -346,10 +346,8 @@ within what fits their places, and past 140% the values' column is wider (`body.
 under 10 pixels high or over twice its size at 100%; under 720 lines it is a little larger than its share, so it stays
 readable.
 
-Every key picture (the key bar, the hint, the binding slots) sits on its line's top (`vertical-align: top` on `kc`),
-and the words beside it are on a 16dp line, so they are centred on the key's face above its base. (With the default
-baseline alignment a key with a letter on it sat on its letter's baseline and an arrow key, which has no text, on its
-bottom edge, so Z, C, Enter and Esc sat a few pixels below the arrows.)
+Every button picture (the key bar, the hint, the binding slots) sits on its line's top (`vertical-align: top` on `kc`),
+and the words beside it are on a 16dp line, as high as the picture, so they share its middle.
 
 In flight, besides (`port/platform/cinematic.c`):
 
@@ -363,49 +361,48 @@ In flight, besides (`port/platform/cinematic.c`):
 - **Land Here**: G ends the flight and puts the player down where the camera is, looking the same way but level, after
   the game's own short fade. They fall to the floor unhurt; where there is none they come back to where they stood.
 
-### Keyboard and mouse pictures
+### Button pictures
 
-While the keys or the mouse were used last, a prompt shows them as Holyland's and Verdite1's menus do
-(`port/ui/key_pictures.h`): a black key as wide as on a keyboard with its label printed on it in Barlow Semi Condensed,
-and a mouse with the button lit (the wheel's two directions have an arrow). The F1 menu, Key Bindings, the setup, the
-Load and Save screens, the Guide's key tables, the hint and versus mode's prompts and controls window use them, each from
-the key that is bound. The map keeps its small pixel caps in the game's font, as does versus mode in a window too small
-for the letters (under about 480 lines).
+Every key, mouse button and controller button a prompt shows is drawn in the game's own style, as its BUTTON
+configuration draws a controller: small grey pixel buttons (`port/ui/button_art.h`). The F1 menu, Key Bindings, the
+setup, the Load and Save screens, the Guide, the hint, the automap and versus mode all show the same pictures.
 
-`key_caps.cpp` says what a key reads and how wide it is: an entry for the keys whose label is not their name, else the
-name in capitals, six letters at most (a number at its end kept: International 1 is INTE1), on a key wide enough for it.
-The letters cover ASCII, which is all SDL's key names use. The pictures are drawn in code at the size they are shown at
-(a key at 2560x1440 takes about 2 ms, once) and tinted red in Key Bindings where a key has two actions.
-`tools/make_key_letters.py` writes the letters from `third_party/barlow` (OFL). Tests: `st_player_menu_test`
-(`test_key_pictures`).
+**The template.** The game has no button without a mark, so the blanks are made from the ones it has, at run time from
+the player's disc (the program and the repository carry none of it): the round one from Triangle, Circle, Square and
+Cross (at each pixel, what the buttons without a mark there show), the plate from L1, L2, R1 and R2 (under the letters,
+the shading between the rows above and below). A plate is made any width. Everything else is drawn on these:
 
-### Controller pictures
+- **Controllers**: `pad_glyphs.cpp`'s `buttons` table, a line for each button with its picture in each look. A round
+  button takes a sign (`button_art.cpp` `signs`, eight rows, in the four shades of the game's own symbols), a plate dark
+  engraved letters. The D-pad is the game's four direction keys in every look.
+- **Keys**: a plate as wide as on a keyboard. `key_caps.cpp` says what a key reads: an entry for the keys whose label is
+  not their name, else the name in capitals, six letters at most (a number at its end kept: International 1 is INTE1).
+- **The mouse**: a small body in the same greys, the button lit in the game's orange (the wheel's directions as arrows).
 
-Once a controller was used last (any button pressed, or one connected at the start or later), every prompt shows
-its buttons as pictures: the F1 menu's key bar and Key Bindings' controller slots, the setup's key bar, the Load and
-Save screens' key bar, the hint, and the automap's key lines. A key press or the mouse turns them back to keys
-(`player_menu::note_device`). The look (`port/ui/pad_glyphs.h`; Controls > Button Prompts, `pad_glyphs`):
+The letters are our own (`button_letters.cpp`), seven rows as on the game's plates, and cover ASCII, which is all SDL's
+key names use. A picture is 16 game pixels high with its button in the middle, so pictures and words share a line. A key
+with two actions is tinted red in Key Bindings. The names `blank-round` and `blank-plate:W` give the template itself.
+
+To add a controller family: a `PadLook`, a column in `buttons` and any new `signs`. Tests: `st_button_art_test` (the
+blanks recovered from a made-up page, every button's picture), `st_player_menu_test` (which picture each binding has).
+
+### Controller looks
+
+Once a controller was used last (any button pressed, or one connected at the start or later), every prompt shows its
+buttons. A key press or the mouse turns them back to keys (`player_menu::note_device`). The look (`port/ui/pad_glyphs.h`;
+Controls > Button Prompts, `pad_glyphs`):
 
 | Setting | Draws |
 | --- | --- |
-| `auto` (default) | the look of the controller pressed last (SDL's `SDL_GetGamepadTypeForID`; none pressed yet: the first one connected): a PlayStation's (PS3/4/5) the game's own art, a Switch's (Pro, Joy-Cons) the Switch look, any other (Xbox, Steam Deck, generic, none known) the Xbox look |
-| `game` | the game's own BUTTON-config pictures from the disc (Cross, Circle, Square, Triangle, L1/R1/L2/R2; START and SELECT as keys; the sticks and d-pad drawn) |
-| `playstation`, `xbox`, `switch` | Kenney's Input Prompts (CC0, `third_party/kenney_input_prompts`), outlined, as Holyland's and Citadel's menus draw them; a PlayStation's SELECT and START as the PS1's words |
+| `auto` (default) | the look of the controller pressed last (SDL's `SDL_GetGamepadTypeForID`; none pressed yet: the first one connected): a PlayStation's (PS3/4/5), a Switch's (Pro, Joy-Cons), any other (Xbox, Steam Deck, generic, none known) the Xbox look |
+| `playstation` | the game's own buttons from the disc; SELECT, START, L3 and R3 drawn. `game`, an older version's word, is read as this |
+| `xbox` | A green, B red, X blue, Y yellow; LB, RB, LT, RT; View and Menu |
+| `switch` | B, A, Y, X in the Super Famicom's colours (yellow, red, green, blue); L, R, ZL, ZR; minus and plus |
 
 The buttons keep their jobs whatever the look: SDL names them by place, so the game's CROSS is the bottom face button
 on every controller and shows as Cross, A, or a Switch's B (CIRCLE: Circle, B, or a Switch's A; SQUARE: Square, X, Y;
-TRIANGLE: Triangle, Y, X; L1: L1, LB, L). The Kenney glyphs become pictures like the game's (`<kc>` with the source
-`game-art:pad-glyph:xbox:E005`): `pad_glyph_art.cpp` renders the glyph through FreeType with its ink box centred both
-ways in a key's 16 dp box and its larger side 14 dp, so a shoulder pill (which the font sets on the baseline) and a
-face button share the centre and the face's size; the game's pad pictures are centred the same way after upscaling
-(`centre_rows` in `rml_imgui.cpp`). `prompt` has a 16 dp line, which puts the words' capitals on the box's middle; a
-keycap's face (not its base) sits there too (`kc.key`, 1 dp down), and the F1 hint is a row of the same boxes. The
-automap draws the glyphs through Dear ImGui (`pad_glyph_fonts.cpp`), each glyph's ink centred on the words' cap
-height, the game's look there as Kenney's PlayStation pictures. Measured at 2560x1440 (Menu Size 100, 130, 200; every
-look; F1 bar, Key Bindings, SETUP, a save screen): every picture's ink centre and the words' cap centre on the same row
-(spread 0 px); the hint and the automap within half a pixel. `st_player_menu_test` checks every Kenney picture's ink is
-centred within a texel and 14 dp across. Each screen's prompts' look is logged when it changes (`[menu] menu prompts:
-nintendo`, `[automap] prompts: xbox`).
+TRIANGLE: Triangle, Y, X; L1: L1, LB, L). Each screen's prompts' look is logged when it changes (`[menu] menu prompts:
+switch`, `[automap] prompts: xbox`).
 
 | Input | Does |
 | --- | --- |
@@ -516,7 +513,7 @@ BUTTON option is taken over: it opens Key Bindings here, on the first action's f
 | The focused row | `row-glow`: the lit lens's colours, fading out to the right |
 | Numbers | the option page's sound bar and knob |
 | Controller buttons | the BUTTON configuration's pad buttons (each with its CLUT); L3 / R3, the d-pad, Start and Select drawn |
-| Keys, mouse buttons | drawn (`port/ui/key_pictures.h`): see "Keyboard and mouse pictures". The map's small caps are `game_art.h`'s `keycap:W`, `keycap-arrow:DIR`, `mouse:BUTTON` |
+| Keys, mouse and controller buttons | drawn on blanks made from the disc's buttons (`port/ui/button_art.h`): see "Button pictures" |
 | All text, but the hint's (the game's font, below) | Cabin Regular and Bold (`third_party/cabin`, SIL Open Font License, the face verdite1's menus use), in mixed case (`font-family: text`; `faces` in `port/ui/menu_fonts.cpp`) |
 | Sizes | the name 17dp bold, the page's title 12dp bold, the help's title 8.5dp bold, rows and help 7.5dp, group headings 7dp bold |
 | Colours | orange `#f88000` (the title, the focus), softer `#e0924c` (group headings), labels `#d2c8bc`, values `#ece2d4`, help `#c0b8ae`, notes `#9a9088`, off or dimmed `#7a746c` |
@@ -601,13 +598,12 @@ controls, so a key let go in a menu is not left held for the game.
 | `port/ui/general_rows.h`, `.cpp`, `own_row.h` | The General and Quit sections' rows: the save slot, the updates, Quit to Desktop |
 | `port/ui/save_text.h`, `.cpp` | A save's place and time in words, for General and the save screens |
 | `port/ui/guide.h`, `.cpp` | The Guide's topics in their markup, and their page as RML (the player menu) or blocks (the developers' tab) |
-| `port/ui/key_caps.h`, `.cpp` | How a key, mouse button or controller button is drawn: which picture, its label, its width |
-| `port/ui/key_pictures.h`, `.cpp`, `key_letters*` | The keys and the mouse as the menus' pictures, and the letters on them |
-| `port/ui/pad_glyphs.h`, `.cpp` | The controller's looks: the setting, Auto's choice by controller type, each Kenney family's code points |
-| `port/ui/pad_glyph_fonts.h`, `.cpp` | Kenney's fonts in Dear ImGui's atlas, for the automap's key lines |
-| `port/ui/pad_glyph_art.h`, `.cpp` | a Kenney glyph as a picture for the menus: FreeType, ink centred in a key's 16 dp box |
+| `port/ui/key_caps.h`, `.cpp` | How a key, mouse button or controller button is drawn: which picture, a key's label, its width |
+| `port/ui/button_art.h`, `.cpp` | The button pictures in the game's style: the blanks made from the disc's, and all that is drawn on them |
+| `port/ui/pad_glyphs.h`, `.cpp` | The controller's looks: the setting, Auto's choice by controller type, each button's picture in each |
+| `port/ui/button_letters.h`, `.cpp` | The pixel letters on the plates |
 | `port/ui/menu_model.h`, `.cpp` | Moving about the rows (focus, lists, slots), without RmlUi or settings (from KF4 holyland) |
-| `port/ui/game_art.h`, `.cpp` | The disc's menu art: the image stream into a VRAM, the pieces cut from it; the drawn keys, mouse, stick, d-pad and glow |
+| `port/ui/game_art.h`, `.cpp` | The disc's menu art: the image stream into a VRAM, the pieces cut from it; the drawn glow |
 | `port/ui/menu_fonts.h`, `.cpp` | RmlUi's font engine: Cabin through RmlUi's FreeType engine, any other family the game's font |
 | `port/ui/game_font.h`, `.cpp` | The game's font for RmlUi |
 | `port/ui/rml_imgui.h`, `.cpp` | RmlUi's drawing through a Dear ImGui draw list |
@@ -659,8 +655,8 @@ into the presented framebuffer only, after `render_present` / `present_gl_draw`:
 
 ctest: `st_player_menu_test` (`port/ui/tests/test_player_menu.cpp`: the rows' navigation on made-up rows, a binding's
 four slots, each input's sound, the made sound trimmed and faded, an image stream and the cut pieces on a made-up
-VRAM, each binding's picture and the drawn keys, arrows and glow; each look's buttons for each setting and controller
-type), `pad_glyphs_menu` / `_game` / `_saves` / `_automap` (`tools/kbm/pad_glyphs_*.txt`: each screen's prompts in
+VRAM, each binding's picture and the drawn glow; each look's buttons for each setting and controller
+type), `st_button_art_test` (the button pictures), `pad_glyphs_menu` / `_game` / `_saves` / `_automap` (`tools/kbm/pad_glyphs_*.txt`: each screen's prompts in
 the forced look after a controller press, keys after a key press), `player_menu_shot` (the hint, Display, Controls,
 Key Bindings at its start and end, the Guide, Audio, `dev-display` and the setup's Presets page over play at 16:9; fails on any RmlUi warning or missing
 art), `player_menu_shot_4x3` (Graphics, Key Bindings and the old id `menu` at 960x720: the help still a column),
