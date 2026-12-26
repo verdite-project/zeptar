@@ -4,7 +4,7 @@
 #   menus:    the pause menu goes on with the menus' Back (Backspace, Escape); Space, held to face the opponent as the round
 #             stops, does not choose there
 #   second:   player 2's Pause (Right Ctrl) stops it too, and goes on; and where player 2 is a player, with a pad apart (two)
-#   lines:    CONTROLS, between the pause menu's CONTINUE and EXIT, opens the window
+#   lines:    CONTROLS, between the pause menu's CONTINUE and EXIT, opens the window; Right turns its page
 #
 #   cmake -DEXE=zeptar -DDIR=out -DDISC=... -P versus_keys.cmake
 foreach(v EXE DIR DISC)
@@ -54,11 +54,11 @@ ends(two "1000 key down Right Ctrl\n1006 key up Right Ctrl\n1200 key down Right 
     --ui-set 900:versus_opponent=0)
 later(two 195 215)
 # the pause menu's lines: Down, CONTROLS, closed again; Up, CONTINUE
-ends(lines "1000 key down P\n1006 key up P\n1040 key down S\n1046 key up S\n1080 key down E\n1086 key up E\n1120 key down Escape\n1126 key up Escape\n1160 key down W\n1166 key up W\n1200 key down E\n1206 key up E\n")
+ends(lines "1000 key down P\n1006 key up P\n1040 key down S\n1046 key up S\n1080 key down E\n1086 key up E\n1100 key down D\n1106 key up D\n1120 key down Escape\n1126 key up Escape\n1160 key down W\n1166 key up W\n1200 key down E\n1206 key up E\n")
 later(lines 195 215)
 file(READ ${DIR}/lines.log log)
 string(REGEX MATCHALL "controls window [a-z]+" window "${log}")
-if(NOT window STREQUAL "controls window opens;controls window closes")
+if(NOT window STREQUAL "controls window opens;controls window turns;controls window closes")
     message(FATAL_ERROR "versus_keys (lines): the controls window: ${window} (${DIR}/lines.log)")
 endif()
 message(STATUS "versus_keys: ok")

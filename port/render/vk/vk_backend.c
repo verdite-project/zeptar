@@ -101,7 +101,8 @@ static VkDescriptorSetLayout set_layout;
 static VkPipelineLayout pipeline_layout;
 static VkShaderModule modules[P_COUNT][2];
 static VkSampler nearest, linear;
-static VkdImage vram, dummy, overlay, oracle;
+static VkdImage vram, dummy, oracle;
+static VkdImage overlays[RENDER_OVERLAYS];
 static VkdImage scene_vram; /* seamless doors: the kept scene's VRAM */
 static Target targets[RENDER_TARGETS];
 static int bound = -1;
@@ -680,7 +681,9 @@ static void vk_shutdown(void) {
     vkd_image_destroy(&vram);
     vkd_image_destroy(&scene_vram);
     vkd_image_destroy(&dummy);
-    vkd_image_destroy(&overlay);
+    for (i = 0; i < RENDER_OVERLAYS; i++) {
+        vkd_image_destroy(&overlays[i]);
+    }
     vkd_image_destroy(&oracle);
     for (i = 0; i < P_COUNT; i++) {
         if (modules[i][0] != VK_NULL_HANDLE) {
@@ -861,8 +864,35 @@ static void vk_blit(int src) {
     }
     set_view_rect();
     draw_image(&s->color,
-        s->color.w == targets[bound].color.w && s->color.h == targets[bound].color.h ? nearest : linear,
+        render_blit_exact(s->color.w, s->color.h, targets[bound].color.w, targets[bound].color.h) ? nearest : linear,
         dest_samples(), RB_BLEND_OFF);
+}
+
+static void vk_overlay(int layer, const unsigned char *rgba, int w, int h, float x, float width) {
+    VkdImage *image;
+    float columns;
+    QuadPush q;
+
+    if (!ready || bound < 0 || layer < 0 || layer >= RENDER_OVERLAYS || rgba == NULL || w <= 0 || h <= 0) {
+        return;
+    }
+    image = &overlays[layer];
+    columns = (float)targets[bound].color.w;
+    if (upload_rgba(image, rgba, w, h) != 0) {
+        return;
+    }
+    sampled(image);
+    if (open_dest() != 0) {
+        return;
+    }
+    set_view_rect();
+    quad_push(&q);
+    q.i[0] = 1;
+    q.rect[0] = 2.0f * x / columns - 1.0f;
+    q.rect[2] = 2.0f * (x + width) / columns - 1.0f;
+    if (bind_images(image, nearest, NULL, nearest) == 0) {
+        draw_quad(P_IMAGE, dest_samples(), BLEND_ALPHA, &q);
+    }
 }
 
 static void vk_vram_rect(int x, int y, int w, int h, int flags) {
@@ -1401,18 +1431,19 @@ static int window_begin(void) {
     return 0;
 }
 
-static void vk_present(unsigned int fbo, int full_w, int full_h, int x, int y, int w, int h, int nearest_filter,
-    const unsigned char *over, int ow, int oh, int ov_x, int ov_w, const RCrt *crt) {
-    Target *t = &targets[0];
-    int box = 1, has_overlay;
+static void vk_present(int slot, unsigned int fbo, int full_w, int full_h, int x, int y, int w, int h, int nearest_filter,
+    const RCrt *crt) {
+    Target *t;
+    int box = 1;
     QuadPush q;
 
     (void)fbo;
     (void)full_w;
     (void)full_h;
-    if (!ready || t->color.image == VK_NULL_HANDLE) {
+    if (!ready || slot < 0 || slot >= RENDER_TARGETS || targets[slot].color.image == VK_NULL_HANDLE) {
         return;
     }
+    t = &targets[slot];
     /* supersampling: a target an integer multiple of the rectangle is box-filtered down */
     if (w > 0 && h > 0 && t->color.w % w == 0 && t->color.h % h == 0 && t->color.w / w == t->color.h / h &&
             t->color.w / w > 1 && t->color.w / w <= 4) {
@@ -1421,11 +1452,7 @@ static void vk_present(unsigned int fbo, int full_w, int full_h, int x, int y, i
     bound = -1;
     dest = DEST_NONE;
     ms.on = 0;
-    has_overlay = over != NULL && ow > 0 && oh > 0 && upload_rgba(&overlay, over, ow, oh) == 0;
     sampled(&t->color);
-    if (has_overlay) {
-        sampled(&overlay);
-    }
     if (window_begin() != 0) {
         return;
     }
@@ -1457,12 +1484,6 @@ static void vk_present(unsigned int fbo, int full_w, int full_h, int x, int y, i
         if (bind_images(&t->color, nearest_filter ? nearest : linear, NULL, nearest) == 0) {
             draw_quad(P_IMAGE, 1, RB_BLEND_OFF, &q);
         }
-    }
-    if (has_overlay) {
-        if (ov_w > 0 && ov_x >= 0 && ov_x + ov_w <= w) {
-            set_rect(x + ov_x, y, ov_w, h); /* (the OSD's 4:3 line in the middle) */
-        }
-        draw_image(&overlay, nearest, 1, BLEND_ALPHA);
     }
 }
 
@@ -1507,6 +1528,7 @@ const RenderBackend render_backend_vk = {
     vk_begin,
     vk_blit,
     vk_vram_rect,
+    vk_overlay,
     vk_clear_depth,
     vk_view,
     vk_ms_begin,

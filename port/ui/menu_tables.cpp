@@ -5,7 +5,7 @@
 #include <cstring>
 
 #include "menu_rows.h"
-#include "stats_view.h"
+#include "guide_tab.h"
 
 extern "C" {
 int render_get_option(const char *key, char *out, int size);
@@ -192,7 +192,6 @@ const Row audio_rows[] = {
 
 // the extended stats (port/stats/stats_options.c's keys, docs/STATS.md)
 const Choice stats_spoilers[] = {{"Figures Only", "0"}, {"Hidden Effects", "1"}, {"Everything", "2"}};
-const Choice stats_sides[] = {{"Both Sides", "auto"}, {"Left", "left"}, {"Right", "right"}};
 const int game_speeds[] = {60, 75, 100, 125, 150}; // (port/host.h: PORT_GAME_SPEED_MIN, MAX)
 
 const int walk_speeds[] = {50, 60, 70, 75, 80, 85, 90, 95, 100};
@@ -320,20 +319,16 @@ const Row interface_rows[] = {
      "Shows the world and area name on the minimap's edges. Hidden while the area title shows.",
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_MAP | NEEDS_MINIMAP | PREVIEW | SUB},
     {nullptr, "Extended Stats", "", RowKind::heading},
-    {"stats_overlay", "Stats Panels",
-     "Shows hidden stats in panels beside item screens. At 4:3, show the panels with the Stats Panels key.",
+    {"stats_overlay", "Item Stats",
+     "Adds pages of hidden stats to item screens, opened with the Item Stats button, and names and stats on picked-up items.",
      RowKind::toggle},
     {"stats_compare", "Compare", "Compares the item with your equipped gear: max HP/MP, attack, defense, "
      "weight and attributes.", RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_STATS | SUB},
     {"stats_special", "Special", "Shows hidden effects such as regeneration, drain or element, plus durability "
      "and repair price.", RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_STATS | SUB},
-    {"stats_spoilers", "Spoilers", "How much the panels reveal. Everything includes the weaknesses of creatures you "
+    {"stats_spoilers", "Spoilers", "How much the pages reveal. Everything includes the weaknesses of creatures you "
      "have not met.", RowKind::choice, stats_spoilers,
      COUNT(stats_spoilers), 0, 0, 1, "%d", NEEDS_STATS | CHEAT},
-    {"stats_side", "Panel Position", "Panel placement in widescreen. Both Sides puts Compare on the right and the "
-     "rest on the left.", RowKind::choice, stats_sides, COUNT(stats_sides), 0, 0, 1, "%d", NEEDS_STATS | SUB},
-    {"stats_scale", "Panel Text Size", "Text size of the stats panels.", RowKind::slider, nullptr, 0, 50, 200, 10,
-     "%d%%", NEEDS_STATS | SUB},
     {nullptr, "Map Cheats", "", RowKind::heading, nullptr, 0, 0, 0, 1, "%d", CHEAT},
     {nullptr, "Map spoilers, all off by default.", "", RowKind::note, nullptr, 0, 0, 0, 1, "%d", CHEAT},
     {"automap_cheat_reveal", "Reveal Map", "Shows the full map of every area, explored or not.",
@@ -462,7 +457,7 @@ const char *row_blocked(const Row &row, bool headless) {
         return "Requires Trail set to Recent.";
     }
     if ((row.needs & NEEDS_STATS) && is("stats_overlay", "0")) {
-        return "Requires Stats Panels.";
+        return "Requires Item Stats.";
     }
     return nullptr;
 }

@@ -23,65 +23,6 @@ body {
 	height: 100%;
 }
 
-/* ---- While the menu is closed: only the hint, top right (under the game's MP gauge) -------------------------- */
-body.closed #shade, body.closed #spot, body.closed #window {
-	display: none;
-}
-
-#hint {
-	display: none;
-	position: absolute;
-	right: 10dp;
-	top: 16.1%; /* (of the height, as the gauge is: 58dp on a wide screen) */
-	height: 20dp;
-	padding: 2dp 10dp 0 8dp;
-	white-space: nowrap;
-	background-color: rgba(0, 0, 0, 150);
-	font-family: st; /* (over play: the game's font, at the HUD's pixel size) */
-	font-size: 12dp;
-	color: #b0b0b8;
-	line-height: 16dp; /* (a key's height, as the prompts') */
-}
-
-body.closed #hint {
-	display: flex; /* (its parts in a row, each on its top: no baseline to push the words down) */
-	flex-direction: row;
-	justify-content: flex-end;
-	align-items: flex-start;
-}
-
-/* the pause menu's lit lens under the words, as under its chosen entry */
-#hint lens {
-	left: 8dp;
-	right: 0;
-	bottom: 0;
-	decorator: image(game-art:row-lit);
-}
-
-#hint kc {
-	margin-right: 0;
-}
-
-/* (each part on the line's top: the pictures' 16dp boxes, the words on a 15dp line, so the words' capitals and every
-   picture share the box's middle) */
-#hint plus {
-	display: inline-block;
-	position: relative;
-	margin: 0 3dp;
-	font-size: 12dp;
-	line-height: 15dp;
-	vertical-align: top;
-}
-
-#hint what {
-	display: inline-block;
-	position: relative;
-	margin-left: 6dp;
-	line-height: 15dp;
-	vertical-align: top;
-	color: #f0a060;
-}
-
 /* menu_draw_backdrop: the game behind darkened (more than the game's subtract 32, so the help reads over bright
    places; the game holds still behind the menu) */
 #shade {

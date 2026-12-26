@@ -683,7 +683,7 @@ static const char *const option_names[] = {
     "automap_cheat_reveal", "automap_cheat_items", "automap_cheat_mechanisms", "automap_cheat_creatures", "automap_cheat_secrets",
     "automap_cheat_hints", "automap_cheat_ids", "automap_trail", "automap_trail_steps",
     /* the extended stats' (port/stats/stats_options.c keeps them) */
-    "stats_overlay", "stats_compare", "stats_special", "stats_spoilers", "stats_side", "stats_scale",
+    "stats_overlay", "stats_compare", "stats_special", "stats_spoilers",
     "fix_weapon_element", "fix_focus_speed", "fix_magic_attack_display",
     /* the first-start setup's and the player menu's (docs/PRESETS.md) */
     "setup_version", "preset", "cheats_shown",
@@ -1414,8 +1414,6 @@ static const char settings_template[] =
     "stats_compare = 1\n"
     "stats_special = 1\n"
     "stats_spoilers = 1\n"
-    "stats_side = auto\n"
-    "stats_scale = 100\n"
     "# the game's speed in percent (walking, turning, enemies, timers; not the music), 60 to 150. 100 is the PS1's\n"
     "# limit; it ran slower in heavy scenes, and 75 is a typical speed there\n"
     "game_speed = 100\n"
@@ -1601,6 +1599,7 @@ static const struct {
  * them) when the file is written */
 static const char *const retired_keys[] = {
     "save_slot", /* the F6 slot of the quick saves (0..9), until 2026-12-12: the save slots replaced it */
+    "stats_side", "stats_scale", /* the stats panels' place and size, until 2026-12-25: they are pages of the screen now */
 };
 
 static int retired_key(const char *key) {
@@ -2797,7 +2796,7 @@ static int draw_picture(int slot, int w, int h, int ps1_look, unsigned int draw_
     }
     pillar = v.wide > 1.0f && render_record_pillar(cur, slots[slot].valid ? slots[slot].pillar : -1, saved);
     if (pillar) {
-        v.box_w = (h * 4 + 1) / 3;
+        v.box_w = (h * 4 * render_column_part(w, h, v.wide) + 1) / 3;
         if (v.box_w < w) {
             v.box_x = (w - v.box_w) / 2;
         } else {
@@ -2824,11 +2823,47 @@ static int draw_picture(int slot, int w, int h, int ps1_look, unsigned int draw_
     return 0;
 }
 
+/* ---- what the port draws over the game's picture (docs/ON_SCREEN.md): the messages, the mods' texts and pictures, and the
+ * HUD picture (render_set_hud). Laid over a copy of the picture, which goes through the CRT filter with it: the picture
+ * itself stays the game's, which may draw its next frame over it or save it behind a menu */
+#define LAYERED (RENDER_TARGETS - 1) /* the copy's target */
 #define OSD_W 320
 #define OSD_H 240
-#define OSD_ROWS_MOST 1080 /* of the mods' pictures: above, the overlay has a half, a third... of the window's rows */
+#define OSD_ROWS_MOST 1080 /* of the mods' pictures: above, they have a half, a third... of the picture's rows */
+enum { LAYER_PICTURES, LAYER_TEXTS, LAYER_HUD }; /* (RENDER_OVERLAYS) */
 
-/* the OSD's line and the mods' texts as an RGBA overlay at 320x240 (port/platform/osd.c draws into RGB rows) */
+static const RHudPicture *(*hud_picture)(double aspect);
+
+void render_set_hud(const RHudPicture *(*draw)(double aspect)) {
+    hud_picture = draw;
+}
+
+/* The mods' pictures for a 4:3 part of w x h, kept until one of them changes; NULL when there is no memory for them */
+static const unsigned char *mod_pictures(int w, int h) {
+    static unsigned char *kept;
+    static int kept_w, kept_h;
+    static unsigned int kept_change;
+    size_t bytes = (size_t)w * (size_t)h * 4;
+
+    if (kept == NULL || w != kept_w || h != kept_h) {
+        free(kept);
+        kept = malloc(bytes);
+        if (kept == NULL) {
+            return NULL;
+        }
+        kept_w = w;
+        kept_h = h;
+        kept_change = port_screen_pictures_change() - 1;
+    }
+    if (kept_change != port_screen_pictures_change()) {
+        memset(kept, 0, bytes);
+        port_screen_pictures_draw(kept, w, h);
+        kept_change = port_screen_pictures_change();
+    }
+    return kept;
+}
+
+/* the messages and the mods' texts at 320 x 240 (port/platform/osd.c draws into RGB rows) */
 static const unsigned char *osd_texts(void) {
     static unsigned char rgba[OSD_W * OSD_H * 4];
     int i;
@@ -2843,69 +2878,57 @@ static const unsigned char *osd_texts(void) {
     return rgba;
 }
 
-/* the texts over `rgba`, each of their pixels as large as fits */
-static void lay_texts_over(unsigned char *rgba, int w, int h) {
-    const unsigned char *texts = osd_texts();
-    int x, y;
+/* a layer of `columns` over the middle of a target of w, each `column` wide: on whole pixels where a column is (nearly)
+ * whole, as the game's own picture begins there */
+static void lay_layer(int layer, const unsigned char *rgba, int columns, int rows, int w, float column) {
+    float whole = floorf(column + 0.5f), x;
 
-    for (y = 0; y < h; y++) {
-        const unsigned char *row = texts + (size_t)(y * OSD_H / h) * OSD_W * 4;
-
-        for (x = 0; x < w; x++) {
-            const unsigned char *from = row + (size_t)(x * OSD_W / w) * 4;
-
-            if (from[3] != 0) {
-                memcpy(rgba + ((size_t)y * w + x) * 4, from, 4);
-            }
-        }
+    if (whole >= 1.0f && fabsf(column - whole) < 0.02f) {
+        column = whole;
+        x = floorf(((float)w - (float)columns * column) * 0.5f);
+    } else {
+        x = ((float)w - (float)columns * column) * 0.5f;
     }
+    backend->overlay(layer, rgba, columns, rows, x, (float)columns * column);
 }
 
-/* What lies over a picture whose 4:3 part is w x h of the window: NULL nothing. The mods' pictures are drawn at the window's
- * own size and kept until one of them changes */
-static const unsigned char *osd_overlay(int w, int h, int *ow, int *oh) {
-    static unsigned char *kept, *out;
-    static int kept_w, kept_h;
-    static unsigned int kept_change;
-    int less = (h + OSD_ROWS_MOST - 1) / OSD_ROWS_MOST;
-    size_t bytes;
-
+/* over the bound target's middle, `width` columns of its w */
+static void lay_osd(int w, int h, float width) {
     if (!port_osd_wanted()) {
-        return NULL;
+        return;
     }
-    *ow = OSD_W;
-    *oh = OSD_H;
-    if (!port_osd_has_pictures() || w < less || h < 1) {
-        return osd_texts();
-    }
-    w /= less;
-    h /= less;
-    bytes = (size_t)w * (size_t)h * 4;
-    if (kept == NULL || w != kept_w || h != kept_h) {
-        free(kept);
-        free(out);
-        kept = malloc(bytes);
-        out = malloc(bytes);
-        if (kept == NULL || out == NULL) {
-            free(kept);
-            free(out);
-            kept = out = NULL;
-            return osd_texts();
+    if (port_osd_has_pictures()) {
+        int less = (h + OSD_ROWS_MOST - 1) / OSD_ROWS_MOST, pw = (int)(width + 0.5f) / less, ph = h / less;
+        const unsigned char *pictures = pw > 0 && ph > 0 ? mod_pictures(pw, ph) : NULL;
+
+        if (pictures != NULL) {
+            lay_layer(LAYER_PICTURES, pictures, pw, ph, w, width / (float)pw);
         }
-        kept_w = w;
-        kept_h = h;
-        kept_change = port_screen_pictures_change() - 1;
     }
-    if (kept_change != port_screen_pictures_change()) {
-        memset(kept, 0, bytes);
-        port_screen_pictures_draw(kept, w, h);
-        kept_change = port_screen_pictures_change();
+    lay_layer(LAYER_TEXTS, osd_texts(), OSD_W, OSD_H, w, width / (float)OSD_W);
+}
+
+/* the target to present for a picture `hor` times as wide as 4:3: the game's, or the copy with the layers over it */
+static int lay_over(const RHudPicture *hud, double hor) {
+    int w = slots[0].w, h = slots[0].h;
+    float width;
+
+    if (hud == NULL && !port_osd_wanted()) {
+        return 0;
     }
-    memcpy(out, kept, bytes);
-    lay_texts_over(out, w, h);
-    *ow = w;
-    *oh = h;
-    return out;
+    if (hud != NULL) {
+        w *= render_finer_columns(w, hor, hud->screen_w);
+    }
+    if (backend->begin(LAYERED, w, h, NULL) != 0) {
+        return 0;
+    }
+    backend->blit(0);
+    width = (float)((double)w / hor);
+    lay_osd(w, h, width);
+    if (hud != NULL) {
+        lay_layer(LAYER_HUD, hud->rgba, hud->w, hud->h, w, width / (float)hud->screen_w);
+    }
+    return LAYERED;
 }
 
 /* M2g: the picture's shape for a window of target_w x target_h: the setting's ratio, or (auto) the
@@ -3153,8 +3176,8 @@ static void crt_values(const RenderSettings *s, int vh, int sw, int sh, double h
 }
 
 void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_ns) {
-    int vw, vh, w, h, ow = 0, oh = 0, ss, ov_w;
-    const unsigned char *osd;
+    int vw, vh, w, h, ss;
+    const RHudPicture *hud;
     const RFrame *cur = preview, *prev;
     RCrt crt;
     double a, hor, t0 = 0.0;
@@ -3202,21 +3225,20 @@ void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_n
         w = (int)((double)h * a / 2.0 + 0.5) * 2; /* (even: the 4:3 middle starts on a whole pixel) */
     }
     hor = (double)w / ((double)h * 4.0 / 3.0);
-    if (!render_settings.ps1_look && cur != NULL && w < cur->screen_w) {
-        /* a hi-res screen (640 wide: the equip info, the shops' text) needs 640 columns or its glyphs lose every
-         * other one at a small render scale: the picture keeps its shape, only its columns are finer */
-        w = cur->screen_w;
+    if (!render_settings.ps1_look && cur != NULL) {
+        w *= render_finer_columns(w, hor, cur->screen_w);
     }
-    if (draw_picture(0, w, h, render_settings.ps1_look, render_settings.draw_only, now_ns, preview,
-            render_settings.ps1_look ? 1.0f : (float)hor) != 0) {
+    if (render_settings.ps1_look) {
+        hor = 1.0;
+    }
+    hud = hud_picture != NULL ? hud_picture(hor * 4.0 / 3.0) : NULL; /* (first: it may hide figures of the game's) */
+    if (draw_picture(0, w, h, render_settings.ps1_look, render_settings.draw_only, now_ns, preview, (float)hor) != 0) {
         return;
     }
-    ov_w = (vh * 4 + 1) / 3;
-    osd = osd_overlay(ov_w < vw ? ov_w : vw, vh, &ow, &oh);
     crt_values(&render_settings, vh, cur != NULL ? cur->screen_w : 320, cur != NULL ? cur->screen_h : 240,
-        render_settings.ps1_look ? 1.0 : hor, &crt);
-    backend->present(fbo, target_w, target_h, (target_w - vw) / 2, (target_h - vh) / 2, vw, vh,
-        render_settings.ps1_look, osd, ow, oh, ov_w < vw ? (vw - ov_w) / 2 : 0, ov_w < vw ? ov_w : vw, &crt);
+        hor, &crt);
+    backend->present(lay_over(hud, hor), fbo, target_w, target_h, (target_w - vw) / 2, (target_h - vh) / 2, vw, vh,
+        render_settings.ps1_look, &crt);
     pictures_presented++;
     pictures_texanim += pic_texanim_on && pic_texanim.moving > 0;
     if (pic_ctx_valid) {

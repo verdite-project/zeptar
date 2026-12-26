@@ -59,7 +59,6 @@ enum {
     PORT_ACT_TELEPORT_NEXT, /* the next teleport point; with Shift the previous (PORT_KEY_F9) */
     PORT_ACT_TELEPORT,     /* go there (PORT_KEY_F10) */
     PORT_ACT_FULLSCREEN,   /* full screen on / off (Alt+Enter too, always) */
-    PORT_ACT_STATS,        /* the extended stats' panels in 4:3: show / hide (docs/STATS.md) */
     PORT_ACT_RELEASE_MOUSE, /* let the mouse go / take it back (a click in the window also takes it back) */
     /* menus */
     PORT_ACT_MENU_UP,
@@ -75,6 +74,7 @@ enum {
     PORT_ACT_DETAILS,      /* details, the other view (TRIANGLE's uses) */
     PORT_ACT_SELECT_RANGE, /* the arrange list's range (SQUARE) */
     PORT_ACT_TIDY,         /* the arrange list's gaps closed (SELECT) */
+    PORT_ACT_STATS,        /* the extended stats on an item screen: the next page of figures (docs/STATS.md) */
     /* play: the cinematic camera (cinematic.h; only with its cheat on) */
     PORT_ACT_CINEMATIC,    /* fly / land */
     PORT_ACT_HIDE_HUD,     /* the HUD out of the picture / back (cheats.h) */
@@ -246,6 +246,9 @@ void port_controls_sample_mouse(void);
  * (st_controls_default_buttons). Not in a replay or a comparison run (--input, --timing, --state-out): the game's
  * page as on the PlayStation */
 unsigned int port_controls_button_page(unsigned int held);
+/* `held` as the game may have it with a page of figures over its screen (port/include/port/stats.h, port_stats_back): the
+ * press of CIRCLE or CROSS that closes the page is taken out, until it is let go. Once a vblank */
+unsigned int port_controls_stats_page(unsigned int held);
 int port_controls_owns_buttons(void);
 /* (game side) pad_state.buttons back to pad_set_default_buttons' when they differ (an old save's, a save state's):
  * 1 when they were changed */

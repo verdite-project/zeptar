@@ -381,8 +381,9 @@ every preset, [PRESETS.md](PRESETS.md)). It works in the modern look and with th
 
 **Where.** One pass at present (`render_present` hands the backend an `RCrt`, render_backend.h): target 0 (the 3D and
 the game's own 2D, so the HUD, the game's pause menus and the movies) goes through it instead of the plain scale. What
-is drawn after present is not filtered: the OSD's lines, the F1 menu, the save screens, the automap, the status
-timers and the stats panels (port UI, kept crisp). With `crt = off` the present is the one from before, byte for byte.
+is drawn after present is not filtered: the F1 menu, the save screens and the automap (port UI, kept crisp). The port's
+layers over play (messages, FPS counter, hint, item stats, versus mode's window: [ON_SCREEN.md](ON_SCREEN.md)) are laid
+over a copy of target 0 before the filter, so they go through it. With `crt = off` the present is the one from before, byte for byte.
 Screenshots of the game (`render_thumbnail`, `--dump-pictures`) read target 0, so they have no filter either.
 
 **The shader.** `port/render/vk/shaders/crt.glsl`, written for the port (MIT), after the ideas of Timothy Lottes'

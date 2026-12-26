@@ -69,6 +69,9 @@ void port_log(const char *format, ...) {
     vfprintf(stderr, format, args);
     va_end(args);
 }
+int port_stats_covers_figures(void) {
+    return 0;
+}
 _Noreturn void port_exit(int code, const char *why) {
     fprintf(stderr, "exit %d: %s\n", code, why);
     exit(code);
@@ -293,6 +296,20 @@ static int message_dim_case(int flag, int option, int ps1_look, RDrawList *l) {
     l->path_mask = R_PATH_ALL;
     render_2d_draw(&ctx, c, NULL, l);
     return l->count;
+}
+
+/* a hi-res page (640 wide) in a picture of few columns: the picture gets as many as its 4:3 part needs, and that part stays
+ * 4:3 on the screen */
+static void test_hires_columns(void) {
+    const double wide = 427.0 / 320.0;
+
+    CHECK(render_finer_columns(320, 1.0, 320) == 1, "columns: a 320-wide screen needs no more");
+    CHECK(render_finer_columns(320, 1.0, 640) == 2, "columns: 640 in a 4:3 picture of 240 lines");
+    CHECK(render_finer_columns(427, wide, 640) == 2, "columns: 640 in a 16:9 picture of 240 lines");
+    CHECK(render_finer_columns(1920, wide, 640) == 1, "columns: enough at 1080 lines");
+    CHECK(render_column_part(427, 240, (float)wide) == 1, "columns: as wide as the rows are high");
+    CHECK(render_column_part(854, 240, (float)wide) == 2, "columns: half as wide, so the 4:3 part has 640");
+    CHECK(render_column_part(1920, 1080, (float)wide) == 1, "columns: 1080 lines, as wide as high");
 }
 
 static void test_message_dim(void) {
@@ -2565,8 +2582,8 @@ static void capture_keep(const unsigned char *px, int w, int h) {
 #else
 #define TGLCALL
 #endif
-/* GL: target 0 presented into a framebuffer of its own (a texture), read back top row first */
-static int gl_present_read(const RCrt *crt, unsigned char *out) {
+/* GL: target `slot` presented into a framebuffer of its own (a texture), read back top row first */
+static int gl_present_read(int slot, const RCrt *crt, unsigned char *out) {
     typedef void(TGLCALL * GenF)(int, unsigned int *);
     typedef void(TGLCALL * BindF)(unsigned int, unsigned int);
     typedef void(TGLCALL * TexImageF)(unsigned int, int, int, int, int, int, unsigned int, unsigned int, const void *);
@@ -2594,7 +2611,7 @@ static int gl_present_read(const RCrt *crt, unsigned char *out) {
     gen_fb(1, &fb);
     bind_fb(0x8D40 /* GL_FRAMEBUFFER */, fb);
     fb_tex(0x8D40, 0x8CE0 /* GL_COLOR_ATTACHMENT0 */, 0x0DE1, tex, 0);
-    be->present(fb, CRT_W, CRT_H, 0, 0, CRT_W, CRT_H, 0, NULL, 0, 0, 0, 0, crt);
+    be->present(slot, fb, CRT_W, CRT_H, 0, 0, CRT_W, CRT_H, 0, crt);
     bind_fb(0x8D40, fb);
     pixel_store(0x0D05 /* GL_PACK_ALIGNMENT */, 1);
     read(0, 0, CRT_W, CRT_H, 0x1908, 0x1401, crt_flip); /* (bottom row first) */
@@ -2607,20 +2624,20 @@ static int gl_present_read(const RCrt *crt, unsigned char *out) {
     return 0;
 }
 
-/* target 0 presented over the whole window picture (CRT_W x CRT_H) with `crt` (NULL: as before the filter), read
+/* target `slot` presented over the whole window picture (CRT_W x CRT_H) with `crt` (NULL: as before the filter), read
  * back into out (crt_base or crt_px); 0: read */
-static int present_read(const RCrt *crt, unsigned char *out) {
+static int present_slot_read(int slot, const RCrt *crt, unsigned char *out) {
     int r = -1;
 
     if (strcmp(be->name, "gl") == 0) {
-        r = gl_present_read(crt, out);
+        r = gl_present_read(slot, crt, out);
     }
 #ifdef ST_HAVE_VULKAN
     else {
         int w = 0, h = 0;
 
         if (render_vk_frame_begin(CRT_W, CRT_H, 0) == 0) {
-            be->present(0, CRT_W, CRT_H, 0, 0, CRT_W, CRT_H, 0, NULL, 0, 0, 0, 0, crt);
+            be->present(slot, 0, CRT_W, CRT_H, 0, 0, CRT_W, CRT_H, 0, crt);
             r = render_vk_read_window(out, CRT_W * CRT_H * 4, &w, &h) == 0 && w == CRT_W && h == CRT_H ? 0 : -1;
         }
         render_vk_frame_end();
@@ -2630,6 +2647,10 @@ static int present_read(const RCrt *crt, unsigned char *out) {
         capture_keep(out, CRT_W, CRT_H);
     }
     return r;
+}
+
+static int present_read(const RCrt *crt, unsigned char *out) {
+    return present_slot_read(0, crt, out);
 }
 
 /* the mean of r + g + b over a rectangle of crt_px */
@@ -2750,6 +2771,75 @@ static void test_crt(void) {
     }
 }
 
+/* the port's layers (render.c, RenderBackend.overlay): over a copy of the picture, which stays as it was; pixel for pixel,
+ * also on a copy twice as wide, past the sides too; and through the CRT filter with the picture */
+static void test_overlay(void) {
+    enum { COPY = RENDER_TARGETS - 1, LW = 8, LH = 240 };
+    static unsigned char before[320 * 240 * 4], after[640 * 240 * 4];
+    static unsigned char layer[LW * LH * 4];
+    static const float black[3] = { 0.0f, 0.0f, 0.0f };
+    RPrim p[1];
+    RCrt crt;
+    int w = 0, h = 0, i, wrong = 0, dips;
+
+    p[0] = view_rect(-2400, -1800, 2400, 1800, 2000, 60);
+    memset(&feat_look, 0, sizeof feat_look);
+    feat_slot = 0;
+    CHECK(draw_modern(p, 1, 320, 1.0f, 0) == 0, "overlay: the picture drawn");
+    feat_slot = 1;
+    CHECK(be->read_rgba(0, before, sizeof before, &w, &h) == 0 && w == 320 && h == 240, "overlay: the picture read");
+
+    /* columns: opaque white, clear, half black, clear, then green */
+    for (i = 0; i < LW * LH; i++) {
+        unsigned char *c = &layer[i * 4];
+        int x = i % LW;
+
+        c[0] = c[2] = x == 0 ? 255 : 0;
+        c[1] = x == 0 || x >= 4 ? 255 : 0;
+        c[3] = x == 0 || x >= 4 ? 255 : x == 2 ? 128 : 0;
+    }
+    CHECK(be->begin(COPY, 640, 240, black) == 0, "overlay: the copy");
+    be->blit(0);
+    be->overlay(0, layer, LW, LH, 100.0f, 2.0f * LW);
+    be->overlay(1, layer, LW, LH, 632.0f, 2.0f * LW);
+    CHECK(be->read_rgba(COPY, after, sizeof after, &w, &h) == 0 && w == 640 && h == 240, "overlay: the copy read");
+    for (i = 0; i < 640 * 240; i++) {
+        const unsigned char *a = &after[i * 4], *b = &before[(i / 640 * 320 + i % 640 / 2) * 4];
+        int x = i % 640, column = x >= 632 ? (x - 632) / 2 : x >= 100 && x < 116 ? (x - 100) / 2 : 1;
+
+        if (column == 0) {
+            wrong += a[0] != 255 || a[1] != 255 || a[2] != 255;
+        } else if (column >= 4) {
+            wrong += a[0] != 0 || a[1] != 255 || a[2] != 0;
+        } else if (column == 2) {
+            wrong += abs(a[0] * 2 - b[0]) > 4;
+        } else {
+            wrong += memcmp(a, b, 3) != 0;
+        }
+    }
+    CHECK(wrong == 0, "overlay: every pixel its layer's or the picture's (%d wrong)", wrong);
+    CHECK(be->read_rgba(0, after, sizeof after, &w, &h) == 0 && memcmp(before, after, sizeof before) == 0,
+        "overlay: the picture itself untouched");
+
+    /* a grey layer over everything, filtered: a gap every line of the game */
+    memset(layer, 150, sizeof layer);
+    for (i = 0; i < LW * LH; i++) {
+        layer[i * 4 + 3] = 255;
+    }
+    CHECK(be->begin(COPY, 320, 240, black) == 0, "overlay: the copy again");
+    be->blit(0);
+    be->overlay(2, layer, LW, LH, 0.0f, 320.0f);
+    memset(&crt, 0, sizeof crt);
+    crt.on = 1;
+    crt.cols = 320;
+    crt.lines = 240;
+    crt.scanlines = 0.85f;
+    crt.mask_px = 1;
+    CHECK(present_slot_read(COPY, &crt, crt_px) == 0, "overlay: presented with the filter");
+    dips = crt_dips(640, 400, 160);
+    CHECK(dips >= 38 && dips <= 41, "overlay: the filter's lines over the layer (%d over 40 lines)", dips);
+}
+
 /* ---- the suite, on a backend ---------------------------------------------------------------------------------- */
 
 static void gpu_suite(void) {
@@ -2775,6 +2865,7 @@ static void gpu_suite(void) {
     test_ground_embed();
     test_look();
     test_crt();
+    test_overlay();
 }
 
 static SDL_Window *gl_window;
@@ -3167,6 +3258,7 @@ int main(int argc, char **argv) {
     test_tick_factor();
     test_records();
     test_record_shape();
+    test_hires_columns();
     test_menu_mouse_map();
     test_fov();
     test_hands_fov();

@@ -95,16 +95,18 @@ void port_versus_league_result(const PortVersusFight *f, int winner, int how, in
 
 /* the controls window and the prompts: a screen says it is there at each of its passes; a load stops them for a while */
 #define SCREEN_VBLANKS 12
-static int screen_now, screen_open, screen_count;
+static int screen_now, screen_page, screen_count;
 static unsigned int screen_vblank;
 static PortVersusMoves screen_moves[2];
 
-void port_versus_screen(int screen, int open, const PortVersusMoves *moves, int count) {
+void port_versus_screen(int screen, int page, const PortVersusMoves *moves, int count) {
     int i;
 
-    if (open != screen_open) {
-        port_log("[versus] the controls window %s (vblank %u)\n", open ? "opens" : "closes", port_vblank_count);
-        for (i = 0; open && i < count; i++) {
+    if (page != screen_page && page != 0 && screen_page != 0) {
+        port_log("[versus] the controls window turns to page %d (vblank %u)\n", page, port_vblank_count);
+    } else if (page != screen_page) {
+        port_log("[versus] the controls window %s (vblank %u)\n", page ? "opens" : "closes", port_vblank_count);
+        for (i = 0; page && i < count; i++) {
             const int *d = moves[i].damage;
 
             /* (of what it does not have -1, as without an opponent) */
@@ -113,7 +115,7 @@ void port_versus_screen(int screen, int open, const PortVersusMoves *moves, int 
         }
     }
     screen_now = screen;
-    screen_open = open;
+    screen_page = page;
     screen_count = count;
     screen_vblank = port_vblank_count;
     for (i = 0; i < count && i < 2; i++) {
@@ -121,11 +123,11 @@ void port_versus_screen(int screen, int open, const PortVersusMoves *moves, int 
     }
 }
 
-int port_versus_screen_now(int *open, const PortVersusMoves **moves, int *count) {
+int port_versus_screen_now(int *page, const PortVersusMoves **moves, int *count) {
     if (port_program_current != VERSUS_PROGRAM || port_vblank_count - screen_vblank > SCREEN_VBLANKS) {
         return PORT_VERSUS_SCREEN_NONE;
     }
-    *open = screen_open;
+    *page = screen_page;
     *moves = screen_moves;
     *count = screen_count;
     return screen_now;

@@ -91,13 +91,14 @@ Nothing in the game tells how a fight is controlled. How it works (`fighter_upda
   Guard or Switch Attack (Cross) puts another one in its place, from its start. The first one has rarely hit by then. Of the 113
   creatures to choose from 28 have one for their attack and 25 for their special; 29 have no attack and 28 no special.
 
-A window (464 x 330 pixels of the game's font, drawn smaller in a window of the program too small for that) lists the controls and the moves of the creatures that matter there. It opens with
+A window in the game's own frame and that mode's font, on its 640 x 240 screen ([ON_SCREEN.md](ON_SCREEN.md)), has two pages: the
+controls, and the moves of the creatures that matter there. Left, Right, L1, R1 or the wheel turn them. It opens with
 
 - CONTROLS in the pause menu, or Details (Triangle; F) there: both fighters' moves, with what each takes off the other
   in percent of its full hit points, all the rules and the balance counted (`vs_rules_estimate`). A special's is for
   each of its hits: some hit several times. 0% is an opponent immune to its kind of damage.
 - Details on the setup page: the controls alone.
-- Tidy List (Select; T) in creature select or on a creature's entry: that creature's moves.
+- Tidy List (Select; T) in creature select or on a creature's entry: that creature's moves, the second page.
 
 The pause menu's CONTROLS, between CONTINUE and EXIT, is in the game's own lettering (`game/units/vs/vs_pause.c`): the disc's
 banners are pictures of whole words, so it is put together from the letters of CONTINUE, PAUSE and EXIT.

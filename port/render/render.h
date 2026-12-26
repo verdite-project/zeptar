@@ -652,6 +652,12 @@ void render_texanim_whole(RTexAnimPicture *p);
  * screen's shape (`saved`, the same values): over a picture of play it is widescreen, the saved screen drawn
  * at the full width and the menu's 4:3 panels centred over it (its full-screen darken stretched). */
 int render_record_pillar(const RFrame *f, int last, int saved);
+/* how many times as many columns a picture of w, `hor` times as wide as 4:3, needs for its 4:3 part to have the screen's
+ * `screen_w`: a hi-res screen's (640 wide: the equip info, versus mode's menus) glyphs lose every other one at a small
+ * render scale otherwise. The picture keeps its shape, only its columns are finer */
+int render_finer_columns(int w, double hor, int screen_w);
+/* a picture's columns to one as wide as a row is high (render_finer_columns), for one `wide` times as wide as 4:3 */
+int render_column_part(int w, int h, float wide);
 /* the mouse in menus (docs/CONTROLS.md, "Mouse in menus"): point (x, y) of a win_w x win_h window, in the window's
  * own units, in the logical screen's coordinates (screen_w x screen_h): the picture of shape `aspect` (width over
  * height, at least 4:3) is fitted into the window and centred, and the 4:3 screen sits in the picture's middle at
@@ -674,7 +680,17 @@ int render_ready(void);
 int render_view_has_world(void);
 void render_preview_show(const RFrame *f);
 void render_lighting_bypass(int on);
-/* draws the picture into framebuffer `fbo` (0: the window) of target_w x target_h, with the OSD;
+/* What the port draws over the game's picture as part of it (docs/ON_SCREEN.md): `w` x `h` RGBA8, top row first, straight
+ * alpha, over all of the picture's rows, its middle on the picture's. `screen_w` of its columns are as wide as the 4:3
+ * screen (320, or 640 over versus mode's menus) */
+typedef struct {
+    const unsigned char *rgba;
+    int w, h, screen_w;
+} RHudPicture;
+/* who draws it (port/ui/hud_view.h): asked before each picture `aspect` wide a row high; NULL nothing this time, and valid
+ * until it is asked again. NULL: nobody */
+void render_set_hud(const RHudPicture *(*draw)(double aspect));
+/* draws the picture into framebuffer `fbo` (0: the window) of target_w x target_h, with the port's layers over it;
  * now_ns is the picture's time (real, or simulated when headless) */
 void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_ns);
 /* render_map_point at the picture shape render_present uses for a window of win_w x win_h (the aspect setting,

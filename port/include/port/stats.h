@@ -137,10 +137,21 @@ int port_stats_option(const char *key); /* a key's value (0 for an unknown key) 
  *   V:seen:KIND       the creature book lists KIND (its seen bit); V:killed:KIND also counts it killed
  */
 int port_stats_parse_option(int argc, char **argv, int *i);
-/* the Stats key (port/platform/controls.c, PORT_ACT_STATS): shows or hides the panels where the picture has no side
- * margins (4:3) */
-void port_stats_toggle(void);
-int port_stats_toggled(void);
+/* The pages of figures over an item screen: page 0 is the game's own, 1 .. count those the view has for what is in focus
+ * (port/ui/stats_view.cpp), one after the other at each press of the Stats key (PORT_ACT_STATS). All on the main thread.
+ * port_stats_offer: the view, before each picture: `screen` (PORT_FOCUS_*) has `count` pages (0: none); the page to show,
+ *   0 again when the screen is another one than the last time
+ * port_stats_key: the key was pressed (the controls); `also_range`: it also selects the arrange screens' range, which
+ *   keeps it there. 1: it turned a page
+ * port_stats_back: Back was pressed; 1: it closed the pages and is not for the game (not on the equip screen, whose
+ *   pages cover nothing the player works with) */
+int port_stats_offer(int screen, int count);
+int port_stats_key(int also_range);
+int port_stats_back(void);
+/* the page now on show is over the equip screen's own two columns of figures, which are not drawn (render_2d.c) */
+int port_stats_covers_figures(void);
+/* `screen` is one of the arrange screens */
+int port_stats_range_screen(int screen);
 /* --stats-log given */
 int port_stats_logging(void);
 const char *port_stats_usage(void);

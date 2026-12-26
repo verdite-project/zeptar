@@ -12,7 +12,7 @@ shape). Code: `port/ui/setup.h` (the pages and their flow), `port/render/presets
 - **Classic + Visuals**: the same game with every picture upgrade: the native renderer at the window's resolution,
   widescreen, the high frame rate, no wobble, MSAA, filtered textures, smoother lighting. Nothing that changes play but a
   controller's sticks, which are twin-stick ([CONTROLS.md](CONTROLS.md) section 5).
-- **Remake**: Classic + Visuals, plus the map and minimap, the stats panels, the fixes for the game's stat bugs and
+- **Remake**: Classic + Visuals, plus the map and minimap, the item stats, the fixes for the game's stat bugs and
   every convenience (keys used for you, potions first, no loading screens in the menus, and so on).
 
 A preset is a list of values set once. The player can change any of them afterwards in F1. The file keeps which
@@ -167,12 +167,10 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `fast_menu_loads` | Interface > Instant Menus | b | 0 | 0 | 1 | |
 | `shield_size` | Gameplay > Shield Size | a\* | 100 | 100 | 100 | Borderline: a smaller shield shows more of the screen while blocking. |
 | `shield_ghost` | Gameplay > Transparent Shield | a\* | 0 | 0 | 0 | Borderline: as Shield Size. |
-| `stats_overlay` | Interface > Stats Panels | b | 0 | 0 | 1 | The extended stats. |
-| `stats_compare` | Interface > Compare | b | 1 | 1 | 1 | What the panels show once on: on in every preset, so turning the panels on later shows them whole. |
+| `stats_overlay` | Interface > Item Stats | b | 0 | 0 | 1 | The extended stats. |
+| `stats_compare` | Interface > Compare | b | 1 | 1 | 1 | What the pages show once on: on in every preset, so turning Item Stats on later shows them whole. |
 | `stats_special` | Interface > Special | b | 1 | 1 | 1 | As Compare. |
 | `stats_spoilers` | Cheats > Spoilers | cheat | - | - | - | Level 2 tells creatures' weaknesses before you meet them. |
-| `stats_side` | Interface > Panel Position | c | - | - | - | Personal layout. |
-| `stats_scale` | Interface > Panel Text Size | c | - | - | - | Personal. |
 | `fix_weapon_element` | Gameplay > Weapon Elements | b | 0 | 0 | 1 | Changes play: a retail bug fixed. |
 | `fix_focus_speed` | Gameplay > Focus and Speed Gauges | b | 0 | 0 | 1 | Changes play: a retail bug fixed. |
 | `fix_magic_attack_display` | Gameplay > Magic Attack Display | b | 0 | 0 | 1 | Display only, but a stat fix. |

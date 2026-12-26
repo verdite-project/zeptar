@@ -101,7 +101,7 @@ const OwnText own_texts[] = {
     {SetupOwn::card_visuals, "Classic + Visuals", "Modern visuals, original gameplay.",
      "Widescreen, high resolution and high FPS, with twin-stick controls. Gameplay is unchanged."},
     {SetupOwn::card_remake, "Remake", "Modern visuals, gameplay fixes and QoL features.",
-     "Classic + Visuals with the map, stats panels, gameplay fixes, Run Button, Auto Unlock and other QoL features."},
+     "Classic + Visuals with the map, item stats, gameplay fixes, Run Button, Auto Unlock and other QoL features."},
     {SetupOwn::card_keep, "Current Settings", "No changes.",
      "Continues without changing any settings."},
     {SetupOwn::skip, "Skip", "", "Starts the game with your current settings. You can change them later with F1."},

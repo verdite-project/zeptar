@@ -25,7 +25,7 @@ KEYS (Keyboard and Mouse; change the scheme or rebind in F1 > Key Bindings)
   Escape or Tab      Game menu; go back in menus, skip movies
   P                  Pause
   F2, F4             Quick save, quick load
-  M, F6              Map, stats panels (when turned on in F1)
+  M, X               Map; item stats on item screens (when turned on in F1)
   `  (hold)          Fast forward
   F11, Alt+Enter     Fullscreen
   Keyboard Only scheme: Q E turn, R V look up and down, F interacts.

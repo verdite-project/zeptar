@@ -45,7 +45,7 @@ void port_cd_deliver_due(void); /* (port/sdk/cd.c) */
 void port_cd_read_done(void);   /* (port/sdk/cd.c) the drive as after a read of the game's own */
 
 /* the controls window and the menus' button prompts (game/units/vs/vs_moves.c, port/ui/versus_view.cpp): the screen that
- * is up, whether the window is over it, and the moves it lists */
+ * is up, the window's page over it (0: it is closed; PORT_VERSUS_PAGE_*), and the moves it lists */
 enum {
     PORT_VERSUS_SCREEN_NONE,
     PORT_VERSUS_SCREEN_SETUP,
@@ -58,6 +58,7 @@ enum {
     PORT_VERSUS_SCREEN_PAUSE,
     PORT_VERSUS_SCREEN_QUESTION /* the match's end: no way back */
 };
+enum { PORT_VERSUS_PAGE_CONTROLS = 1, PORT_VERSUS_PAGE_MOVES };
 #define PORT_VERSUS_MOVES 6 /* TRIANGLE, then CIRCLE or CROSS; SQUARE, then CIRCLE or CROSS */
 typedef struct {
     int creature;
@@ -66,9 +67,9 @@ typedef struct {
     int damage[PORT_VERSUS_MOVES]; /* percent of the opponent's full hit points, -1 without an opponent */
     int cost[PORT_VERSUS_MOVES]; /* of the gauge */
 } PortVersusMoves;
-void port_versus_screen(int screen, int open, const PortVersusMoves *moves, int count);
+void port_versus_screen(int screen, int page, const PortVersusMoves *moves, int count);
 /* (the host's) the screen now, NONE when none has been up for a while */
-int port_versus_screen_now(int *open, const PortVersusMoves **moves, int *count);
+int port_versus_screen_now(int *page, const PortVersusMoves **moves, int *count);
 /* the settings name ("W", "Pad y") of what gives this button of the pad (one of LIBPAD's bits): in a menu, or in a
  * fight for player 0 or 1; a controller's or a key's. "" for none (port/platform/controls.c) */
 const char *port_controls_versus_name(int player, unsigned int pad, int menu, int controller);

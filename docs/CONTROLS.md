@@ -108,7 +108,6 @@ X, F, Space, Left Ctrl, C and Z do nothing in play with Keyboard and Mouse (all 
 | `teleport_next` | F9 | F9 | - | - | the next teleport target (with Shift the one before) |
 | `teleport` | F10 | F10 | - | - | go there |
 | `fullscreen` | F11 | F11 | - | - | full screen (Alt+Enter always does it too) |
-| `stats` | F6 | F6 | - | - | the stats panels in a 4:3 picture ([STATS.md](STATS.md)) |
 | `release_mouse` | F8 | F8 | - | - | let the mouse go, or take it back |
 
 F1 (and L3 with R3 on a controller) opens the options menu. It is fixed.
@@ -130,6 +129,9 @@ F1 (and L3 with R3 on a controller) opens the options menu. It is fixed.
 | `details` | F | R | Pad y | Pad y | Details / Switch View |
 | `select_range` | Left Shift | Left Shift | Pad x | Pad x | select a range in the arrange list |
 | `tidy` | T | T | Pad back | Pad back | close the gaps in the arrange list |
+| `item_stats` | X | X | Pad x, Pad leftstick | Pad x, Pad leftstick | the next page of figures on an item screen ([STATS.md](STATS.md)); on the arrange screens, where Pad x selects a range, Pad leftstick |
+
+`item_stats` was `stats` until 2026-12-25, on F6. A file's own choice for it is kept; the old default F6 is not.
 
 **Fixed.** In menus Enter and Mouse Left always confirm, and Escape and Mouse Right always go back, whatever they are
 bound to (`controls_fixed_always`). The arrows, the D-pad and the A and B buttons do their usual thing in menus unless they
