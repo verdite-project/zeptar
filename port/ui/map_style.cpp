@@ -15,7 +15,7 @@
 #include "game_art.h"
 #include "button_art.h"
 #include "key_caps.h"
-#include "stats_view.h"
+#include "game_look.h"
 #include "ui_files.h"
 
 extern "C" {

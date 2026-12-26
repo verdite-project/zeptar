@@ -1,9 +1,9 @@
 # Extended stats
 
-Panels beside the game's item screens with what the game works out but never shows: the figures an item would
+Pages on the game's item screens with what the game works out but never shows: the figures an item would
 give you if you wore it, what its hidden bonuses do, and its durability and repair price. Everything is read from
 the game's memory and recomputed by a copy of the game's own formulas; nothing is written back, so the game plays
-exactly as on the PS1 (the state comparison with PCSX-Redux matches with the panels on).
+exactly as on the PS1 (the state comparison with PCSX-Redux matches with them on).
 
 Status: work in progress on branch `feat/stats` (one draft pull request, milestones as commits).
 
@@ -14,24 +14,31 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 | S1b | spell card on the equip screen's magic list and the equip info's ring grid; a ring's magics in its Special box; consumables: in the shops and on the pick-up card the game's own description (USE ITEM's line), elsewhere no panel; an effect's duration on both | done |
 | S2 | Soul Pod helper with a live preview; extended status page (its first part, More figures, came with S1) | Soul Pod done; More figures as in S1 |
 | S3 | consumable, spell and key lines; ailment lines; the F1 "Guide" tab | Guide done (ailments are in it); spells and consumables as in S1b |
-| S4 | creature book: weaknesses (Weak / Strong, numbers on hover), live vs book HP, hits to kill, drops | done |
-| S5 | polish: 4:3 placement, controller toggle, scaling, playtest fixes | |
+| S4 | creature book: weaknesses (Weak / Strong, with their numbers), live vs book HP, hits to kill, drops | done |
+| S5 | pages on the game's own screens in place of side panels, key and controller button | done |
 | fixes | optional gameplay fixes, default off: `fix_weapon_element`, `fix_focus_speed`, `fix_magic_attack_display` | done (below) |
 
 ## Settings
 
 | Key (settings.ini) | Default | Meaning |
 | --- | --- | --- |
-| `stats_overlay` | 1 | the panels at all |
-| `stats_compare` | 1 | the compare panel (the item against what you wear in its slot) |
-| `stats_special` | 1 | the Special box (hidden effects, durability, repair) |
+| `stats_overlay` | 1 | the pages and the pick-up card at all |
+| `stats_compare` | 1 | the compare figures (the item against what you wear in its slot) |
+| `stats_special` | 1 | the Special lines (hidden effects, durability, repair) |
 | `stats_spoilers` | 1 | 0: the item's own figures and the compare only; 1: + hidden effects and formulas, a ring's magics; 2: + weaknesses of creatures not met yet (S4) |
-| `stats_side` | auto | auto: Compare in the right margin, Special in the left; `left` / `right`: both on that side |
-| `stats_scale` | 100 | text size in percent |
 
-`[controls]` gains `stats` (default `F6`, as Holyland's and Citadel's stats panel; `I` before the standard binds): in a picture with no side margins (4:3) the panels are hidden until this
-key shows them (over the right part of the page); it hides them again. In a wider picture they always show in the
-margins beside the 4:3 page.
+`stats_side` and `stats_scale`, the place and size of the side panels these pages replaced on 2026-12-25, are left out of an
+older file.
+
+The Item Stats button (`item_stats`: X on the keyboard, Square / X on a controller; `Pad leftstick` on the arrange screens,
+whose range has Square) shows the next page of figures; each screen that has some says so with the button's picture.
+
+- **Equip screen's item list**: the figures change in place, in the game's own two columns: against what is worn (attacks,
+  defenses, max HP), the element defenses and max MP, the attributes that change with the weight, then Special. The
+  page stays from item to item; Back leaves the list as ever.
+- **Every other item screen**: a page in the game's window over it, further ones when the figures take more than ten rows.
+  The cursor still moves behind it, and Back (or Confirm) closes it, not the screen.
+- The first page is the game's own again on another screen (`port_stats_offer`, port/stats/stats_options.c).
 
 The F1 menu has them all under Interface, "Extended Stats" ([F1_MENU.md](F1_MENU.md)).
 
@@ -46,8 +53,9 @@ Units: weight as the game shows it (the record's weight * 100 / 454, with tenths
 | hook header | `port/include/port/stats.h` | the `PORT_FOCUS_*` names the decomp passes (only the port defines them: retail drops the arguments with the hook), the snapshot struct, the settings and test API |
 | game side | `game/st_stats.c` | the hooks record the focus and the vblank; `st_stats_read` copies the viewer, the equipment, the 314 item records and the spells' element power, read only, at the vblank; the `--stats-test` steps |
 | model | `port/stats/stats_model.c` | pure C, no game header: `stats_derive` mirrors `player_sum_equipment_bonuses` + `player_compute_derived_stats(0)` integer for integer; `stats_put` the equip screen's slot rules; damage, repair and weight helpers |
-| settings, tests | `port/stats/stats_options.c` | the `stats_*` keys (render.c's one settings writer keeps them, general keys before `[controls]`), `--stats-test`, `--stats-log`, the Stats key's toggle |
-| panels | `port/ui/stats_view.cpp` | ImGui in the F1 menu's frame, under its windows, drawn in the game's own menu look (The look, below) |
+| settings, tests | `port/stats/stats_options.c` | the `stats_*` keys (render.c's one settings writer keeps them, general keys before `[controls]`), `--stats-test`, `--stats-log`, the pages' state (`port_stats_offer`, `_key`, `_back`) |
+| content | `port/ui/stats_sheet.h` | a screen's figures and lines as words and numbers |
+| look | `port/ui/stats_view.cpp` | the pages, the pick-up card and the marks on the HUD's canvas ([ON_SCREEN.md](ON_SCREEN.md)) |
 
 The focus is "fresh" while its screen drew it in the last 8 vblanks; a pick-up's item is held between the two
 pick-up hooks. The compare puts the focused item into its slot (`stats_put`: a two-hander empties the left hand, a
@@ -59,7 +67,7 @@ other screens, the first slot of its category (right hand for weapons, right rin
 
 The screens: the equip screen's item lists; the shops' BUY, TRADE and REPAIR lists and their confirm box; the
 arrange lists and icon grid; the equip info's item list; the equip info's figure page (More figures, below); in play,
-an item held up by a pick-up (the card sits lower there, under the HUD's HP and MP). A screen with nothing under its
+an item held up by a pick-up (a card at the right, under the HUD's MP). A screen with nothing under its
 cursor (an empty slot's "none", an empty list) shows nothing.
 
 ### What the panels show
@@ -101,15 +109,15 @@ confirm box the panel says so under the item's name: "Equipped (R HAND)", with t
 member 0, 900 + the slot list's row; a quick item "QUICK 1" .. "QUICK 5"), several slots joined with commas; else
 "Not worn." The REPAIR list also gets a mark: "EQUIPPED" in green at the right end of each worn row's name line,
 in the game's font at the page's scale, for every row drawn (no cursor needed). Only `stats_overlay` gates them
-(the equip screen shows what you wear: no spoiler); the mark shows on the 4:3 page with or without the Stats key.
+(the equip screen shows what you wear: no spoiler).
 The rows are the menu's own: `st_stats_read` copies `state.list.ids` from `scroll` (5 rows at most) and the
 cursor, and `shop_draw_*_list` puts row i's name at y 48 + 36 i of the 320 x 240 screen, which sits in the
 picture's middle at its full height (`render_map_point`), so the marks follow the scroll exactly.
 
 Two-handed weapons: the equip screen's item panel does not say that a weapon (category 9) takes both hands and
-empties the shield's slot. "TWO-HANDED / NO SHIELD" is written in the panel's empty lower right corner, in the game's
-font at the page's scale (`two_handed_note`). Its own setting gates it (`two_handed_note`, `--two-handed-note`, Gameplay,
-"Two-Handed Note", on by default), not `stats_overlay`; no Stats key is needed.
+empties the shield's slot. "TWO-HANDED / NO SHIELD" is written in the panel's empty lower right part, over the button's
+prompt, in the game's font (`two_handed_note`). Its own setting gates it (`two_handed_note`, `--two-handed-note`, Gameplay,
+"Two-Handed Note", on by default), not `stats_overlay`.
 
 Copies: the equipment slots hold item ids and the inventory holds a count per id (`inventory.counts[id]`, the worn
 ones included: equipping changes no count), and the durability lives in the item's record (`vis_table_c.types[id]`).
@@ -120,8 +128,7 @@ every id that is in any of the 19 item slots (the hands, reserves, armour, rings
 quick items), the spare copies too, so nothing you wear is ever on a TRADE list and there the panel says "Not worn
 (this list hides worn items)." The BUY list is the shop's stock, not yours: no line there.
 
-Above Special, the number carried; for what is not worn, its weight and that carried items weigh nothing (only
-the equipment counts against the limit). With the compare panel off or not shown, Special starts with the item's
+Above Special, the number carried. With the compare figures off, Special starts with the item's
 name.
 
 Spell card (the equip screen's magic list, the equip info's ring grid; the game shows the name and MP): element,
@@ -155,7 +162,7 @@ of their Special side): the measured items below. On the other screens (arrange 
 only the duration line, as before.
 
 Guide (the F1 menu's Guide section and the developers' menu's Guide tab, one source: `port/ui/guide.cpp`; layout in
-[F1_MENU.md](F1_MENU.md), "The Guide"): how the game works, with the true numbers, in topics (Stats Panels,
+[F1_MENU.md](F1_MENU.md), "The Guide"): how the game works, with the true numbers, in topics (Item Stats,
 Attributes, Combat Stats, Damage, Elements, Gear Effects, Ailments, Gauges, Durability, Weight, Soul Pods), each a
 summary, then bullets and small tables. It describes the game as it runs, odd parts included (a weapon's element
 always hits as the first element; FOCUS does not shorten the recast; a ward quarters its element's level, the poison
@@ -165,7 +172,7 @@ element names come off the disc.
 Creature book (the entry page; the book shows type, HP, Soul Points, size, attack and defence ranges, traits and
 the kill bonuses): what each damage kind does to it, from its record's weights (`creature_calc_damage`: a level L
 against weight R deals L * 50000 / (R * (1000 - L)), so damage goes as 1 / R and 50 is the usual weight): Weak at 40
-or less, Strong at 63 or more, Immune from 1000, each name with its weight on hover; its HP where it differs from the
+or less, Strong at 63 or more, Immune from 1000, each name with its weight; its HP where it differs from the
 book's (this area's record, else the one most areas hold; `port/stats/stats_creatures.c` reads every area's records
 off FDAT.T); a full swing of what you hold against it and the hits that takes (a dead-centre close hit doubles); and
 what the ones placed in this area drop, each item's real chance (`creature_roll_drops` takes the first item in order
@@ -174,30 +181,19 @@ kinds you have killed, at level 2 for the rest; the HP line always.
 
 ### The look
 
-The panels are drawn with the game's own menu font and window frame, read off the disc and out of VRAM at run time
+The pages are drawn with the game's own menu font and window frame, read off the disc at run time
 (nothing of the game's is in the repo):
 
-- Text: STAT.T member 0's font picture (the 320-wide pages' font, `st_names_font_glyph` in
-  `port/platform/names.c`), one atlas glyph per character at its own size, its quad scaled and drawn with nearest
-  sampling (ImGui's `DrawCallback_SetSamplerNearest`, GL and Vulkan alike). The font has capitals only, so the
-  panels are in capitals like the menus. Each texel is tinted the way the game tints text (texel x tint / 128): the
-  values at 128 (the font's own pale colour), the labels at the game's neutral grey style (96), the titles in the
-  menu cursor's orange, better and worse in a muted green and the game's reddish text style.
-- Frame: `ui_draw_window`'s 16x16 tiles (the menu page at VRAM 576,256, v 144, CLUT 544,504), laid out as it lays
-  them (corners, edges, bevels, the middle), semi-transparent texels at half strength; copied into the ImGui atlas
-  whenever they change. The page holds HUD art too, so it is there in play (the pick-up card).
-- Size: whole game pixels (1 at 720 lines, the `stats_scale` setting multiplies), the largest that fits the margin
-  (the panel widths round to whole tiles, heights too); in 16:9 that is 1 at 720 and 1080 lines, 2 at 1440, 3 at
-  2160. Labels the font makes too wide use the game's short forms (WGT; Magic R / L).
+- Text: STAT.T member 0's font picture (the 320-wide pages' font, `st_names_font_glyph` in `port/platform/names.c`), a
+  texel to a pixel of the 320 x 240 screen. The font has capitals only, so the pages are in capitals like the menus.
+  Values in the font's own colour, labels dimmer, titles in the menu cursor's orange, better in green, worse in red.
+- Window: `ui_draw_window`'s tiles (`game_art.h` `window:WxH`) over a dark wash, nearly opaque over a page of the game's.
+- On the equip screen the game's own figures are left out while a page is in their place (`render_2d.c`
+  `drop_equip_figures`): of the picture only, the game draws them as ever.
 
-What is not quite the game's, and why: the game darkens behind a window by subtracting 48 (blend mode 2); the
-ImGui path blends only, so a black film of about that strength stands in (darker over the 4:3 page with the Stats
-key, where the page's own text lies under the panel). A hover note (the book's damage kinds) has no retail
-counterpart: it uses the game's small box (`ui_draw_panel`'s border, the inside darkened, nearly opaque since it
-lies over a panel's text). If the tiles were never in VRAM the panels get that box too; if the disc's font cannot be
-read they fall back to the ImGui look. The developers' menu's Guide tab stays ImGui; the F1 Guide is RmlUi like the rest of the F1 menu.
+The minimap and the full map use the same font and tiles through ImGui (`port/ui/game_look.h`).
 
-The panels do not talk about retail bugs. Where a retail bug leaves an effect doing nothing, they describe what it
+The pages do not talk about retail bugs. Where a retail bug leaves an effect doing nothing, they describe what it
 is meant to do, with the numbers the matching optional fix produces, whether that switch is on or not (the owner's
 call): a weapon's element (`fix_weapon_element`), FOCUS's part of the recast (`fix_focus_speed`), the magic attack
 (the level the damage code uses, as `fix_magic_attack_display` shows it). A ring's or the amulet's element shows the
@@ -269,7 +265,7 @@ retail, so ST.EXE stays byte-identical) whose port function (game/st_stats.c) do
 | `fix_focus_speed` | FOCUS's part of the magic gauge refill (FOC x 36 / (FOC + 1000), doubled) and SPEED's part of the weapon gauge's idle refill (SPD x 96 / (SPD + 1000)), which the integer division leaves at 0. Small at low values (FOC 50: 74 a run against 72), up to about +50% near 999. Changes timing | `fix_focus_speed_magic` (`player_update_cast`), `fix_focus_speed_weapon(&inc)` (`player_update_hand_action`) |
 | `fix_magic_attack_display` | the stats page's magic attacks show the level a spell hits with (its own attribute, SPELL / 6, x3). Only the stats page reads these figures | `fix_magic_attack_display`, after the two figures in `player_compute_derived_stats` |
 
-The panels follow the switches (element attacks, the recast time). Tests: `stats_fix_off` and `stats_fix_on` (a fire
+The figures follow the switches (element attacks, the recast time). Tests: `stats_fix_off` and `stats_fix_on` (a fire
 sword and a cold spell worn: element attacks 0 0 0 0 0 0 and magic attack 25 as the game has them; 44 in the fire
 slot and 120 with the two switches on).
 
@@ -286,6 +282,8 @@ first, so a schedule with combat or casting stops matching at its first refill.
 | Test | What |
 | --- | --- |
 | `st_stats_test` | the model on made-up items, every figure worked by hand: the sword, a dark weapon with a dark bracelet (its level in slot 0), the magic attack's attribute index past SOUL, SLOW and CURSED, the shield's raised-only figures, the 999 cap, the slot rules, weight, repair and damage |
+| `st_stats_pages_test` | the pages' state: turning, another item or screen, Back, the arrange screens' range |
+| `stats_pages_equip`, `stats_pages_shop` (disc, SDL3) | the pages at 240 lines with the key and the controller's button; kept from item to item on the equip screen; Back closes them over the shop, not the shop |
 | `stats_equiv` (disc) | `--stats-test 400:equiv:3000:7`: 3000 random equipment sets (any item anywhere now and then, random base attributes, SLOW and CURSED, random leftovers in the slots the game leaves alone); for each the game's own `player_sum_equipment_bonuses` + `player_compute_derived_stats(0)` against the model, every viewer figure; the viewer and the scratchpad put back after each. 0 differ (also 2 x 5000 sets, seeds 1 and 12345) |
 | `stats_duration` (disc) | an item's timer measured: item 290's runs 600 ticks (twice its peak of 300), 1800 vblanks |
 | `stats_panel` (disc, SDL3) | `tools/kbm/stats_equip_events.txt` through the menu to the right hand's list, paging it with three items given; the panel lines logged (`--stats-log`) and pictures (`--stats-shot`) |
@@ -303,7 +301,7 @@ first, so a schedule with combat or casting stops matching at its first refill.
 | `stats_soul_pod` (disc, SDL3) | USE ITEM, the 5-point Soul Pod: two points in STR, one in SPD, the panels after each |
 | `stats_book` (disc, SDL3) | `V:killed:2`, the book's first entry: Weak / Strong with the weights, a full swing and the hits it takes |
 | `stats_book_here` (disc, SDL3) | `V:seen:4`, `--teleport 250:26:1`: a kind seen, not killed, whose record here differs from the book: the HP line only |
-| `stats_book_hover` (disc, SDL3) | the same place, `V:killed:4`: Weak / Strong, and the pointer (`--kbm-events` moves) over the first weak kind: its hover note |
+| `stats_book_met` (disc, SDL3) | the same place, `V:killed:4`: Weak / Strong with the weights |
 | `stats_fix_off`, `stats_fix_on` (disc) | the optional fixes off and on: the element attacks and the stats page's magic attack (`V:report`) |
 | `stats_guide` (disc, SDL3) | `--ui-shot guide@500,guide:ailments@540,guide:damage:end@580`: the Guide drawn, a topic chosen by id, a page at its end |
 | `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, E: the pick-up card (the helmet's own figures) |
@@ -314,7 +312,7 @@ the bag: the equip info lists only items out of it), `V:equip:SLOT:ID` (as the e
 `player_recalc_stats`), `V:use:ID` (and when each status timer it started runs out), `V:seen:KIND` / `V:killed:KIND` (the book lists the kind; killed counts as met), `V:report` (also the viewer's
 place and the area's items on the ground, for the pick-up test). `--stats-log` logs the screens' focus, the pick-ups and each panel's lines when they change, and on the TRADE and
 REPAIR lists the rows drawn (`[stats] marks shop_repair: 0 7* 23, cursor 1`: the item on each row, `*` worn).
-`--stats-shot V[,...]` writes the window's picture with the panels as `DIR/stats_VVVVVV.png` (`--ui-shot-dir`).
+`--stats-shot V[,...]` writes the window's picture with the figures as `DIR/stats_VVVVVV.png` (`--ui-shot-dir`).
 
 ## Measurements (S0)
 

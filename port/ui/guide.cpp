@@ -21,17 +21,17 @@ struct Topic {
 };
 
 const char *const stats_panels[] = {
-    "= Panels beside the item screens show figures the game keeps hidden.",
+    "= Extra pages on the item screens show figures the game keeps hidden.",
     "# Where They Show",
     "- Equip screen, equip info and arrange lists",
     "- Shops and the pick-up card",
     "- Soul Pod screen and creature book",
     "# Keys",
     "|! Action | Key",
-    "| Show or hide the panels at 4:3 | {K:stats}",
-    "At 16:9 and wider, the panels always show in the side margins.",
+    "| Show the next page of figures | {K:stats}",
+    "On the equip screen the figures change in place. Elsewhere they open over the list, and Back closes them.",
     "# Settings",
-    "- Interface > Extended Stats turns each panel on or off.",
+    "- Interface > Extended Stats turns each part on or off.",
 };
 
 const char *const attributes[] = {
@@ -218,7 +218,7 @@ const char *const soul_pods[] = {
 
 #define TOPIC(id, title, lines) {id, title, lines, int(sizeof(lines) / sizeof((lines)[0]))}
 const Topic topics[] = {
-    TOPIC("panels", "Stats Panels", stats_panels),
+    TOPIC("panels", "Item Stats", stats_panels),
     TOPIC("attributes", "Attributes", attributes),
     TOPIC("combat", "Combat Stats", combat_stats),
     TOPIC("damage", "Damage", damage),

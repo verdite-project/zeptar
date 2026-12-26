@@ -47,7 +47,7 @@ void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 #include "map_style.h"
 #include "pad_glyphs.h"
 #include "player_menu.h"
-#include "stats_view.h"
+#include "game_look.h"
 #include "status_view.h"
 #include "../automap/automap_label.h"
 #include "../automap/automap_markers.h"

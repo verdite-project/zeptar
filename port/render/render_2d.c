@@ -30,6 +30,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <port/stats.h>
+
 #include "render.h"
 #include "../gpu/gpu_internal.h"
 
@@ -754,6 +756,34 @@ static void emit_2d(const RDrawCtx *ctx, const R2DItem *it, const RChunk *prev, 
     }
 }
 
+/* the equip screen's two columns of figures (menu_equip_draw_item_panel: 12-high letters from x 165, y 46 to x 294, y 142),
+ * left out while a page of the port's is there (port/include/port/stats.h). Nothing else there is a letter's size */
+static int equip_figure(const RPrim *p) {
+    int corners = (p->flags & R_PRIM_QUAD) ? 4 : 3, k;
+
+    if (!(p->flags & R_PRIM_TEXTURED) || p->v[corners - 1].x - p->v[0].x > 12.5f ||
+            p->v[corners - 1].y - p->v[0].y < 11.5f || p->v[corners - 1].y - p->v[0].y > 12.5f) {
+        return 0;
+    }
+    for (k = 0; k < corners; k++) {
+        if (p->v[k].x < 164.0f || p->v[k].x > 300.0f || p->v[k].y < 45.0f || p->v[k].y > 144.0f) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void drop_equip_figures(RDrawList *out, int from) {
+    int kept = from, i;
+
+    for (i = from; i < out->count; i++) {
+        if (!equip_figure(&out->prims[i])) {
+            out->prims[kept++] = out->prims[i];
+        }
+    }
+    out->count = kept;
+}
+
 /* one item, faded when it is the HUD's and the HUD fades (left: 255 all of it seen, 0 none); row: the records that
  * the status row takes (0: none, all where the game puts them) */
 static void draw_item(const RDrawCtx *ctx, const R2DItem *it, const RChunk *prev, int left, unsigned long long row,
@@ -764,6 +794,9 @@ static void draw_item(const RDrawCtx *ctx, const R2DItem *it, const RChunk *prev
         return;
     }
     emit_2d(ctx, it, prev, out);
+    if (port_stats_covers_figures()) {
+        drop_equip_figures(out, from);
+    }
     if (row != 0 && status_icon(it->hud)) {
         render_status_row_place(out, from, row, it->hud - 1, ctx->status_left, ctx->pixels);
     }

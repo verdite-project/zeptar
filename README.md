@@ -33,7 +33,7 @@ API). The Windows programs are not code-signed, so SmartScreen may warn about an
    - **Classic**: the PS1 look, 4:3 and frame rate. No gameplay changes.
    - **Classic + Visuals**: every graphics upgrade (native resolution, widescreen, high frame rate, MSAA, texture
      filtering) and twin-stick controller controls. No gameplay changes.
-   - **Remake**: Classic + Visuals, plus the map and minimap, stats panels, fixes for the game's stat bugs and the
+   - **Remake**: Classic + Visuals, plus the map and minimap, item stats, fixes for the game's stat bugs and the
      quality-of-life options.
 3. On **Controls**, choose the input device: **Keyboard and Mouse**, **Keyboard Only** or **Controller**. Then check
    **Display** and choose **Finish**.
@@ -60,11 +60,11 @@ Keyboard, mouse and controller work at the same time. Rebind keys or switch the 
 | Game menu, pause | Escape or Tab, P | Menu (Start), none |
 | Options | F1 | L3 + R3 |
 | Quick save, quick load | F2, F4 | |
-| Stats panels (when on) | F6 | |
 | Fast forward (hold) | `` ` `` | Right stick click |
 | Fullscreen | F11 or Alt+Enter | |
 | **In menus**: confirm, go back | E, Enter, Space or left click; Escape, Backspace, Tab or right click | A, B |
 | Pages, details | Z C, F | LB RB, Y |
+| Item stats (when on) | X | X |
 
 Escape (or B) always gets you out: menus, the pause screen, the map and the movies. Start closes the game menu from any
 page. **F1 > Controls > Controller
