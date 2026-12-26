@@ -25,9 +25,15 @@ using enum SetupDevice;
 constexpr SetupRowRef own(SetupOwn row, SetupDevice device = any) {
     return SetupRowRef{nullptr, nullptr, device, row};
 }
+constexpr SetupRowRef heading(const char *words) {
+    return SetupRowRef{nullptr, words, any, SetupOwn::heading};
+}
+constexpr SetupRowRef setting(const char *section_id, const char *label) {
+    return SetupRowRef{section_id, label, any, SetupOwn::none};
+}
 
 // ---- The pages ----------------------------------------------------------------------------------------------------
-// (as holyland's and citadel's: the map, the HUD and the game's speed are left to F1)
+// (the map's and the HUD's details and the game's speed are left to F1)
 const SetupRowRef welcome_rows[] = {
     own(SetupOwn::intro),       own(SetupOwn::card_classic), own(SetupOwn::card_visuals), own(SetupOwn::card_remake),
     own(SetupOwn::card_keep),   own(SetupOwn::skip),         own(SetupOwn::cancel),
@@ -59,6 +65,46 @@ const SetupRowRef controls_rows[] = {
     own(SetupOwn::next),
 };
 
+constexpr SetupRowRef buttons_rows[] = {
+    own(SetupOwn::intro),
+    heading("Hands"),
+    setting("bindings", "Right Hand"),
+    setting("bindings", "Left Hand"),
+    setting("bindings", "Right-Hand Magic"),
+    setting("bindings", "Left-Hand Magic"),
+    setting("bindings", "Swap Right Hand"),
+    setting("bindings", "Swap Left Hand"),
+    heading("Items"),
+    setting("bindings", "Interact"),
+    setting("bindings", "Next Quick Item"),
+    setting("bindings", "Previous Quick Item"),
+    setting("bindings", "Use Quick Item"),
+    setting("bindings", "Magic / Quick Items (Classic)"),
+    own(SetupOwn::next),
+};
+
+constexpr SetupRowRef qol_rows[] = {
+    own(SetupOwn::intro),
+    heading("Exploration"),
+    setting("gameplay", "Run Button"),
+    setting("gameplay", "Seamless Doors"),
+    setting("gameplay", "Skip Blackout"),
+    setting("gameplay", "Auto Unlock"),
+    setting("interface", "Automap"),
+    setting("interface", "Minimap"),
+    heading("Menus and HUD"),
+    setting("interface", "Instant Menus"),
+    setting("interface", "Potions First"),
+    setting("interface", "Two-Handed Note"),
+    setting("interface", "Item Stats"),
+    setting("interface", "Status Timers"),
+    heading("Gameplay Fixes"),
+    setting("gameplay", "Weapon Elements"),
+    setting("gameplay", "Focus and Speed Gauges"),
+    setting("gameplay", "Magic Attack Display"),
+    own(SetupOwn::next),
+};
+
 const SetupRowRef display_rows[] = {
     own(SetupOwn::intro),
     {"display", "Fullscreen", any, SetupOwn::none},
@@ -84,11 +130,15 @@ const Page pages[] = {
     {"controls", "Controls",
      "Choose a device to load its default bindings. All devices work at the same time.",
      PAGE_ROWS(controls_rows)},
+    {"buttons", "Buttons", "Choose a slot, then press the new key or button within 5 seconds.",
+     PAGE_ROWS(buttons_rows)},
     {"display", "Display", "Changes apply immediately.", PAGE_ROWS(display_rows)},
+    {"qol", "Quality of Life", "Optional features. Your preset chose the starting values.", PAGE_ROWS(qol_rows)},
     {"ready", "Finish", "Open this menu at any time with F1 (L3 + R3 on a controller).", PAGE_ROWS(ready_rows)},
 };
 constexpr int page_count = int(std::size(pages));
 constexpr int lighting_page = 1;
+constexpr int buttons_page = 3;
 
 // ---- The setup's own rows ---------------------------------------------------------------------------------------
 struct OwnText {
@@ -146,6 +196,34 @@ std::string keys_note() {
     return key(PORT_ACT_TURN_LEFT) + " and " + key(PORT_ACT_TURN_RIGHT) + " turn, " + key(PORT_ACT_LOOK_UP) +
            " and " + key(PORT_ACT_LOOK_DOWN) + " look up and down, " + key(PORT_ACT_INTERACT) +
            " interacts, " + key(PORT_ACT_RIGHT_HAND) + " attacks. The other keys are listed in F1 > Key Bindings.";
+}
+
+// what the Buttons page's actions do (Key Bindings says only how its slots work)
+struct ActionHelp {
+    const char *label, *help;
+};
+const ActionHelp action_helps[] = {
+    {"Right Hand", "Attacks with the weapon in your right hand."},
+    {"Left Hand", "Raises the shield in your left hand while held."},
+    {"Right-Hand Magic", "Casts the magic of your right ring."},
+    {"Left-Hand Magic", "Casts the magic of your left ring."},
+    {"Swap Right Hand", "Swaps your weapon with the one in reserve."},
+    {"Swap Left Hand", "Swaps your shield with the one in reserve."},
+    {"Interact", "Examines, takes, opens and talks."},
+    {"Next Quick Item", "Selects the next of your five quick items."},
+    {"Previous Quick Item", "Selects the quick item before."},
+    {"Use Quick Item", "Uses the selected quick item."},
+    {"Magic / Quick Items (Classic)",
+     "The PS1's button: press it, then a hand's button, to cast. Alone it opens the quick items."},
+};
+
+const char *action_help(const char *label) {
+    for (const ActionHelp &action : action_helps) {
+        if (std::strcmp(action.label, label) == 0) {
+            return action.help;
+        }
+    }
+    return nullptr;
 }
 
 bool is_card(SetupOwn own) {
@@ -231,6 +309,9 @@ RowShape SetupFlow::shape(int page, int row) const {
         return out;
     }
     switch (r->own) {
+    case SetupOwn::heading:
+        out.kind = RowKind::heading;
+        break;
     case SetupOwn::intro:
     case SetupOwn::pad_note:
     case SetupOwn::keys_note:
@@ -283,6 +364,20 @@ void SetupFlow::activate(int page, int row) {
     }
 }
 
+void SetupFlow::listen(int page, int row, int slot) {
+    int s = 0, at = 0;
+    if (found(ref(page, row), s, at)) {
+        rows_.listen(s, at, slot);
+    }
+}
+
+void SetupFlow::clear(int page, int row, int slot) {
+    int s = 0, at = 0;
+    if (found(ref(page, row), s, at)) {
+        rows_.clear(s, at, slot);
+    }
+}
+
 bool SetupFlow::drag(int page, int row, float fraction) {
     int s = 0, at = 0;
     if (!found(ref(page, row), s, at)) {
@@ -319,6 +414,9 @@ std::string SetupFlow::label(int page, int row) const {
         }
         return pages[page].intro;
     }
+    if (r != nullptr && r->own == SetupOwn::heading) {
+        return r->label;
+    }
     if (r != nullptr && r->own == SetupOwn::keys_note) {
         return keys_note();
     }
@@ -353,7 +451,8 @@ std::string SetupFlow::help(int page, int row) const {
     const SetupRowRef *r = ref(page, row);
     int s = 0, at = 0;
     if (found(r, s, at)) {
-        return rows_.help(s, at);
+        const char *does = page == buttons_page ? action_help(r->label) : nullptr;
+        return does != nullptr ? does : rows_.help(s, at);
     }
     const OwnText *text = r != nullptr ? own_text(r->own) : nullptr;
     return text != nullptr ? text->help : "";
@@ -376,6 +475,25 @@ std::string SetupFlow::help_note(int page, int row) const {
 float SetupFlow::number_fraction(int page, int row) const {
     int s = 0, at = 0;
     return found(ref(page, row), s, at) ? rows_.number_fraction(s, at) : 0.0f;
+}
+
+std::string SetupFlow::slot_name(int page, int row, int slot) const {
+    int s = 0, at = 0;
+    return found(ref(page, row), s, at) ? rows_.slot_name(s, at, slot) : "";
+}
+
+bool SetupFlow::slot_shared(int page, int row, int slot) const {
+    int s = 0, at = 0;
+    return found(ref(page, row), s, at) && rows_.slot_shared(s, at, slot);
+}
+
+bool SetupFlow::listening(int page, int row, int slot) const {
+    int s = 0, at = 0;
+    return found(ref(page, row), s, at) && rows_.listening(s, at, slot);
+}
+
+int SetupFlow::listen_left_ms() const {
+    return rows_.listen_left_ms();
 }
 
 std::string SetupFlow::row_class(int page, int row) const {
@@ -412,7 +530,7 @@ int SetupFlow::page_of(const char *id) {
 }
 
 const char *SetupFlow::page_ids() {
-    return "welcome, lighting, controls, display, ready";
+    return "welcome, lighting, controls, buttons, display, qol, ready";
 }
 
 int SetupFlow::preset_now() const {
@@ -519,6 +637,9 @@ void SetupFlow::go_to(int page) {
     compare_ = false;
     cue_ = page < model_.section() ? MenuCue::back : MenuCue::move;
     model_.open_at(page);
+    if (page == buttons_page) { // (on the column of the device picked)
+        model_.open_at_slot(page, model_.row(), device_ == pad ? PORT_CONTROLS_KEY_BINDS : 0);
+    }
     reached_ = std::max(reached_, page);
 }
 
