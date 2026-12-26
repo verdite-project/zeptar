@@ -114,7 +114,7 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `fullscreen` | Display > Fullscreen | c | - | - | - | Personal (the setup's Display page asks). |
 | `window` | Display > Window Size | c | - | - | - | Personal. |
 | `aspect` | Display > Aspect Ratio | a | 4:3 | auto | auto | Widescreen. |
-| `scale` | Display > Internal Resolution | a | 1 | 0 | 0 | Classic: the PS1's 240 lines, also with the PS1 look turned off later. |
+| `scale` | Graphics > Internal Resolution | a | 1 | 0 | 0 | Classic: the PS1's 240 lines, also with the PS1 look turned off later. |
 | `msaa` | Graphics > MSAA | a | 0 | 4 | 4 | |
 | `supersample` | Graphics > Supersampling | c | - | - | - | Hardware: costs N x N the pixels, so it stays the player's call. |
 | `filter` | Graphics > Texture Filter | a | nearest | sharp | sharp | Crisp texels with smooth edges: the pixel art kept, without the stair steps. The default too (the owner's choice, 12-19; bicubic before). |
@@ -166,9 +166,9 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `auto_key` | Gameplay > Auto Unlock | b | 0 | 0 | 1 | |
 | `potions_first` | Interface > Potions First | b | 0 | 0 | 1 | |
 | `two_handed_note` | Interface > Two-Handed Note | b | 0 | 0 | 1 | |
-| `fast_menu_loads` | Interface > Instant Menus | b | 0 | 0 | 1 | |
-| `shield_size` | Gameplay > Shield Size | a\* | 100 | 100 | 100 | Borderline: a smaller shield shows more of the screen while blocking. |
-| `shield_ghost` | Gameplay > Transparent Shield | a\* | 0 | 0 | 0 | Borderline: as Shield Size. |
+| `fast_menu_loads` | Gameplay > Instant Menus | b | 0 | 0 | 1 | |
+| `shield_size` | Graphics > Shield Size | a\* | 100 | 100 | 100 | Borderline: a smaller shield shows more of the screen while blocking. |
+| `shield_ghost` | Graphics > Transparent Shield | a\* | 0 | 0 | 0 | Borderline: as Shield Size. |
 | `stats_overlay` | Interface > Item Stats | b | 0 | 0 | 1 | The extended stats. |
 | `stats_compare` | Interface > Compare | b | 1 | 1 | 1 | What the pages show once on: on in every preset, so turning Item Stats on later shows them whole. |
 | `stats_special` | Interface > Special | b | 1 | 1 | 1 | As Compare. |
@@ -177,7 +177,7 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `fix_focus_speed` | Gameplay > Focus and Speed Gauges | b | 0 | 0 | 1 | Changes play: a retail bug fixed. |
 | `fix_magic_attack_display` | Gameplay > Magic Attack Display | b | 0 | 0 | 1 | Display only, but a stat fix. |
 | `menu_pause` | General > Pause While Open | c | - | - | - | Personal. |
-| `ui_scale` | Interface > Menu Size | c | - | - | - | Personal. |
+| `ui_scale` | General > Menu Size | c | - | - | - | Personal. |
 | `controller_layout` | Controls > Controller Layout | b | classic | modern | modern | Classic is the PS1's own buttons; a preset that changes it puts the layout's buttons into Key Bindings. |
 | `stick_controls` | Controls > Stick Controls | b | tank | twin | twin | Both are analog. Classic keeps the PS1's layout; the others take the modern one (the owner's choice, though it changes how a controller plays in Classic + Visuals). |
 | `stick_turn_speed` | Controls > Turn Speed | c | - | - | - | Personal. |

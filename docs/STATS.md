@@ -40,7 +40,7 @@ whose range has Square) shows the next page of figures; each screen that has som
   The cursor still moves behind it, and Back (or Confirm) closes it, not the screen.
 - The first page is the game's own again on another screen (`port_stats_offer`, port/stats/stats_options.c).
 
-The F1 menu has them all under Interface, "Extended Stats" ([F1_MENU.md](F1_MENU.md)).
+The F1 menu has them all under Interface, "Item Screens" ([F1_MENU.md](F1_MENU.md)).
 
 Units: weight as the game shows it (the record's weight * 100 / 454, with tenths); times in seconds at the game's
 20 ticks a second.

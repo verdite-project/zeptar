@@ -75,26 +75,35 @@ static void expect_preview_sliders_live() {
     }
 }
 
-// Each key once, in its tab (docs/F1_MENU.md's table): the map and the extended stats in Interface, the frame rate in
-// Display
+// Each key once, in its tab (docs/F1_MENU.md's table): what a page holds, and none of the 98 settings left out
 static void expect_tabs() {
     static const struct {
         const char *key, *tab;
     } places[] = {{"interpolate", "display"},  {"show_fps", "display"},         {"game_speed", "gameplay"},
-                  {"ui_scale", "interface"},   {"status_display", "interface"}, {"automap", "interface"},
-                  {"hud_fade", "interface"},
+                  {"scale", "graphics"},       {"status_display", "interface"}, {"automap", "interface"},
+                  {"hud_fade", "interface"},   {"shield_size", "graphics"},     {"fast_menu_loads", "gameplay"},
+                  {"ui_scale", "menu"},        {"menu_pause", "menu"},          {"versus_time", "gameplay"},
                   {"stats_overlay", "interface"}, {"potions_first", "interface"}, {"message_dim", "graphics"}};
     std::map<std::string, std::string> tab_of;
-    int tabs = 0;
-    const menu::Tab *t = menu::settings_tabs(&tabs);
-    for (int i = 0; i < tabs; i++) {
-        for (int k = 0; k < t[i].row_count; k++) {
-            const char *key = t[i].rows[k].key;
-            if (key != nullptr && !tab_of.emplace(key, t[i].id).second) {
-                std::printf("FAIL: %s is in two places\n", key);
+    auto add = [&tab_of](const menu::Row *rows, int count, const char *tab) {
+        for (int k = 0; k < count; k++) {
+            if (rows[k].key != nullptr && !tab_of.emplace(rows[k].key, tab).second) {
+                std::printf("FAIL: %s is in two places\n", rows[k].key);
                 failures++;
             }
         }
+    };
+    int tabs = 0, options = 0;
+    const menu::Tab *t = menu::settings_tabs(&tabs);
+    for (int i = 0; i < tabs; i++) {
+        add(t[i].rows, t[i].row_count, t[i].id);
+    }
+    const menu::Row *own = menu::menu_option_rows(&options); // (General's Menu; the developers' Tools)
+    add(own, options, "menu");
+    constexpr size_t settings_in_all = 98; // (a new setting: one more)
+    if (tab_of.size() != settings_in_all) {
+        std::printf("FAIL: %zu settings in the tables, not %zu\n", tab_of.size(), settings_in_all);
+        failures++;
     }
     for (const auto &p : places) {
         if (tab_of[p.key] != p.tab) {

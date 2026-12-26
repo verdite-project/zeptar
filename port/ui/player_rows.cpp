@@ -72,7 +72,7 @@ const SectionSpec section_specs[] = {
 // the Cheats section's headings, each over the shared tables' cheat rows whose keys start so
 const struct {
     const char *keys, *heading;
-} cheat_groups[] = {{"automap_", "Map"}, {"stats_", "Extended Stats"}};
+} cheat_groups[] = {{"automap_", "Map"}, {"stats_", "Item Stats"}};
 
 // older ids (--ui-open, --ui-shot), the section their rows are in now and the heading over them there
 const struct {
@@ -627,7 +627,7 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
             }
             int count = 0;
             const menu::Row *rows = menu::menu_option_rows(&count);
-            add_setting_rows(rows, count); // (Menu: Pause While Open)
+            add_setting_rows(rows, count); // (Menu: Menu Size, Pause While Open)
             words(RowKind::heading, "Updates");
             for (const OwnRow *row : {&update_status, &update_check, &update_now, &update_skip}) {
                 own(*row);
@@ -647,7 +647,7 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
             }
             own(release_mouse_note);
             if (const menu::Tab *tab = shared_tab(spec.id)) {
-                add_setting_rows(tab->rows, tab->row_count); // (Controller, Sticks)
+                add_setting_rows(tab->rows, tab->row_count); // (Controller)
             }
             words(RowKind::note, "In menus the left stick acts as the D-pad. Change buttons in Key Bindings.");
             words(RowKind::heading, "Menu Keys");

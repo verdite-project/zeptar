@@ -4,15 +4,17 @@
 	<link type="text/rcss" href="menu.rcss"/>
 </head>
 <!-- The player menu (port/ui/player_menu.cpp fills #sections, #version, #heading, #status, #rows, #help and #prompts,
-     sizes #window and its art, and sets the body's classes: closed, no-help). The game's own pictures are
-     read off the disc (port/ui/game_art.h); the keys, the mouse and the glow are drawn (port/ui/key_caps.h). -->
+     sizes #window, and sets the body's classes: closed, no-help). The game's own pictures are
+     read off the disc (port/ui/game_art.h); the keys and the mouse are drawn (port/ui/key_caps.h). -->
 <body>
 	<div id="shade"></div>
 	<!-- the preview's: under the row being changed while the rest fades out (player_menu.cpp place_spot) -->
 	<div id="spot"><cap class="left"/><mid/><cap class="right"/><glow/></div>
 	<div id="window">
-		<!-- ui_draw_window's frame at the window's size (game-art:window:WxH) -->
-		<img id="window-art"/>
+		<!-- the stone of the game's equip info and creature book pages, and its window's frame (frame:WxH) -->
+		<div id="stone"><slab class="s0"/><slab class="s1"/><slab class="s2"/><slab class="s3"/><slab class="s4"/><slab class="s5"/></div>
+		<img id="frame"/>
+		<div id="main"></div>
 		<!-- the sidebar: the port's name, the sections, the version -->
 		<div id="side">
 			<div id="name">Zeptar</div>

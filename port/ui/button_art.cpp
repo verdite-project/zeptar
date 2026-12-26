@@ -142,6 +142,10 @@ MenuColour engraved(const Vram &vram) {
     return menu_colour(vram, MenuClut::grey, engraved_index);
 }
 
+// The letters of the plates drawn here: pale, as the game's dark ones are hard to read on the plate's violet grey at
+// this size
+constexpr MenuColour plate_ink = {248, 248, 255};
+
 // Letters in the middle, on the rows the game's plates have theirs on
 void write_letters(ArtImage &image, std::string_view letters, MenuColour ink) {
     constexpr int top = 4;
@@ -274,7 +278,7 @@ std::optional<ArtImage> pad_button(const Vram &vram, const PadGlyph &glyph) {
     }
     case PadBody::plate: {
         ArtImage image = painted(vram, plate_of_width(plate_blank(vram), glyph.width));
-        write_letters(image, glyph.mark, engraved(vram));
+        write_letters(image, glyph.mark, plate_ink);
         return image;
     }
     }
@@ -388,7 +392,7 @@ std::optional<ArtImage> key(const Vram &vram, std::string_view rest) {
         return std::nullopt;
     }
     ArtImage image = painted(vram, plate_of_width(plate_blank(vram), *width));
-    write_letters(image, *label, engraved(vram));
+    write_letters(image, *label, plate_ink);
     return image;
 }
 

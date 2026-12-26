@@ -289,16 +289,20 @@ void test_pad_glyphs() {
     }
 }
 
-// The drawn picture (game_art.h): the glow fading to the right
+// The drawn pictures (game_art.h): the arrows, each the other's mirror
 void test_drawn_art() {
     Vram vram;
-    std::optional<ArtImage> glow = cut_game_art(vram, "row-glow");
-    CHECK(glow && glow->height == 16);
-    if (glow) {
-        size_t row = size_t(glow->height - 1) * size_t(glow->width) * 4;
-        CHECK(glow->rgba[row + 3] > glow->rgba[row + size_t(glow->width / 2) * 4 + 3]);
-        CHECK(glow->rgba[row + size_t(glow->width - 1) * 4 + 3] == 0);
+    std::optional<ArtImage> left = cut_game_art(vram, "arrow-left"), right = cut_game_art(vram, "arrow-right");
+    CHECK(left && right && left->width == 5 && left->height == 9 && right->width == 5 && right->height == 9);
+    if (!left || !right) {
+        return;
     }
+    for (int y = 0; y < 9; y++) {
+        for (int x = 0; x < 5; x++) {
+            CHECK(left->rgba[size_t(y * 5 + x) * 4 + 3] == right->rgba[size_t(y * 5 + 4 - x) * 4 + 3]);
+        }
+    }
+    CHECK(right->rgba[size_t(4 * 5 + 4) * 4 + 3] == 255 && right->rgba[4 * 4 + 3] == 0); // (the point, a corner)
 }
 
 void test_pointer() {
@@ -498,6 +502,28 @@ void test_cut() {
     CHECK(!cut_game_art(vram, "window:72x"));     // (no height)
     CHECK(!cut_game_art(vram, "window:72x100z")); // (junk after)
     CHECK(!cut_game_art(vram, "nothing"));
+    CHECK(has_carved_letters("Report a Problem") && has_carved_letters("QUIT"));
+    CHECK(!has_carved_letters("Key") && !has_carved_letters("") && !has_carved_letters(std::string(33, 'A')));
+    std::optional<ArtImage> carved = cut_game_art(vram, "carved:Mods");
+    CHECK(carved && carved->height == 16 && carved->rgba.size() == size_t(carved->width) * 16u * 4u);
+    CHECK(!cut_game_art(vram, "carved:Key") && !cut_game_art(vram, "carved:"));
+    std::optional<ArtImage> frame = cut_game_art(vram, "frame:72x100");
+    CHECK(frame && frame->width == 72 && frame->height == 100);
+    if (frame) {
+        CHECK(frame->rgba[3] == 255 && frame->rgba[(size_t(50) * 72 + 36) * 4 + 3] == 0); // (only around)
+    }
+    CHECK(!cut_game_art(vram, "frame:8x8"));
+    // the stone's TIM, 2 x 1 texels: whole, cut short, another colour depth, no size
+    std::vector<uint8_t> tim = {16, 0, 0, 0, 2, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 31, 0, 0, 0x7c};
+    std::optional<ArtImage> stone = stone_from_tim(tim);
+    CHECK(stone && stone->width == 2 && stone->height == 1 && stone->rgba[0] == 248 && stone->rgba[6] == 248 &&
+          stone->rgba[3] == 255);
+    CHECK(!stone_from_tim(std::span(tim).first(tim.size() - 1)) && !stone_from_tim(std::span(tim).first(10)));
+    tim[4] = 8;
+    CHECK(!stone_from_tim(tim));
+    tim[4] = 2;
+    tim[16] = 0;
+    CHECK(!stone_from_tim(tim));
     std::optional<ArtImage> knob = cut_game_art(vram, "knob");
     CHECK(knob && knob->width == 5 && knob->height == 5);
     std::optional<ArtImage> lens = cut_game_art(vram, "row-lit");

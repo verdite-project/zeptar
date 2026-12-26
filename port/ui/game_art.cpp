@@ -2,6 +2,7 @@
 #include "game_art.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <initializer_list>
@@ -152,9 +153,22 @@ ArtImage window(const Vram &vram, int w, int h) {
     return image;
 }
 
-// "window:WxH": its size, when in range
-std::optional<std::pair<int, int>> window_size(std::string_view name) {
-    const std::string_view prefix = "window:";
+// The window's frame alone (its two raised lines), solid, to stand on something else than the game's picture
+ArtImage frame(const Vram &vram, int w, int h) {
+    constexpr int thick = 5;
+    ArtImage image = window(vram, w, h);
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            uint8_t *out = &image.rgba[(size_t(y) * size_t(w) + size_t(x)) * 4];
+            const bool inside = x >= thick && x < w - thick && y >= thick && y < h - thick;
+            out[3] = inside ? 0 : 255;
+        }
+    }
+    return image;
+}
+
+// "window:WxH", "frame:WxH": the size after the prefix, when in range
+std::optional<std::pair<int, int>> size_after(std::string_view prefix, std::string_view name) {
     if (name.substr(0, prefix.size()) != prefix) {
         return std::nullopt;
     }
@@ -199,28 +213,7 @@ ArtImage lens(const uint8_t to[3]) {
     return image;
 }
 
-// ---- Pictures the menu draws itself (no disc): the row's glow ----------------------------------------------------
-// The focused row's glow: the pause menu's lit lens (black at the top to orange at the bottom, added light), and
-// fading out from the left to the right, as the other ports' rows are lit
-ArtImage row_glow() {
-    const int w = 192, h = 16;
-    const uint8_t orange[3] = {128, 64, 0};
-    ArtImage image = blank(w, h);
-    for (int y = 0; y < h; y++) {
-        float t = 0.3f + 0.7f * float(y) / float(h - 1);
-        for (int x = 0; x < w; x++) {
-            float fade = 1.0f - float(x) / float(w - 1);
-            fade = fade * fade;
-            uint8_t *out = &image.rgba[(size_t(y) * w + size_t(x)) * 4];
-            for (int c = 0; c < 3; c++) {
-                out[c] = uint8_t(orange[c] * 255 / 128);
-            }
-            out[3] = uint8_t(std::lround(128.0f * t * fade));
-        }
-    }
-    return image;
-}
-
+// ---- Pictures the menu draws itself (no disc) ---------------------------------------------------------------------
 // The preview's spot (player_menu.cpp show_menu): what stays under the row being changed while the rest of the menu
 // is faded out, drawn outside the rows' box so nothing clips it. Its backing is black, as dark as the window's wash
 // in its middle and feathered to nothing at every edge, in three parts so the feathers keep their size whatever the
@@ -233,7 +226,7 @@ float feathered(float d, float feather) {
 
 constexpr int spot_h = 32;
 constexpr float spot_feather_y = 0.3f; // (of the spot's height, at the top and the bottom)
-constexpr uint8_t spot_alpha = 216;    // (the window's wash, menu.rcss #window)
+constexpr uint8_t spot_alpha = 216;    // (the panels', menu.rcss #main)
 
 float spot_y(int y) {
     float v = (float(y) + 0.5f) / float(spot_h);
@@ -262,18 +255,18 @@ ArtImage spot_cap() {
     return image;
 }
 
-// The spot's glow: row_glow (the lens's light, fading out to the right) coming in softly from the left over its first
-// share, its top and bottom soft
-ArtImage spot_glow() {
-    ArtImage image = row_glow();
-    const int w = image.width, h = image.height;
+// The game's cursor arrow (ui_draw_arrow): an orange triangle, twice as high as it is wide
+ArtImage arrow(bool to_the_right) {
+    const int w = 5, h = 9;
+    ArtImage image = blank(w, h);
     for (int y = 0; y < h; y++) {
-        float v = (float(y) + 0.5f) / float(h);
-        float fy = feathered(std::min(v, 1.0f - v), 0.25f);
-        for (int x = 0; x < w; x++) {
-            float fx = feathered((float(x) + 0.5f) / float(w), 0.06f);
-            uint8_t &a = image.rgba[(size_t(y) * w + size_t(x)) * 4 + 3];
-            a = uint8_t(std::lround(float(a) * fx * fy));
+        const int reach = std::min(y, h - 1 - y) + 1; // (1 .. 5 of the row's pixels, from the upright side)
+        for (int x = 0; x < reach; x++) {
+            uint8_t *out = &image.rgba[(size_t(y) * w + size_t(to_the_right ? x : w - 1 - x)) * 4];
+            out[0] = 240;
+            out[1] = 136;
+            out[2] = 24;
+            out[3] = 255;
         }
     }
     return image;
@@ -281,17 +274,14 @@ ArtImage spot_glow() {
 
 // The drawn pictures; nullopt for a name that is none of them
 std::optional<ArtImage> drawn_art(std::string_view name) {
-    if (name == "row-glow") {
-        return row_glow();
+    if (name == "arrow-left" || name == "arrow-right") {
+        return arrow(name == "arrow-right");
     }
     if (name == "spot-mid") {
         return spot_mid();
     }
     if (name == "spot-cap") {
         return spot_cap();
-    }
-    if (name == "spot-glow") {
-        return spot_glow();
     }
     return std::nullopt;
 }
@@ -304,7 +294,7 @@ struct Letters {
 };
 
 // as light: each texel's colour at its full strength, its alpha its brightness
-ArtImage title(const Vram &vram, int w, std::initializer_list<Letters> pieces_of_it) {
+ArtImage title(const Vram &vram, int w, std::span<const Letters> pieces_of_it) {
     constexpr int h = 16;
     ArtImage image = blank(w, h);
     for (const Letters &piece : pieces_of_it) {
@@ -327,6 +317,59 @@ ArtImage title(const Vram &vram, int w, std::initializer_list<Letters> pieces_of
     return image;
 }
 
+// The titles' alphabet, each letter from one of the game's titles (ITEM, OPTIONS, EQUIP, TRADE, FOR, BUY,
+// CONFIGURATION, SOUL POD, SAVE); none of them has a J, K, W, X or Z
+struct Carved {
+    char letter;
+    int u, v, w;
+};
+
+constexpr Carved alphabet[] = {
+    {'A', 70, 208, 9},  {'B', 221, 208, 8}, {'C', 60, 224, 8},  {'D', 80, 208, 9},  {'E', 91, 208, 8},
+    {'F', 108, 208, 7}, {'G', 104, 224, 9}, {'H', 144, 208, 8}, {'I', 34, 208, 2},  {'L', 213, 224, 8},
+    {'M', 216, 192, 10}, {'N', 81, 224, 8}, {'O', 117, 208, 9}, {'P', 38, 208, 8},  {'Q', 13, 208, 10},
+    {'R', 61, 208, 8},  {'S', 181, 224, 8}, {'T', 51, 208, 9},  {'U', 24, 208, 8},  {'V', 171, 192, 9},
+    {'Y', 241, 208, 8},
+};
+
+const Carved *carved(char c) {
+    const char capital = c >= 'a' && c <= 'z' ? char(c - 'a' + 'A') : c;
+    for (const Carved &letter : alphabet) {
+        if (letter.letter == capital) {
+            return &letter;
+        }
+    }
+    return nullptr;
+}
+
+constexpr int carved_gap = 2, carved_space = 7;
+constexpr size_t carved_most = 32; // letters
+
+// "carved:Text": the text in the titles' letters; nullopt when they lack one of its characters
+std::optional<ArtImage> carved_art(const Vram &vram, std::string_view name) {
+    if (!name.starts_with(carved_prefix) || !has_carved_letters(name.substr(carved_prefix.size()))) {
+        return std::nullopt;
+    }
+    std::vector<Letters> letters;
+    int x = 0;
+    for (char c : name.substr(carved_prefix.size())) {
+        if (const Carved *letter = carved(c)) {
+            letters.push_back({x, letter->u, letter->v, letter->w});
+            x += letter->w + carved_gap;
+        } else {
+            x += carved_space;
+        }
+    }
+    return title(vram, x, letters);
+}
+
+constexpr Letters title_load[] = {{0, 40, 192, 40}, {47, 0, 192, 40}};
+constexpr Letters title_save[] = {{0, 151, 192, 40}, {47, 0, 192, 40}};
+constexpr Letters title_new_game[] = {
+    {0, 81, 224, 9},    {10, 206, 192, 9}, {20, 215, 192, 12, true},                  // N E W
+    {40, 104, 224, 10}, {51, 134, 224, 9}, {61, 215, 192, 12},       {74, 206, 192, 9}, // G A M E
+};
+
 struct Named {
     const char *name;
     ArtImage (*cut)(const Vram &);
@@ -334,13 +377,9 @@ struct Named {
 
 const Named pieces[] = {
     {"plate-menu", [](const Vram &v) { return piece(v, 184, 160, 72, 24, clut_plates, Blend::half); }},
-    {"title-load", [](const Vram &v) { return title(v, 87, {{0, 40, 192, 40}, {47, 0, 192, 40}}); }},
-    {"title-save", [](const Vram &v) { return title(v, 87, {{0, 151, 192, 40}, {47, 0, 192, 40}}); }},
-    {"title-new-game",
-     [](const Vram &v) {
-         return title(v, 84, {{0, 81, 224, 9}, {10, 206, 192, 9}, {20, 215, 192, 12, true}, // N E W
-                              {40, 104, 224, 10}, {51, 134, 224, 9}, {61, 215, 192, 12}, {74, 206, 192, 9}}); // G A M E
-     }},
+    {"title-load", [](const Vram &v) { return title(v, 87, title_load); }},
+    {"title-save", [](const Vram &v) { return title(v, 87, title_save); }},
+    {"title-new-game", [](const Vram &v) { return title(v, 84, title_new_game); }},
     {"slider", [](const Vram &v) { return piece(v, 0, 160, 96, 14, clut_plates, Blend::half); }},
     {"knob", [](const Vram &v) { return piece(v, 96, 160, 5, 5, clut_plates, Blend::opaque); }},
     {"pad-triangle", [](const Vram &v) { return piece(v, 0, 128, 16, 16, clut_green, Blend::opaque); }},
@@ -368,6 +407,8 @@ const Named pieces[] = {
 };
 
 // ---- The disc ---------------------------------------------------------------------------------------------------
+constexpr const char *fdat = "\\ST\\COM\\FDAT.T", *stat = "\\ST\\COM\\STAT.T";
+constexpr int stone_member = 5; // STAT_BACKGROUND (decomp include/game/cd/archives.h)
 constexpr int art_member = 481; // area_reload_images' image_stream_queue(ARCHIVE_FDAT, 481)
 constexpr unsigned sector_bytes = 2048;
 constexpr unsigned raw_data_at = 12; // port_disc_read_raw's header and subheader before the data
@@ -384,11 +425,11 @@ bool read_sectors(unsigned lba, unsigned count, std::vector<uint8_t> &out) {
     return true;
 }
 
-// FDAT.T's member: the archive's first sector is a u16 count and count + 1 u16 start sectors (cd_archive_open)
-std::optional<std::vector<uint8_t>> read_member(int member) {
+// An archive's member: its first sector is a u16 count and count + 1 u16 start sectors (cd_archive_open)
+std::optional<std::vector<uint8_t>> read_member(const char *archive, int member) {
     unsigned lba = 0, size = 0;
-    if (port_disc_find("\\ST\\COM\\FDAT.T", &lba, &size) != 0 || size == 0) {
-        port_log("[menu] no ST\\COM\\FDAT.T on the disc: the player menu has no game art\n");
+    if (port_disc_find(archive, &lba, &size) != 0 || size == 0) {
+        port_log("[menu] no %s on the disc: the player menu lacks its art\n", archive);
         return std::nullopt;
     }
     std::vector<uint8_t> head;
@@ -397,13 +438,13 @@ std::optional<std::vector<uint8_t>> read_member(int member) {
     }
     unsigned count = le16(head, 0);
     if (member >= int(count) || size_t(member + 2) * 2 + 2 > head.size()) {
-        port_log("[menu] FDAT.T has %u members, not %d\n", count, member + 1);
+        port_log("[menu] %s has %u members, not %d\n", archive, count, member + 1);
         return std::nullopt;
     }
     unsigned first = le16(head, size_t(member) * 2 + 2), end = le16(head, size_t(member) * 2 + 4);
     const unsigned most_sectors = 64; // (member 481 is 38; anything much larger is not the stream)
     if (end <= first || end - first > most_sectors || (size_t(end) * sector_bytes) > size_t(size) + sector_bytes) {
-        port_log("[menu] FDAT.T member %d is sectors %u..%u: not the menu's images\n", member, first, end);
+        port_log("[menu] %s member %d is sectors %u..%u: not the menu's images\n", archive, member, first, end);
         return std::nullopt;
     }
     std::vector<uint8_t> data;
@@ -414,6 +455,11 @@ std::optional<std::vector<uint8_t>> read_member(int member) {
 }
 
 } // namespace
+
+bool has_carved_letters(std::string_view text) {
+    return !text.empty() && text.size() <= carved_most &&
+           std::all_of(text.begin(), text.end(), [](char c) { return c == ' ' || carved(c) != nullptr; });
+}
 
 int menu_texel(const Vram &vram, int u, int v) {
     return vram.at(page_x + u / 4, page_y + v) >> ((u % 4) * 4) & 15;
@@ -428,7 +474,7 @@ const Vram *disc_vram() {
     static std::optional<Vram> vram;
     if (!tried) {
         tried = true;
-        if (std::optional<std::vector<uint8_t>> member = read_member(art_member)) {
+        if (std::optional<std::vector<uint8_t>> member = read_member(fdat, art_member)) {
             vram = vram_from_image_stream(*member);
             if (!vram) {
                 port_log("[menu] FDAT.T member %d is not an image stream: the player menu has no game art\n",
@@ -479,8 +525,14 @@ std::optional<ArtImage> cut_game_art(const Vram &vram, std::string_view name) {
     if (std::optional<ArtImage> drawn = drawn_art(name)) {
         return drawn;
     }
-    if (std::optional<std::pair<int, int>> size = window_size(name)) {
+    if (std::optional<std::pair<int, int>> size = size_after("window:", name)) {
         return window(vram, size->first, size->second);
+    }
+    if (std::optional<std::pair<int, int>> size = size_after("frame:", name)) {
+        return frame(vram, size->first, size->second);
+    }
+    if (std::optional<ArtImage> letters = carved_art(vram, name)) {
+        return letters;
     }
     for (const Named &named : pieces) {
         if (name == named.name) {
@@ -490,7 +542,33 @@ std::optional<ArtImage> cut_game_art(const Vram &vram, std::string_view name) {
     return std::nullopt;
 }
 
+std::optional<ArtImage> stone_from_tim(std::span<const uint8_t> tim) {
+    constexpr size_t head = 20; // the magic, the flags, the block's length, its place and size
+    constexpr unsigned magic = 16, direct_colour = 2;
+    if (tim.size() < head || le16(tim, 0) != magic || le16(tim, 4) != direct_colour) {
+        return std::nullopt;
+    }
+    const int w = le16(tim, 16), h = le16(tim, 18);
+    if (w == 0 || h == 0 || w > Vram::width || h > Vram::height || tim.size() - head < size_t(w) * size_t(h) * 2) {
+        return std::nullopt;
+    }
+    ArtImage image = blank(w, h);
+    for (size_t i = 0; i < size_t(w) * size_t(h); i++) {
+        const MenuColour rgb = rgb_of(uint16_t(le16(tim, head + i * 2)));
+        uint8_t *out = &image.rgba[i * 4];
+        out[0] = rgb.r;
+        out[1] = rgb.g;
+        out[2] = rgb.b;
+        out[3] = 255;
+    }
+    return image;
+}
+
 std::optional<ArtImage> game_art(std::string_view name) {
+    if (name == "stone") {
+        const std::optional<std::vector<uint8_t>> tim = read_member(stat, stone_member);
+        return tim ? stone_from_tim(*tim) : std::nullopt;
+    }
     const Vram *vram = disc_vram();
     if (vram == nullptr) {
         return std::nullopt;
