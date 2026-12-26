@@ -2,8 +2,8 @@
 
 Two menus share the settings below:
 
-- **The player menu** (F1): the other ports' layout (sections left, rows, help right, keys along the bottom) in the
-  game's own look, its window frame, pause-menu lenses and sound bar read off the disc, its text in one readable font
+- **The player menu** (F1): the other ports' layout (sections left, rows, help right, keys under the window) in the
+  game's own look, its stone, window frame, title letters and sound bar read off the disc, its text in one readable font
   (Cabin), laid out with RmlUi. Every setting a player needs, the key bindings and the Guide; no developers' tools. Section 2a.
 - **The developers' menu** (Shift+F1): the Dear ImGui overlay this page describes from section 1 on, with every row
   and the Tools tab.
@@ -133,21 +133,23 @@ so a change there is applied and not saved.
 ## 2a. The player menu
 
 Laid out as the other ports' player menus are (KF4 holyland, citadel, verdite1: the shared standard), in Shadow
-Tower's own look. One window over a dark shade, centred:
+Tower's own look, that of its equip info and creature book pages: dark panels set into stone, in the game's window
+frame. One window over a dark shade, centred:
 
-- **Left**: the port's name, the sections (the open one over the pause menu's lit lens; a gap before Guide and before
+- **Left**: the port's name, the sections (the open one in orange; a gap before Guide and before
   Quit), and the build at the foot (`Zeptar <git describe>`, set when CMake configures: `ZEPTAR_BUILD`).
-- **Middle**: the section's name, then its rows in groups, each under a heading on a thin rule. Labels start at one x
-  and values at another, whatever the row. An option of the row above it (`SUB`) is set in, and dimmed while that row
-  is off. The focused row is lit by a glow that fades out to the right (the pause menu's lit lens, `row-glow`); a
-  choice, number or On / Off shows `<` value `>` arrows, one at its end of the list faint.
+- **Middle**: the section's name, then its rows in groups, each under an orange heading. Labels start at one x
+  and values end at another, whatever the row. An option of the row above it (`SUB`) is set in, and dimmed while that row
+  is off. The focused row has a thin orange outline (the shops' and the equip info's cursor); a choice, number or
+  On / Off shows the game's cursor arrows either side of its value, none on a side with nothing further.
 - **Right**: the help column, at every window shape: the row's label, its whole help, and a note (why the row is dimmed now, a key
   another action shares). A dimmed row is skipped by the cursor; the pointer over it shows its help and why.
   Key Bindings has no help column (its notes are over the rows); the Guide puts its topic's page there, wider
   ("The Guide" below).
-- **Bottom**: the keys for what can be done now, as pictures (below).
+- **Under the window**, at its right end as in the game's shops: the keys for what can be done now, as pictures
+  (below). The setup's Lighting page has them inside its panel.
 
-The window is 576 x 336 dp, in whole 16-dp tiles. The dp is fitted to the picture as holyland's and verdite1's menus
+The window is 576 x 320 dp, in whole 16-dp tiles, the keys' 16 dp under it. The dp is fitted to the picture as holyland's and verdite1's menus
 fit theirs: the window and a margin (600 x 360 dp) as large as fits, so 2 screen pixels at 720 lines, 3 at 1080 and 4
 at 1440 on a wide picture; a 4:3 picture fits by its width (1440x1080: 2.4), and the window is higher there, up to
 432 dp, with the same layout and help column as on a wide one. Only a window under 600 x 360 pixels gets a smaller window. Changes apply and save at once (`menu_apply`, `port_controls_save`); nothing is
@@ -219,16 +221,16 @@ A reference page, not settings: what the item stats show and how the game works 
 (docs/STATS.md, "The game's formulas"). None of the other ports has one; it follows their help column. One source,
 `port/ui/guide.cpp`, feeds both this section and the developers' menu's Guide tab (`stats_guide_tab`).
 
-- **Topics down the rows** (a narrow 96 dp column), short Title Case names: Item Stats, Attributes, Combat Stats,
+- **Topics down the rows** (a narrow 106 dp panel), short Title Case names: Item Stats, Attributes, Combat Stats,
   Damage, Elements, Gear Effects, Ailments, Gauges, Durability, Weight, Soul Pods. The focused topic's **page** takes
-  the help column's place, wider (from 216 dp to the window's right edge).
-- **A page**: the topic's title (bold, orange, underlined), a one-line summary, then short parts under bold
+  the help column's place, wider (from 228 dp to the window's right edge).
+- **A page**: the topic's title (bold), a one-line summary, then short parts under bold
   subheadings, each bullets or a small table (a label column, its values, a thin rule between rows). Important numbers stand out in a light tan, sparingly. The headings' sizes follow Menu
   Size with the reading text (em units), so 100% to 200% keep their proportions. The attribute, element and damage
   kind names come off the disc (the elements and kinds in Title Case); keys are the key and button pictures of the
   binds in use (the controller's after a controller press), so they follow Key Bindings.
 - **Moving**: Up and Down move through the topics, the page following at once (the pointer too). On a page longer
-  than its column, Confirm (or Right) gives the page the keys: its rule turns orange, the prompts say Scroll / Back,
+  than its column, Confirm (or Right) gives the page the keys: its edge turns orange, the prompts say Scroll / Back,
   Up and Down scroll it three lines at a time; Back, Left or Confirm gives the keys back. The mouse wheel over the
   page and the controller's right stick scroll it at any time. Z / C and LB / RB change section as anywhere.
 - **The words** follow the UI copy rules (short sentences, standard terms, no colon-then-list). The markup each topic
@@ -371,8 +373,8 @@ Cross (at each pixel, what the buttons without a mark there show), the plate fro
 the shading between the rows above and below). A plate is made any width. Everything else is drawn on these:
 
 - **Controllers**: `pad_glyphs.cpp`'s `buttons` table, a line for each button with its picture in each look. A round
-  button takes a sign (`button_art.cpp` `signs`, eight rows, in the four shades of the game's own symbols), a plate dark
-  engraved letters. The D-pad is the game's four direction keys in every look.
+  button takes a sign (`button_art.cpp` `signs`, eight rows, in the four shades of the game's own symbols), a plate pale
+  letters (dark ones, as on the game's own plates, are hard to read there). The D-pad is the game's four direction keys in every look.
 - **Keys**: a plate as wide as on a keyboard. `key_caps.cpp` says what a key reads: an entry for the keys whose label is
   not their name, else the name in capitals, six letters at most (a number at its end kept: International 1 is INTE1).
 - **The mouse**: a small body in the same greys, the button lit in the game's orange (the wheel's directions as arrows).
@@ -418,7 +420,7 @@ W A S D, E, Z / C and Back's keys are the Menus group of Key Bindings, so they f
 ### What the mouse is over
 
 Everything that can be clicked lights a little while the pointer is on it, as holyland's menu does (`:hover` in
-`port/ui/res/menu.rcss`): a section's text (the open one keeps its lit lens), a row's arrows, a slider's bar and knob, a key
+`port/ui/res/menu.rcss`): a section's text (the open one stays orange), a row's arrows, a slider's bar and knob, a key
 binding's slots, a list's choices, and a scrollbar's thumb. The rows, the Guide's topics and the setup's cards take the focus
 when pointed at, which lights them. The key bar of the F1 menu only names keys and cannot be clicked, so it has none. Test: `player_menu_hover` (the picture with the pointer on a section differs, and only there).
 
@@ -468,8 +470,8 @@ Display row, the Graphics rows but Inscription Dimming, the FPS Counter, Shield 
 Interface section's Automap, Trail, Trail Length and Minimap rows. When an input changes one of them (a key, a button, a
 click on its arrow or list, a press or drag on its bar), the menu and the shade behind it fade out (150 ms, to
 `preview_opacity`, 0), so the change can be seen, all but the row being changed: its whole row, label and value,
-stays, its glow giving way to the spot (`#spot`, `place_spot`): a backing as dark as the window was and the glow's
-light, both with soft edges (`game-art:spot-cap`, `spot-mid`, `spot-glow`, game_art.cpp), placed under the row each
+stays, its outline giving way to the spot (`#spot`, `place_spot`): a backing as dark as the panel was,
+with soft edges (`game-art:spot-cap`, `spot-mid`, game_art.cpp), and the outline, placed under the row each
 picture outside the rows' box (which would clip them) and feathered into the game 16dp to the left, 40dp to the
 right and 8dp above and below; the backing in three parts, so its feathers keep their size (`show_menu`). Headless, the fade is at once, so a picture of it
 repeats. The menu stays out while the change goes on: the key's release, its
@@ -506,17 +508,20 @@ BUTTON option is taken over: it opens Key Bindings here, on the first action's f
 
 | Part | From |
 | --- | --- |
-| The window | `ui_draw_window`'s 16x16 tiles (CLUT 544,504), corners, edges and middle, flipped as the game flips them, half see-through over a near-opaque wash |
-| The open section | the pause menu's lit lens (`menu_main_draw`'s gouraud trapezoid) |
-| The focused row | `row-glow`: the lit lens's colours, fading out to the right |
+| The stone | the background of the equip info, arrange and creature book pages (STAT.T member 5, a TIM), six of its tiles across |
+| The frame | the edge of `ui_draw_window`'s 16x16 tiles (CLUT 544,504), flipped as the game flips them, solid (`frame:WxH`) |
+| The panels | as `ui_draw_panel`'s: the stone darkened, a thin grey-violet line around; darker than the game's, so small text reads well |
+| A page's title | letters cut from the game's own titles (`carved:TEXT`). They have no J, K, W, X or Z: Key Bindings is titled Bindings, and a name with another of them is in Cabin |
+| The focused row | the thin orange outline of the shops' and the equip info's cursor |
+| A value's arrows | `ui_draw_arrow`'s triangles, drawn here |
 | Numbers | the option page's sound bar and knob |
 | Controller buttons | the BUTTON configuration's pad buttons (each with its CLUT); L3 / R3, the d-pad, Start and Select drawn |
 | Keys, mouse and controller buttons | drawn on blanks made from the disc's buttons (`port/ui/button_art.h`): see "Button pictures" |
 | All text, but the hint's (the game's font, below) | Cabin Regular and Bold (`third_party/cabin`, SIL Open Font License, the face verdite1's menus use), in mixed case (`font-family: text`; `faces` in `port/ui/menu_fonts.cpp`) |
-| Sizes | the name 17dp bold, the page's title 12dp bold, the help's title 8.5dp bold, rows and help 7.5dp, group headings 7dp bold |
-| Colours | orange `#f88000` (the title, the focus), softer `#e0924c` (group headings), labels `#d2c8bc`, values `#ece2d4`, help `#c0b8ae`, notes `#9a9088`, off or dimmed `#7a746c` |
+| Sizes | the name 14dp bold, rows and help 7.5dp, the help's title a tenth larger and bold, group headings a little smaller and bold |
+| Colours | the open section `#ffa648`, the focus `#e88a28`, group headings `#eeaa62`, labels and help `#d8e4de`, values `#f0f6f3`, notes and Off `#b2c2bc`, dimmed `#8b9892`: each at least 5.5:1 against the lightest of the stone under a panel |
 
-The disc's pieces are FDAT.T member 481, the 4-bit page at VRAM 576,256 (`port/ui/game_art.h`). A dp is one game
+The disc's other pieces are FDAT.T member 481, the 4-bit page at VRAM 576,256 (`port/ui/game_art.h`). A dp is one game
 pixel at the menu's size: 2 screen pixels at 720 lines, 3 at 1080 (above).
 
 How it is drawn: RmlUi (`third_party/rmlui`, 6.3) lays out `port/ui/res/menu.rml` and `menu.rcss` (carried in the
@@ -600,7 +605,7 @@ controls, so a key let go in a menu is not left held for the game.
 | `port/ui/pad_glyphs.h`, `.cpp` | The controller's looks: the setting, Auto's choice by controller type, each button's picture in each |
 | `port/ui/button_letters.h`, `.cpp` | The pixel letters on the plates |
 | `port/ui/menu_model.h`, `.cpp` | Moving about the rows (focus, lists, slots), without RmlUi or settings (from KF4 holyland) |
-| `port/ui/game_art.h`, `.cpp` | The disc's menu art: the image stream into a VRAM, the pieces cut from it; the drawn glow |
+| `port/ui/game_art.h`, `.cpp` | The disc's menu art: the image stream into a VRAM, the pieces cut from it; the stone; the drawn arrows |
 | `port/ui/menu_fonts.h`, `.cpp` | RmlUi's font engine: Cabin through RmlUi's FreeType engine, any other family the game's font |
 | `port/ui/game_font.h`, `.cpp` | The game's font for RmlUi |
 | `port/ui/rml_imgui.h`, `.cpp` | RmlUi's drawing through a Dear ImGui draw list |
@@ -652,7 +657,7 @@ into the presented framebuffer only, after `render_present` / `present_gl_draw`:
 
 ctest: `st_player_menu_test` (`port/ui/tests/test_player_menu.cpp`: the rows' navigation on made-up rows, a binding's
 four slots, each input's sound, the made sound trimmed and faded, an image stream and the cut pieces on a made-up
-VRAM, each binding's picture and the drawn glow; each look's buttons for each setting and controller
+VRAM, each binding's picture, the stone's TIM and the drawn arrows; each look's buttons for each setting and controller
 type), `st_button_art_test` (the button pictures), `pad_glyphs_menu` / `_game` / `_saves` / `_automap` (`tools/kbm/pad_glyphs_*.txt`: each screen's prompts in
 the forced look after a controller press, keys after a key press), `player_menu_shot` (the hint, Display, Controls,
 Key Bindings at its start and end, the Guide, Audio, `dev-display` and the setup's Presets page over play at 16:9; fails on any RmlUi warning or missing

@@ -1,16 +1,16 @@
-/* The player menu's look (port/ui/player_menu.h): Shadow Tower's own window frame, lenses, sliders and colours, laid
-   out as the other ports' player menus are (docs/F1_MENU.md section 2a): the port's name, the sections and the version
-   on the left, the rows in the middle, the focused row's help on the right, the keys along the bottom.
+/* The player menu's look (port/ui/player_menu.h): Shadow Tower's own stone, window frame, panels, sound bar and
+   colours, laid out as the other ports' player menus are (docs/F1_MENU.md section 2a): the port's name, the sections
+   and the version on the left, the rows in the middle, the focused row's help on the right, the keys under the window.
 
    One font, `text` (Cabin, Regular and Bold: port/ui/menu_fonts.h), for everything written here but the hint over
-   play (#hint: `st`, the game's own, docs/ON_SCREEN.md). What matters most is
-   told by size, weight, colour and space:
-     name 17dp bold > page title 12dp bold > help title 8.5dp bold > rows 7.5dp > group headings 7dp bold, accent
-     labels #d2c8bc, values #ece2d4, help #c0b8ae, secondary #9a9088, off or unavailable #7a746c
-     accent #f88000 (what has the focus, the title), softer #e0924c (group headings)
+   play (#hint: `st`, the game's own, docs/ON_SCREEN.md) and the page's title (the game's title letters, a picture:
+   game_art.h "carved:"). What matters most is told by size, weight, colour and space:
+     name 14dp bold > help title 1.1em bold > rows 7.5dp > group headings 0.94em bold, accent
+     labels and help #d8e4de, values #f0f6f3, secondary #b2c2bc, unavailable #8b9892 (each at least 5.5:1 on a panel)
+     accent #ffa648 (the open section), #e88a28 (the focused row's outline), softer #eeaa62 (group headings)
 
    A dp is one of the game's pixels at the menu's size (player_menu.cpp sets the ratio from the window's size). The
-   window is 576dp wide and 336dp high, higher on a 4:3 screen (size_window). player_menu.cpp's size_text sets the
+   window is 576dp wide and 320dp high, higher on a 4:3 screen (size_window). player_menu.cpp's size_text sets the
    font-size of #rows and #help (Menu Size) and of the parts around them (#sections, #heading, #prompts: Menu Size too,
    within what fits), so sizes below are in em where the text's own size counts. */
 
@@ -18,7 +18,7 @@ body {
 	font-family: text;
 	font-size: 7.5dp;
 	line-height: 13dp;
-	color: #c0b8ae;
+	color: #d8e4de;
 	width: 100%;
 	height: 100%;
 }
@@ -31,12 +31,12 @@ body {
 	top: 0;
 	width: 100%;
 	height: 100%;
-	background-color: rgba(0, 0, 0, 160);
+	background-color: rgba(0, 0, 0, 135);
 }
 
 /* The preview's spot (player_menu.cpp place_spot, show_menu): under the row being changed while the rest of the menu
    is faded out, as much beyond the row as its soft edges take (16dp left, 40dp right, 8dp above and below). A soft
-   black backing in three parts, so the feathers keep their size, and the row's glow with soft edges */
+   black backing in three parts, so the feathers keep their size, and the row's outline */
 #spot {
 	position: absolute;
 	opacity: 0;
@@ -67,23 +67,19 @@ body {
 	decorator: image(game-art:spot-cap flip-horizontal);
 }
 
-/* (the row's own glow over the row and its left edge's feather, and 2dp above and below) */
+/* (the row's own outline, where the row is) */
 #spot glow {
-	left: 4dp;
+	left: 16dp;
 	right: 40dp;
-	top: 6dp;
-	bottom: 6dp;
-	decorator: image(game-art:spot-glow);
+	top: 8dp;
+	bottom: 8dp;
+	border-width: 1dp;
+	border-color: #e88a28;
 }
 
 /* The window: player_menu.cpp gives it its size and centres it. Under the frame, a darker wash than ui_draw_window's
    (its subtract 48): the panel near opaque, so the game's HUD does not show through the text */
-#window {
-	position: absolute;
-	background-color: rgba(0, 0, 0, 216);
-}
-
-#window-art {
+#frame {
 	position: absolute;
 	left: 0;
 	top: 0;
@@ -91,49 +87,106 @@ body {
 	height: 100%;
 }
 
+/* the stone, six of its tiles wide (the setup's narrow panel shows the first ones) */
+#stone {
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	overflow: hidden;
+	clip: always;
+}
+
+slab {
+	display: block;
+	position: absolute;
+	top: 0;
+	width: 96.5dp;
+	height: 100%;
+	decorator: image(game-art:stone);
+}
+
+slab.s1 { left: 96dp; }
+slab.s2 { left: 192dp; }
+slab.s3 { left: 288dp; }
+slab.s4 { left: 384dp; }
+slab.s5 { left: 480dp; }
+
+/* The panels set into the stone, as ui_draw_panel's: the stone darkened, a thin grey-violet line around */
+#main {
+	position: absolute;
+	left: 118dp;
+	width: 300dp;
+	top: 12dp;
+	bottom: 12dp;
+	background-color: rgba(6, 7, 9, 216);
+	border-width: 1dp;
+	border-color: #74748a;
+	box-sizing: border-box;
+}
+
+body.no-help #main {
+	width: 446dp;
+}
+
+#window {
+	position: absolute;
+}
+
 /* ---- The sidebar ------------------------------------------------------------------------------------------------ */
 #side {
 	position: absolute;
-	left: 14dp;
+	left: 12dp;
 	top: 12dp;
-	width: 98dp;
-	bottom: 36dp;
-	padding-right: 6dp;
-	border-right-width: 1dp;
-	border-right-color: rgba(96, 108, 120, 130);
+	bottom: 12dp;
+	width: 102dp;
+	background-color: rgba(6, 7, 9, 216);
+	border-width: 1dp;
+	border-color: #74748a;
+	box-sizing: border-box;
 }
 
 #name {
 	display: block;
-	position: relative;
-	height: 20dp;
-	padding-left: 8dp;
-	font-size: 17dp;
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 8dp;
+	height: 18dp;
+	padding-left: 9dp;
+	font-size: 14dp;
 	font-weight: bold;
-	line-height: 20dp;
+	line-height: 18dp;
 	white-space: nowrap;
-	color: #f88000;
+	color: #f0f6f3;
 }
 
 #subtitle {
-	display: block;
-	height: 11dp;
-	padding-left: 8dp;
-	margin-bottom: 7dp;
-	font-size: 6.5dp;
+	position: absolute;
+	left: 9dp;
+	top: 25dp;
+	font-size: 7.5dp;
 	line-height: 9dp;
-	color: #9a9088;
+	color: #b2c2bc;
+}
+
+#sections {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 41dp;
 }
 
 #version {
 	position: absolute;
 	white-space: nowrap;
-	left: 8dp;
+	left: 9dp;
 	right: 0;
-	bottom: 0;
-	font-size: 6.25dp;
+	bottom: 6dp;
+	font-size: 7dp;
 	line-height: 8dp;
-	color: #8a827a;
+	color: #b2c2bc;
 }
 
 /* a newer release is known (port/include/port/update_notice.h): under the build, in the accent */
@@ -141,69 +194,41 @@ body {
 	color: #f88000;
 }
 
-/* the sections: the pause menu's entries, each over its lens (menu_main_draw); the lit one's is orange, the others'
-   blue ones faint, so that the open section is the one that stands out */
+/* the sections: a plain list, the open one in the accent */
 section {
 	display: block;
-	position: relative;
-	height: 16dp;
-	line-height: 16dp;
-	padding-left: 8dp;
+	height: 15.5dp;
+	line-height: 15.5dp;
+	padding-left: 9dp;
 	font-size: 1em;
 	white-space: nowrap;
-	color: #b8b0a8;
+	color: #d0ddd7;
 	cursor: pointer;
 }
 
 /* (what the pointer is over and a click would take lights up a little, here and below; rows need none: the pointer
-   gives them the focus's glow) */
+   gives them the focus's outline) */
 section:hover {
-	color: #fff2e2;
+	color: #ffffff;
 }
 
 section.lit {
 	font-weight: bold;
-	color: #ffc890;
+	color: #ffa648;
 }
 
 /* (the Guide, and Quit: apart from the settings' sections) */
 section.apart {
-	margin-top: 5dp;
-}
-
-lens {
-	display: block;
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: 1dp;
-	height: 13dp;
-	decorator: image(game-art:row-dim);
-	image-color: rgba(255, 255, 255, 60);
-}
-
-section.lit lens, choice.lit lens {
-	decorator: image(game-art:row-lit);
-	image-color: rgba(255, 255, 255, 255);
-}
-
-section.lit bar {
-	display: block;
-	position: absolute;
-	left: 0;
-	top: 2dp;
-	bottom: 2dp;
-	width: 2dp;
-	background-color: #f88000;
+	margin-top: 7dp;
 }
 
 /* ---- The title: the section's name --------------------------------------------------------------- */
 #top {
 	position: absolute;
-	left: 126dp;
-	right: 184dp;
-	top: 13dp;
-	height: 18dp;
+	left: 118dp;
+	right: 158dp;
+	top: 12dp;
+	height: 30dp;
 }
 
 #heading {
@@ -211,27 +236,41 @@ section.lit bar {
 	left: 0;
 	right: 0;
 	top: 0;
-	height: 18dp;
+	bottom: 0;
+}
+
+/* the title in the letters of the game's own (EQUIP, SAVE DATA), as light as there */
+img.carved {
+	position: absolute;
+	left: 10dp;
+	top: 7dp;
+	height: 20dp;
+}
+
+plain {
+	display: block;
+	position: absolute;
+	left: 10dp;
+	top: 7dp;
 	font-size: 12dp;
 	font-weight: bold;
 	line-height: 18dp;
 	white-space: nowrap;
-	overflow: hidden;
-	color: #f88000;
+	color: #f0f6f3;
 }
 
 crumb {
 	font-weight: normal;
-	color: #9a9088;
+	color: #b2c2bc;
 	margin-right: 5dp;
 }
 
 /* (only when a change could not be saved: one line, right of the heading, cut off when long) */
 #status {
 	position: absolute;
-	left: 100dp;
-	right: 0;
-	top: 2dp;
+	left: 130dp;
+	right: 8dp;
+	top: 8dp;
 	height: 14dp;
 	line-height: 14dp;
 	overflow: hidden;
@@ -241,22 +280,23 @@ crumb {
 
 status {
 	display: block;
-	color: #f07860;
+	color: #ff927c;
 }
 
 /* ---- The rows ----------------------------------------------------------------------------------------------------- */
 #rows {
 	position: absolute;
-	left: 120dp;
-	right: 178dp;
-	top: 36dp;
-	bottom: 38dp;
+	left: 122dp;
+	right: 162dp;
+	top: 44dp;
+	bottom: 16dp;
 	overflow-y: auto;
-	padding-right: 6dp;
+	padding-right: 3dp;
 }
 
-body.no-help #top, body.no-help #rows {
-	right: 16dp;
+body.no-help #rows {
+	right: 14dp;
+	bottom: 16dp;
 }
 
 body.no-help #help {
@@ -269,15 +309,15 @@ scrollbarvertical {
 }
 
 scrollbarvertical sliderbar {
-	background-color: rgba(196, 132, 96, 140);
+	background-color: #74748a;
 }
 
 scrollbarvertical sliderbar:hover, scrollbarvertical sliderbar:active {
-	background-color: rgba(248, 188, 140, 230);
+	background-color: #b2c2bc;
 }
 
 scrollbarvertical slidertrack {
-	background-color: rgba(0, 0, 0, 60);
+	background-color: transparent;
 }
 
 /* (the preview: the menu faded out but the row being changed, player_menu.cpp show_menu) */
@@ -290,12 +330,10 @@ heading {
 	display: block;
 	font-size: 0.94em;
 	font-weight: bold;
-	color: #e0924c;
+	color: #eeaa62;
 	margin-top: 8dp;
-	margin-bottom: 2dp;
+	margin-bottom: 1dp;
 	margin-left: 6dp;
-	border-bottom-width: 1dp;
-	border-bottom-color: rgba(160, 88, 24, 130);
 }
 
 heading.first {
@@ -304,19 +342,20 @@ heading.first {
 
 note {
 	display: block;
-	color: #9a9088;
-	padding-left: 6dp;
+	color: #b2c2bc;
+	padding-left: 7dp;
+	padding-right: 7dp;
 	margin-bottom: 3dp;
 }
 
 row {
 	display: block;
 	position: relative;
-	min-height: 15dp;
+	min-height: 16dp;
 	cursor: pointer;
 }
 
-/* the focused row's glow: the pause menu's lit lens, fading out to the right */
+/* the focused row's outline: the shop's and the equip info's cursor */
 glow {
 	display: block;
 	position: absolute;
@@ -324,7 +363,9 @@ glow {
 	right: 0;
 	top: 0;
 	bottom: 0;
-	decorator: image(game-art:row-glow);
+	border-width: 1dp;
+	border-color: #e88a28;
+	background-color: rgba(208, 122, 32, 22);
 }
 
 /* a label and its value, side by side in two columns; a long one wraps and the row grows */
@@ -332,33 +373,36 @@ label {
 	display: inline-block;
 	position: relative;
 	box-sizing: border-box;
-	width: 46%;
+	width: 44%;
 	padding-left: 6dp;
-	padding-top: 1dp;
-	padding-right: 4dp;
+	padding-top: 1.5dp;
+	padding-bottom: 1.5dp;
+	padding-right: 3dp;
 	vertical-align: top;
-	color: #d2c8bc;
+	color: #d8e4de;
 }
 
 /* an option of the option above it (menu_rows.h: SUB), set in under it */
 row.sub label {
-	padding-left: 16dp;
+	padding-left: 17dp;
 }
 
 row.focused label {
-	color: #fff2e2;
+	color: #ffffff;
 }
 
-/* the value's text starts at the same place on every row: the left arrow stands in the padding before it */
+/* the values end at the same place on every row: the right arrow stands in the padding after it */
 value {
 	display: inline-block;
 	position: relative;
 	box-sizing: border-box;
-	width: 54%;
-	padding-left: 11dp;
-	padding-top: 1dp;
+	width: 56%;
+	padding-right: 14dp;
+	padding-top: 1.5dp;
+	padding-bottom: 1.5dp;
 	vertical-align: top;
-	color: #ece2d4;
+	text-align: right;
+	color: #f0f6f3;
 }
 
 value.number {
@@ -388,29 +432,29 @@ row.focused value {
 
 /* a toggle that is off */
 off {
-	color: #9a9088;
+	color: #b2c2bc;
 }
 
 row.focused off {
-	color: #d0c6ba;
+	color: #d8e4de;
 }
 
 row.dim label, row.dim value, row.dim value off {
-	color: #7a746c;
+	color: #8b9892;
 	cursor: default;
 }
 
 row.action label {
 	width: 100%;
-	color: #ece2d4;
+	color: #f0f6f3;
 }
 
 row.action.focused label {
-	color: #fff2e2;
+	color: #ffffff;
 }
 
 row.action.dim label {
-	color: #7a746c;
+	color: #8b9892;
 }
 
 row.action value {
@@ -418,31 +462,49 @@ row.action value {
 }
 
 arrow {
-	display: inline-block;
-	width: 9dp;
-	font-weight: bold;
-	text-align: center;
-	color: #f88000;
+	display: block;
+	position: absolute;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	width: 14dp;
 	cursor: pointer;
 }
 
 arrow.left {
-	position: absolute;
-	left: 1dp;
-	top: 1dp;
-}
-
-arrow:hover {
-	color: #ffffff;
+	display: inline-block;
+	position: relative;
+	height: 13dp;
+	vertical-align: middle;
 }
 
 /* (the value is at that end: the arrow would change nothing) */
+arrow img {
+	position: absolute;
+	left: 4.5dp;
+	top: 50%;
+	margin-top: -4.5dp;
+	width: 5dp;
+	height: 9dp;
+}
+
+arrow.left img {
+	top: 50%;
+}
+
+arrow:hover img {
+	image-color: #ffffff;
+}
+
+arrow.spent img {
+	display: none;
+}
+
 arrow.spent, arrow.spent:hover {
-	color: #5c4630;
 	cursor: default;
 }
 
-/* the option page's sound bar and its knob (its place: knob x = bar + 4 + volume * 83 / 63, y + 5) */
+/* the option page's sound bar and its knob (its place: knob x = bar + 4 + volume * 83 / 63) */
 slider {
 	display: inline-block;
 	position: relative;
@@ -457,7 +519,7 @@ slider img.bar {
 	top: 0;
 	width: 96dp;
 	height: 13dp;
-	image-color: rgba(255, 255, 255, 150);
+	image-color: rgba(255, 255, 255, 235);
 }
 
 slider img.knob {
@@ -467,35 +529,18 @@ slider img.knob {
 	height: 5dp;
 }
 
-row.focused slider img.bar {
-	image-color: rgba(255, 255, 255, 255);
+row.focused slider img.bar, slider:hover img.bar {
+	image-color: #ffffff;
 }
 
-row.dim slider img {
-	image-color: rgba(255, 255, 255, 60);
-}
-
-/* (over the bar's picture: lit while the pointer is on it) */
-slider lit {
-	display: block;
-	position: absolute;
-	left: 0;
-	top: 0;
-	width: 96dp;
-	height: 13dp;
-}
-
-slider:hover lit {
-	background-color: rgba(255, 224, 192, 36);
-}
-
-row.dim slider:hover lit {
-	background-color: transparent;
+row.dim slider img, row.dim slider:hover img {
+	image-color: rgba(255, 255, 255, 125);
 }
 
 number {
 	display: inline-block;
-	margin-left: 5dp;
+	width: 3.4em;
+	text-align: right;
 }
 
 /* ---- Key Bindings: a row's four slots, two keys, then two controller buttons, under their columns' names --------- */
@@ -517,10 +562,9 @@ row.binding value {
 heading cols {
 	display: inline-block;
 	width: 64%;
-	font-size: 0.9em;
 	font-weight: normal;
 	white-space: nowrap;
-	color: #9a9088;
+	color: #b2c2bc;
 }
 
 heading group {
@@ -537,43 +581,37 @@ heading col {
 slot {
 	display: inline-block;
 	box-sizing: border-box;
-	width: 24%;
-	height: 17dp;
-	padding-top: 0.5dp;
-	margin-right: 1%;
-	margin-bottom: 1dp;
+	width: 25%;
+	height: 18dp;
+	padding-top: 1dp;
 	vertical-align: top;
 	text-align: center;
-	background-color: rgba(0, 0, 0, 80);
-	color: #7a746c;
+	color: #b2c2bc;
 	cursor: pointer;
 }
 
-slot.pad {
-	background-color: rgba(0, 24, 52, 110);
-}
-
 slot:hover {
-	background-color: rgba(120, 128, 144, 110);
-	color: #d2c8bc;
+	background-color: rgba(236, 228, 216, 24);
+	color: #d8e4de;
 }
 
 slot.shared kc {
-	color: #ff7058;
+	color: #ff8a74;
 	image-color: #f08070; /* (the pictures' labels) */
 }
 
 row.focused slot.chosen {
-	background-color: rgba(128, 64, 0, 130);
+	background-color: rgba(208, 122, 32, 130);
 }
 
 row.focused slot.chosen:hover {
-	background-color: rgba(184, 96, 8, 150);
+	background-color: rgba(208, 122, 32, 170);
 }
 
 slot.listening {
-	background-color: rgba(248, 128, 0, 160);
-	color: #ffffff;
+	background-color: #e88a28;
+	color: #000000;
+	font-weight: bold;
 	line-height: 16dp;
 	white-space: nowrap;
 }
@@ -581,30 +619,31 @@ slot.listening {
 /* a choice's open list, under its row, its words under the value's */
 list {
 	display: block;
-	margin-left: 46%;
+	margin-left: 44%;
 	margin-bottom: 2dp;
 	padding: 2dp 0;
-	background-color: rgba(0, 10, 20, 225);
+	background-color: #0c0d10;
 	border-width: 1dp;
-	border-color: rgba(96, 108, 120, 255);
+	border-color: #74748a;
 }
 
 choice {
 	display: block;
-	position: relative;
 	min-height: 14dp;
 	padding-left: 10dp;
-	color: #b8b0a8;
+	padding-right: 16dp;
+	text-align: right;
+	color: #d0ddd7;
 	cursor: pointer;
 }
 
 choice.taken {
 	font-weight: bold;
-	color: #e0924c;
+	color: #ffa648;
 }
 
 choice:hover {
-	color: #ece2d4;
+	color: #f0f6f3;
 }
 
 choice.taken:hover {
@@ -613,6 +652,7 @@ choice.taken:hover {
 
 choice.lit {
 	color: #ffffff;
+	background-color: rgba(208, 122, 32, 90);
 }
 
 choice.lit.taken {
@@ -622,22 +662,24 @@ choice.lit.taken {
 /* ---- The help: the row's label, its sentence, a note -------------------------------------------------------------- */
 #help {
 	position: absolute;
-	right: 16dp;
-	width: 142dp;
-	top: 15dp;
-	bottom: 38dp;
-	padding-left: 11dp;
-	border-left-width: 1dp;
-	border-left-color: rgba(96, 108, 120, 130);
-	color: #c0b8ae;
-	overflow-y: auto; /* (the longest help at the largest Menu Size: the wheel scrolls it) */
+	left: 422dp;
+	right: 12dp;
+	top: 12dp;
+	bottom: 12dp;
+	padding: 9dp 8dp 6dp 9dp;
+	background-color: rgba(6, 7, 9, 216);
+	border-width: 1dp;
+	border-color: #74748a;
+	box-sizing: border-box;
+	color: #d8e4de;
+	overflow-y: auto;
 }
 
 #help h {
 	display: block;
-	font-size: 1.15em;
+	font-size: 1.1em;
 	font-weight: bold;
-	color: #ece2d4;
+	color: #f0f6f3;
 	margin-bottom: 4dp;
 }
 
@@ -649,7 +691,7 @@ choice.lit.taken {
 #help n {
 	display: block;
 	margin-top: 7dp;
-	color: #d8a878;
+	color: #f0c496;
 }
 
 /* ---- The Guide (body.guide: port/ui/guide.h) ------------------------------------------------------------------------
@@ -657,35 +699,42 @@ choice.lit.taken {
    one-line summary, then short parts under subheadings, bullets and small tables. Sizes go with the reading text's
    (em: Menu Size scales them too). The page scrolls (the wheel over it, the right stick, or Up and Down once Confirm
    gave it the keys: its rule lit orange). */
-body.guide #top {
-	right: 16dp;
+
+body.guide #main {
+	width: 106dp;
 }
 
 body.guide #rows {
 	right: auto;
-	width: 96dp;
+	width: 98dp;
+	bottom: 16dp;
 }
 
 row.topic label {
 	width: 100%;
-	padding-top: 2dp;
-	padding-bottom: 2dp;
+	padding-top: 1.5dp;
+	padding-bottom: 1.5dp;
 }
 
 row.topic value {
 	display: none;
 }
 
+/* (the page being read has its title on the left: the status stands right of it) */
+body.guide #top {
+	right: 12dp;
+	z-index: 1;
+}
+
 body.guide #help {
-	left: 226dp;
-	right: 16dp;
+	left: 228dp;
+	right: 12dp;
 	width: auto;
-	top: 36dp;
 	padding-right: 8dp;
 }
 
 body.guide #help.reading {
-	border-left-color: #f88000;
+	border-color: #e88a28;
 }
 
 gtitle {
@@ -693,13 +742,13 @@ gtitle {
 	font-size: 1.4em;
 	font-weight: bold;
 	line-height: 1.3em;
-	color: #ece2d4;
+	color: #f0f6f3;
 	margin-bottom: 2dp;
 }
 
 gsum {
 	display: block;
-	color: #d8a878;
+	color: #d0ddd7;
 	margin-bottom: 4dp;
 }
 
@@ -708,7 +757,7 @@ gh {
 	font-size: 1.05em;
 	font-weight: bold;
 	line-height: 1.3em;
-	color: #e0924c;
+	color: #f0f6f3;
 	margin-top: 9dp;
 	margin-bottom: 3dp;
 }
@@ -734,15 +783,15 @@ dot {
 	top: 0.62em;
 	width: 2.5dp;
 	height: 2.5dp;
-	background-color: #e0924c;
+	background-color: #b2c2bc;
 }
 
 em {
-	color: #fff2e2;
+	color: #ffffff;
 }
 
 unbound {
-	color: #7a746c;
+	color: #8b9892;
 }
 
 table.gt {
@@ -760,18 +809,18 @@ table.gt td {
 	display: table-cell;
 	padding: 1.5dp 4dp 1.5dp 0;
 	border-bottom-width: 1dp;
-	border-bottom-color: rgba(96, 108, 120, 90);
+	border-bottom-color: #50505e;
 	vertical-align: middle;
 }
 
 table.gt td.first {
 	padding-left: 3dp;
-	color: #ece2d4;
+	color: #f0f6f3;
 }
 
 table.gt tr.head td {
-	color: #9a9088;
-	border-bottom-color: rgba(160, 88, 24, 130);
+	color: #b2c2bc;
+	border-bottom-color: #74748a;
 }
 
 /* (the first column a label, the others values; a key table's pictures sit in their cell) */
@@ -792,17 +841,17 @@ table.gt td kc {
 }
 
 /* ---- The keys along the bottom ------------------------------------------------------------------------------------ */
+/* (under the window, at its right end, as the game's shops have theirs) */
 #prompts {
 	position: absolute;
-	left: 16dp;
-	right: 16dp;
-	bottom: 10dp;
-	height: 20dp;
-	padding-top: 4dp;
-	border-top-width: 1dp;
-	border-top-color: rgba(96, 108, 120, 130);
-	color: #c0b8ae;
-	text-align: center;
+	left: 0;
+	right: 0;
+	top: 100%;
+	margin-top: 3dp;
+	height: 16dp;
+	color: #f0f6f3;
+	font-effect: shadow(1dp 1dp #000000);
+	text-align: right;
 	white-space: nowrap;
 }
 
@@ -838,12 +887,8 @@ slot kc {
    reached yet dim), the page's title, its words and its rows (the Welcome's presets are its cards), the focused row's
    help on the right. */
 section.ahead, section.ahead:hover {
-	color: #7a746c;
+	color: #8b9892;
 	cursor: default;
-}
-
-section.ahead lens {
-	image-color: rgba(255, 255, 255, 28);
 }
 
 /* the Welcome's cards: a taller row, its name and a line under it, framed; the card the settings match lit */
@@ -851,9 +896,7 @@ row.card {
 	margin-bottom: 4dp;
 	padding-bottom: 3dp;
 	border-width: 1dp;
-	border-color: rgba(96, 108, 120, 130);
-	border-left-width: 3dp;
-	border-left-color: rgba(124, 64, 0, 160);
+	border-color: #74748a;
 }
 
 row.card label {
@@ -863,7 +906,7 @@ row.card label {
 }
 
 row.card.lit {
-	border-left-color: #f88000;
+	border-color: #e88a28;
 }
 
 row.card.lit label {
@@ -875,11 +918,11 @@ detail {
 	font-size: 0.9em;
 	font-weight: normal;
 	line-height: 1.4em;
-	color: #a89e94;
+	color: #c6beb4;
 }
 
 row.focused detail {
-	color: #d2c8bc;
+	color: #e4dcd2;
 }
 
 /* the Lighting page (body.lighting; `view` once there is a view beside it, undimmed): a panel at the left (its width:
@@ -893,11 +936,30 @@ body.lighting #side {
 }
 
 body.lighting #top {
-	left: 18dp;
-	right: 12dp;
+	left: 9dp;
+	right: 9dp;
+	top: 9dp;
+	height: 28dp;
 }
 
 /* (a change that could not be saved: two lines of the reading text in the panel's width) */
+body.lighting #main {
+	left: 9dp;
+	right: 9dp;
+	width: auto;
+	top: 9dp;
+	bottom: 9dp;
+}
+
+body.no-side #main {
+	left: 12dp;
+	width: 406dp;
+}
+
+body.no-side.no-help #main {
+	width: 552dp;
+}
+
 body.lighting #status {
 	left: 110dp;
 	top: 0;
@@ -910,22 +972,27 @@ body.lighting #status {
 body.lighting #rows {
 	left: 12dp;
 	right: 12dp;
-	bottom: 140dp;
-	padding-right: 4dp;
+	top: 40dp;
+	bottom: 138dp;
+	padding-right: 3dp;
 }
 
 body.lighting #rows row label {
-	width: 40%;
+	width: 36%;
 	padding-right: 0;
 }
 
 body.lighting #rows row value {
-	width: 60%;
-	padding-left: 9dp;
+	width: 64%;
+	padding-right: 12dp;
 }
 
-body.lighting #rows row arrow.left {
-	left: 0;
+body.lighting #rows row arrow {
+	width: 12dp;
+}
+
+body.lighting #rows number {
+	width: 3.1em;
 }
 
 body.lighting #rows row.action label {
@@ -933,31 +1000,30 @@ body.lighting #rows row.action label {
 }
 
 body.lighting #rows list {
-	margin-left: 40%;
+	margin-left: 36%;
 }
 
 body.lighting #help {
-	left: 12dp;
-	right: 12dp;
+	left: 18dp;
+	right: 18dp;
 	width: auto;
 	top: auto;
-	bottom: 48dp;
-	height: 86dp;
-	padding: 4dp 6dp 0 6dp;
-	border-left-width: 0;
+	bottom: 50dp;
+	height: 84dp;
+	padding: 6dp 0 0 0;
+	background-color: transparent;
+	border-width: 0;
 	border-top-width: 1dp;
-	border-top-color: rgba(96, 108, 120, 130);
-}
-
-body.lighting #help h {
-	margin-bottom: 2dp;
 }
 
 body.lighting #prompts {
-	left: 12dp;
-	right: 12dp;
+	left: 10dp;
+	right: 9dp;
+	top: auto;
+	bottom: 11dp;
+	margin-top: 0;
 	height: 34dp;
-	bottom: 9dp;
+	text-align: left;
 	white-space: normal;
 }
 
@@ -972,16 +1038,16 @@ row.next {
 
 row.next label {
 	font-weight: bold;
-	color: #e0924c;
+	color: #f0f6f3;
 }
 
 row.next.focused label {
-	color: #ffc890;
+	color: #ffffff;
 }
 
 /* ---- A mod's page (body.mod-page: port/ui/mod_page.h) ----------------------------------------------------------------- */
 body.mod-page note {
-	color: #d2c8bc;
+	color: #e4dcd2;
 }
 
 /* (no sidebar: the rows take its room) */
@@ -990,7 +1056,7 @@ body.no-side #side {
 }
 
 body.no-side #top {
-	left: 22dp;
+	left: 12dp;
 }
 
 body.no-side #rows {

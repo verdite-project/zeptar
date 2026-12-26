@@ -152,6 +152,7 @@ enum class Device { keyboard, pad };
 // theirs: the window and a margin (600 x 360 dp) as large as fits, so 3 pixels at 1080 lines and 4 at 1440 on a wide
 // picture, and the width's 600th on a 4:3 one (the window then higher, up to window_dp_h_most: more rows show)
 constexpr int window_dp_w = 576, window_dp_h_most = 432;
+constexpr int prompts_dp_h = 16; // the keys, under the window (inside it on the Lighting page's panel)
 constexpr int panel_dp_w = 256; // the setup's Lighting page: a panel at the left, the game's view beside it
 constexpr float fit_dp_w = 600.0f, fit_dp_h = 360.0f;
 // The reading text's size (the rows, their lists and the help) at Menu Size 100%: 30 pixels at 1440 lines (4 a dp),
@@ -212,7 +213,7 @@ struct Menu {
     Rml::Context *context = nullptr;
     Rml::ElementDocument *document = nullptr;
     // what each part was last given, so RmlUi lays out again only what changed
-    std::string sections_rml, heading_rml, rows_rml, help_rml, status_rml, prompts_rml, version_rml, window_art;
+    std::string sections_rml, heading_rml, rows_rml, help_rml, status_rml, prompts_rml, version_rml;
     int window_w = 0, window_h = 0;
     bool narrow = false; // (size_window) the Lighting page's panel
     bool no_help = false;
@@ -538,7 +539,7 @@ void end_setup() {
     }
 }
 
-// The name's colour: its own orange, lit toward white by a click and fading back (holyland's light_logo)
+// The name's colour: its own cream, lit toward white by a click and fading back (holyland's light_logo)
 void light_logo() {
     Rml::Element *name = menu.document->GetElementById("name");
     if (menu.logo_flash_for_ms == 0 || name == nullptr) {
@@ -554,7 +555,7 @@ void light_logo() {
     light *= light; // (quick to fade, slow to settle)
     auto channel = [light](int own) { return int(float(own) + float(255 - own) * light + 0.5f); };
     char colour[32];
-    std::snprintf(colour, sizeof colour, "rgb(%d,%d,%d)", channel(0xf8), channel(0x80), channel(0x00));
+    std::snprintf(colour, sizeof colour, "rgb(%d,%d,%d)", channel(0xf0), channel(0xf6), channel(0xf3));
     name->SetProperty("color", colour);
 }
 
@@ -959,7 +960,7 @@ std::string sections_rml() {
         const char *id = rows.section_id(s);
         const bool apart = !menu.in_setup && (std::strcmp(id, "guide") == 0 || std::strcmp(id, "quit") == 0);
         out += "<section" + attr("data-section", s) + " class=\"" + (lit ? "lit " : ahead ? "ahead " : "") +
-               (apart ? "apart" : "") + "\"><lens/>" + (lit ? "<bar/>" : "");
+               (apart ? "apart" : "") + "\">";
         escaped(out, rows.section_title(s));
         out += "</section>";
     }
@@ -974,8 +975,9 @@ void value_rml(std::string &out, const ViewRows &rows, int s, int r, const RowSh
             return std::string();
         }
         out += "<arrow" + attr("data-row", r) + attr("data-step", -1) + " class=\"left" + (first ? " spent" : "") +
-               "\">&lt;</arrow>";
-        return "<arrow" + attr("data-row", r) + attr("data-step", 1) + (last ? " class=\"spent\"" : "") + ">&gt;</arrow>";
+               "\"><img src=\"game-art:arrow-left\"/></arrow>";
+        return "<arrow" + attr("data-row", r) + attr("data-step", 1) + (last ? " class=\"spent\"" : "") +
+               "><img src=\"game-art:arrow-right\"/></arrow>";
     };
     switch (shape.kind) {
     case RowKind::toggle: {
@@ -991,13 +993,13 @@ void value_rml(std::string &out, const ViewRows &rows, int s, int r, const RowSh
         break;
     }
     case RowKind::number: {
-        char knob[96];
-        std::snprintf(knob, sizeof knob, "<img class=\"knob\" src=\"game-art:knob\" style=\"left: %.1fdp;\"/>",
-                      4.0f + rows.number_fraction(s, r) * 83.0f);
         const float at = rows.number_fraction(s, r);
         std::string right = arrows(at <= 0.0f, at >= 1.0f);
+        char knob[96];
+        std::snprintf(knob, sizeof knob, "<img class=\"knob\" src=\"game-art:knob\" style=\"left: %.1fdp;\"/>",
+                      double(4.0f + at * 83.0f));
         out += "<slider" + attr("data-row", r) + attr("data-bar", 1) + "><img class=\"bar\" src=\"game-art:slider\"/>" +
-               std::string(knob) + "<lit/></slider><number>";
+               std::string(knob) + "</slider><number>";
         escaped(out, rows.value_text(s, r));
         out += "</number>";
         out += right;
@@ -1084,9 +1086,6 @@ std::string rows_rml() {
                 out += c == model.list_choice() ? "lit " : "";
                 out += c == shape.current ? "taken" : "";
                 out += "\">";
-                if (c == model.list_choice()) {
-                    out += "<lens/>";
-                }
                 escaped(out, rows.choice_label(s, r, c));
                 out += "</choice>";
             }
@@ -1094,6 +1093,21 @@ std::string rows_rml() {
         }
     }
     return out;
+}
+
+// The page's head: its name in the game's carved title letters (in the menu's own font where they lack one: a mod's
+// name)
+std::string heading_rml() {
+    std::string_view name = view().section_title(model().section());
+    if (name == "Key Bindings") {
+        name = "Bindings"; // (the game's titles have no K)
+    }
+    if (has_carved_letters(name)) {
+        return "<img class=\"carved\" src=\"game-art:" + std::string(carved_prefix) + std::string(name) + "\"/>";
+    }
+    std::string out = "<plain>";
+    escaped(out, std::string(name));
+    return out + "</plain>";
 }
 
 // The help column: the row's label, its sentence, a note (why it is dimmed). The row under the pointer when it is
@@ -1468,11 +1482,7 @@ void write_page() {
     }
     light_logo();
     set_part("sections", menu.sections_rml, sections_rml());
-    set_part("heading", menu.heading_rml, [] {
-        std::string out;
-        escaped(out, view().section_title(model().section()));
-        return out;
-    }());
+    set_part("heading", menu.heading_rml, heading_rml());
     set_part("rows", menu.rows_rml, rows_rml());
     bool guide = view().is_guide(model().section()) && !menu.in_setup;
     if (guide != menu.body_guide) {
@@ -1545,9 +1555,10 @@ void scroll_to_focus() {
 // The window's size for a view of w x h dp, centred (the Lighting page's panel at the left), and its frame at that size
 void size_window(float w, float h) {
     bool narrow = on_lighting();
-    // (in whole tiles, as the game's windows are)
     int ww = std::clamp(int(w) - 16, 208, narrow ? panel_dp_w : window_dp_w) / 16 * 16;
-    int wh = std::clamp(int(h) - 16, 160, window_dp_h_most) / 16 * 16;
+    // (the keys stand under the window, the two together centred; the panel has them inside)
+    const int below = narrow ? 0 : prompts_dp_h;
+    int wh = std::clamp(int(h) - 16 - below, 160, window_dp_h_most) / 16 * 16;
     if (ww == menu.window_w && wh == menu.window_h && narrow == menu.narrow) {
         return;
     }
@@ -1557,11 +1568,11 @@ void size_window(float w, float h) {
     if (Rml::Element *window = menu.document->GetElementById("window")) {
         char style[160];
         std::snprintf(style, sizeof style, "width: %ddp; height: %ddp; left: %s; top: 50%%; margin-left: %ddp; "
-                      "margin-top: %ddp;", ww, wh, narrow ? "0" : "50%", narrow ? 12 : -ww / 2, -wh / 2);
+                      "margin-top: %ddp;", ww, wh, narrow ? "0" : "50%", narrow ? 12 : -ww / 2, -(wh + below) / 2);
         window->SetAttribute("style", style);
     }
-    if (Rml::Element *art = menu.document->GetElementById("window-art")) {
-        art->SetAttribute("src", "game-art:window:" + std::to_string(ww) + "x" + std::to_string(wh));
+    if (Rml::Element *art = menu.document->GetElementById("frame")) {
+        art->SetAttribute("src", "game-art:frame:" + std::to_string(ww) + "x" + std::to_string(wh));
     }
 }
 
@@ -1688,7 +1699,7 @@ bool place_spot(Rml::Element *spot) {
 }
 
 // How much of the menu shows (1: all of it). Below 1, every part of it fades but the focused row, the control the
-// player is changing: its glow gives way to the spot (place_spot: a soft backing and a soft glow, game_art.cpp's
+// player is changing: its outline gives way to the spot (place_spot: a soft backing and the outline again, game_art.cpp's
 // spot-*), which comes up as the window goes. Given each picture while below 1 (the rows are written again as their
 // values change, and may scroll); at 1 the style sheet's own again.
 void show_menu(float shown) {
@@ -1698,9 +1709,8 @@ void show_menu(float shown) {
     }
     menu.shown_set = shown;
     bool full = shown >= 1.0f;
-    char opacity[16], wash[48], spot_opacity[16];
+    char opacity[16], spot_opacity[16];
     std::snprintf(opacity, sizeof opacity, "%.3f", double(shown));
-    std::snprintf(wash, sizeof wash, "rgba(0, 0, 0, %d)", int(std::lround(216.0f * shown)));
     std::snprintf(spot_opacity, sizeof spot_opacity, "%.3f", double(1.0f - shown));
     auto fade = [&](Rml::Element *element, const char *property, const char *value) {
         if (element == nullptr) {
@@ -1712,10 +1722,9 @@ void show_menu(float shown) {
             element->SetProperty(property, value);
         }
     };
-    for (const char *id : {"shade", "window-art", "side", "top", "help", "prompts"}) {
+    for (const char *id : {"shade", "stone", "main", "frame", "side", "top", "help", "prompts"}) {
         fade(menu.document->GetElementById(id), "opacity", opacity);
     }
-    fade(menu.document->GetElementById("window"), "background-color", wash);
     if (Rml::Element *rows = menu.document->GetElementById("rows")) {
         for (int i = 0; i < rows->GetNumChildren(); i++) {
             Rml::Element *child = rows->GetChild(i);

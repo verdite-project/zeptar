@@ -167,7 +167,7 @@ void test_keys(const Vram &vram) {
         int inked = 0;
         for (int y = 4; y <= 10; y++) {
             for (int x = 0; x < image->width; x++) {
-                inked += index_at(*image, x, y) == 14 ? 1 : 0;
+                inked += index_at(*image, x, y) == 31 ? 1 : 0;
             }
         }
         CHECK(inked == int(button_letters_ink(label).size()));

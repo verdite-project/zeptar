@@ -44,7 +44,7 @@ enum class PadBody {
     game_piece, // the game's own button whole: mark is its name (game_art.h "pad-cross")
     two_pieces, // two of them side by side: mark is both names, a space between
     round,      // the blank round button: mark is a sign's name (button_art.cpp signs) or two letters
-    plate,      // the blank plate: mark is the letters engraved on it
+    plate,      // the blank plate: mark is the letters on it, pale
 };
 enum class PadInk { engraved, pale, blue, red, green, yellow }; // engraved: dark, as the letters on the game's plates
 

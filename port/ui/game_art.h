@@ -15,13 +15,19 @@
 //   plate-menu   the pause menu's gothic "Menu" (72x24)
 //   title-load, title-save  the memory card screen's title, "LOAD DATA", "SAVE DATA" (87x16), light on nothing
 //   title-new-game  "NEW GAME" from the same letters of the game's other titles (they have no W: an M turned over)
+//   carved:TEXT  TEXT in the titles' letters (16 high), light on nothing; none when they lack one of its characters
+//                (has_carved_letters)
+//   frame:WxH    that window's frame alone, solid, nothing inside it
+//   stone        the stone the game's equip info, arrange and creature book pages stand on (128x240, drawn there at half
+//                its width; its left and right edges meet): STAT.T member 5, a TIM
+//   arrow-left, arrow-right  the game's cursor arrows (5x9): drawn here
 //   slider       the option page's sound bar (96x14), half see-through
 //   knob         its knob (5x5)
 //   pad-triangle, pad-circle, pad-cross, pad-square, pad-l1, pad-r1, pad-l2, pad-r2  the button pictures the
 //                BUTTON configuration shows (16x16; the shoulders 32x16)
 //   pad-up, pad-down, pad-left, pad-right  the d-pad's keys there (16x16)
 //                (button_art.h draws every other button from these)
-//   row-glow     the focused row's lit lens, fading out to the right, and spot-mid, spot-cap, spot-glow: drawn here
+//   spot-mid, spot-cap  the preview's backing under the row being changed: drawn here
 //   row-lit, row-dim  the pause menu's lens under an entry (126x10): ui_draw_gouraud_quad's trapezoid, black at
 //                the top to orange (lit) or blue (dim) at the bottom, added light. Made from the game's recipe
 //                (menu_main_draw's points and colours), not read from the disc.
@@ -57,6 +63,13 @@ struct Vram {
 // header is not one (its RECT not twice, or a zero size)
 std::optional<Vram> vram_from_image_stream(std::span<const uint8_t> stream);
 
+// Whether "carved:" can write the text: spaces and the letters the game's titles have, either case (no J, K, W, X, Z)
+inline constexpr std::string_view carved_prefix = "carved:";
+bool has_carved_letters(std::string_view text);
+
+// The picture of a 15-bit TIM (the stone's file) as an opaque image; nullopt when it is not one or is cut short
+std::optional<ArtImage> stone_from_tim(std::span<const uint8_t> tim);
+
 // The image of that name (above) cut from a VRAM the menu art is in; nullopt for a name that is none
 std::optional<ArtImage> cut_game_art(const Vram &vram, std::string_view name);
 
@@ -74,7 +87,7 @@ MenuColour menu_colour(const Vram &vram, MenuClut clut, int index);
 const Vram *disc_vram();
 
 // The image of that name from the disc (read once, the first time any is asked for); nullopt when the disc has no
-// FDAT.T member 481 or the name is none. Logs why once.
+// FDAT.T member 481 (the stone: no STAT.T member 5) or the name is none. Logs why once.
 std::optional<ArtImage> game_art(std::string_view name);
 
 } // namespace player_menu

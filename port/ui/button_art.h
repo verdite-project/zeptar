@@ -6,8 +6,8 @@
 // from the player's disc (nothing of the game's is carried): the round one from Triangle, Circle, Square and Cross
 // (at each pixel, what the buttons without a mark there show), the plate from L1, L2, R1 and R2 (under the letters,
 // the shading between the rows above and below them). A plate is made any width: its ends kept, its middle resampled.
-// A mark is then drawn on: a coloured letter or sign in the four shades the game's symbols have, or dark engraved
-// letters (button_letters.h) as on the game's plates.
+// A mark is then drawn on: a coloured letter or sign in the four shades the game's symbols have, or pale
+// letters (button_letters.h; the dark ones of the game's plates are hard to read at this size).
 //
 // The pictures, by name (each at the game's own pixel size, 16 high; drawn larger in whole pixels):
 //   blank-round          the round button without a mark, 16 x 16
