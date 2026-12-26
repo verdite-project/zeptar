@@ -147,7 +147,7 @@ void render_texanim_verts(const RTexAnimPicture *p, RGpuVertex *v, int n) {
         y0 = by + o->uv_min[1];
         y1 = by + o->uv_max[1];
         for (k = 0; k < p->scroll_count; k++) {
-            int top = p->scroll[k].y - by, left = (p->scroll[k].x - bx) << shift, w = p->scroll[k].w << shift;
+            int top = p->scroll[k].y - by, left = (p->scroll[k].x - bx) * (1 << shift), w = p->scroll[k].w << shift;
             int h = p->scroll[k].h;
 
             if (x0 >= p->scroll[k].x && x1 < p->scroll[k].x + p->scroll[k].w && y0 >= p->scroll[k].y &&

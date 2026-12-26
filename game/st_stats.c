@@ -26,6 +26,7 @@
 #include <game/item/item_ids.h>
 #include <game/player/player.h>
 #include <game/player/stats.h>
+#include <port/asan.h>
 #include <port/host.h>
 #include <port/memory.h>
 #include <port/names.h>
@@ -450,6 +451,15 @@ static int compare_viewer(int set, const StatsRetail *m) {
     return bad;
 }
 
+/* the whole scratchpad, its poisoned spare tail included (port/include/port/asan.h) */
+static void copy_scratchpad(void *to, const void *from) {
+#if PORT_ASAN
+    port_asan_copy(to, from, PORT_SCRATCHPAD_BYTES);
+#else
+    memcpy(to, from, PORT_SCRATCHPAD_BYTES);
+#endif
+}
+
 static void equivalence(int sets, unsigned int seed) {
     static Viewer saved_viewer;
     static unsigned char saved_scratch[PORT_SCRATCHPAD_BYTES];
@@ -464,7 +474,7 @@ static void equivalence(int sets, unsigned int seed) {
         int id;
 
         saved_viewer = viewer;
-        memcpy(saved_scratch, port_scratchpad, sizeof saved_scratch);
+        copy_scratchpad(saved_scratch, port_scratchpad);
 
         random_equipment(viewer.equipment);
         for (i = 0; i < 14; i++) {
@@ -489,7 +499,7 @@ static void equivalence(int sets, unsigned int seed) {
         bad += compare_viewer(set, &m.retail);
 
         viewer = saved_viewer;
-        memcpy(port_scratchpad, saved_scratch, sizeof saved_scratch);
+        copy_scratchpad(port_scratchpad, saved_scratch);
     }
     port_log("[stats] equiv: %d sets (seed %u; %u slowed, %u cursed, %u two-handed, %u elemental weapons): %d "
              "differ\n",
