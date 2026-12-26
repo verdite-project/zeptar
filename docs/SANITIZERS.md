@@ -36,7 +36,8 @@ The program's defaults (`port/platform/asan.c`):
   in `UBSAN_OPTIONS`; the tour and ctest already do.
 
 Under the sanitizer presets, ctest runs every test with `halt_on_error=0`. The findings that are
-still waiting on a decomp pin (below) would otherwise end the runs that reach them.
+still waiting on a decomp pin (below) would otherwise end the runs that reach them. `cap_30`, `cap_30_ps1` and
+`slow_picture` are disabled there: they measure the game against the clock, which this build is too slow for.
 
 ## What the port changes for ASan
 
@@ -103,6 +104,10 @@ A suppression is only for proven retail behaviour that stays harmless in the por
   as on the PS1.
 - **U5:** `bounds:hud_draw_round_wins` (A4's second word) and `bounds:sound_play_tone` (VS.EXE), whose
   search for a free voice ends by reading `voice_status[-1]`, the byte before the 24 states.
+- **U6:** `bounds:menu_attribute_points_run` walks `base[2][7]` and `bonus[2][7]` as `[0][0..13]`, the two columns back
+  to back. `bounds:player_compute_derived_stats` reads `attributes_clamped[14..16]` for a magic of the last three
+  elements: the first three of `attribute_bonuses_clamped`, the next row of the same struct, as on the PS1 (the figure
+  is retail's; `fix_magic_attack_display` corrects what EQUIP INFO shows).
 
 These were known before and did not show up here: `KF_NULL_READ`, `KF_PAST_END_ROW` (END.EXE's
 `staff_page_frames`) and the 8 bytes of `vis_table_c.types` that spill into `entries[0]`

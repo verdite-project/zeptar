@@ -1,0 +1,20 @@
+# setup_buttons (CMakeLists.txt), on --ui-open setup-buttons: Right Hand's first slot takes K, Left Hand's is emptied;
+# C to Display and to Quality of Life, where Run Button is turned over; C to Finish, Enter
+420 key down Return
+422 key up Return
+440 key down K
+442 key up K
+460 key down S
+462 key up S
+480 key down Delete
+482 key up Delete
+500 key down C
+502 key up C
+520 key down C
+522 key up C
+540 key down D
+542 key up D
+560 key down C
+562 key up C
+580 key down Return
+582 key up Return

@@ -136,7 +136,7 @@ if(WHAT STREQUAL "picture")
     endif()
 elseif(WHAT STREQUAL "state")
     # Remake; on the Lighting page Ambient Occlusion up three and back, Compare on and off; on to Finish
-    set(setup S S Return D D D F F A A A C C C Return)
+    set(setup S S Return D D D F F A A A C C C C C Return)
     set(there "page welcome.*lighting view the preview.*ssao = 15.*ssao = 0.*setup done: setup_version 1, preset remake")
     string(REPLACE "the preview" "unavailable" missing "${there}")
     write_events(${DIR}/boot.txt 60 20 ${setup})
@@ -200,8 +200,8 @@ elseif(WHAT STREQUAL "again")
     same_state(visit.st cancel.st)
 elseif(WHAT STREQUAL "classic")
     # Classic (on to Controls), back (to Presets), Remake (Lighting), Finish
-    write_events(${DIR}/classic.txt 60 20 Return Z S S Return C C C Return)
-    run(classic "preset classic.*setup: controls.*setup: welcome.*preset remake.*setup: lighting.*lighting view the preview.*setup: controls.*setup: display.*setup: ready.*setup done: setup_version 1, preset remake"
+    write_events(${DIR}/classic.txt 60 20 Return Z S S Return C C C C C Return)
+    run(classic "preset classic.*setup: controls.*setup: welcome.*preset remake.*setup: lighting.*lighting view the preview.*setup: controls.*setup: buttons.*setup: display.*setup: qol.*setup: ready.*setup done: setup_version 1, preset remake"
         --render-settings ${DIR}/classic.ini --first-start --max-vblanks 700 --kbm-events ${DIR}/classic.txt)
     string(REGEX REPLACE "preset remake.*" "" before "${log}")
     if(before MATCHES "setup: lighting")

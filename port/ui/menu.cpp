@@ -1170,7 +1170,7 @@ extern "C" const char *menu_usage(void) {
            "                    audio, controls, bindings, gameplay, interface, general, guide, mods, report, cheats,\n"
            "                    quit; the older framerate, map, updates and menu open where their rows are now), or a developers' menu tab (tools, or dev-TAB for one the player menu also\n"
            "                    has: dev-display), or the first-start setup (setup, or setup-PAGE: welcome,\n"
-           "                    lighting, controls, display, ready)\n"
+           "                    lighting, controls, buttons, display, qol, ready)\n"
            "  --ui-shot TAB@VBLANK[,...]  open a menu on TAB at that vblank and write the window's picture, the menu\n"
            "                    over the game, as DIR/ui_TAB_VBLANK.png a few pictures later (headless too;\n"
            "                    TAB:end@VBLANK: the page scrolled to its end, DIR/ui_TAB_end_VBLANK.png;\n"
