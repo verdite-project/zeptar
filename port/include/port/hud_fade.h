@@ -40,7 +40,7 @@ int port_hud_fade_mode(void);
  * ailment; play not running (a menu, a load) */
 int st_hud_fade_woken(void);
 
-/* the poll (port/platform/savestate.c host_vblank), before the status timers' */
+/* the poll (port/platform/savestate.c host_vblank), before the status icons' */
 void port_hud_fade_vblank(void);
 /* how much of the HUD is seen now: 1 all of it, down to 0.25 (Dim) or 0 (Hide) */
 float port_hud_fade_alpha(void);

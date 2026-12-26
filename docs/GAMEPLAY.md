@@ -41,7 +41,7 @@ Nothing in the decomp changes; the front end, the ending's movie and versus mode
 does not change the speed: it is gameplay, not the picture.
 
 Tests: `st_tick_clock_test` (`port/sdk/tests/test_tick_clock.c`: every percent exact over a minute and an hour, what drops
-the remainder, the blink, the status timers' seconds), `st_render_test` (`ti_speed`: pictures at every percent),
+the remainder, the blink, `--status-log`'s seconds), `st_render_test` (`ti_speed`: pictures at every percent),
 `game_speed_75` (with the disc: the game's frames in play are 4 vblanks apart), `game_speed_even_100`, `_125`, `_137`
 (with the disc, `cmake/game_speed_check.cmake`: the ticks' vblanks and an even turn at 240 Hz), `game_speed_menu` (the
 presets by the keys, 1% by the mouse), `st_player_menu_test`, `st_menu_rows_test`.
@@ -366,7 +366,7 @@ the longest step the game's walls stop.
 ### Filming
 
 - **Hide HUD** leaves the HUD's records out of the picture (`port/render/render_2d.c`), and the port's own minimap,
-  status timers, notices and FPS counter. The game's texts, menus and fades stay. In a free flight notices show, since
+  notices and FPS counter. The game's texts, menus and fades stay. In a free flight notices show, since
   they answer the keys pressed there. **Hide Hands** leaves out the hands' models. The native renderer's; display only.
 - **Freeze World**: the main loop's `objects_update`, `creatures_update`, `ground_items_update` and `effects_run` do not
   run (`CMakeLists.txt`, `--wrap`). Moving textures (lava, water) go on. Not held: a scene under way, and the frame after a warp. An

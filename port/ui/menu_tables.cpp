@@ -282,8 +282,8 @@ const Row interface_rows[] = {
      RowKind::toggle},
     {nullptr, "HUD", "", RowKind::heading},
     {"status_display", "Status Timers",
-     "Shows ailments and timed item effects beside the minimap, with icons, bars and seconds left. Off uses the "
-     "original icons at the screen edges.",
+     "Shows ailments and timed item effects in a row under the health bar. Each icon darkens clockwise as its "
+     "time runs out. Off uses the original places at the screen edges.",
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
     {"hud_fade", "HUD Fade",
      "Fades the HUD and minimap after a few quiet seconds. They return when you fight, use an item or lose health.",

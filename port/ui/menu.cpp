@@ -31,7 +31,6 @@
 
 #include "automap_view.h"
 #include "map_style.h"
-#include "status_view.h"
 #include "menu_gpu.h"
 #include "menu_rows.h"
 #include "pad_glyph_fonts.h"
@@ -1513,10 +1512,9 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     bool fps = int_of("show_fps") != 0 && !port_cheat_hud_hidden() && !port_cinematic_flying();
     bool stats = stats_view_wanted(); // (the extended stats' panels: port/ui/stats_view.cpp)
     bool map = automap_view_visible();
-    bool status = status_view_wanted() && !port_automap_full_open(); // (the status timers: port/ui/status_view.cpp)
     bool versus = versus_view_wanted(); // (versus mode's controls window and prompts: port/ui/versus_view.cpp)
     bool player = player_menu::is_open() || player_menu::hint_opacity() > 0.0f; // (the menu, or its hint)
-    if (!is_open && !player && !fps && !map && !stats && !status && !versus && !shot_opened) {
+    if (!is_open && !player && !fps && !map && !stats && !versus && !shot_opened) {
         return;
     }
     float scale = wanted_scale(h);
@@ -1534,11 +1532,6 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     help_text = nullptr;
     if (map) {
         automap_view_draw((float)w, (float)h); // (under the menu's windows)
-    }
-    if (status) {
-        if (!port_cinematic_flying()) {
-            status_view_draw((float)w, (float)h);
-        }
     }
     if (stats) {
         if (!port_cinematic_flying())
