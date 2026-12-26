@@ -1715,6 +1715,39 @@ static void test_fills(void) {
     CHECK(c[2] > 200, "fills: the sprite starts at column 402 (%d)", c[2]);
 }
 
+/* a letter of a font page: 8 x 8 texels of one colour, its neighbours in the page of another */
+static void test_glyph_edges(void) {
+    /* at 939 lines a row and a column of pixels fall within the shader's 1/512 texel nudge of logical 85 and 45: a
+     * letter ending there took the neighbour's first texels, a line along its edge (1080, 1440: none) */
+    enum { W = 1669, H = 939 };
+    static const float across[2][2] = { { 8, 16 }, { 16, 8 } }; /* (as drawn, and mirrored: mirror_fix has moved it) */
+    int k, x, y;
+
+    for (k = 0; k < 2; k++) {
+        RPrim p = textured(quad_prim(37, 77, 45, 85, 128, 128, 128), TP4, CLUT4, 8, 8, 16, 16);
+        unsigned char ink[3];
+        int drawn = 0, stray = 0;
+
+        p.flags |= R_PRIM_2D;
+        p.v[0].u = p.v[2].u = across[k][0];
+        p.v[1].u = p.v[3].u = across[k][1];
+        CHECK(draw_modern_at(&p, 1, W, H, (float)W * 3.0f / (4.0f * (float)H), 0) == 0, "glyph edges: drawn");
+        /* (the 4:3 screen in the middle: the letter's middle at logical 41, 81) */
+        memcpy(ink, feat_at(W, (W - H * 4 / 3) / 2 + 41 * H / 240 + 2, 81 * H / 240 + 2), 3);
+        for (y = 76 * H / 240; y < 87 * H / 240; y++) {
+            for (x = (W - H * 4 / 3) / 2 + 36 * H / 240; x < (W - H * 4 / 3) / 2 + 47 * H / 240; x++) {
+                const unsigned char *c = feat_at(W, x, y);
+
+                if (c[0] + c[1] + c[2] != 0) {
+                    drawn++;
+                    stray += memcmp(c, ink, 3) != 0;
+                }
+            }
+        }
+        CHECK(drawn > 900 && stray == 0, "glyph edges %d: %d of %d pixels are the neighbour's", k, stray, drawn);
+    }
+}
+
 /* ---- texture sharpness: sharp bilinear, bicubic, texture AA (docs/M2_TEXTURES.md) ---------------------- */
 
 /* a camera-space quad facing the eye at z 300 (H 300: one unit a pixel), x0..x1 by y0..y1, with the 4-bit
@@ -2735,6 +2768,7 @@ static void gpu_suite(void) {
     test_msaa();
     test_widescreen();
     test_fills();
+    test_glyph_edges();
     test_texture_filters();
     test_decal_depth();
     test_seam();

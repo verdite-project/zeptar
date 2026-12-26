@@ -145,7 +145,9 @@ Emitters produce `RPrim`s: a triangle or quad (`R_PRIM_QUAD`; vertices 0,1,2 and
 
 Texture sampling (bilinear and the modern nearest) is clamped to the primitive's texel rectangle
 (the min/max of its corners' UVs, `RGpuVertex.uv_min/max`), so a face never bleeds into its
-neighbour in the texture page.
+neighbour in the texture page. For the 2D the far edge's texel is left out (`texel_rect`): the PS1 never draws it. With
+it, some window sizes (2226x1252; not 1080, 1440 or 2160 lines) showed a line of what comes next in the page, as under the
+opening text's pages while they scroll, and `texture_deband` drew seams between the menus' background tiles at any size.
 
 Order (`render_order`), per layer:
 
