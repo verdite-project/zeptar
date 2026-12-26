@@ -35,8 +35,8 @@ API). The Windows programs are not code-signed, so SmartScreen may warn about an
      filtering) and twin-stick controller controls. No gameplay changes.
    - **Remake**: Classic + Visuals, plus the map and minimap, item stats, fixes for the game's stat bugs and the
      quality-of-life options.
-3. On **Controls**, choose the input device: **Keyboard and Mouse**, **Keyboard Only** or **Controller**. Then check
-   **Display** and choose **Finish**.
+3. On **Controls**, choose the default bindings: **Keyboard and Mouse**, **Keyboard Only**, **Controller (Modern)** or
+   **Controller (Classic)**. Then check **Display** and choose **Finish**.
 
 Change any setting later in the options menu (**F1**); **F1 > General > Run Setup** runs Setup again. Later starts go straight into
 the game. Preset details: [docs/PRESETS.md](docs/PRESETS.md).

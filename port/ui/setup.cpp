@@ -53,11 +53,10 @@ const SetupRowRef lighting_rows[] = {
 
 const SetupRowRef controls_rows[] = {
     own(SetupOwn::intro),
-    own(SetupOwn::device),
+    own(SetupOwn::defaults),
     {"controls", "Mouse Look", keyboard, SetupOwn::none},
     {"controls", "Mouse Sensitivity", keyboard, SetupOwn::none},
     {"controls", "Invert Mouse Y", keyboard, SetupOwn::none},
-    {"controls", "Controller Layout", pad, SetupOwn::none},
     {"controls", "Stick Controls", pad, SetupOwn::none},
     {"controls", "Button Prompts", pad, SetupOwn::none},
     own(SetupOwn::pad_note, pad),
@@ -128,7 +127,7 @@ const Page pages[] = {
     {"welcome", "Presets", "Choose a preset. You can change every setting later with F1.", PAGE_ROWS(welcome_rows)},
     {"lighting", "Lighting", "Changes apply immediately.", PAGE_ROWS(lighting_rows)},
     {"controls", "Controls",
-     "Choose a device to load its default bindings. All devices work at the same time.",
+     "Choose how you play to load its default bindings. You can change them on the next page.",
      PAGE_ROWS(controls_rows)},
     {"buttons", "Buttons", "Choose a slot, then press the new key or button within 5 seconds.",
      PAGE_ROWS(buttons_rows)},
@@ -157,9 +156,10 @@ const OwnText own_texts[] = {
     {SetupOwn::skip, "Skip", "", "Starts the game with your current settings. You can change them later with F1."},
     {SetupOwn::cancel, "Cancel", "", "Restores your previous settings and closes the setup."},
     {SetupOwn::compare, "Compare", "", "Previews the view with every setting on this page off. Your settings are not changed."},
-    {SetupOwn::device, "Input Device", "",
-     "Loads the default bindings for the selected device. The other devices keep working."},
-    {SetupOwn::pad_note, "Classic is the original PS1 layout. Remap buttons in F1 > Key Bindings.",
+    {SetupOwn::defaults, "Default Bindings", "",
+     "Replaces your keys or your controller buttons with these defaults. Every device keeps working."},
+    {SetupOwn::pad_note,
+     "Modern has the hands on the triggers and magic on the shoulder buttons. Classic is the original PS1 layout.",
      "", ""},
     {SetupOwn::next, "Next", "", "Goes to the next page."},
     {SetupOwn::finish, "Finish", "", "Closes the setup and continues to the game."},
@@ -174,18 +174,21 @@ const OwnText *own_text(SetupOwn own) {
     return nullptr;
 }
 
-// the choices, in the control schemes' order (PORT_SCHEME_*)
-const SetupDevice devices[] = {SetupDevice::keyboard, SetupDevice::keys_only, SetupDevice::pad};
-constexpr int device_count = int(std::size(devices));
-
-int device_index(SetupDevice device) {
-    for (int i = 0; i < device_count; i++) {
-        if (devices[i] == device) {
-            return i;
-        }
-    }
-    return 0;
-}
+// Default Bindings' choices: a control scheme, and for a controller the layout whose buttons and sticks it loads
+struct DefaultSet {
+    const char *title;
+    SetupDevice device;
+    int scheme; // PORT_SCHEME_*
+    int layout; // PORT_LAYOUT_*, or no_layout for the keyboard's
+};
+constexpr int no_layout = -1;
+const DefaultSet default_sets[] = {
+    {"Keyboard and Mouse", keyboard, PORT_SCHEME_KEYBOARD_MOUSE, no_layout},
+    {"Keyboard Only", keys_only, PORT_SCHEME_KEYBOARD, no_layout},
+    {"Controller (Modern)", pad, PORT_SCHEME_CONTROLLER, PORT_LAYOUT_MODERN},
+    {"Controller (Classic)", pad, PORT_SCHEME_CONTROLLER, PORT_LAYOUT_CLASSIC},
+};
+constexpr int default_set_count = int(std::size(default_sets));
 
 // Keyboard Only's note, from the keys bound now
 std::string keys_note() {
@@ -239,6 +242,26 @@ int card_preset(SetupOwn own) {
 std::string option(const char *key) {
     char buf[128];
     return render_get_option(key, buf, sizeof buf) == 0 ? buf : "";
+}
+
+// the set in force for that device (a preset may have changed the controller's layout)
+int default_set_of(SetupDevice device) {
+    const int layout = port_layout_of(option("controller_layout").c_str());
+    for (int i = 0; i < default_set_count; i++) {
+        const DefaultSet &set = default_sets[i];
+        if (set.device == device && (set.layout == no_layout || set.layout == layout)) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+void load_defaults(const DefaultSet &set) {
+    if (set.layout != no_layout) { // (first: the controller scheme's buttons are the layout's in force)
+        menu::menu_apply("controller_layout", port_layout_id(set.layout));
+    }
+    port_controls_apply_scheme(set.scheme);
+    port_controls_save();
 }
 
 // (the lighting settings are the native renderer's modern look's: none of them does anything in the PS1 look)
@@ -320,8 +343,8 @@ RowShape SetupFlow::shape(int page, int row) const {
     case SetupOwn::compare:
         out = RowShape{RowKind::toggle, true, 2, compare_ ? 1 : 0};
         break;
-    case SetupOwn::device:
-        out = RowShape{RowKind::choice, true, device_count, device_index(device_)};
+    case SetupOwn::defaults:
+        out = RowShape{RowKind::choice, true, default_set_count, default_set_of(device_)};
         break;
     default:
         out = RowShape{RowKind::action, true, 0, 0};
@@ -338,11 +361,9 @@ void SetupFlow::choose(int page, int row, int choice) {
         rows_.choose(s, at, choice);
     } else if (r != nullptr && r->own == SetupOwn::compare) {
         compare_ = choice != 0;
-    } else if (r != nullptr && r->own == SetupOwn::device && choice >= 0 && choice < device_count &&
-               devices[choice] != device_) {
-        device_ = devices[choice];
-        port_controls_apply_scheme(choice); // (the choices are the schemes, in order)
-        port_controls_save();
+    } else if (r != nullptr && r->own == SetupOwn::defaults && choice >= 0 && choice < default_set_count) {
+        device_ = default_sets[choice].device; // (the set in force picked again loads it again)
+        load_defaults(default_sets[choice]);
     }
 }
 
@@ -433,7 +454,7 @@ std::string SetupFlow::value_text(int page, int row) const {
     if (r != nullptr && r->own == SetupOwn::compare) {
         return compare_ ? "On" : "Off";
     }
-    return r != nullptr && r->own == SetupOwn::device ? port_scheme_title(device_index(device_)) : "";
+    return r != nullptr && r->own == SetupOwn::defaults ? default_sets[default_set_of(device_)].title : "";
 }
 
 std::string SetupFlow::choice_label(int page, int row, int choice) const {
@@ -442,8 +463,8 @@ std::string SetupFlow::choice_label(int page, int row, int choice) const {
     if (found(r, s, at)) {
         return rows_.choice_label(s, at, choice);
     }
-    return r != nullptr && r->own == SetupOwn::device && choice >= 0 && choice < device_count
-               ? port_scheme_title(choice)
+    return r != nullptr && r->own == SetupOwn::defaults && choice >= 0 && choice < default_set_count
+               ? default_sets[choice].title
                : "";
 }
 

@@ -52,9 +52,10 @@ buttons. Two keyboard schemes fill the key slots and the controller layout fills
   D-pad, twin sticks.
 - **Classic**: the PS1 pad as it was, its two-press combinations included (below), with the PS1's stick layout.
 
-Picking a scheme (the setup's Controls page, "Input Device"; Key Bindings' three "Defaults" rows) rewrites only its own
-slots. Changing the layout (`controller_layout`: F1 > Controls > Controller Layout, the setup, a preset) puts that
-layout's buttons in the controller slots and sets the sticks to the layout's (section 5).
+Picking a scheme (the setup's Controls page, "Default Bindings"; Key Bindings' three "Defaults" rows) rewrites only its
+own slots. The setup lists Modern and Classic as two choices, each setting the layout too. Changing the layout
+(`controller_layout`: F1 > Controls > Controller Layout, the setup, a preset) puts that layout's buttons in the
+controller slots and sets the sticks to the layout's (section 5).
 
 ### In play
 

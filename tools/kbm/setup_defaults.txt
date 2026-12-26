@@ -1,0 +1,12 @@
+# setup_defaults (CMakeLists.txt), on --ui-open setup-controls: D three times through Default Bindings (Keyboard Only,
+# Controller (Modern), Controller (Classic)), then Enter twice: the list opens and Classic is loaded again
+420 key down D
+422 key up D
+440 key down D
+442 key up D
+460 key down D
+462 key up D
+480 key down Return
+482 key up Return
+510 key down Return
+512 key up Return

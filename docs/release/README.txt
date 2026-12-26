@@ -11,8 +11,9 @@ FIRST START
   1. Start zeptar-launcher (Zeptar in the Start menu after the installer; the AppImage runs it directly).
   2. Choose your disc image: drop the .cue on the window, click to browse, or type the path. It is read in place,
      never copied.
-  3. The game opens Setup. Choose a preset (Classic, Classic + Visuals or Remake), an input device (Keyboard and
-     Mouse, Keyboard Only or Controller), check Display, then choose Finish. Later starts go straight into the game.
+  3. The game opens Setup. Choose a preset (Classic, Classic + Visuals or Remake) and your default
+     bindings (Keyboard and Mouse, Keyboard Only, Controller (Modern) or Controller (Classic)), check Display, then
+     choose Finish. Later starts go straight into the game.
 
 KEYS (Keyboard and Mouse; change the scheme or rebind in F1 > Key Bindings)
   F1                 Options (all settings; General > Run Setup runs Setup again)

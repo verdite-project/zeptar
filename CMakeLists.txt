@@ -1919,6 +1919,14 @@ if(ST_SDL3)
     set_tests_properties(setup_buttons PROPERTIES PASS_REGULAR_EXPRESSION
         "page buttons.*right_hand slot 0 = K\n.*left_hand slot 0 emptied\n.*setup: display.*setup: qol.*run_button = 1.*setup: ready.*setup done"
         FAIL_REGULAR_EXPRESSION "RmlUi:")
+    # the setup's Default Bindings (tools/kbm/setup_defaults.txt): stepped through its four sets, then the last one
+    # loaded again from the list
+    st_disc_test(setup_defaults COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 580 --renderer native --window 1280x720 --render-settings none
+        --ui-open setup-controls --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_defaults.txt)
+    set_tests_properties(setup_defaults PROPERTIES PASS_REGULAR_EXPRESSION
+        "page controls.*scheme keyboard\n.*controller_layout = modern\n.*scheme controller\n.*controller_layout = classic\n.*scheme controller\n.*controller_layout = classic\n.*scheme controller\n"
+        FAIL_REGULAR_EXPRESSION "RmlUi:")
     # the menu's sounds in the front end, from the disc's bank (tools/kbm/player_menu_sounds_fe.txt): on the title,
     # and on the boot logo and in the opening movie; not silent
     st_disc_test(player_menu_sounds_title COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --start title
