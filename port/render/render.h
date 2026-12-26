@@ -160,8 +160,8 @@ typedef struct {
 
 enum { RENDER_CRT_OFF, RENDER_CRT_SUBTLE, RENDER_CRT_STRONG, RENDER_CRT_CUSTOM };
 
-/* render_settings.pad_glyphs; the settings file's words: auto, game, playstation, xbox, switch */
-enum { PAD_GLYPHS_AUTO, PAD_GLYPHS_GAME, PAD_GLYPHS_PLAYSTATION, PAD_GLYPHS_XBOX, PAD_GLYPHS_SWITCH };
+/* render_settings.pad_glyphs; the settings file's words: auto, playstation, xbox, switch */
+enum { PAD_GLYPHS_AUTO, PAD_GLYPHS_PLAYSTATION, PAD_GLYPHS_XBOX, PAD_GLYPHS_SWITCH };
 
 extern RenderSettings render_settings;
 

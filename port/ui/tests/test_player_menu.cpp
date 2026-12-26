@@ -10,9 +10,6 @@
 
 #include "game_art.h"
 #include "key_caps.h"
-#include "key_letters.h"
-#include "key_pictures.h"
-#include "pad_glyph_art.h"
 #include "pad_glyphs.h"
 
 #include <SDL3/SDL_gamepad.h>
@@ -212,260 +209,89 @@ void test_four_slots() {
 // How a binding is drawn (key_caps.h)
 void test_key_caps() {
     KeyCap w = key_cap("W");
-    CHECK(w.picture == "keycap:16" && w.label == "W" && w.width == 16 && !w.small_label);
-    KeyCap enter = key_cap("Return");
-    CHECK(enter.label == "ENTER" && enter.width == 36 && enter.picture == "keycap:36" && enter.small_label);
-    KeyCap space = key_cap("Space");
-    CHECK(space.label == "SPACE" && space.width == 48);
-    KeyCap ctrl = key_cap("Left Ctrl");
-    CHECK(ctrl.label == "CTRL" && ctrl.width >= 24);
-    CHECK(key_cap("F1").label == "F1" && !key_cap("F1").small_label && key_cap("F1").width == 16);
-    CHECK(key_cap("Up").picture == "keycap-arrow:up" && key_cap("Up").label.empty());
+    CHECK(w.picture == "key:16:57" && w.width == 16 && w.height == 16);
+    CHECK(key_label("Return") == "ENTER" && key_cap("Return").width == 36);
+    CHECK(key_cap("Return").picture == "key:36:454E544552");
+    CHECK(key_label("Space") == "SPACE" && key_cap("Space").width == 48);
+    CHECK(key_label("Left Ctrl") == "CTRL" && key_cap("Left Ctrl").width >= 24);
+    CHECK(key_label("F1") == "F1" && key_cap("F1").width == 16);
+    CHECK(key_label("Up").size() == 1 && key_cap("Up").picture == "key:16:18" && key_cap("Left").picture == "key:16:1B");
+    CHECK(key_label("`") == "~" && key_label("Keypad 5") == "KP5");
+    CHECK(key_label("International 1") != key_label("International 2")); // (their number kept)
+    CHECK(key_label("\xc3\x84") == "??");                                // (a letter there is no drawing of)
     CHECK(key_cap("Mouse Left").picture == "mouse:left" && key_cap("Mouse Left").width == 12);
     CHECK(key_cap("Wheel Down").picture == "mouse:wheeldown");
-    CHECK(key_cap("Pad a").picture == "pad-cross" && key_cap("Pad b").picture == "pad-circle");
-    CHECK(key_cap("Pad x").picture == "pad-square" && key_cap("Pad y").picture == "pad-triangle");
-    CHECK(key_cap("Pad leftshoulder").picture == "pad-l1" && key_cap("Pad leftshoulder").width == 32);
-    CHECK(key_cap("Pad leftstick").picture == "stick" && key_cap("Pad leftstick").label == "L3");
-    CHECK(key_cap("Pad dpleft").picture == "dpad:left");
-    KeyCap start = key_cap("Pad start");
-    CHECK(start.label == "START" && start.picture == "keycap:" + std::to_string(start.width));
-    CHECK(key_cap("Keypad 5").label == "KP5");
-    CHECK(key_cap("").width == 0);
-    // every key picture a name asks for is one the art draws
-    Vram vram;
-    for (const char *name : {"W", "Return", "Space", "Left Shift", "Up", "Down", "Left", "Right", "Mouse Left",
-                             "Mouse Right", "Mouse Middle", "Mouse X1", "Mouse X2", "Wheel Up", "Wheel Down",
-                             "Pad leftstick", "Pad dpup", "Pad start", "PrintScreen"}) {
-        KeyCap cap = key_cap(name);
-        std::optional<ArtImage> art = cut_game_art(vram, cap.picture);
-        CHECK(art && art->width == cap.width && art->height == cap.height);
-    }
-}
-
-// The keys and the mouse as the menus draw them (key_pictures.h)
-void test_key_pictures() {
-    CHECK(key_picture_name(key_cap("W"), 32) == "key:32:16:57");
-    CHECK(key_picture_name(key_cap("Up"), 32) == "key:32:16:18"); // (key_letters.h arrow_up)
-    CHECK(key_picture_name(key_cap("`"), 32) == "key:32:16:7E");
-    CHECK(key_picture_name(key_cap("Mouse X1"), 32) == "mouse-key:32:x1");
-    CHECK(key_picture_name(key_cap("Pad a", PadLook::game), 32).empty() && key_picture_name(key_cap(""), 32).empty());
-    // every key SDL names has a picture with its own label on it, as wide as its cap; none is the fallback's "?"
-    const char *const names[] = {"A",         "0",          "F12",       "Return",    "Escape",         "Space",
-                                 "-",         "=",          "[",         "]",         "\\",             "#",
-                                 ";",         "'",          "`",         ",",         ".",              "/",
-                                 "Keypad *",  "Keypad 5",   "Left GUI",  "Application", "NonUSBackslash", "International 1",
-                                 "Language 2", "VolumeUp",  "MediaPlay", "AC Bookmarks", "Keypad <",    "Keypad &&"};
-    for (const char *name : names) {
-        KeyCap cap = key_cap(name);
-        std::string picture = key_picture_name(cap, 32);
-        std::optional<ArtImage> image = key_picture(picture);
-        CHECK(image && image->height == 32 && letters_drawable(cap.label));
-        CHECK(image && (image->width == cap.width * 2 || std::string_view(name) == "`"));
-        CHECK(picture.substr(picture.size() - 3) != ":3F");
-        // opaque in its middle, clear at its corner, a light label on a dark key
-        if (image) {
-            int most = 0;
-            for (size_t i = 0; i < image->rgba.size(); i += 4) {
-                most = std::max(most, int(image->rgba[i]));
-            }
-            CHECK(image->rgba[3] == 0 && most > 150);
-            CHECK(image->rgba[(size_t(16) * size_t(image->width) + size_t(image->width / 2)) * 4 + 3] == 255);
-        }
-    }
-    CHECK(key_cap("International 1").label != key_cap("International 2").label);
-    // the mouse: another picture for each button and way of the wheel, square
-    std::vector<std::vector<uint8_t>> mice;
-    for (const char *name : {"Mouse Left", "Mouse Right", "Mouse Middle", "Mouse X1", "Mouse X2", "Wheel Up", "Wheel Down"}) {
-        std::optional<ArtImage> image = key_picture(key_picture_name(key_cap(name), 24));
-        CHECK(image && image->width == 24 && image->height == 24);
-        CHECK(image && std::find(mice.begin(), mice.end(), image->rgba) == mice.end());
-        if (image) {
-            mice.push_back(image->rgba);
-        }
-    }
-    for (const char *none : {"keycap:16", "pad-cross", "key:", "key:32", "key:32:16:", "key:32:16:5", "key:32:16:zz",
-                             "key:9999:16:57", "key:32:4:57", "key:32:16:01", "mouse-key:32:", "mouse-key:32:x9"}) {
-        CHECK(!key_picture(none));
-    }
-    // in the menu's pages: drawn for the page's scale, a key on its line by its face, its label in the picture
-    set_key_scale(2.0f);
-    CHECK(key_rml("W") == "<kc class=\"key\" style=\"width: 16dp; height: 16dp; decorator: "
-                          "image(game-art:key:32:16:57);\"></kc>");
-    CHECK(key_rml("Mouse Left") ==
-          "<kc style=\"width: 16dp; height: 16dp; decorator: image(game-art:mouse-key:32:left);\"></kc>");
-    CHECK(key_rml("").empty());
-    set_pad_look(PadLook::game);
-    CHECK(key_rml("Pad leftstick").find(">L3</kc>") != std::string::npos);
+    CHECK(key_cap("").width == 0 && key_cap("").picture.empty() && key_rml("").empty());
+    // a controller's button without a glyph: its name on a plate
+    CHECK(key_cap("Pad paddle1", PadLook::xbox).picture == "key:32:5041444431"); // (PADD1)
+    // in the menu's pages
+    CHECK(key_rml("W") == "<kc style=\"width: 16dp; height: 16dp; decorator: image(game-art:key:16:57);\"></kc>");
 }
 
 // The controller's pictures (pad_glyphs.h): the look for each setting and controller type, each look's buttons
-// where SDL names them (south is Cross, A, or a Switch's B), the game's own art kept for its look
+// where SDL names them (south is Cross, A, or a Switch's B)
 void test_pad_glyphs() {
-    // the setting's words
-    CHECK(pad_setting_of("auto") == PadSetting::automatic && pad_setting_of("game") == PadSetting::game);
-    CHECK(pad_setting_of("playstation") == PadSetting::playstation && pad_setting_of("xbox") == PadSetting::xbox);
-    CHECK(pad_setting_of("switch") == PadSetting::nintendo && !pad_setting_of("nintendo") && !pad_setting_of(""));
-    for (PadSetting s : {PadSetting::automatic, PadSetting::game, PadSetting::playstation, PadSetting::xbox,
-                         PadSetting::nintendo}) {
+    CHECK(pad_setting_of("auto") == PadSetting::automatic && pad_setting_of("playstation") == PadSetting::playstation);
+    CHECK(pad_setting_of("xbox") == PadSetting::xbox && pad_setting_of("switch") == PadSetting::nintendo);
+    CHECK(pad_setting_of("game") == PadSetting::playstation); // (an older settings file's word)
+    CHECK(!pad_setting_of("nintendo") && !pad_setting_of(""));
+    for (PadSetting s : {PadSetting::automatic, PadSetting::playstation, PadSetting::xbox, PadSetting::nintendo}) {
         CHECK(pad_setting_of(pad_setting_value(s)) == s);
     }
-    // Auto: a PlayStation's the game's own art, a Switch's the Switch look, every other (and none known) the Xbox look
-    CHECK(pad_look(PadSetting::automatic, SDL_GAMEPAD_TYPE_PS3) == PadLook::game);
-    CHECK(pad_look(PadSetting::automatic, SDL_GAMEPAD_TYPE_PS4) == PadLook::game);
-    CHECK(pad_look(PadSetting::automatic, SDL_GAMEPAD_TYPE_PS5) == PadLook::game);
-    CHECK(pad_look(PadSetting::automatic, SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO) == PadLook::nintendo);
-    CHECK(pad_look(PadSetting::automatic, SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT) == PadLook::nintendo);
-    CHECK(pad_look(PadSetting::automatic, SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT) == PadLook::nintendo);
-    CHECK(pad_look(PadSetting::automatic, SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR) == PadLook::nintendo);
-    CHECK(pad_look(PadSetting::automatic, SDL_GAMEPAD_TYPE_XBOX360) == PadLook::xbox);
-    CHECK(pad_look(PadSetting::automatic, SDL_GAMEPAD_TYPE_XBOXONE) == PadLook::xbox);
-    CHECK(pad_look(PadSetting::automatic, SDL_GAMEPAD_TYPE_STANDARD) == PadLook::xbox);
-    CHECK(pad_look(PadSetting::automatic, SDL_GAMEPAD_TYPE_UNKNOWN) == PadLook::xbox);
+    CHECK(std::string(pad_setting_value(PadSetting::playstation)) == "playstation");
+    // Auto: a PlayStation's, a Switch's, every other (and none known) the Xbox look
+    for (int type : {int(SDL_GAMEPAD_TYPE_PS3), int(SDL_GAMEPAD_TYPE_PS4), int(SDL_GAMEPAD_TYPE_PS5)}) {
+        CHECK(pad_look(PadSetting::automatic, type) == PadLook::playstation);
+    }
+    for (int type : {int(SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO), int(SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT),
+                     int(SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT), int(SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR)}) {
+        CHECK(pad_look(PadSetting::automatic, type) == PadLook::nintendo);
+    }
+    for (int type : {int(SDL_GAMEPAD_TYPE_XBOX360), int(SDL_GAMEPAD_TYPE_XBOXONE), int(SDL_GAMEPAD_TYPE_STANDARD),
+                     int(SDL_GAMEPAD_TYPE_UNKNOWN)}) {
+        CHECK(pad_look(PadSetting::automatic, type) == PadLook::xbox);
+    }
     // a forced look whatever the controller
     for (int type : {int(SDL_GAMEPAD_TYPE_UNKNOWN), int(SDL_GAMEPAD_TYPE_PS5), int(SDL_GAMEPAD_TYPE_XBOXONE),
                      int(SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO)}) {
-        CHECK(pad_look(PadSetting::game, type) == PadLook::game);
         CHECK(pad_look(PadSetting::playstation, type) == PadLook::playstation);
         CHECK(pad_look(PadSetting::xbox, type) == PadLook::xbox);
         CHECK(pad_look(PadSetting::nintendo, type) == PadLook::nintendo);
     }
-    // the four face buttons, south east west north, as each family labels them there (SDL's
-    // SDL_GetGamepadButtonLabelForType: A B X Y; Cross Circle Square Triangle; a Switch's B A Y X), by Kenney's
-    // code points (the fonts' glyph names in pad_glyphs.cpp)
-    struct Face {
+    // the face buttons, south east west north, as SDL_GetGamepadButtonLabelForType has each family's
+    const struct {
         PadLook look;
-        const char *css_class;
-        unsigned south, east, west, north;
-    };
-    const Face faces[] = {
-        {PadLook::xbox, "xbox", 0xE005 /* A */, 0xE007 /* B */, 0xE01F /* X */, 0xE021 /* Y */},
-        {PadLook::playstation, "playstation", 0xE04C /* Cross */, 0xE042 /* Circle */, 0xE052 /* Square */,
-         0xE054 /* Triangle */},
-        {PadLook::nintendo, "nintendo", 0xE007 /* B */, 0xE005 /* A */, 0xE01B /* Y */, 0xE019 /* X */},
-    };
-    for (const Face &f : faces) {
-        KeyCap a = key_cap("Pad a", f.look), b = key_cap("Pad b", f.look), x = key_cap("Pad x", f.look),
-               y = key_cap("Pad y", f.look);
-        CHECK(a.pad_codepoint == f.south && b.pad_codepoint == f.east && x.pad_codepoint == f.west &&
-              y.pad_codepoint == f.north);
-        CHECK(a.pad_class != nullptr && std::string(a.pad_class) == f.css_class && a.width > 0);
-        // every button the prompts and bindings name has a picture in each Kenney look
-        for (const char *name : {"Pad back", "Pad start", "Pad leftstick", "Pad rightstick", "Pad leftshoulder",
-                                 "Pad rightshoulder", "Pad lefttrigger", "Pad righttrigger", "Pad dpup", "Pad dpdown",
-                                 "Pad dpleft", "Pad dpright", "Pad dpupdown", "Pad dpleftright"}) {
-            KeyCap cap = key_cap(name, f.look);
-            CHECK(cap.pad_codepoint >= 0xE000 && cap.pad_codepoint <= 0xEFFF);
-            // a key's 16 x 16 box whatever the glyph (its ink centred in it: pad_glyph_fonts.cpp), so every
-            // picture shares the key bar's centre line
-            CHECK(cap.width == 16 && cap.height == 16 && cap.label.empty());
-            std::optional<PadGlyph> back = pad_glyph_of_picture(cap.picture);
-            CHECK(back && back->codepoint == cap.pad_codepoint && std::string(back->css_class) == f.css_class);
-        }
-        // keys and the mouse are drawn as keys whatever the look
-        CHECK(key_cap("Return", f.look).picture == "keycap:36" && key_cap("Return", f.look).pad_codepoint == 0);
-        CHECK(key_cap("Mouse Left", f.look).picture == "mouse:left");
-        // (the guide button: no Kenney picture, a key written HOME as before)
-        CHECK(key_cap("Pad guide", f.look).pad_codepoint == 0 && key_cap("Pad guide", f.look).label == "HOME");
+        const char *south, *east, *west, *north, *left_shoulder;
+    } faces[] = {{PadLook::playstation, "pad-cross", "pad-circle", "pad-square", "pad-triangle", "pad-l1"},
+                 {PadLook::xbox, "A", "B", "X", "Y", "L B"},
+                 {PadLook::nintendo, "B", "A", "Y", "X", "L"}};
+    for (const auto &f : faces) {
+        auto mark = [&](const char *button) { return std::string(pad_glyph(f.look, button)->mark); };
+        CHECK(mark("a") == f.south && mark("b") == f.east && mark("x") == f.west && mark("y") == f.north);
+        CHECK(mark("leftshoulder") == f.left_shoulder);
+        CHECK(mark("dpup") == "pad-up"); // (the game's own d-pad on every controller)
+        // a button's picture names it and is as wide as its cap
+        KeyCap cap = key_cap("Pad leftshoulder", f.look);
+        std::optional<PadGlyph> back = pad_glyph_of_picture(cap.picture);
+        CHECK(back && std::string(back->mark) == f.left_shoulder && back->width == cap.width);
+        // keys are drawn as keys whatever the look
+        CHECK(key_cap("Return", f.look).picture == key_cap("Return").picture);
     }
-    // the shoulders and the PS1's SELECT / START in each look
-    CHECK(key_cap("Pad leftshoulder", PadLook::playstation).pad_codepoint == 0xE07B);  // L1
-    CHECK(key_cap("Pad leftshoulder", PadLook::xbox).pad_codepoint == 0xE044);         // LB
-    CHECK(key_cap("Pad leftshoulder", PadLook::nintendo).pad_codepoint == 0xE00B);     // L
-    CHECK(key_cap("Pad start", PadLook::playstation).pad_codepoint == 0xE008);         // START
-    CHECK(key_cap("Pad back", PadLook::playstation).pad_codepoint == 0xE006);          // SELECT
-    CHECK(key_cap("Pad start", PadLook::nintendo).pad_codepoint == 0xE00F);            // +
-    // the game's own look: its BUTTON-config pictures, as before
-    CHECK(key_cap("Pad a", PadLook::game).picture == "pad-cross" && key_cap("Pad a", PadLook::game).pad_codepoint == 0);
-    CHECK(key_cap("Pad dpupdown", PadLook::game).picture == "dpad:up");
-    CHECK(key_cap("Pad lefttrigger", PadLook::game).picture == "pad-l2");
     // the prompts' look: key_cap(name) follows it
     set_pad_look(PadLook::nintendo);
-    CHECK(current_pad_look() == PadLook::nintendo && key_cap("Pad a").pad_codepoint == 0xE007);
+    CHECK(current_pad_look() == PadLook::nintendo && key_cap("Pad a").picture == "pad:switch:a");
     set_pad_look(PadLook::xbox);
-    CHECK(key_cap("Pad a").pad_codepoint == 0xE005);
-    set_pad_look(PadLook::game);
-    CHECK(key_cap("Pad a").picture == "pad-cross");
-    // the picture's name: the family and the code point
-    CHECK(pad_glyph_picture(*pad_glyph(PadLook::xbox, "a")) == "pad-glyph:xbox:E005");
-    CHECK(pad_glyph_picture(*pad_glyph(PadLook::nintendo, "a")) == "pad-glyph:nintendo:E007");
-    CHECK(key_cap("Pad leftshoulder", PadLook::xbox).picture == "pad-glyph:xbox:E044");
-    CHECK(!pad_glyph_of_picture("pad-cross") && !pad_glyph_of_picture("pad-glyph:sega:E005") &&
-          !pad_glyph_of_picture("pad-glyph:xbox:"));
-    CHECK(!pad_glyph(PadLook::game, "a"));
-    // each Kenney look's font is carried (cmake/rmlui.cmake, third_party/kenney_input_prompts)
-    for (const PadFont &font : pad_fonts) {
-        CHECK(std::string(font.family) == std::string("pad-") + pad_glyph(font.look, "a")->css_class);
+    CHECK(key_cap("Pad a").picture == "pad:xbox:a");
+    set_pad_look(PadLook::playstation);
+    CHECK(key_cap("Pad a").picture == "pad:playstation:a");
+    for (const char *none : {"pad-cross", "pad:", "pad:xbox", "pad:xbox:", "pad:sega:a", "pad:xbox:paddle1"}) {
+        CHECK(!pad_glyph_of_picture(none));
     }
 }
 
-// The Kenney pictures as the menu draws them (pad_glyph_art.h): every button of every family a key's 16 x 16 box,
-// its ink centred both ways (so all share the key bar's centre line, whatever the font puts under or over the glyph:
-// an Xbox's LB pill sits on the baseline, a Switch's stick stands taller) and its larger side a face button's
-void test_pad_glyph_art() {
-    const int texels = 8, box = pad_glyph_box_dp * texels;
-    const float side_want = pad_glyph_ink_dp * texels;
-    int pictures = 0;
-    for (PadLook look : {PadLook::playstation, PadLook::xbox, PadLook::nintendo}) {
-        for (const char *name : {"a", "b", "x", "y", "back", "start", "leftstick", "rightstick", "leftshoulder",
-                                 "rightshoulder", "lefttrigger", "righttrigger", "dpup", "dpdown", "dpleft",
-                                 "dpright", "dpupdown", "dpleftright"}) {
-            std::string picture = pad_glyph_picture(*pad_glyph(look, name));
-            ArtImage image;
-            bool made = pad_glyph_image(picture, texels, &image);
-            CHECK(made && image.width == box && image.height == box);
-            if (!made) {
-                continue;
-            }
-            int top = box, bottom = -1, left = box, right = -1;
-            for (int y = 0; y < box; y++) {
-                for (int x = 0; x < box; x++) {
-                    if (image.rgba[(size_t(y) * box + size_t(x)) * 4 + 3] > 0) {
-                        top = std::min(top, y);
-                        bottom = std::max(bottom, y);
-                        left = std::min(left, x);
-                        right = std::max(right, x);
-                    }
-                }
-            }
-            float mid_y = (top + bottom) * 0.5f, mid_x = (left + right) * 0.5f;
-            float side = float(std::max(bottom - top, right - left) + 1);
-            bool centred = std::fabs(mid_y - (box - 1) * 0.5f) <= 1.0f && std::fabs(mid_x - (box - 1) * 0.5f) <= 1.0f;
-            bool sized = std::fabs(side - side_want) <= 3.0f;
-            if (!centred || !sized) {
-                std::fprintf(stderr, "%s: ink rows %d-%d, columns %d-%d (side %.0f, want %.0f)\n", picture.c_str(),
-                             top, bottom, left, right, side, side_want);
-            }
-            CHECK(centred && sized);
-            pictures++;
-        }
-    }
-    CHECK(pictures == 54);
-    ArtImage none;
-    CHECK(!pad_glyph_image("pad-cross", texels, &none) && !pad_glyph_image("pad-glyph:xbox:", texels, &none));
-}
-
-// The drawn pictures (game_art.h): a key's corners see-through, its arrow lit, the glow fading to the right
+// The drawn picture (game_art.h): the glow fading to the right
 void test_drawn_art() {
     Vram vram;
-    std::optional<ArtImage> key = cut_game_art(vram, "keycap:24");
-    CHECK(key && key->width == 24 && key->height == 16);
-    if (key) {
-        CHECK(key->rgba[3] == 0);                       // (a rounded corner)
-        CHECK(key->rgba[(5 * 24 + 5) * 4 + 3] == 255); // (the face)
-    }
-    CHECK(!cut_game_art(vram, "keycap:4") && !cut_game_art(vram, "keycap:2x") && !cut_game_art(vram, "mouse:x9"));
-    std::optional<ArtImage> up = cut_game_art(vram, "keycap-arrow:up");
-    std::optional<ArtImage> right = cut_game_art(vram, "keycap-arrow:right");
-    if (up && right) {
-        auto bright = [](const ArtImage &image, int x, int y) {
-            return image.rgba[(size_t(y) * size_t(image.width) + size_t(x)) * 4] > 200;
-        };
-        CHECK(bright(*up, 7, 3) && !bright(*up, 4, 3));        // (its point at the top middle)
-        CHECK(bright(*right, 11, 7) && !bright(*right, 4, 4)); // (its point at the right)
-    } else {
-        CHECK(false);
-    }
     std::optional<ArtImage> glow = cut_game_art(vram, "row-glow");
     CHECK(glow && glow->height == 16);
     if (glow) {
@@ -699,9 +525,7 @@ int main() {
     test_sections_and_bindings();
     test_four_slots();
     test_key_caps();
-    test_key_pictures();
     test_pad_glyphs();
-    test_pad_glyph_art();
     test_drawn_art();
     test_pointer();
     test_number_drag();

@@ -4,13 +4,12 @@
 #include <SDL3/SDL_gamepad.h> // (the types' numbers only: nothing of SDL is called)
 
 #include <cctype>
-#include <cstdio>
 
 namespace player_menu {
 
 namespace {
 
-PadLook look_now = PadLook::game;
+PadLook look_now = PadLook::playstation;
 
 bool same(std::string_view a, std::string_view b) {
     if (a.size() != b.size()) {
@@ -24,103 +23,76 @@ bool same(std::string_view a, std::string_view b) {
     return true;
 }
 
-// The buttons a picture is drawn for, by SDL's name (after "Pad "), in the families' tables' order
-const char *const button_names[] = {
-    "a",         "b",          "x",           "y",           "back",         "start",
-    "leftstick", "rightstick", "leftshoulder", "rightshoulder", "lefttrigger", "righttrigger",
-    "dpup",      "dpdown",     "dpleft",      "dpright",     "dpupdown",     "dpleftright",
-};
-constexpr int button_count = int(sizeof button_names / sizeof button_names[0]);
-
-// Each family's pictures, as Kenney's fonts name them (the outlined ones, as Holyland's and Citadel's menus)
-struct Family {
-    const char *css_class;
-    unsigned glyph[button_count];
+// A button in each look, by SDL's name (after "Pad ")
+struct Button {
+    const char *name;
+    PadGlyph playstation, xbox, nintendo;
 };
 
-const Family playstation = {"playstation",
-                            {
-                                0xE04C, // a (south): playstation_button_cross_outline
-                                0xE042, // b (east): playstation_button_circle_outline
-                                0xE052, // x (west): playstation_button_square_outline
-                                0xE054, // y (north): playstation_button_triangle_outline
-                                0xE006, // back: playstation3_button_select_outline (the PS1's SELECT)
-                                0xE008, // start: playstation3_button_start_outline (the PS1's START)
-                                0xE04E, // leftstick: playstation_button_l3_outline
-                                0xE050, // rightstick: playstation_button_r3_outline
-                                0xE07B, // leftshoulder: playstation_trigger_l1_outline
-                                0xE083, // rightshoulder: playstation_trigger_r1_outline
-                                0xE07F, // lefttrigger: playstation_trigger_l2_outline
-                                0xE087, // righttrigger: playstation_trigger_r2_outline
-                                0xE061, // dpup: playstation_dpad_up_outline
-                                0xE058, // dpdown: playstation_dpad_down_outline
-                                0xE05C, // dpleft: playstation_dpad_left_outline
-                                0xE05F, // dpright: playstation_dpad_right_outline
-                                0xE063, // dpupdown: playstation_dpad_vertical_outline
-                                0xE05A, // dpleftright: playstation_dpad_horizontal_outline
-                            }};
+constexpr int round_width = 16, shoulder_width = 25; // (the game's own round button's cell and its plate)
 
-const Family xbox = {"xbox",
-                     {
-                         0xE005, // a: xbox_button_a_outline
-                         0xE007, // b: xbox_button_b_outline
-                         0xE01F, // x: xbox_button_x_outline
-                         0xE021, // y: xbox_button_y_outline
-                         0xE01D, // back: xbox_button_view_outline
-                         0xE015, // start: xbox_button_menu_outline
-                         0xE046, // leftstick: xbox_ls_outline
-                         0xE04C, // rightstick: xbox_rs_outline
-                         0xE044, // leftshoulder: xbox_lb_outline
-                         0xE04A, // rightshoulder: xbox_rb_outline
-                         0xE048, // lefttrigger: xbox_lt_outline
-                         0xE04E, // righttrigger: xbox_rt_outline
-                         0xE036, // dpup: xbox_dpad_up_outline
-                         0xE025, // dpdown: xbox_dpad_down_outline
-                         0xE029, // dpleft: xbox_dpad_left_outline
-                         0xE02C, // dpright: xbox_dpad_right_outline
-                         0xE038, // dpupdown: xbox_dpad_vertical_outline
-                         0xE027, // dpleftright: xbox_dpad_horizontal_outline
-                     }};
+constexpr PadGlyph game(const char *piece, int width = round_width) {
+    return {PadBody::game_piece, piece, PadInk::engraved, width};
+}
+constexpr PadGlyph round(const char *mark, PadInk ink = PadInk::engraved) {
+    return {PadBody::round, mark, ink, round_width};
+}
+constexpr PadGlyph plate(const char *letters, int width = shoulder_width) {
+    return {PadBody::plate, letters, PadInk::engraved, width};
+}
+// (the d-pad is the game's on every controller: its four keys)
+constexpr PadGlyph direction_up = game("pad-up"), direction_down = game("pad-down"), direction_left = game("pad-left"),
+                   direction_right = game("pad-right"),
+                   up_and_down = {PadBody::two_pieces, "pad-up pad-down", PadInk::engraved, 30},
+                   left_and_right = {PadBody::two_pieces, "pad-left pad-right", PadInk::engraved, 30};
 
-// a Switch's: B where SDL's south (an Xbox's A) sits, A at east, Y at west, X at north
-const Family nintendo = {"nintendo",
-                         {
-                             0xE007, // a (south): switch_button_b_outline
-                             0xE005, // b (east): switch_button_a_outline
-                             0xE01B, // x (west): switch_button_y_outline
-                             0xE019, // y (north): switch_button_x_outline
-                             0xE00D, // back: switch_button_minus_outline
-                             0xE00F, // start: switch_button_plus_outline
-                             0xE05E, // leftstick: switch_stick_l_press
-                             0xE066, // rightstick: switch_stick_r_press
-                             0xE00B, // leftshoulder: switch_button_l_outline
-                             0xE011, // rightshoulder: switch_button_r_outline
-                             0xE01D, // lefttrigger: switch_button_zl_outline
-                             0xE01F, // righttrigger: switch_button_zr_outline
-                             0xE03D, // dpup: switch_dpad_up_outline
-                             0xE034, // dpdown: switch_dpad_down_outline
-                             0xE038, // dpleft: switch_dpad_left_outline
-                             0xE03B, // dpright: switch_dpad_right_outline
-                             0xE03F, // dpupdown: switch_dpad_vertical_outline
-                             0xE036, // dpleftright: switch_dpad_horizontal_outline
-                         }};
+// An Xbox's letters in its own colours; a Nintendo's in the Super Famicom's, the console's of the game's time (a
+// Switch's own are plain), and with its places: B at SDL's south, A at east, Y at west, X at north
+constexpr Button buttons[] = {
+    {"a", game("pad-cross"), round("A", PadInk::green), round("B", PadInk::yellow)},
+    {"b", game("pad-circle"), round("B", PadInk::red), round("A", PadInk::red)},
+    {"x", game("pad-square"), round("X", PadInk::blue), round("Y", PadInk::green)},
+    {"y", game("pad-triangle"), round("Y", PadInk::yellow), round("X", PadInk::blue)},
+    {"back", plate("SELECT", 40), round("view"), round("minus")},
+    {"start", plate("START", 36), round("menu"), round("plus")},
+    {"leftstick", round("L3", PadInk::pale), round("LS", PadInk::pale), round("LS", PadInk::pale)},
+    {"rightstick", round("R3", PadInk::pale), round("RS", PadInk::pale), round("RS", PadInk::pale)},
+    {"leftshoulder", game("pad-l1", shoulder_width), plate("L B"), plate("L")},
+    {"rightshoulder", game("pad-r1", shoulder_width), plate("R B"), plate("R")},
+    {"lefttrigger", game("pad-l2", shoulder_width), plate("L T"), plate("Z L")},
+    {"righttrigger", game("pad-r2", shoulder_width), plate("R T"), plate("Z R")},
+    {"dpup", direction_up, direction_up, direction_up},
+    {"dpdown", direction_down, direction_down, direction_down},
+    {"dpleft", direction_left, direction_left, direction_left},
+    {"dpright", direction_right, direction_right, direction_right},
+    {"dpupdown", up_and_down, up_and_down, up_and_down},
+    {"dpleftright", left_and_right, left_and_right, left_and_right},
+    {"guide", plate("HOME", 32), plate("HOME", 32), plate("HOME", 32)},
+    {"misc1", plate("MUTE", 32), plate("SHARE", 36), plate("SHARE", 36)}, // (the button by itself in the middle)
+};
+
+const Button *button_named(std::string_view name) {
+    for (const Button &button : buttons) {
+        if (same(name, button.name)) {
+            return &button;
+        }
+    }
+    return nullptr;
+}
+
+constexpr PadLook looks[] = {PadLook::playstation, PadLook::xbox, PadLook::nintendo};
+constexpr std::string_view picture_prefix = "pad:";
 
 const struct {
     PadSetting setting;
     const char *value;
 } setting_values[] = {{PadSetting::automatic, "auto"},
-                      {PadSetting::game, "game"},
                       {PadSetting::playstation, "playstation"},
                       {PadSetting::xbox, "xbox"},
-                      {PadSetting::nintendo, "switch"}};
+                      {PadSetting::nintendo, "switch"},
+                      {PadSetting::playstation, "game"}}; // (the older word: read, never written)
 
 } // namespace
-
-const PadFont pad_fonts[3] = {
-    {"kenney_input_playstation_series.ttf", "pad-playstation", PadLook::playstation},
-    {"kenney_input_xbox_series.ttf", "pad-xbox", PadLook::xbox},
-    {"kenney_input_nintendo_switch.ttf", "pad-nintendo", PadLook::nintendo},
-};
 
 std::optional<PadSetting> pad_setting_of(std::string_view value) {
     for (const auto &s : setting_values) {
@@ -142,8 +114,6 @@ const char *pad_setting_value(PadSetting setting) {
 
 const char *pad_look_name(PadLook look) {
     switch (look) {
-    case PadLook::game:
-        return "game";
     case PadLook::playstation:
         return "playstation";
     case PadLook::xbox:
@@ -151,13 +121,11 @@ const char *pad_look_name(PadLook look) {
     case PadLook::nintendo:
         return "switch";
     }
-    return "game";
+    return "playstation";
 }
 
 PadLook pad_look(PadSetting setting, int sdl_gamepad_type) {
     switch (setting) {
-    case PadSetting::game:
-        return PadLook::game;
     case PadSetting::playstation:
         return PadLook::playstation;
     case PadSetting::xbox:
@@ -171,14 +139,14 @@ PadLook pad_look(PadSetting setting, int sdl_gamepad_type) {
     case SDL_GAMEPAD_TYPE_PS3:
     case SDL_GAMEPAD_TYPE_PS4:
     case SDL_GAMEPAD_TYPE_PS5:
-        return PadLook::game; // (the game's own pictures are a PlayStation's)
+        return PadLook::playstation;
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
         return PadLook::nintendo;
     default:
-        return PadLook::xbox; // (Xbox's, Steam Deck's, generic controllers' and none known: as the other ports)
+        return PadLook::xbox; // (an Xbox's, a Steam Deck's, a generic one's, none known)
     }
 }
 
@@ -190,50 +158,38 @@ PadLook current_pad_look() {
     return look_now;
 }
 
-std::optional<PadGlyph> pad_glyph(PadLook look, std::string_view button) {
-    const Family *family = look == PadLook::playstation ? &playstation
-                           : look == PadLook::xbox      ? &xbox
-                           : look == PadLook::nintendo  ? &nintendo
-                                                        : nullptr;
-    if (family == nullptr) {
+std::optional<PadGlyph> pad_glyph(PadLook look, std::string_view name) {
+    const Button *button = button_named(name);
+    if (button == nullptr) {
         return std::nullopt;
     }
-    for (int i = 0; i < button_count; i++) {
-        if (same(button, button_names[i])) {
-            return PadGlyph{family->css_class, family->glyph[i]};
-        }
+    switch (look) {
+    case PadLook::playstation:
+        return button->playstation;
+    case PadLook::xbox:
+        return button->xbox;
+    case PadLook::nintendo:
+        return button->nintendo;
     }
     return std::nullopt;
 }
 
-std::string pad_glyph_picture(const PadGlyph &glyph) {
-    char text[64];
-    std::snprintf(text, sizeof text, "pad-glyph:%s:%X", glyph.css_class, glyph.codepoint);
-    return text;
+std::string pad_glyph_picture(PadLook look, std::string_view button) {
+    return std::string(picture_prefix) + pad_look_name(look) + ":" + std::string(button);
 }
 
 std::optional<PadGlyph> pad_glyph_of_picture(std::string_view picture) {
-    constexpr std::string_view prefix = "pad-glyph:";
-    if (picture.substr(0, prefix.size()) != prefix) {
+    if (!picture.starts_with(picture_prefix)) {
         return std::nullopt;
     }
-    std::string_view rest = picture.substr(prefix.size());
+    std::string_view rest = picture.substr(picture_prefix.size());
     size_t colon = rest.find(':');
     if (colon == std::string_view::npos) {
         return std::nullopt;
     }
-    std::string_view css_class = rest.substr(0, colon), hex = rest.substr(colon + 1);
-    unsigned cp = 0;
-    for (char c : hex) {
-        int v = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
-        if (v < 0) {
-            return std::nullopt;
-        }
-        cp = cp * 16 + unsigned(v);
-    }
-    for (const Family *f : {&playstation, &xbox, &nintendo}) {
-        if (css_class == f->css_class && !hex.empty()) {
-            return PadGlyph{f->css_class, cp};
+    for (PadLook look : looks) {
+        if (rest.substr(0, colon) == pad_look_name(look)) {
+            return pad_glyph(look, rest.substr(colon + 1));
         }
     }
     return std::nullopt;

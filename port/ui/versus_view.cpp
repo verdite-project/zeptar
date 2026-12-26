@@ -1,8 +1,8 @@
 // Versus mode's controls window, its pause menu's CONTROLS line and its menus' button prompts (port/ui/versus_view.h).
 //
 // The words are in the game's menu font (stats_look_font) at whole pixels. A button is drawn as the input used last
-// has it: a key of the keyboard (key_pictures.h; the map's pixel cap in a small window), or the controller's picture in the look the other prompts use
-// (pad_glyphs.h). In a match of two players the second one's are the second controller's, or without one the keys'.
+// has it: a key of the keyboard or a controller's button, in the look the other prompts use (key_caps.h,
+// pad_glyphs.h). In a match of two players the second one's are the second controller's, or without one the keys'.
 #include "versus_view.h"
 
 #include <SDL3/SDL.h>
@@ -16,7 +16,6 @@
 
 #include "imgui.h"
 #include "map_style.h"
-#include "pad_glyph_fonts.h"
 #include "player_menu.h"
 #include "stats_view.h"
 
@@ -75,13 +74,10 @@ float key_cap(const Pen &p, float x, float y, const std::string &name) {
     if (name.empty()) {
         return text(p, x, y, DIM, "-"); // (nothing bound)
     }
-    if (p.t < 2.0f) { // (too few pixels for the picture's letters)
-        map_style::begin(p.dl, p.t);
-        float w = map_style::key(x, y - p.t, p.t, name.c_str());
-        map_style::end();
-        return w;
-    }
-    return map_style::key_picture(p.dl, x, y - p.t, 16.0f * p.t, name.c_str());
+    map_style::begin(p.dl, p.t);
+    float w = map_style::key(x, y - p.t, p.t, name.c_str());
+    map_style::end();
+    return w;
 }
 
 // what is bound to player's button (PAD_), or to the directions given together, at x; its width. menu: in the menus,
@@ -109,13 +105,7 @@ float button(const Pen &p, float x, float y, int player, unsigned int pad, bool 
     }
     for (int i = 0; i < n; i++) {
         at += i > 0 ? p.t : 0.0f;
-        if (controller && !names[i].empty()) {
-            // (draw_pad_prompt puts the picture around its line's middle)
-            at += player_menu::draw_pad_prompt(p.dl, ImVec2(at, y), 11.0f * p.t, IM_COL32_WHITE,
-                                               player_menu::pad_look_now(), {names[i].c_str()}, "");
-        } else {
-            at += key_cap(p, at, y, names[i]);
-        }
+        at += key_cap(p, at, y, names[i]);
     }
     return at - x;
 }

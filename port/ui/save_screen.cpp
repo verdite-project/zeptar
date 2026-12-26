@@ -2,7 +2,7 @@
 #include "save_screen.h"
 
 #include "bound_key.h"
-#include "key_pictures.h"
+#include "key_caps.h"
 #include "save_text.h"
 
 #include <SDL3/SDL.h>
