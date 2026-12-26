@@ -41,6 +41,9 @@ int port_saves_wants_menu(void);
  * (backed out, a save picked) the game must run to take the choice, close the screen and go on */
 int port_saves_waiting(void);
 
+/* (Save) what the game said of the player as the screen opened (port_saves_here) */
+const PortQuickInfo *port_saves_player(void);
+
 /* a slot's saves: the quick saves (newest first), then (with manual) the manual saves (newest first); how many */
 int port_saves_list(int slot, int quick, int manual, PortSaveEntry *out, int max);
 

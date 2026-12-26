@@ -419,7 +419,7 @@ W A S D, E, Z / C and Back's keys are the Menus group of Key Bindings, so they f
 
 Everything that can be clicked lights a little while the pointer is on it, as holyland's menu does (`:hover` in
 `port/ui/res/menu.rcss`): a section's text (the open one keeps its lit lens), a row's arrows, a slider's bar and knob, a key
-binding's slots, a list's choices, a scrollbar's thumb, and the save screens' slots, prompts and dialog buttons. The rows, the Guide's topics and the setup's cards take the focus
+binding's slots, a list's choices, and a scrollbar's thumb. The rows, the Guide's topics and the setup's cards take the focus
 when pointed at, which lights them. The key bar of the F1 menu only names keys and cannot be clicked, so it has none. Test: `player_menu_hover` (the picture with the pointer on a section differs, and only there).
 
 ### The mouse on a slider
@@ -574,9 +574,8 @@ in the game's vblanks. Never shown headless or with `--kbm-events` (the tests' p
 ### The Load and Save screens
 
 The game's memory card screen is replaced by the port's Load and Save screens ([SAVE_STATES.md](SAVE_STATES.md),
-"Save screens"), drawn by the player menu in its look (`port/ui/save_screen.cpp`, `body.saves` in `menu.rcss`): the
-slots where the sections are, the saves as rows with their pictures (`save-thumb:` images, `rml_imgui.cpp`), the
-focused save's picture and facts in the help column, the title Load or Save, and a dialog over the window for writing over, deleting and renaming.
+"Save screens"). They are not this menu's page: they look like the memory card screen and are drawn on the HUD's canvas
+(`port/ui/save_view.cpp`). The player menu only gives them its input, sounds and button pictures (`player_menu::draw_saves`).
 The game asks for the screen (`menu_saves_open`) and waits on it; the F1 menu does not open while it is shown.
 `--ui-shot saves-load@V` (or `saves-save`, any name starting `saves`) writes its picture once the game has opened it.
 `--menu-pause-headless` lets a menu hold the game headless as it does with a window (the pause loop), with

@@ -167,6 +167,12 @@ int save_thumb_capture(void) {
     return 1;
 }
 
+const unsigned char *save_thumb_kept(int *w, int *h) {
+    *w = thumb_w;
+    *h = thumb_h;
+    return thumb_w > 0 && thumb_h > 0 ? thumb : NULL;
+}
+
 void save_thumb_forget(void) {
     thumb_w = thumb_h = 0;
 }

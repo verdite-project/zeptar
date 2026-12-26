@@ -61,6 +61,7 @@ static int chosen_new;       /* (a save) save as new */
 static int target_slot;      /* (save as new) the slot it goes to: the current one, or one chosen on the screen */
 static int state_handed;     /* an exact state was handed to the save states for this screen */
 static char message[160];
+static PortQuickInfo player; /* port_saves_here */
 static int title_screen;           /* the screen is the title's (CONTINUE, NEW GAME): no game waits in card_screen_run */
 static int pending;                /* the title's CONTINUE chose pending_entry: ST.EXE's take-over loads it at once */
 static PortSaveEntry pending_entry;
@@ -98,6 +99,14 @@ int port_saves_waiting(void) {
 
 int port_saves_wants_menu(void) {
     return saves_option && port_saves_active();
+}
+
+void port_saves_here(const PortQuickInfo *info) {
+    player = *info;
+}
+
+const PortQuickInfo *port_saves_player(void) {
+    return &player;
 }
 
 const char *port_saves_message(void) {

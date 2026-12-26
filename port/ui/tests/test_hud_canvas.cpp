@@ -43,6 +43,19 @@ Pixel at(const Canvas &canvas, int x, int y) {
 
 const Pixel nothing{0, 0, 0, 0}, white{255, 255, 255, 255}, black{0, 0, 0, 255};
 
+void test_long_words() {
+    CHECK(hud::cut_short(Font::page, "abcdef", 36) == "abcdef");
+    CHECK(hud::cut_short(Font::page, "abcdefg", 36) == "abcd..");
+    CHECK(hud::cut_short(Font::page, "abc", 0) == "..");
+    CHECK(hud::passing(Font::page, "abc", 18, 123456) == "abc");
+    CHECK(hud::passing(Font::page, "abcde", 18, 0) == "abc");
+    CHECK(hud::passing(Font::page, "abcde", 18, 1000) == "bcd");
+    CHECK(hud::passing(Font::page, "abcde", 18, 1160) == "cde");
+    CHECK(hud::passing(Font::page, "abcde", 18, 2319) == "cde"); // (rests at its end)
+    CHECK(hud::passing(Font::page, "abcde", 18, 2320) == "abc"); // (and again)
+    CHECK(hud::passing(Font::page, "abc", 0, 5000).empty());
+}
+
 void test_words() {
     CHECK(hud::text_width(Font::page, "ab c") == 24);
     CHECK(hud::text_width(Font::page, "M$") == 11 + 6);
@@ -149,6 +162,7 @@ void test_pictures() {
 
 int main() {
     test_words();
+    test_long_words();
     test_rows();
     test_text();
     test_edges();

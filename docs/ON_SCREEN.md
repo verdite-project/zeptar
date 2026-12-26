@@ -21,6 +21,7 @@ icons at the sides, damage numbers at the lower left, the quick item row at the 
 | An item held up | `stats_overlay` | its name under the gauges, what it does in the last lines, both in the middle on a dark band that fades out at its ends | `port/ui/stats_view.cpp` ([STATS.md](STATS.md)) |
 | Two-Handed Note, the shops' EQUIPPED | `two_handed_note`, `stats_overlay` | on the game's own pages, in their font and size | `port/ui/stats_view.cpp` |
 | Versus mode's button prompts and controls window | `versus_prompts` (the prompts) | the bottom of its menus; over them | `port/ui/versus_view.cpp` ([VERSUS.md](VERSUS.md)) |
+| Load, Save and New Game screens | - | in the memory card screen's place, alone, over the darkened picture | `port/ui/save_view.cpp` ([SAVE_STATES.md](SAVE_STATES.md)) |
 
 The other item stats are pages on the game's item screens ([STATS.md](STATS.md)).
 
@@ -30,7 +31,7 @@ renderer asks for before each picture (`render_set_hud`). `render_present` copie
 own, lays the mods' pictures, the messages and the canvas over the copy (`lay_over`; the backends' `overlay`) and
 presents that. The game's picture itself stays clean: its next frame may be drawn over it, and it is what a menu keeps
 behind itself, a save's picture shows and `--render-compare` compares. The oracle renderer (developer builds) shows the
-messages only.
+messages and the save screens only (`port/platform/osd.h`).
 
 What a message leaves out goes to the log: where exactly a teleport went, why a file could not be read.
 

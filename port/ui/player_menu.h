@@ -16,6 +16,10 @@
 
 union SDL_Event;
 
+namespace hud {
+class Canvas;
+}
+
 namespace player_menu {
 
 // RmlUi set up, once, after the first ImGui context (headless: the rows that need a window are dimmed). false when
@@ -40,11 +44,13 @@ void close();
 bool open_setup(bool again, const char *page);
 // the setup shows (F1 does not close it; the game holds still)
 bool in_setup();
-// The Load or Save screen (save_screen.h) in the menu's window, opened by the game (port/platform/saves.c,
+// The Load or Save screen (save_screen.h) in the menu's place, on the HUD's canvas (draw_saves), opened by the game (port/platform/saves.c,
 // menu_saves_open): it closes when the game takes its choice (close). false: no menu
 bool open_saves(int screen); // PORT_SAVES_SCREEN_ (port/platform/saves.h)
 // a Load or Save screen shows (F1 and Start do not close it; the game holds still, waiting for its choice)
 bool in_saves();
+// that screen over all of `canvas` (hud_view.cpp, and menu.cpp over the oracle's picture)
+void draw_saves(hud::Canvas &canvas);
 // The first of the mods' pages that wait (mod_page.h) in the menu's window; it closes as the player chooses, and its answer is
 // left for the mod. false: no menu
 bool open_mod_page();

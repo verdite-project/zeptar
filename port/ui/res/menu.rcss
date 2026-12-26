@@ -197,7 +197,7 @@ section.lit bar {
 	background-color: #f88000;
 }
 
-/* ---- The title: the section's name (in the save screens after the screen's own) ------------------- */
+/* ---- The title: the section's name --------------------------------------------------------------- */
 #top {
 	position: absolute;
 	left: 126dp;
@@ -979,289 +979,24 @@ row.next.focused label {
 	color: #ffc890;
 }
 
-/* ---- The Load and Save screens (body.saves: port/ui/save_screen.h) -----------------------------------------------
-   The same window without its sidebar: the screen's name and the slot's as the title, the slots or a slot's saves as
-   rows (a picture, then two lines), the focused one's picture and figures in the help column, the keys along the
-   bottom; a question (write over, delete, a slot's name) in a box over the window. */
-body.saves #window {
-	background-color: rgba(0, 0, 0, 248); /* (the game's own pause menu behind it hidden) */
-}
-
-body.saves-wide #side {
-	display: none;
-}
-
-body.saves-wide #top {
-	left: 22dp;
-}
-
-body.saves-wide #rows {
-	left: 16dp;
-}
-
-body.saves-wide #status {
-	left: 180dp;
-}
-
-/* a save: its picture on the left, then a line with its kind, place and date, and a line of figures. The date floats
-   right of the place (a long place wraps under it, never beneath the date), the figures wrap a whole figure at a time
-   (a large Menu Size): nothing is cut off or overlaps */
-row.save {
-	min-height: 31dp;
-	margin-bottom: 2dp;
-	padding-bottom: 1dp;
-}
-
-row.save glow {
-	left: 52dp;
-}
-
-thumbbox {
-	display: block;
-	position: absolute;
-	left: 2dp;
-	top: 2dp;
-	width: 48dp;
-	height: 27dp;
-	background-color: rgba(0, 0, 0, 160);
-	border-width: 1dp;
-	border-color: rgba(96, 108, 120, 180);
-}
-
-row.focused thumbbox {
-	border-color: #f88000;
-}
-
-thumbbox img {
-	display: block;
-}
-
-nothumb {
-	display: block;
-	padding-top: 9dp;
-	text-align: center;
-	font-size: 5.75dp;
-	line-height: 8dp;
-	color: #7a746c;
-}
-
-plus {
-	display: block;
-	text-align: center;
-	font-size: 18dp;
-	line-height: 25dp;
-	color: #f88000;
-}
-
-st1, st2 {
-	display: block;
-	position: relative;
-	margin-left: 56dp;
-	margin-right: 3dp;
-}
-
-st1 {
-	padding-top: 3dp;
-	color: #ece2d4;
-}
-
-row.focused st1 {
-	color: #ffffff;
-}
-
-st2 {
-	font-size: 0.93em;
-	color: #a89e94;
-}
-
-row.focused st2 {
-	color: #d2c8bc;
-}
-
-st2 f {
-	display: inline-block;
-	white-space: nowrap;
-	margin-right: 0.9em;
-}
-
-tag {
-	display: inline-block;
-	font-size: 0.93em;
-	font-weight: bold;
-	margin-right: 6dp;
-	color: #e0924c;
-}
-
-tag.quick {
-	color: #80b4e8;
-}
-
-tag.cleared {
-	color: #80c878;
-}
-
-tag.plus {
-	color: #ffd8a8;
-}
-
-/* the picker's slot name in the row's tag place */
-tag.slot {
-	font-size: 1em;
-	margin-right: 8dp;
-	color: #ffc890;
-}
-
-when {
-	display: block;
-	float: right;
-	margin-left: 0.8em;
-	white-space: nowrap;
-	color: #9a9088;
-}
-
-row.focused when {
-	color: #d2c8bc;
-}
-
-/* the help column: the focused save's picture, its world, its figures */
-thumbbox.big {
-	position: relative;
-	left: 0;
-	top: 0;
-	width: 140dp;
-	height: 79dp;
-	margin-bottom: 5dp;
-}
-
-thumbbox.big nothumb {
-	padding-top: 34dp;
-	font-size: 7dp;
-}
-
-facts {
-	display: block;
-	margin-top: 2dp;
-}
-
-fact {
-	display: block;
-}
-
-fn {
-	display: inline-block;
-	width: 6.5em; /* (in the text's size: Menu Size 200% keeps "Play time" clear of its value) */
-	color: #9a9088;
-}
-
-fv {
-	display: inline-block;
-	color: #ece2d4;
-}
-
-#help n.good {
-	color: #a0c090;
-}
-
-#help p.keys {
-	margin-top: 6dp;
-	color: #a89e94;
-}
-
-/* the prompts can be clicked (data-action: the Load and Save screens') */
-prompt[data-action] {
-	cursor: pointer;
-}
-
-prompt[data-action]:hover {
-	color: #ffffff;
-}
-
-/* the question box, over the window's middle */
-#dialog {
-	display: none;
-	position: absolute;
-	left: 50%;
-	top: 50%;
-	width: 250dp;
-	margin-left: -137dp;
-	margin-top: -48dp;
-	padding: 9dp 12dp 10dp 12dp;
-	background-color: rgba(8, 10, 14, 245);
-	border-width: 1dp;
-	border-color: #f88000;
-	line-height: 11dp;
-	color: #c0b8ae;
-}
-
-body.dialog #dialog {
-	display: block;
-}
-
-body.dialog #rows, body.dialog #sections, body.dialog #help {
-	opacity: 0.45;
-}
-
-dh {
-	display: block;
-	font-size: 10dp;
-	font-weight: bold;
-	line-height: 14dp;
-	color: #ece2d4;
-	margin-bottom: 4dp;
-}
-
-dp {
-	display: block;
-	margin-bottom: 3dp;
-}
-
-dp.warn {
-	color: #f07860;
-}
-
-choices {
-	display: block;
-	margin-top: 7dp;
-	text-align: center;
-}
-
-choices choice {
-	display: inline-block;
-	width: 92dp;
-	margin: 0 5dp;
-	padding-left: 0;
-	line-height: 14dp;
-	text-align: center;
-	color: #b8b0a8;
-}
-
-choices choice:hover {
-	color: #fff2e2;
-}
-
-choices choice.lit {
-	font-weight: bold;
-	color: #ffc890;
-}
-
-typed {
-	display: block;
-	margin: 4dp 0 6dp 0;
-	padding: 3dp 4dp;
-	background-color: rgba(0, 0, 0, 200);
-	border-width: 1dp;
-	border-color: rgba(160, 88, 24, 200);
-	font-size: 9dp;
-	line-height: 12dp;
-	color: #ffffff;
-	white-space: nowrap;
-}
-
-caret {
-	color: #f88000;
-}
-
 /* ---- A mod's page (body.mod-page: port/ui/mod_page.h) ----------------------------------------------------------------- */
 body.mod-page note {
 	color: #d2c8bc;
+}
+
+/* (no sidebar: the rows take its room) */
+body.no-side #side {
+	display: none;
+}
+
+body.no-side #top {
+	left: 22dp;
+}
+
+body.no-side #rows {
+	left: 16dp;
+}
+
+body.no-side #status {
+	left: 180dp;
 }

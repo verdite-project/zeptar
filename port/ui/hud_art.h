@@ -17,6 +17,8 @@ int button(Canvas &canvas, int x, int y, std::string_view binding, int across = 
 int button_width(std::string_view binding, int across = 1);
 // a button and what it does, in the pages' font; where it ends
 int prompt(Canvas &canvas, int x, int y, std::string_view binding, std::string_view words);
+// the disc's or the port's picture of that name (game_art.h, button_art.h)
+void art_at(Canvas &canvas, int x, int y, std::string_view name);
 // the pause menu's light under an entry, w x 10
 void lens(Canvas &canvas, int x, int y, int w);
 

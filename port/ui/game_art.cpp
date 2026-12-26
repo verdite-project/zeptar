@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 #include <utility>
 
 extern "C" {
@@ -295,6 +296,37 @@ std::optional<ArtImage> drawn_art(std::string_view name) {
     return std::nullopt;
 }
 
+// ---- The titles' letters -----------------------------------------------------------------------------------------
+// A piece of the page's lettering, and where it goes
+struct Letters {
+    int x, u, v, w;
+    bool turned = false; // upside down
+};
+
+// as light: each texel's colour at its full strength, its alpha its brightness
+ArtImage title(const Vram &vram, int w, std::initializer_list<Letters> pieces_of_it) {
+    constexpr int h = 16;
+    ArtImage image = blank(w, h);
+    for (const Letters &piece : pieces_of_it) {
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < piece.w; x++) {
+                const int u = piece.u + (piece.turned ? piece.w - 1 - x : x), v = piece.v + (piece.turned ? h - 1 - y : y);
+                const MenuColour rgb = rgb_of(texel(vram, u, v, clut_plates));
+                const int most = std::max({int(rgb.r), int(rgb.g), int(rgb.b)});
+                if (most == 0) {
+                    continue;
+                }
+                uint8_t *out = &image.rgba[(size_t(y) * size_t(w) + size_t(piece.x + x)) * 4];
+                out[0] = uint8_t(rgb.r * 255 / most);
+                out[1] = uint8_t(rgb.g * 255 / most);
+                out[2] = uint8_t(rgb.b * 255 / most);
+                out[3] = uint8_t(most);
+            }
+        }
+    }
+    return image;
+}
+
 struct Named {
     const char *name;
     ArtImage (*cut)(const Vram &);
@@ -302,6 +334,13 @@ struct Named {
 
 const Named pieces[] = {
     {"plate-menu", [](const Vram &v) { return piece(v, 184, 160, 72, 24, clut_plates, Blend::half); }},
+    {"title-load", [](const Vram &v) { return title(v, 87, {{0, 40, 192, 40}, {47, 0, 192, 40}}); }},
+    {"title-save", [](const Vram &v) { return title(v, 87, {{0, 151, 192, 40}, {47, 0, 192, 40}}); }},
+    {"title-new-game",
+     [](const Vram &v) {
+         return title(v, 84, {{0, 81, 224, 9}, {10, 206, 192, 9}, {20, 215, 192, 12, true}, // N E W
+                              {40, 104, 224, 10}, {51, 134, 224, 9}, {61, 215, 192, 12}, {74, 206, 192, 9}}); // G A M E
+     }},
     {"slider", [](const Vram &v) { return piece(v, 0, 160, 96, 14, clut_plates, Blend::half); }},
     {"knob", [](const Vram &v) { return piece(v, 96, 160, 5, 5, clut_plates, Blend::opaque); }},
     {"pad-triangle", [](const Vram &v) { return piece(v, 0, 128, 16, 16, clut_green, Blend::opaque); }},
