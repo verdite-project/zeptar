@@ -43,7 +43,7 @@ enum : unsigned {
     NEEDS_MAP = 1u << 15,     // only with the automap on
     NEEDS_MINIMAP = 1u << 16, // only with the minimap on
     NEEDS_TRAIL = 1u << 17,   // only with the automap's Trail set to Recent
-    NEEDS_STATS = 1u << 18,   // only with the stats panels on
+    NEEDS_STATS = 1u << 18,   // only with the item stats on
 };
 
 struct Choice {

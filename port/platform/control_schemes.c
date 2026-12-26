@@ -81,7 +81,6 @@ static const char *const keyboard_mouse[PORT_ACT_COUNT] = {
     [PORT_ACT_TELEPORT_NEXT] = "F9",
     [PORT_ACT_TELEPORT] = "F10",
     [PORT_ACT_FULLSCREEN] = "F11",
-    [PORT_ACT_STATS] = "F6",
     [PORT_ACT_RELEASE_MOUSE] = "F8",
     [PORT_ACT_MENU_UP] = "W, Up",
     [PORT_ACT_MENU_DOWN] = "S, Down",
@@ -96,6 +95,7 @@ static const char *const keyboard_mouse[PORT_ACT_COUNT] = {
     [PORT_ACT_DETAILS] = "F",
     [PORT_ACT_SELECT_RANGE] = "Left Shift",
     [PORT_ACT_TIDY] = "T",
+    [PORT_ACT_STATS] = "X",
     [PORT_ACT_CINEMATIC] = "V",
     [PORT_ACT_HIDE_HUD] = "H",
     [PORT_ACT_FREEZE] = "N",
@@ -143,7 +143,6 @@ static const char *const keyboard[PORT_ACT_COUNT] = {
     [PORT_ACT_TELEPORT_NEXT] = "F9",
     [PORT_ACT_TELEPORT] = "F10",
     [PORT_ACT_FULLSCREEN] = "F11",
-    [PORT_ACT_STATS] = "F6",
     [PORT_ACT_RELEASE_MOUSE] = "F8",
     [PORT_ACT_MENU_UP] = "W, Up",
     [PORT_ACT_MENU_DOWN] = "S, Down",
@@ -158,6 +157,7 @@ static const char *const keyboard[PORT_ACT_COUNT] = {
     [PORT_ACT_DETAILS] = "R",
     [PORT_ACT_SELECT_RANGE] = "Left Shift",
     [PORT_ACT_TIDY] = "T",
+    [PORT_ACT_STATS] = "X",
     [PORT_ACT_CINEMATIC] = "B",
     [PORT_ACT_HIDE_HUD] = "H",
     [PORT_ACT_FREEZE] = "N",
@@ -187,6 +187,8 @@ static const char *const keyboard[PORT_ACT_COUNT] = {
     [PORT_ACT_DETAILS] = "Pad y",                     \
     [PORT_ACT_SELECT_RANGE] = "Pad x",                \
     [PORT_ACT_TIDY] = "Pad back",                     \
+    /* (Square is free on every item screen but the arrange ones, whose range it selects: the stick there) */ \
+    [PORT_ACT_STATS] = "Pad x, Pad leftstick",        \
     [PORT_ACT_RUN] = "Pad leftstick", /* (in play, in both layouts) */ \
     [PORT_ACT_FAST_FORWARD] = "Pad rightstick",       \
     [PORT_ACT_CINEMATIC] = "Pad misc1", /* the mute or share button */ \
@@ -285,7 +287,7 @@ const char *port_scheme_binds(int scheme, int action) {
 
 int port_action_context(int action) {
     return action >= PORT_ACT_FAST_FORWARD && action <= PORT_ACT_RELEASE_MOUSE ? PORT_CONTEXT_SYSTEM
-           : action >= PORT_ACT_MENU_UP && action <= PORT_ACT_TIDY             ? PORT_CONTEXT_MENU
+           : action >= PORT_ACT_MENU_UP && action <= PORT_ACT_STATS            ? PORT_CONTEXT_MENU
            : action >= PORT_ACT_VERSUS_1P && action < PORT_ACT_COUNT           ? PORT_CONTEXT_VERSUS
                                                                                : PORT_CONTEXT_PLAY;
 }
@@ -307,6 +309,9 @@ int port_actions_clash(int a, int b) {
 
     if (a == b) {
         return 0;
+    }
+    if ((a == PORT_ACT_STATS && b == PORT_ACT_SELECT_RANGE) || (a == PORT_ACT_SELECT_RANGE && b == PORT_ACT_STATS)) {
+        return 0; /* (the arrange screens' range keeps the button there: port_stats_key) */
     }
     if (ca != cb && ca != PORT_CONTEXT_SYSTEM && cb != PORT_CONTEXT_SYSTEM) {
         return 0;

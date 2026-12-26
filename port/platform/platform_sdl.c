@@ -491,6 +491,7 @@ unsigned int platform_pad_buttons(int port) {
          * --kbm-events), and its left stick as the menus' d-pad */
         held = port_controls_pad_buttons() | port_controls_stick_bits(left_stick_dpad(0));
         held = port_controls_button_page(port_controls_flight_pad(held)); /* (the game's BUTTON entry opens Key Bindings: controls.h) */
+        held = port_controls_stats_page(held);
         return menu_pad_filter(held); /* nothing while the F1 menu is open */
     }
     if (headless) {

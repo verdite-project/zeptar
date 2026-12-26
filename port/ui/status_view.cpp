@@ -8,7 +8,7 @@
 
 #include "imgui.h"
 
-#include "stats_view.h"
+#include "game_look.h"
 #include "status_view.h"
 
 extern "C" {

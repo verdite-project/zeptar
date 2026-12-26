@@ -91,11 +91,11 @@ def legs(opts):
             # out of the area: the warp, or the leg left it otherwise first (a door's warp loaded another
             # area, or the player died there: the game over screen; a shop keeps the player in its menu)
             expect = [rf'Teleported: area {area} ']
-            out_of = [rf'Teleported: area {nxt} |\[quick\] waiting: (the player is dead|in a shop)|\[overlay\] \S+ \(area (?!{area}\))']
+            out_of = [rf'Teleported: area {nxt} |\[quick\] waiting: not (on the game over screen|in a shop)|\[overlay\] \S+ \(area (?!{area}\))']
             what = f'area {area} point {place}: walk, turn, attack, idle; warp out to area {nxt}'
             if (area, place) in STATE_LEGS:
                 args += ['--press', '1150:F2,1200:F4']
-                expect += [r'Saved: slot', r'Loaded: slot']
+                expect += [r'\[state\] Saved', r'\[state\] Loaded']
                 what += '; F2 and F4'
             out.append(Leg(f'map_{area:02d}_{place}', args, expect, ok_codes=(0, 2),
                            schedule=press_lines(st_in, PLAY), what=what, after_first=out_of))
@@ -108,7 +108,7 @@ def legs(opts):
     # ---- states and quick saves ----
     out.append(Leg('states_keys', ['--start', 'st', '--teleport', '3:2', '--max-vblanks', '2400', '--frames', '700',
                                    '--press', '200:F2,900:F2,1300:F4,1500:F2,1700:F4'],
-                   [r'Saved: slot', r'Loaded: slot|Loaded quick save: slot|quick.*load'],
+                   [r'\[state\] Saved', r'\[state\] Loaded'],
                    ok_codes=(0, 2), what='F2 during an area change and after it, F4, F2, F4'))
     # ---- the recorded schedules ----
     if opts.runs:

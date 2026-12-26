@@ -4,7 +4,8 @@
  * what the creatures the window is about can do; port/ui/versus_view.cpp draws both.
  *
  * TRIANGLE (Details) opens the window on the setup page (the controls alone) and in the pause menu (both fighters' moves), SELECT
- * in creature select and a creature's entry (that creature's). While it is up the screen behind gets no buttons.
+ * in creature select and a creature's entry (that creature's). It has two pages, the controls and the moves (the setup page
+ * has no creatures: only the first), turned with left and right. While it is up the screen behind gets no buttons.
  */
 #define VS_EXE
 #include <kf/lib/abi.h>
@@ -22,7 +23,9 @@
 #define NO_ANIM 255
 #define CLOSES (PAD_BUTTON_CROSS | PAD_BUTTON_CIRCLE | PAD_BUTTON_TRIANGLE | PAD_BUTTON_START | PAD_BUTTON_SELECT)
 
-static int open; /* the window is up */
+#define TURNS (PAD_BUTTON_LEFT | PAD_BUTTON_RIGHT | PAD_BUTTON_L1 | PAD_BUTTON_R1)
+
+static int page; /* the window's (PORT_VERSUS_PAGE_*); 0: it is closed */
 
 /* what `damage` (by kind) takes off fighter `to`: fighter_apply_attack_hit's sum */
 static int against(const u16 *damage, int to) {
@@ -90,7 +93,7 @@ static void swallow(void) {
 }
 
 void vs_moves_close(void) {
-    open = 0;
+    page = 0;
     port_versus_screen(PORT_VERSUS_SCREEN_NONE, 0, NULL, 0);
 }
 
@@ -99,29 +102,33 @@ int vs_moves_frame(int screen, int width, int creature) {
     int opens = screen == PORT_VERSUS_SCREEN_SETUP || screen == PORT_VERSUS_SCREEN_PAUSE ? PAD_BUTTON_TRIANGLE :
                 screen == PORT_VERSUS_SCREEN_CREATURES || screen == PORT_VERSUS_SCREEN_ENTRY ? PAD_BUTTON_SELECT : 0;
     PortVersusMoves moves[2];
-    int count = 0, was = open;
+    int count = 0, was = page, only_controls = screen == PORT_VERSUS_SCREEN_SETUP;
 
-    if (open) {
+    if (page) {
         PortVersusMouse mouse;
+        int has_mouse = port_versus_menu(width, &mouse);
 
-        if ((port_versus_menu(width, &mouse) && (mouse.released || mouse.right)) || (pressed & CLOSES)) {
-            open = 0;
+        if ((has_mouse && (mouse.released || mouse.right)) || (pressed & CLOSES)) {
+            page = 0;
+        } else if (!only_controls && ((has_mouse && mouse.wheel != 0) || (pressed & TURNS))) {
+            page = PORT_VERSUS_PAGE_CONTROLS + PORT_VERSUS_PAGE_MOVES - page;
         }
     } else if (pressed & opens) {
-        open = 1;
+        /* (SELECT asks for a creature's moves, TRIANGLE for the controls) */
+        page = opens == PAD_BUTTON_SELECT ? PORT_VERSUS_PAGE_MOVES : PORT_VERSUS_PAGE_CONTROLS;
     }
-    if (open != was) {
+    if (page != was) {
         play_cursor_sound();
     }
-    if (open && screen == PORT_VERSUS_SCREEN_PAUSE) {
+    if (page && screen == PORT_VERSUS_SCREEN_PAUSE) {
         for (count = 0; count < 2; count++) {
             moves_of(&moves[count], lineups[count].slot[round_index], &shared_buffer.fighter[count].data, count);
         }
-    } else if (open && creature >= 0 && creature < 151) {
+    } else if (page && creature >= 0 && creature < 151) {
         moves_of(&moves[count++], creature, &fighter_data[creature], -1);
     }
-    port_versus_screen(screen, open, moves, count);
-    if (open || was) {
+    port_versus_screen(screen, page, moves, count);
+    if (page || was) {
         swallow();
         return 1;
     }

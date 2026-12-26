@@ -91,7 +91,7 @@ const struct {
     {"Items", PORT_ACT_INTERACT, PORT_ACT_QUICK_ITEMS},
     {"View", PORT_ACT_LOOK_UP, PORT_ACT_MAP},
     {"System", PORT_ACT_MENU, PORT_ACT_RELEASE_MOUSE},
-    {"Menus", PORT_ACT_MENU_UP, PORT_ACT_TIDY},
+    {"Menus", PORT_ACT_MENU_UP, PORT_ACT_STATS},
     {"Versus Mode: Player 1", PORT_ACT_VERSUS_1P, PORT_ACT_VERSUS_2P - 1},
     {"Versus Mode: Player 2", PORT_ACT_VERSUS_2P, PORT_ACT_COUNT - 1},
     {"Cinematic Camera", PORT_ACT_CINEMATIC, PORT_ACT_LAND}, // (last: only listed with the cheat on, row_count)

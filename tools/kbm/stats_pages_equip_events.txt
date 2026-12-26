@@ -1,0 +1,34 @@
+# The pages of figures on the equip screen (CMakeLists.txt, stats_pages_equip; docs/STATS.md): stats_equip_events.txt,
+# then the Stats key twice, D (the next item, the page stays) and the controller's Square; Backspace leaves the list.
+400 key down Tab
+404 key up Tab
+450 key down S
+454 key up S
+500 key down E
+504 key up E
+560 key down S
+564 key up S
+580 key down S
+584 key up S
+600 key down S
+604 key up S
+620 key down S
+624 key up S
+680 key down E
+684 key up E
+760 key down D
+764 key up D
+840 key down D
+844 key up D
+920 key down D
+924 key up D
+990 key down X
+994 key up X
+1030 key down X
+1034 key up X
+1070 key down D
+1074 key up D
+1110 pad down Pad x
+1114 pad up Pad x
+1150 key down Backspace
+1154 key up Backspace

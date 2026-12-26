@@ -32,7 +32,7 @@
 #include "save_screen.h"
 #include "setup.h"
 #include "setup_preview.h"
-#include "stats_view.h"
+#include "guide_tab.h"
 #include "ui_files.h"
 
 #include <port/mod_pages.h>
@@ -242,7 +242,6 @@ struct Menu {
     // the hint (show_hint), in the game's vblanks: shown from `from` (fading in) until `until` (fading out)
     bool hint_done = false;
     unsigned int hint_from = 0, hint_until = 0;
-    std::string hint_rml;
     // the preview (PreviewWatch): faded out; how much of the menu shows now (0..1), as last given to the page, and
     // when it last moved (0: from the next picture on); the presses so far (press), so a watch sees one
     bool previewing = false;
@@ -1982,7 +1981,7 @@ void close() {
         port_log("[menu] the mod's page closes: %d\n", menu.page.answer());
     }
     menu.open = false;
-    menu.previewing = false; // (opened again in full; the hint drawn in full)
+    menu.previewing = false; // (opened again in full)
     menu.shown_ms = 0;
     show_menu(1.0f);
     menu.end_wanted = false;
@@ -2310,65 +2309,16 @@ void size_context(int w, int h, float size) {
     size_text(size > 0.1f ? size : 1.0f, ratio);
 }
 
-// The hint's size and place while the menu is closed: a dp of one HUD pixel (the 320 x 240 screen in the picture's
-// height), under the MP gauge and ending where it ends (x 307, y 42)
-void size_hint(int w, int h, Rml::Element *hint) {
-    double left, top, width, height;
-    render_window_picture(w, h, &left, &top, &width, &height);
-    ImVec2 view = ImGui::GetIO().DisplaySize;
-    float unit = view.y > 0.0f ? view.y / float(h) : 1.0f, k = float(height) / 240.0f; // (ImGui's units a pixel)
-    float ratio = std::max(1.0f, std::floor(k)) * unit;
-    menu.context->SetDensityIndependentPixelRatio(ratio);
-    char value[32];
-    std::snprintf(value, sizeof value, "%.0fpx", double((float(w - left - width) + 13.0f * k) * unit));
-    hint->SetProperty("right", value);
-    std::snprintf(value, sizeof value, "%.0fpx", double((float(top) + 46.0f * k) * unit));
-    hint->SetProperty("top", value);
-}
-
 void render() {
     menu.renderer.begin_frame(ImGui::GetForegroundDrawList());
     menu.context->Render();
     menu.renderer.end_frame();
 }
 
-// Closed: only the hint, at its opacity
-void draw_hint(int w, int h, float opacity) {
-    Rml::Element *hint = menu.document->GetElementById("hint");
-    if (hint == nullptr) {
-        return;
-    }
-    size_hint(w, h, hint);
-    pad_look_now();
-    set_part("hint", menu.hint_rml,
-             menu.device == Device::pad
-                 ? "<lens/>" + key_rml("Pad leftstick") + "<plus>+</plus>" + key_rml("Pad rightstick") +
-                       "<what>OPTIONS</what>"
-                 : "<lens/>" + key_rml("F1") + "<what>OPTIONS</what>");
-    log_prompts("hint", menu.hint_rml);
-    hint->SetClass("pad", menu.device == Device::pad);
-    char value[16];
-    std::snprintf(value, sizeof value, "%.3f", double(opacity));
-    hint->SetProperty("opacity", value);
-    menu.document->SetClass("closed", true);
-    menu.document->Show();
-    menu.context->Update();
-    render();
-    menu.document->Hide();
-}
-
 } // namespace
 
 void draw(int w, int h, float size) {
-    if (!menu.started || w <= 0 || h <= 0) {
-        return;
-    }
-    if (!menu.open) {
-        float hint = hint_opacity();
-        if (hint > 0.0f) {
-            size_context(w, h, size);
-            draw_hint(w, h, hint);
-        }
+    if (!menu.started || !menu.open || w <= 0 || h <= 0) {
         return;
     }
     if (!menu.in_setup && !menu.in_saves && !menu.in_page && take_setup_request()) {

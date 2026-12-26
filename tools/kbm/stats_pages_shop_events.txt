@@ -1,0 +1,30 @@
+# The pages of figures over a shop (CMakeLists.txt, stats_pages_shop; docs/STATS.md): stats_shop_events.txt, then the
+# controller's Square opens them, Back closes them with the shop still there, X opens them and turns on, E closes.
+1100 key down S
+1104 key up S
+1140 key down S
+1144 key up S
+1180 key down S
+1184 key up S
+1220 key down S
+1224 key up S
+1260 key down S
+1264 key up S
+1300 key down S
+1304 key up S
+1340 key down S
+1344 key up S
+1380 key down S
+1384 key up S
+1420 key down S
+1424 key up S
+1450 pad down Pad x
+1454 pad up Pad x
+1490 key down Backspace
+1494 key up Backspace
+1530 key down X
+1534 key up X
+1570 key down X
+1574 key up X
+1610 key down E
+1614 key up E

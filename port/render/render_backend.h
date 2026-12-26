@@ -13,7 +13,7 @@
 #include "vram_store.h"
 
 /* render targets: 0 the picture, 1 the comparison's, 2.. the saved screens' (render.c) */
-#define RENDER_TARGETS 6
+#define RENDER_TARGETS 7
 
 /* one vertex as the GPU sees it: 36 bytes */
 typedef struct {
@@ -126,8 +126,8 @@ typedef struct {
 } RUniforms;
 
 /* the CRT filter (docs/M2_FEATURES.md, "CRT filter"; port/render/vk/shaders/crt.glsl): applied as target 0 is drawn
- * into the window (present), so it covers the game's whole picture, the HUD included, and nothing drawn after it (the
- * OSD's lines, the F1 menu, the save screens) */
+ * into the window (present), so it covers the game's whole picture, the HUD and the port's layers over it included, and
+ * nothing drawn after it (the F1 menu, the save screens) */
 enum { RCRT_MASK_APERTURE = 0, RCRT_MASK_SLOT = 1, RCRT_MASK_SHADOW = 2 };
 typedef struct {
     int on;
@@ -153,15 +153,19 @@ typedef struct RenderBackend {
     /* copies these rectangles of the VRAM store into the GPU's mirror */
     void (*upload_vram)(const unsigned short *vram, const VramRect *rects, int n);
     /* binds render target `slot` (0: the picture, 1: the comparison's 1x target; 2..RENDER_TARGETS-1: the
-     * saved screens'), sized w x h (reallocated, and cleared, when it changes), cleared to rgb (NULL:
+     * saved screens' and, last, the picture with the port's layers over it), sized w x h (reallocated, and cleared, when it changes), cleared to rgb (NULL:
      * the colour is kept, the picture is drawn over the last one) and depth; 0: ready */
     int (*begin)(int slot, int w, int h, const float clear_rgb[3]);
     /* M2e frame operations, into the bound target: target `src`'s picture over the whole target
-     * (scaled when the sizes differ), and the VRAM rectangle (x, y, w, h) as 15-bit colour over it
+     * (scaled when the sizes differ: pixel for pixel to a whole multiple, else filtered), and the VRAM rectangle (x, y, w, h) as 15-bit colour over it
      * (a picture the game put into the frame buffer); M2f: `flags` R_VRAM_RECT_24 (a 24-bit display, the movies:
      * x in halfwords, w in pixels of 3 bytes) and R_VRAM_RECT_BILINEAR (filtered when scaled; else nearest) */
     void (*blit)(int src);
     void (*vram_rect)(int x, int y, int w, int h, int flags);
+    /* a picture of the port's over the bound target: w x h RGBA8 (top row first, straight alpha, blended), nearest, over
+     * all its rows and the columns x .. x + width of it (they may reach past its sides). `layer` (0 .. RENDER_OVERLAYS - 1) keeps its memory
+     * on the GPU: one for each kind of picture drawn at every frame */
+    void (*overlay)(int layer, const unsigned char *rgba, int w, int h, float x, float width);
     void (*clear_depth)(void);
     /* M2g: drawing into the bound target from now on goes to its columns x .. x + w - 1 (the 4:3 box of a
      * pillarboxed picture), cleared to rgb first unless NULL; w <= 0: the whole target again */
@@ -184,13 +188,12 @@ typedef struct RenderBackend {
     void (*vram_view)(void);
     /* target `slot` as RGBA8 rows, top row first, into out (at most max_bytes); 0: done */
     int (*read_rgba)(int slot, unsigned char *out, int max_bytes, int *w, int *h);
-    /* draws target slot 0 into framebuffer `fbo` (0: the window) at (x, y, w, h) of a target
+    /* draws target `slot` into framebuffer `fbo` (0: the window) at (x, y, w, h) of a target
      * full_w x full_h (cleared black first), filtered (nearest when `nearest`; M2g: a box filter when the
-     * target is an integer multiple of w x h, supersampling), then the overlay (RGBA8, top row first, its
-     * alpha blended) over the rectangle's middle ow_x .. ow_x + ow_w - 1 (its 4:3 part) when not NULL. With crt on
-     * (not NULL, crt->on), target 0 goes through the CRT filter instead of the plain scale (the overlay still after) */
-    void (*present)(unsigned int fbo, int full_w, int full_h, int x, int y, int w, int h, int nearest,
-        const unsigned char *overlay, int overlay_w, int overlay_h, int ov_x, int ov_w, const RCrt *crt);
+     * target is an integer multiple of w x h, supersampling). With crt on (not NULL, crt->on) it goes through the CRT
+     * filter instead of the plain scale */
+    void (*present)(int slot, unsigned int fbo, int full_w, int full_h, int x, int y, int w, int h, int nearest,
+        const RCrt *crt);
     /* M2g: waits until the GPU has done everything asked (ST_RENDER_STATS' picture times) */
     void (*finish)(void);
     /* seamless doors (docs/SEAMLESS.md): the kept scene's whole VRAM, sampled where RSeamCut.scene is set. NULL: the
@@ -207,6 +210,12 @@ static inline int render_ao_div(int h) {
  * smaller one, so the taps over a wide disc stay in the texture cache (McGuire et al., "Scalable Ambient Obscurance",
  * 2012) */
 #define RENDER_AO_LEVELS 3
+#define RENDER_OVERLAYS 3 /* RenderBackend.overlay's layers */
+
+/* RenderBackend.blit from w x h to to_w x to_h needs no filter: the same size, or a whole multiple each way */
+static inline int render_blit_exact(int w, int h, int to_w, int to_h) {
+    return w > 0 && h > 0 && to_w % w == 0 && to_h % h == 0;
+}
 
 extern const RenderBackend render_backend_gl;
 

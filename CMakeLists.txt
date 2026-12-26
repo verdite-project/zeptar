@@ -814,9 +814,9 @@ if(ST_SDL3)
     set_target_properties(st_imgui PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_imgui PRIVATE -fno-exceptions -fno-rtti)
     target_sources(st_platform PRIVATE port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp
-        port/ui/status_view.cpp port/ui/menu_gl.cpp port/ui/versus_view.cpp port/ui/stats_view.cpp)
+        port/ui/status_view.cpp port/ui/menu_gl.cpp port/ui/game_look.cpp port/ui/guide_tab.cpp)
     set_source_files_properties(port/ui/menu.cpp port/ui/menu_controls.cpp port/ui/automap_view.cpp
-        port/ui/status_view.cpp port/ui/menu_gl.cpp port/ui/versus_view.cpp port/ui/stats_view.cpp
+        port/ui/status_view.cpp port/ui/menu_gl.cpp port/ui/game_look.cpp port/ui/guide_tab.cpp
         PROPERTIES
         COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-std=c++17")
     target_link_libraries(st_platform PUBLIC st_imgui)
@@ -827,6 +827,8 @@ if(ST_SDL3)
         port/ui/menu_model.cpp port/ui/save_text.cpp
         port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/key_caps.cpp port/ui/button_art.cpp port/ui/button_letters.cpp port/ui/rml_imgui.cpp
         port/ui/pad_glyphs.cpp port/ui/map_style.cpp port/ui/setup.cpp port/ui/setup_preview.cpp port/ui/save_screen.cpp
+        port/ui/hud_canvas.cpp port/ui/hud_art.cpp port/ui/hud_view.cpp port/ui/stats_sheet.cpp port/ui/stats_names.cpp
+        port/ui/stats_view.cpp port/ui/versus_view.cpp
         port/ui/guide.cpp ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     set_property(SOURCE port/ui/player_menu.cpp APPEND PROPERTY COMPILE_DEFINITIONS ZEPTAR_BUILD=${ST_BUILD_ID})
     target_sources(st_platform PRIVATE port/ui/menu_tables.cpp ${ST_PLAYER_MENU_SOURCES})
@@ -1289,13 +1291,18 @@ if(ST_SDL3)
     set_target_properties(st_guide_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_guide_test PRIVATE -Wall -Wextra)
     add_test(NAME st_guide_test COMMAND st_guide_test)
-    # the game's font in the menu's ImGui atlas, over a switch of the Graphics API (port/ui/stats_view.cpp)
-    add_executable(st_stats_look_test port/ui/tests/test_stats_look.cpp port/ui/tests/stats_look_stubs.c
-        port/ui/stats_view.cpp port/ui/guide.cpp)
-    target_include_directories(st_stats_look_test PRIVATE port/include port/ui)
-    set_target_properties(st_stats_look_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
-    target_link_libraries(st_stats_look_test PRIVATE st_imgui)
-    add_test(NAME st_stats_look_test COMMAND st_stats_look_test)
+    # the game's font in the menu's ImGui atlas, over a switch of the Graphics API (port/ui/game_look.h)
+    add_executable(st_game_look_test port/ui/tests/test_game_look.cpp port/ui/game_look.cpp)
+    target_include_directories(st_game_look_test PRIVATE port/include port/ui)
+    set_target_properties(st_game_look_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_link_libraries(st_game_look_test PRIVATE st_imgui)
+    add_test(NAME st_game_look_test COMMAND st_game_look_test)
+    # the HUD's canvas (port/ui/hud_canvas.h): letters, line breaks, edges, pictures, one canvas over another
+    add_executable(st_hud_canvas_test port/ui/tests/test_hud_canvas.cpp port/ui/hud_canvas.cpp)
+    target_include_directories(st_hud_canvas_test PRIVATE port/include port/ui)
+    set_target_properties(st_hud_canvas_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_compile_options(st_hud_canvas_test PRIVATE -Wall -Wextra)
+    add_test(NAME st_hud_canvas_test COMMAND st_hud_canvas_test)
     # the problem report's parts (port/report/tests/test_report.cpp): redaction, the issue link, a log's start and
     # end, a zip read back, a bundle's redaction; the update notice's logic on made-up update.json files
     add_executable(st_report_test port/report/tests/test_report.cpp port/report/report_text.cpp
@@ -1312,6 +1319,11 @@ add_executable(st_stats_test port/stats/tests/test_stats_model.c port/stats/stat
 target_include_directories(st_stats_test PRIVATE port/include port/stats)
 target_compile_options(st_stats_test PRIVATE -Wall -Wextra)
 add_test(NAME st_stats_test COMMAND st_stats_test)
+# the pages of figures over an item screen (port/include/port/stats.h, port_stats_offer): the Stats key and Back
+add_executable(st_stats_pages_test port/stats/tests/test_stats_pages.c port/stats/stats_options.c)
+target_include_directories(st_stats_pages_test PRIVATE port/include)
+target_compile_options(st_stats_pages_test PRIVATE -Wall -Wextra)
+add_test(NAME st_stats_pages_test COMMAND st_stats_pages_test)
 # the native renderer's core (port/render/tests): ordering, batching, VRAM dirty tiles, tick factors
 # without GL; then, on a hidden GL context, synthetic records drawn natively at 1x in the PS1 look
 # against the same primitives drawn by the oracle, per path (skipped, 77, where no GL context opens)
@@ -2578,10 +2590,24 @@ if(ST_SDL3)
     # More figures, then a weapon from the right hand's list), the arrange lists, a pick-up in play (area 1's floor)
     set(stats_run --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --renderer native --window 1280x720
         --stats-log)
-    foreach(screen shop shop_item trade trade_worn repair repair_worn equip_info arrange pickup pickup_potion spell ring_magic ring_spells
-            soul_pod book book_left book_here book_hover guide)
+    foreach(screen shop shop_item trade trade_worn repair repair_worn equip_info arrange pickup pickup_potion pickup_weapon pickup_ring spell ring_magic ring_spells
+            soul_pod book book_left book_here book_met pages_equip pages_shop guide)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_stats/${screen})
     endforeach()
+    # the pages of figures at 240 lines, with the key and the controller's button (tools/kbm/stats_pages_*_events.txt): in
+    # place on the equip screen, kept from item to item; over the shop's list, where Back closes them and not the shop
+    st_disc_test(stats_pages_equip COMMAND zeptar ${stats_run} --render-scale 1 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pages_equip
+        --max-vblanks 1220 --stats-test 300:give:23,301:give:7,302:give:8
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pages_equip_events.txt --stats-shot 1015,1055,1135)
+    set_tests_properties(stats_pages_equip PROPERTIES PASS_REGULAR_EXPRESSION
+        "page 1 of [0-9]+ over equip_item.*stats_001015.png.*page 2 of [0-9]+ over equip_item.*stats_001055.png.*page 3 of [0-9]+ over equip_item.*stats_001135.png.*page 0 of "
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_pages_shop COMMAND zeptar ${stats_run} --render-scale 1 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pages_shop
+        --max-vblanks 1660 --stats-test 300:give:266,301:give:7 --teleport 400:44:1
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pages_shop_events.txt --stats-shot 1475,1515,1595,1640)
+    set_tests_properties(stats_pages_shop PROPERTIES PASS_REGULAR_EXPRESSION
+        "page 1 of 2 over shop_buy.*stats_001475.png.*page 0 of 2 over shop_buy.*stats_001515.png.*page 1 of 2 over shop_buy.*page 2 of 2 over shop_buy.*stats_001595.png.*page 0 of 2 over shop_buy.*stats_001640.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     st_disc_test(stats_shop COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/shop --max-vblanks 1480
         --stats-test 300:give:266,301:give:7 --teleport 400:44:1
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_shop_events.txt --stats-shot 1440)
@@ -2637,9 +2663,22 @@ if(ST_SDL3)
         --auto-key-test 400:warp:1:287744:261044:260300:2048
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
     set_tests_properties(stats_pickup PROPERTIES PASS_REGULAR_EXPRESSION
-        "holding item 77 .*panel pick-up 77: [^|]+ \\| [^|]+ [+][0-9]+ \\|.*Weight [0-9.]+ \\| Durability [0-9]+/[0-9]+.*stats_000780.png"
+        "holding item 77 .*panel pick-up 77: [^|]+ \\| Defense [+][0-9]+ \\| Magic def [+][0-9]+ \\| Max HP [+][0-9]+ \\| Max MP [+][0-9]+\n.*stats_000780.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # a consumable picked up (a HEALING POTION on area 1's floor): its card gives the game's own description
+    # a weapon nearly worn out, and a ring with its two spells (area 2's floor), at 240 lines
+    st_disc_test(stats_pickup_weapon COMMAND zeptar ${stats_run} --render-scale 1 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup_weapon
+        --max-vblanks 820 --teleport 250:2:1 --auto-key-test 500:warp:2:236544:265908:278208:2048
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
+    set_tests_properties(stats_pickup_weapon PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel pick-up 41: [^|]+ \\| [^|]+ [+]101 \\| [^|]+ [+]55 \\| [^|]+ [+]48 \\| Defense [+]5 \\| Max HP [+]409 \\| Dura 5/24\n.*stats_000780.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
+    st_disc_test(stats_pickup_ring COMMAND zeptar ${stats_run} --render-scale 1 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup_ring
+        --max-vblanks 820 --teleport 250:2:1 --auto-key-test 500:warp:2:292480:265908:265280:0
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
+    set_tests_properties(stats_pickup_ring PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel pick-up 221: [^|]+ \\| [A-Z ]+ \\| [A-Z ]+ \\| Magic def [+]13 \\| Max MP [+]213\n.*stats_000780.png"
+        ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     st_disc_test(stats_pickup_potion COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/pickup_potion
         --max-vblanks 820 --auto-key-test 400:warp:1:287232:261044:264000:0
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pickup_events.txt --stats-shot 780)
@@ -2718,12 +2757,12 @@ if(ST_SDL3)
     set_tests_properties(stats_book_here PROPERTIES PASS_REGULAR_EXPRESSION
         "panel book -1: [^|]+ \| HP 2100 here \(book 384\) \| Kill one to see more.*stats_001200.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
-    # a kind killed: its weak and strong kinds, a weight shown on hover (the pointer over the first weak one)
-    st_disc_test(stats_book_hover COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_hover
+    # a kind killed: its weak and strong kinds, each with its weight
+    st_disc_test(stats_book_met COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/book_met
         --max-vblanks 1240 --stats-test 300:killed:4 --teleport 250:26:1
-        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_hover_events.txt --stats-shot 1200)
-    set_tests_properties(stats_book_hover PROPERTIES PASS_REGULAR_EXPRESSION
-        "panel book -1: [^|]+ \| HP 2100 here \(book 384\) \| Weak: SMASH 40.*hover SMASH 40: x1.2 damage.*stats_001200.png"
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_book_met_events.txt --stats-shot 1200)
+    set_tests_properties(stats_book_met PROPERTIES PASS_REGULAR_EXPRESSION
+        "panel book -1: [^|]+ \| HP 2100 here \(book 384\) \| Weak: SMASH 40, HOLY 40 \| Strong: PIERCE 105, .*stats_001200.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
 endif()
 # a save state round trip across the same events (saved before them; the loaded run replays them from its vblank)

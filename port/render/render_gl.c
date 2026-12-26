@@ -12,8 +12,8 @@
  *   float, with perspective-correct interpolation and a depth buffer; the PS1 look snaps to the
  *   logical pixel grid and interpolates affinely (uv * w trick, as GLES 3.0 has no noperspective).
  * - Targets: two offscreen render targets (the picture and the comparison's 1x picture), RGBA8
- *   colour plus a 24-bit depth renderbuffer; presentation scales target 0 into the window (or the
- *   headless framebuffer), letterboxed to the picture's shape, with the OSD overlay.
+ *   colour plus a 24-bit depth renderbuffer; presentation scales a target into the window (or the
+ *   headless framebuffer), letterboxed to the picture's shape.
  * - Lighting (docs/M2_LIGHTING.md): the look pass: the 3D at 10 bits a channel (look_begin), ambient
  *   occlusion from its depth multiplied into the scene before the hands (look_scene), and one full-screen pass
  *   (the darkness curve, vignette, grain, dither) into the picture before the 2D (look_resolve).
@@ -757,9 +757,12 @@ typedef struct {
 static int ready;
 static GLuint scene_prog, quad_prog, vram_prog;
 static GLuint vao, vbo, empty_vao;
-static GLuint vram_tex, overlay_tex;
+static GLuint vram_tex;
 static GLuint scene_tex; /* seamless doors: the kept scene's VRAM */
-static int overlay_w, overlay_h;
+static struct Overlay {
+    GLuint tex;
+    int w, h;
+} overlays[RENDER_OVERLAYS];
 static Target targets[RENDER_TARGETS];
 static int bound = -1;
 /* M2g: the columns of the bound target drawn into (a pillarboxed picture's 4:3 box; w 0: all) */
@@ -1025,9 +1028,11 @@ static int gl_init(int es) {
     upload_added();
     glActiveTexture(GL_TEXTURE0);
 
-    glGenTextures(1, &overlay_tex);
-    glBindTexture(GL_TEXTURE_2D, overlay_tex);
-    tex_params(GL_NEAREST);
+    for (int i = 0; i < RENDER_OVERLAYS; i++) {
+        glGenTextures(1, &overlays[i].tex);
+        glBindTexture(GL_TEXTURE_2D, overlays[i].tex);
+        tex_params(GL_NEAREST);
+    }
 
     glGenVertexArrays(1, &vao);
     glGenVertexArrays(1, &empty_vao);
@@ -1056,7 +1061,7 @@ static void gl_shutdown(void) {
     memset(targets, 0, sizeof targets);
     memset(&ms, 0, sizeof ms);
     memset(&lk, 0, sizeof lk);
-    overlay_w = overlay_h = 0;
+    memset(overlays, 0, sizeof overlays);
     bound = -1;
     view_x = view_w = 0;
 }
@@ -1667,7 +1672,7 @@ static void gl_blit(int src) {
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);
     glBindTexture(GL_TEXTURE_2D, targets[src].color);
-    tex_params(targets[src].w == targets[bound].w && targets[src].h == targets[bound].h ? GL_NEAREST : GL_LINEAR);
+    tex_params(render_blit_exact(targets[src].w, targets[src].h, targets[bound].w, targets[bound].h) ? GL_NEAREST : GL_LINEAR);
     quad(targets[src].color, 1, -1.0f, 1.0f, 1.0f, -1.0f);
 }
 
@@ -1691,7 +1696,7 @@ static void gl_vram_rect(int x, int y, int w, int h, int flags) {
     glBindVertexArray(0);
 }
 
-/* the CRT filter: target 0 through crt_prog over the viewport set (the rectangle at (x, gl_y), w x h) */
+/* the CRT filter: the target through crt_prog over the viewport set (the rectangle at (x, gl_y), w x h) */
 static void present_crt(const Target *t, const RCrt *crt, int x, int gl_y, int w, int h) {
     glBindTexture(GL_TEXTURE_2D, t->color);
     tex_params(GL_LINEAR);
@@ -1708,14 +1713,41 @@ static void present_crt(const Target *t, const RCrt *crt, int x, int gl_y, int w
     glBindVertexArray(0);
 }
 
-static void gl_present(unsigned int fbo, int full_w, int full_h, int x, int y, int w, int h, int nearest,
-    const unsigned char *overlay, int ow, int oh, int ov_x, int ov_w, const RCrt *crt) {
-    const Target *t = &targets[0];
-    int box = 1;
+static void gl_overlay(int layer, const unsigned char *rgba, int w, int h, float x, float width) {
+    struct Overlay *o;
+    float columns;
 
-    if (!ready || t->fbo == 0) {
+    if (!ready || bound < 0 || layer < 0 || layer >= RENDER_OVERLAYS || rgba == NULL || w <= 0 || h <= 0) {
         return;
     }
+    o = &overlays[layer];
+    columns = (float)targets[bound].w;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, o->tex);
+    if (w != o->w || h != o->h) {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+        o->w = w;
+        o->h = h;
+    } else {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    }
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glBlendEquation(GL_FUNC_ADD);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    quad(o->tex, 0, 2.0f * x / columns - 1.0f, 1.0f, 2.0f * (x + width) / columns - 1.0f, -1.0f);
+    glDisable(GL_BLEND);
+}
+
+static void gl_present(int slot, unsigned int fbo, int full_w, int full_h, int x, int y, int w, int h, int nearest,
+    const RCrt *crt) {
+    const Target *t;
+    int box = 1;
+
+    if (!ready || slot < 0 || slot >= RENDER_TARGETS || targets[slot].fbo == 0) {
+        return;
+    }
+    t = &targets[slot];
     /* supersampling: a target an integer multiple of the rectangle is box-filtered down */
     if (w > 0 && h > 0 && t->w % w == 0 && t->h % h == 0 && t->w / w == t->h / h && t->w / w > 1 && t->w / w <= 4) {
         box = t->w / w;
@@ -1749,24 +1781,6 @@ static void gl_present(unsigned int fbo, int full_w, int full_h, int x, int y, i
     } else {
         quad(t->color, 1, -1.0f, 1.0f, 1.0f, -1.0f);
     }
-    if (overlay != NULL && ow > 0 && oh > 0) {
-        if (ov_w > 0 && ov_x >= 0 && ov_x + ov_w <= w) {
-            glViewport(x + ov_x, full_h - y - h, ov_w, h); /* (the OSD's 4:3 line in the middle) */
-        }
-        glBindTexture(GL_TEXTURE_2D, overlay_tex);
-        if (ow != overlay_w || oh != overlay_h) {
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, ow, oh, 0, GL_RGBA, GL_UNSIGNED_BYTE, overlay);
-            overlay_w = ow;
-            overlay_h = oh;
-        } else {
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ow, oh, GL_RGBA, GL_UNSIGNED_BYTE, overlay);
-        }
-        glEnable(GL_BLEND);
-        glBlendEquation(GL_FUNC_ADD);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        quad(overlay_tex, 0, -1.0f, 1.0f, 1.0f, -1.0f);
-        glDisable(GL_BLEND);
-    }
     glViewport(0, 0, full_w, full_h);
 }
 
@@ -1784,6 +1798,7 @@ const RenderBackend render_backend_gl = {
     gl_begin,
     gl_blit,
     gl_vram_rect,
+    gl_overlay,
     gl_clear_depth,
     gl_view,
     gl_ms_begin,

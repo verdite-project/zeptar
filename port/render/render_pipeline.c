@@ -33,6 +33,21 @@ static int record_has_world(const RFrame *f) {
     return 0;
 }
 
+int render_finer_columns(int w, double hor, int screen_w) {
+    int times = 1;
+
+    while ((double)(w * times) / hor + 0.5 < (double)screen_w && times < 4) {
+        times++;
+    }
+    return times;
+}
+
+int render_column_part(int w, int h, float wide) {
+    int part = (int)((float)w / wide / ((float)h * 4.0f / 3.0f) + 0.5f);
+
+    return part > 1 ? part : 1;
+}
+
 void render_map_point(double aspect, int win_w, int win_h, double x, double y, int screen_w, int screen_h, double *sx,
     double *sy) {
     double vw, vh, box_w, left, top;

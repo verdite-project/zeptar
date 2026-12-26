@@ -17,15 +17,12 @@ typedef struct {
 } Option;
 
 /* modern default: all on; stats_spoilers 1 (hidden effects and formulas of what you hold or see; 2 adds the
- * weaknesses of creatures you have not met yet); stats_side 0 auto (the side margins in a wide picture; in 4:3 the
- * Stats key opens the panel over the page), 1 left, 2 right; stats_scale in percent */
+ * weaknesses of creatures you have not met yet) */
 static Option options[] = {
     {"stats_overlay", 1, 0, 1},
     {"stats_compare", 1, 0, 1},
     {"stats_special", 1, 0, 1},
     {"stats_spoilers", 1, 0, 2},
-    {"stats_side", 0, 0, 2},
-    {"stats_scale", 100, 50, 200},
     /* the optional gameplay fixes: off (retail's play) unless chosen */
     {"fix_weapon_element", 0, 0, 1},
     {"fix_focus_speed", 0, 0, 1},
@@ -52,20 +49,6 @@ int port_stats_set_option(const char *key, const char *value) {
     if (o == NULL) {
         return -1;
     }
-    if (strcmp(key, "stats_side") == 0) {
-        if (strcmp(value, "auto") == 0) {
-            o->value = 0;
-            return 0;
-        }
-        if (strcmp(value, "left") == 0) {
-            o->value = 1;
-            return 0;
-        }
-        if (strcmp(value, "right") == 0) {
-            o->value = 2;
-            return 0;
-        }
-    }
     v = strtol(value, &end, 10);
     if (end == value || *end != 0 || v < o->min || v > o->max) {
         return -1;
@@ -80,11 +63,7 @@ int port_stats_get_option(const char *key, char *out, int size) {
     if (o == NULL) {
         return -1;
     }
-    if (strcmp(key, "stats_side") == 0) {
-        snprintf(out, (size_t)size, "%s", o->value == 1 ? "left" : o->value == 2 ? "right" : "auto");
-    } else {
-        snprintf(out, (size_t)size, "%d", o->value);
-    }
+    snprintf(out, (size_t)size, "%d", o->value);
     return 0;
 }
 
@@ -98,6 +77,48 @@ int port_stats_option(const char *key) {
     return o != NULL ? o->value : 0;
 }
 
+/* ---- the pages ------------------------------------------------------------------------------------------------ */
+
+static struct {
+    int screen, count, page;
+} pages;
+
+int port_stats_range_screen(int screen) {
+    return screen == PORT_FOCUS_ARRANGE;
+}
+
+int port_stats_offer(int screen, int count) {
+    if (screen != pages.screen || count <= 0) {
+        pages.page = 0;
+    }
+    pages.screen = screen;
+    pages.count = count > 0 ? count : 0;
+    if (pages.page > pages.count) {
+        pages.page = pages.count; /* (another item, with fewer) */
+    }
+    return pages.page;
+}
+
+int port_stats_key(int also_range) {
+    if (pages.count == 0 || (also_range && port_stats_range_screen(pages.screen))) {
+        return 0;
+    }
+    pages.page = pages.page < pages.count ? pages.page + 1 : 0;
+    return 1;
+}
+
+int port_stats_back(void) {
+    if (pages.page == 0 || pages.screen == PORT_FOCUS_EQUIP_ITEM) {
+        return 0;
+    }
+    pages.page = 0;
+    return 1;
+}
+
+int port_stats_covers_figures(void) {
+    return pages.page > 0 && pages.screen == PORT_FOCUS_EQUIP_ITEM;
+}
+
 /* ---- --stats-test, --stats-log -------------------------------------------------------------------------------- */
 
 #define MAX_STEPS 48
@@ -105,15 +126,6 @@ int port_stats_option(const char *key) {
 static PortStatsStep steps[MAX_STEPS];
 static int step_count, step_next;
 static int logging;
-static int toggled;
-
-void port_stats_toggle(void) {
-    toggled = !toggled;
-}
-
-int port_stats_toggled(void) {
-    return toggled;
-}
 
 int port_stats_logging(void) {
     return logging;

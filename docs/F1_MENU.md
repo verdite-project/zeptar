@@ -112,12 +112,10 @@ live; none needs a restart.
 | | HUD | Status Timers | `status_display` (new) | 0, 1 | yes (native, modern; display only; [AUTOMAP.md](AUTOMAP.md) "The minimap and the status icons") |
 | | | HUD Fade | `hud_fade` (new) | off, dim, hide | yes (native, modern; display only; [ON_SCREEN.md](ON_SCREEN.md)) |
 | | Map and Minimap | Automap, Pause While Open, Map Opacity, Reveal Radius, Trail, Trail Length, Minimap, Position, Size, Range, Opacity, Area Name | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
-| | Extended Stats | Stats Panels | `stats_overlay` (new) | 0, 1 | yes, either renderer ([STATS.md](STATS.md)) |
+| | Extended Stats | Item Stats | `stats_overlay` (new) | 0, 1 | yes, native renderer ([STATS.md](STATS.md)) |
 | | | Compare | `stats_compare` (new) | 0, 1 | yes |
 | | | Special | `stats_special` (new) | 0, 1 | yes |
 | | | Spoilers | `stats_spoilers` (new) | 0, 1, 2 | yes |
-| | | Panel Position | `stats_side` (new) | auto, left, right | yes |
-| | | Panel Text Size | `stats_scale` (new) | 50..200 % | yes |
 | General | Menu | Pause While Open | `menu_pause` (new) | 0, 1 | yes |
 | Tools | | Save / Load (F2 / F4) | | the save slot's number and its newest quick save's time | the keys' own functions (`port_quick_request_save` / `_load`) |
 | | | Teleport: Area, Place, Teleport (F9 / F10) | | every area's arrival points | `port_teleport_select` + `port_teleport_go` |
@@ -217,11 +215,11 @@ Moving to another section or closing the menu takes the question back. Holyland'
 
 ### The Guide
 
-A reference page, not settings: what the stats panels show and how the game works out its figures, from the decomp
+A reference page, not settings: what the item stats show and how the game works out its figures, from the decomp
 (docs/STATS.md, "The game's formulas"). None of the other ports has one; it follows their help column. One source,
 `port/ui/guide.cpp`, feeds both this section and the developers' menu's Guide tab (`stats_guide_tab`).
 
-- **Topics down the rows** (a narrow 96 dp column), short Title Case names: Stats Panels, Attributes, Combat Stats,
+- **Topics down the rows** (a narrow 96 dp column), short Title Case names: Item Stats, Attributes, Combat Stats,
   Damage, Elements, Gear Effects, Ailments, Gauges, Durability, Weight, Soul Pods. The focused topic's **page** takes
   the help column's place, wider (from 216 dp to the window's right edge).
 - **A page**: the topic's title (bold, orange, underlined), a one-line summary, then short parts under bold
@@ -260,7 +258,7 @@ the sidebar:
     Place (its arrival points: from which area, the start, or by an exit) and Teleport, which closes the menu and goes
     there: the Tools tab's and F10's teleport (`port/include/port/quicksave.h`), with a list of its own. Dimmed until a
     game has been started or loaded.
-  - **Map** and **Extended Stats** (the shared rows marked `CHEAT`; dimmed while the automap or the stats panels are
+  - **Map** and **Extended Stats** (the shared rows marked `CHEAT`; dimmed while the automap or the item stats are
     off): the automap's Reveal Map, Items, Mechanisms, Creatures,
     Secrets and Hints (the guide's hand-written hints), and the extended stats' Spoilers (its last level names
     creatures' weaknesses before you meet them). No other section shows them. The developers' menu (Shift+F1) shows
@@ -607,7 +605,7 @@ controls, so a key let go in a menu is not left held for the game.
 | `port/ui/menu_fonts.h`, `.cpp` | RmlUi's font engine: Cabin through RmlUi's FreeType engine, any other family the game's font |
 | `port/ui/game_font.h`, `.cpp` | The game's font for RmlUi |
 | `port/ui/rml_imgui.h`, `.cpp` | RmlUi's drawing through a Dear ImGui draw list |
-| `port/ui/res/menu.rml`, `menu.rcss` | The player menu's page and look (the sidebar, the rows, the help column, the keys), and the hint's |
+| `port/ui/res/menu.rml`, `menu.rcss` | The player menu's page and look (the sidebar, the rows, the help column, the keys) |
 | `port/include/port/menu_sounds.h` | The player menu's sounds: `port/platform/menu_sound.c` (made on a copy of the sound state), `game/st_menu_sounds.c` (the game's tone for each), `port/sdk/snd.c` (`port_snd_key_on_flushed`), `port/audio/audio.c` (the menu's stream) |
 | `third_party/rmlui` | RmlUi 6.3 (`UPSTREAM.md`) |
 | `third_party/freetype`, `third_party/cabin` | FreeType 2.14.3 for RmlUi's font engine; the Cabin TTF and its licence (`OFL.txt`) |

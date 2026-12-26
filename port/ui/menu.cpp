@@ -35,8 +35,9 @@
 #include "menu_rows.h"
 #include "player_menu.h"
 #include "setup_preview.h"
+#include "game_look.h"
+#include "hud_view.h"
 #include "stats_view.h"
-#include "versus_view.h"
 
 #include <port/mod_pages.h>
 #include <port/automap.h>
@@ -80,7 +81,6 @@ const MenuGpu *gpu; // (set while ready)
 bool ready;
 bool headless;
 bool pause_headless; // --menu-pause-headless: the menus hold the game headless too (tests of the pause)
-ImVec2 stats_pointer(-FLT_MAX, -FLT_MAX); // headless: where --kbm-events last moved the pointer over the stats panels
 bool is_open;
 int tab_now;            // the tab shown
 int tab_request = -1;   // a tab to select at the next frame (--ui-open, L1 / R1, Ctrl+Tab)
@@ -960,24 +960,22 @@ void draw_menu(int w, int h) {
     }
 }
 
-// as the game would write it: its menu font at the HUD's size, in the free rows over the MP gauge, ending where it ends
-// (x 307 of the 320 x 240 screen)
-void draw_fps_counter(int w, int h) {
+// the FPS counter's number, 0 for no counter
+float fps_shown() {
+    if (int_of("show_fps") == 0 || port_cheat_hud_hidden() || port_cinematic_flying()) {
+        return 0.0f;
+    }
     int n = frame_count < 30 ? frame_count : 30;
     float sum = 0.0f;
     for (int i = 0; i < n; i++) {
         sum += frame_ms[(frame_next - 1 - i + FRAME_RING) % FRAME_RING];
     }
-    float mean = n > 0 ? sum / (float)n : 0.0f;
-    char text[32];
-    std::snprintf(text, sizeof text, "%.0f FPS", mean > 0.0f ? 1000.0f / mean : 0.0f);
-    double left, top, width, height;
-    render_window_picture(w, h, &left, &top, &width, &height);
-    float k = (float)height / 240.0f, scale = std::max(1.0f, std::floor(k));
-    map_style::begin(ImGui::GetForegroundDrawList(), scale);
-    map_style::text((float)(left + width) - 13.0f * k - map_style::text_width(text, scale), (float)top + 3.0f * k, scale,
-                    map_style::INK, text);
-    map_style::end();
+    return sum > 0.0f ? 1000.0f * (float)n / sum : 0.0f;
+}
+
+// the renderer's (render_set_hud)
+const RHudPicture *draw_hud(double aspect) {
+    return hud_view_draw(aspect, fps_shown());
 }
 
 // ---- --ui-shot ----------------------------------------------------------------------------------------------------
@@ -1241,6 +1239,7 @@ extern "C" int menu_init(void *sdl_window, int menu_gpu, int is_headless) {
     }
     gpu = gpus[menu_gpu];
     ready = true;
+    render_set_hud(draw_hud);
     if (player_menu::started()) {
         player_menu::context_ready(); // (the graphics API switched: RmlUi lives on, its textures move over)
     } else if (!player_menu::start(headless)) {
@@ -1265,6 +1264,7 @@ extern "C" void menu_shutdown(void) {
     if (!ready) {
         return;
     }
+    render_set_hud(nullptr);
     gpu->shutdown();
     player_menu::context_lost(); // (before the context goes: the player menu's textures are taken back from it)
     map_style::context_lost();   // (and the automap's)
@@ -1339,12 +1339,6 @@ extern "C" int menu_event(const void *sdl_event) {
     }
     if (!is_open) {
         if (!port_automap_full_open()) {
-            if (e->type == SDL_EVENT_MOUSE_MOTION && stats_view_drawn()) {
-                // only where the pointer is (the stats panels' hover); not taken. (Straight to ImGui: --kbm-events'
-                // moves name no window, and headless there is none for the backend to match)
-                ImGui::GetIO().AddMousePosEvent(e->motion.x, e->motion.y);
-                stats_pointer = ImVec2(e->motion.x, e->motion.y);
-            }
             return 0;
         }
         // the full map has the input (its own keys; the save states' close it and go on: automap_view_event)
@@ -1506,54 +1500,41 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
         frame_count++;
     }
     last_draw_ns = now;
-    bool fps = int_of("show_fps") != 0 && !port_cheat_hud_hidden() && !port_cinematic_flying();
-    bool stats = stats_view_wanted(); // (the extended stats' panels: port/ui/stats_view.cpp)
     bool map = automap_view_visible();
-    bool versus = versus_view_wanted(); // (versus mode's controls window and prompts: port/ui/versus_view.cpp)
-    bool player = player_menu::is_open() || player_menu::hint_opacity() > 0.0f; // (the menu, or its hint)
-    if (!is_open && !player && !fps && !map && !stats && !versus && !shot_opened) {
+    bool player = player_menu::is_open();
+    if (!is_open && !player && !map && !shot_opened && stats_view_shot_due() == nullptr) {
         return;
     }
     float scale = wanted_scale(h);
     if (scale != style_scale) {
         apply_style(scale);
     }
+    game_look_ready(); // (before the frame: its atlas is locked in one)
     gpu->new_frame();
     ImGuiIO &io = ImGui::GetIO();
     if (headless) { // (the hidden window's size is not the offscreen picture's)
         io.DisplaySize = ImVec2((float)w, (float)h);
         io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
-        io.AddMousePosEvent(stats_pointer.x, stats_pointer.y); // (none, unless --kbm-events moved it over the panels)
     }
     ImGui::NewFrame();
     help_text = nullptr;
     if (map) {
         automap_view_draw((float)w, (float)h); // (under the menu's windows)
     }
-    if (stats) {
-        if (!port_cinematic_flying())
-            stats_view_draw(w, h, scale); // (under the menu's windows)
-    }
-    if (versus) {
-        versus_view_draw(w, h); // (under the menu's windows)
-    }
     if (is_open) {
         draw_menu(w, h);
     }
     if (player) {
-        player_menu::draw(w, h, (float)int_of("ui_scale") / 100.0f); // (over everything but the FPS counter)
+        player_menu::draw(w, h, (float)int_of("ui_scale") / 100.0f); // (over everything)
         sync_input(); // (an action may have closed it)
     }
     if (help_text != nullptr || !is_open) {
         help_shown = help_text;
     }
-    if (fps) {
-        draw_fps_counter(w, h);
-    }
     ImGui::Render();
     gpu->render(fbo);
     if (const char *name = stats_view_shot_due()) {
-        shot_write_named(fbo, w, h, name); // (--stats-shot: the picture with the panels as they are)
+        shot_write_named(fbo, w, h, name); // (--stats-shot: the picture with the figures as they are)
         stats_view_shot_done();
     }
     bool hint_settling = shot_opened && shots[shot_next].kind == SHOT_HINT && player_menu::hint_opacity() < 1.0f;

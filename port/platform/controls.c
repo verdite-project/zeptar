@@ -117,7 +117,6 @@ static const struct {
     [PORT_ACT_TELEPORT_NEXT] = { "teleport_next", "Teleport Target", GAME_NONE, 0 },
     [PORT_ACT_TELEPORT] = { "teleport", "Teleport", GAME_NONE, 0 },
     [PORT_ACT_FULLSCREEN] = { "fullscreen", "Full Screen", GAME_NONE, 0 },
-    [PORT_ACT_STATS] = { "stats", "Stats Panels", GAME_NONE, 0 },
     [PORT_ACT_RELEASE_MOUSE] = { "release_mouse", "Release Mouse", GAME_NONE, 0 },
     [PORT_ACT_MENU_UP] = { "menu_up", "Up", GAME_NONE, 0 },
     [PORT_ACT_MENU_DOWN] = { "menu_down", "Down", GAME_NONE, 0 },
@@ -132,6 +131,7 @@ static const struct {
     [PORT_ACT_DETAILS] = { "details", "Details / Switch View", GAME_NONE, 0 },
     [PORT_ACT_SELECT_RANGE] = { "select_range", "Select Range", GAME_NONE, 0 },
     [PORT_ACT_TIDY] = { "tidy", "Tidy List", GAME_NONE, 0 },
+    [PORT_ACT_STATS] = { "item_stats", "Item Stats", GAME_NONE, 0 }, /* ("stats" until 2026-12-25: set_key) */
     [PORT_ACT_CINEMATIC] = { "cinematic_camera", "Cinematic Camera", GAME_NONE, 0 },
     [PORT_ACT_HIDE_HUD] = { "hide_hud", "Hide HUD", GAME_NONE, 0 },
     [PORT_ACT_FREEZE] = { "freeze_world", "Freeze World", GAME_NONE, 0 },
@@ -168,6 +168,7 @@ static int action_total = PORT_ACT_COUNT;
 static char *others_lines; /* the settings file's lines for mods that are not here now: written again (malloc'd, or NULL) */
 
 #define DEFAULT_SENSITIVITY 1.0
+#define OLD_STATS_ID "stats" /* PORT_ACT_STATS's settings key until 2026-12-25 */
 
 static int binds[MOST_ACTIONS][PORT_CONTROLS_MAX_BINDS];
 static int scheme = PORT_SCHEME_KEYBOARD_MOUSE; /* the scheme picked last (port/include/port/control_schemes.h) */
@@ -811,6 +812,19 @@ unsigned int port_controls_button_page(unsigned int bits) {
     return bits & ~(unsigned int)PAD_CROSS; /* (the game never sees CROSS on BUTTON) */
 }
 
+unsigned int port_controls_stats_page(unsigned int bits) {
+    static unsigned int kept; /* pressed over a page: nothing until let go */
+    static unsigned int last;
+    unsigned int closes = bits & ~last & (PAD_CIRCLE | PAD_CROSS);
+
+    last = bits;
+    kept &= bits;
+    if (closes != 0 && port_stats_back()) {
+        kept |= closes;
+    }
+    return bits & ~kept;
+}
+
 /* ---- events -------------------------------------------------------------------------------------- */
 
 /* a press while rebinding: Escape or F1 gives up, Delete empties the slot, a press of the kind the slot takes fills
@@ -908,9 +922,6 @@ static void host_action(int action, int shift) {
     case PORT_ACT_FULLSCREEN:
         platform_toggle_fullscreen();
         break;
-    case PORT_ACT_STATS:
-        port_stats_toggle(); /* (the panels where the picture has no side margins: port/ui/stats_view.cpp) */
-        break;
     case PORT_ACT_RELEASE_MOUSE:
         wants_capture = !wants_capture;
         update_capture();
@@ -931,6 +942,9 @@ static void host_press(int code) {
                     (!blocked && port_action_context(a) == PORT_CONTEXT_PLAY && in_play()))) {
             host_action(a, shift);
         }
+    }
+    if (bound_to(code, PORT_ACT_STATS) && !blocked && !in_play()) {
+        (void)port_stats_key(bound_to(code, PORT_ACT_SELECT_RANGE)); /* (only where an item screen has figures) */
     }
     for (a = PORT_ACT_COUNT; a < action_total && !blocked && port_controls_in_play(); a++) {
         added[a - PORT_ACT_COUNT].presses += bound_to(code, a); /* (a mod's: it asks for them) */
@@ -1904,7 +1918,7 @@ static unsigned int versus_menu_bits(int code) {
         return 0; /* (the mouse: port_versus_menu) */
     }
     for (a = 0; a < PORT_ACT_COUNT && !controls_fixed_always(code); a++) {
-        if (port_action_context(a) == PORT_CONTEXT_MENU && bound_to(code, a)) {
+        if (port_action_context(a) == PORT_CONTEXT_MENU && a != PORT_ACT_STATS && bound_to(code, a)) {
             bits |= versus_action_bits(a, screen, !pad);
             found = 1;
         }
@@ -2336,7 +2350,7 @@ int port_controls_is_key(const char *key) {
 
     if (strcmp(key, "mouse_sensitivity") == 0 || strcmp(key, "mouse_invert_y") == 0 || strcmp(key, "mouse_look") == 0
         || strcmp(key, "mouse_lead") == 0 || strcmp(key, "menu_mouse") == 0 || strcmp(key, "scheme") == 0
-        || strcmp(key, "version") == 0 || strcmp(key, "layout") == 0) {
+        || strcmp(key, "version") == 0 || strcmp(key, "layout") == 0 || strcmp(key, OLD_STATS_ID) == 0) {
         return 1;
     }
     for (a = 0; a < action_total; a++) {
@@ -2384,6 +2398,13 @@ static void set_key(const char *path, const char *key, const char *value) {
     }
     if (strcmp(key, "layout") == 0) {
         file_layout = port_layout_of(value);
+        return;
+    }
+    if (strcmp(key, OLD_STATS_ID) == 0) {
+        /* (it showed the panels of a 4:3 picture, on F6, which few keyboards have within reach: that default is not kept) */
+        if (file_version >= CONTROLS_VERSION && strcmp(value, "F6") != 0) {
+            parse_binds(PORT_ACT_STATS, value);
+        }
         return;
     }
     for (a = 0; a < PORT_ACT_COUNT; a++) {
