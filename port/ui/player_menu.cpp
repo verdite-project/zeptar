@@ -956,9 +956,10 @@ std::string sections_rml() {
     for (int s = 0; s < rows.section_count(); s++) {
         bool lit = s == model().section();
         bool ahead = menu.in_setup && !menu.setup->page_open(s);
-        // (the Guide begins what is not a page of settings; Quit is apart from everything)
+        // (Gameplay begins the settings of play, the Guide what is not a page of settings; Quit is apart from everything)
         const char *id = rows.section_id(s);
-        const bool apart = !menu.in_setup && (std::strcmp(id, "guide") == 0 || std::strcmp(id, "quit") == 0);
+        const bool apart = !menu.in_setup && (std::strcmp(id, "gameplay") == 0 || std::strcmp(id, "guide") == 0 ||
+                                              std::strcmp(id, "quit") == 0);
         out += "<section" + attr("data-section", s) + " class=\"" + (lit ? "lit " : ahead ? "ahead " : "") +
                (apart ? "apart" : "") + "\">";
         escaped(out, rows.section_title(s));

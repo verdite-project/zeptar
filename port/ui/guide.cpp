@@ -31,7 +31,7 @@ const char *const stats_panels[] = {
     "| Show the next page of figures | {K:stats}",
     "On the equip screen the figures change in place. Elsewhere they open over the list, and Back closes them.",
     "# Settings",
-    "- Interface > Extended Stats turns each part on or off.",
+    "- Interface > Item Screens turns each part on or off.",
 };
 
 const char *const attributes[] = {

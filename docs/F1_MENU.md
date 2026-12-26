@@ -49,15 +49,14 @@ live; none needs a restart.
 
 | Tab | Heading | Row | Key | Values | Live |
 | --- | --- | --- | --- | --- | --- |
-| Display | Screen | Fullscreen | `fullscreen` | 0, 1 | yes (window) |
+| Display | Window | Fullscreen | `fullscreen` | 0, 1 | yes (window) |
 | | | Window Size | `window` | maximized, 960x720 .. 3840x2160 | yes: the window is maximized or resized (and shown as a window) |
 | | | Aspect Ratio | `aspect` | auto, 4:3, 16:10, 16:9, 21:9, 32:9 | yes (native, modern) |
-| | | Internal Resolution | `scale` | the window's, 1x..9x 240 lines | yes (native, modern) |
-| | Frame Rate | V-Sync | `vsync` | 0, 1 | yes (window) |
-| | | Frame Interpolation | `interpolate` | 0, 1 | yes (native; also in the PS1 look) |
+| | Frame Rate | Frame Interpolation | `interpolate` | 0, 1 | yes (native; also in the PS1 look) |
 | | | Frame Cap | `frame_cap` | none, 20 .. 360 | yes (native, interpolating) |
 | | | Smooth Texture Animation | `smooth_texture_anim` (new) | 0, 1 | yes (native, interpolating; display only; [M2_HIGHFPS.md](M2_HIGHFPS.md) section 9) |
 | | | Camera Prediction | `extrapolate_camera` | 0, 1 | yes (native, interpolating) |
+| | | V-Sync | `vsync` | 0, 1 | yes (window) |
 | | | FPS Counter | `show_fps` (new) | 0, 1 | yes: over the MP gauge, also with the menu closed ([ON_SCREEN.md](ON_SCREEN.md)) |
 | | Retro Effects | PS1 Look | `ps1_look` | 0, 1 | yes (native; the picture only: the rows under Frame Rate stay usable, [M2_HIGHFPS.md](M2_HIGHFPS.md) section 10) |
 | | | CRT Filter | `crt` | off, subtle, strong, custom ([M2_FEATURES.md](M2_FEATURES.md) section 12) | yes (native, the PS1 look too) |
@@ -65,9 +64,10 @@ live; none needs a restart.
 | | | Mask Type | `crt_mask_kind` | aperture, slot, shadow | yes (native, CRT Filter Custom) |
 | | Advanced | Graphics API | `gpu` | gl, vulkan | yes: the window opens again on the other API before the next picture ([VULKAN.md](VULKAN.md)). Greyed out in a build without Vulkan |
 | | | Renderer | `renderer` | native, oracle | yes: the next picture; switching to the oracle shows one black picture (it had not drawn the frame on screen) |
-| Graphics | Anti-Aliasing | MSAA | `msaa` | off, 2x, 4x, 8x | yes (native, modern) |
+| Graphics | Rendering | Internal Resolution | `scale` | the window's, 1x..9x 240 lines | yes (native, modern) |
+| | | MSAA | `msaa` | off, 2x, 4x, 8x | yes (native, modern) |
 | | | Supersampling | `supersample` | off, 2x, 3x, 4x | yes (native, modern) |
-| | Textures | Texture Filter | `filter` | nearest, bilinear, 3point, sharp, bicubic | yes (native, modern) |
+| | Filtering | Texture Filter | `filter` | nearest, bilinear, 3point, sharp, bicubic | yes (native, modern) |
 | | | Sharpness | `sharpness` | 0..100 | yes: while dragging (Texture Filter Sharp; [M2_TEXTURES.md](M2_TEXTURES.md)) |
 | | | Texture Debanding | `texture_deband` | 0, 1 | yes (Texture Filter Sharp or Nearest; [M2_LIGHTING.md](M2_LIGHTING.md)) |
 | | | Anisotropic Filtering | `texture_aa` | 1 (off), 2, 4, 8, 16 | yes (native, modern) |
@@ -76,11 +76,13 @@ live; none needs a restart.
 | | View | Field of View | `fov` (new) | 40 .. 110 degrees, measured at 4:3; 56 is the PS1's | yes: while dragging (native, modern) |
 | | | Draw Distance | `draw_distance` | 1x .. 16x (the fog moves out with it) | yes (native, modern) |
 | | | Reduce Pop-In | `draw_to_fog` (new) | 0, 1 | yes (native, modern; the world drawn until the fog hides it: [M2_2D.md](M2_2D.md) section 4) |
+| | | Shield Size | `shield_size` (new) | 60..100 % | yes: while dragging (native, modern; display only; [M2_FEATURES.md](M2_FEATURES.md)) |
+| | | Transparent Shield | `shield_ghost` (new) | 0, 1 | yes (native, modern; display only) |
 | | Lighting | Ambient Occlusion, Deeper Shadows | `ssao`, `darkness` | 0..100 | yes: while dragging (native, modern; [M2_LIGHTING.md](M2_LIGHTING.md)) |
-| | | Fog Shape | `fog_shape` | planar, radial | yes (native, modern) |
 | | | Smooth Shading, Dithering | `smooth_shading`, `dither` | 0, 1 | yes (native, modern) |
+| | | Fog Shape | `fog_shape` | planar, radial | yes (native, modern) |
 | | Post-Processing | Vignette, Film Grain | `vignette`, `film_grain` | 0..100 | yes: while dragging (native, modern) |
-| | Fixes | Geometry Fixes | `geometry_fixes` (new) | 0, 1 | yes (native, modern; the picture, and a stair it evens out; [GEOMETRY_FIXES.md](GEOMETRY_FIXES.md)) |
+| | Visual Fixes | Geometry Fixes | `geometry_fixes` (new) | 0, 1 | yes (native, modern; the picture, and a stair it evens out; [GEOMETRY_FIXES.md](GEOMETRY_FIXES.md)) |
 | | | Inscription Dimming | `message_dim` | 0, 1 | yes (native, modern; [M2_2D.md](M2_2D.md) section 4a) |
 | Audio | Volume | Master Volume | `volume` (new) | 0..100 % | yes: heard while dragging (on the device's samples; `--dump-audio` keeps the full level) |
 | | | Music | `music_volume` (new) | 0..100 % | yes: heard while dragging (in the mix: [AUDIO.md](AUDIO.md) "Volume") |
@@ -89,15 +91,14 @@ live; none needs a restart.
 | | | Mute Footsteps | `mute_footsteps` (new) | 0, 1 | yes: the player's own steps from the next one on ([AUDIO.md](AUDIO.md) "Mute Footsteps") |
 | Controls | Controller | Controller Layout | `controller_layout` | modern, classic | yes: the next vblank; the controller slots of Key Bindings and Stick Controls become the layout's ([CONTROLS.md](CONTROLS.md) sections 1 and 5) |
 | | | Button Prompts (new) | `pad_glyphs` | auto, playstation, xbox, switch | yes: the next picture (see "Controller looks") |
-| | Sticks | Stick Controls, Turn Speed, Invert Right Stick X, Invert Right Stick Y | `stick_controls`, `stick_turn_speed`, `stick_invert_x`, `stick_invert_y` | tank, twin; 100..300 %; 0, 1 | yes: the next tick ([CONTROLS.md](CONTROLS.md) section 5) |
+| | | Stick Controls, Turn Speed, Invert Right Stick X, Invert Right Stick Y | `stick_controls`, `stick_turn_speed`, `stick_invert_x`, `stick_invert_y` | tank, twin; 100..300 %; 0, 1 | yes: the next tick ([CONTROLS.md](CONTROLS.md) section 5) |
 | Gameplay | Speed | Game Speed | `game_speed` | 60..150 %; 100 is the PS1's limit and the default | yes ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Run Button | `run_button` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Walk Speed | `walk_speed` (new) | 50..100 % | yes, with Run Button |
-| | Quality of Life | Seamless Doors | `seamless_doors` (new) | 0, 1 | yes (native, modern; [SEAMLESS.md](SEAMLESS.md)) |
-| | | Skip Blackout | `skip_area_blackout` (new) | 0, 1 | yes (native, modern; display only; [GAMEPLAY.md](GAMEPLAY.md)) |
+| | Doors and Loading | Seamless Doors | `seamless_doors` (new) | 0, 1 | yes (native, modern; [SEAMLESS.md](SEAMLESS.md)) |
 | | | Auto Unlock | `auto_key` | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
-| | Shield | Shield Size | `shield_size` (new) | 60..100 % | yes: while dragging (native, modern; display only; [M2_FEATURES.md](M2_FEATURES.md)) |
-| | | Transparent Shield | `shield_ghost` (new) | 0, 1 | yes (native, modern; display only) |
+| | | Skip Blackout | `skip_area_blackout` (new) | 0, 1 | yes (native, modern; display only; [GAMEPLAY.md](GAMEPLAY.md)) |
+| | | Instant Menus | `fast_menu_loads` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md) "No loading screens in the pause menu") |
 | | Gameplay Fixes | Weapon Elements, Focus and Speed Gauges, Magic Attack Display | `fix_weapon_element`, `fix_focus_speed`, `fix_magic_attack_display` | 0, 1 | yes ([STATS.md](STATS.md)) |
 | | Versus Mode | Opponent | `versus_opponent` (new) | a second player, or the computer at three levels | yes: in a fight too, where the second controller or the computer takes over ([VERSUS.md](VERSUS.md)) |
 | | | Round Time | `versus_time` (new) | 30 s (the PS1's), 45, 60, 75, 99, no limit | from the next round |
@@ -105,18 +106,17 @@ live; none needs a restart.
 | | | Balanced Creatures | `versus_balance` (new) | 0, 1 | from the next round |
 | | | 2D Controls | `versus_2d` (new) | 0, 1 | yes |
 | | | Button Prompts | `versus_prompts` (new) | 0, 1 | yes |
-| Interface | Menus | Menu Size | `ui_scale` (new) | 50..200 % (the developers' menu: over the display's scaling; the player menu: its rows' and help's text) | yes |
-| | | Instant Menus | `fast_menu_loads` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md) "No loading screens in the pause menu") |
-| | | Potions First | `potions_first` | 0, 1 | yes, either renderer, not part of the PS1 look |
-| | | Two-Handed Note | `two_handed_note` | 0, 1 | yes, either renderer, not part of the PS1 look ([STATS.md](STATS.md)) |
-| | HUD | Status Timers | `status_display` (new) | 0, 1 | yes (native, modern; display only; [AUTOMAP.md](AUTOMAP.md) "The minimap and the status icons") |
+| Interface | HUD | Status Timers | `status_display` (new) | 0, 1 | yes (native, modern; display only; [AUTOMAP.md](AUTOMAP.md) "The minimap and the status icons") |
 | | | HUD Fade | `hud_fade` (new) | off, dim, hide | yes (native, modern; display only; [ON_SCREEN.md](ON_SCREEN.md)) |
 | | Map and Minimap | Automap, Pause While Open, Map Opacity, Reveal Radius, Trail, Trail Length, Minimap, Position, Size, Range, Opacity, Area Name | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
-| | Extended Stats | Item Stats | `stats_overlay` (new) | 0, 1 | yes, native renderer ([STATS.md](STATS.md)) |
+| | Item Screens | Potions First | `potions_first` | 0, 1 | yes, either renderer, not part of the PS1 look |
+| | | Two-Handed Note | `two_handed_note` | 0, 1 | yes, either renderer, not part of the PS1 look ([STATS.md](STATS.md)) |
+| | | Item Stats | `stats_overlay` (new) | 0, 1 | yes, native renderer ([STATS.md](STATS.md)) |
 | | | Compare | `stats_compare` (new) | 0, 1 | yes |
 | | | Special | `stats_special` (new) | 0, 1 | yes |
 | | | Spoilers | `stats_spoilers` (new) | 0, 1, 2 | yes |
-| General | Menu | Pause While Open | `menu_pause` (new) | 0, 1 | yes |
+| General | Menu | Menu Size | `ui_scale` (new) | 50..200 % (the developers' menu: over the display's scaling; the player menu: its rows' and help's text) | yes |
+| | | Pause While Open | `menu_pause` (new) | 0, 1 | yes |
 | Tools | | Save / Load (F2 / F4) | | the save slot's number and its newest quick save's time | the keys' own functions (`port_quick_request_save` / `_load`) |
 | | | Teleport: Area, Place, Teleport (F9 / F10) | | every area's arrival points | `port_teleport_select` + `port_teleport_go` |
 | | | Copy Position, Paste Position | | where you stand, to and from the clipboard (one line: `area 0 pos 250160 263616 258048 heading 3072  # SHADOW TOWER (load: Shift+F1 > Tools > Paste Position)`) | `port_teleport_exact` |
@@ -136,7 +136,7 @@ Laid out as the other ports' player menus are (KF4 holyland, citadel, verdite1: 
 Tower's own look, that of its equip info and creature book pages: dark panels set into stone, in the game's window
 frame. One window over a dark shade, centred:
 
-- **Left**: the port's name, the sections (the open one in orange; a gap before Guide and before
+- **Left**: the port's name, the sections (the open one in orange; a gap before Gameplay, Guide and
   Quit), and the build at the foot (`Zeptar <git describe>`, set when CMake configures: `ZEPTAR_BUILD`).
 - **Middle**: the section's name, then its rows in groups, each under an orange heading. Labels start at one x
   and values end at another, whatever the row. An option of the row above it (`SUB`) is set in, and dimmed while that row
@@ -162,14 +162,14 @@ settings are the same tables as the developers' menu's (`port/ui/menu_tables.cpp
 
 | Section | Headings and rows |
 | --- | --- |
-| Display | Screen; Frame Rate; Retro Effects (PS1 Look, CRT Filter); Advanced (Graphics API) |
-| Graphics | Anti-Aliasing; Textures; View; Lighting; Post-Processing; Fixes |
+| Display | Window; Frame Rate; Retro Effects (PS1 Look, CRT Filter); Advanced (Graphics API) |
+| Graphics | Rendering (Internal Resolution, anti-aliasing); Filtering; View (with the shield's look); Lighting; Post-Processing; Visual Fixes |
 | Audio | Volume |
-| Controls | Mouse; Controller; Sticks; Menu Keys (the keys in the game's menus, named from the bindings as they are now) |
+| Controls | Mouse; Controller (its layout, prompts and sticks); Menu Keys (the keys in the game's menus, named from the bindings as they are now) |
 | Key Bindings | Defaults; the actions in groups, under the columns Keyboard and Mouse, and Controller ("Key Bindings" below) |
-| Gameplay | Speed (Game Speed, Run Button); Quality of Life; Shield; Gameplay Fixes; Versus Mode |
-| Interface | Menus (Menu Size, Instant Menus, Potions First, Two-Handed Note); HUD (Status Timers); Map; Minimap; Extended Stats |
-| General | Save Slot; Menu (Pause While Open); Updates; Setup (Run Setup, [PRESETS.md](PRESETS.md)): "General", below |
+| Gameplay | Speed (Game Speed, Run Button); Doors and Loading; Gameplay Fixes; Versus Mode |
+| Interface | HUD (Status Timers, HUD Fade); Map; Minimap; Item Screens (Potions First, Two-Handed Note, Item Stats) |
+| General | Save Slot; Menu (Menu Size, Pause While Open); Updates; Setup (Run Setup, [PRESETS.md](PRESETS.md)): "General", below |
 | Guide | how the game works, with the true numbers (`port/ui/guide.h`, "The Guide" below) |
 | Mods | the mods found, each on or off, their settings, and the mods folder ([MODS.md](MODS.md)) |
 | Report a Problem | Create Report and Include Quick Save ([PROBLEM_REPORTS.md](PROBLEM_REPORTS.md)) |
@@ -260,7 +260,7 @@ the sidebar:
     Place (its arrival points: from which area, the start, or by an exit) and Teleport, which closes the menu and goes
     there: the Tools tab's and F10's teleport (`port/include/port/quicksave.h`), with a list of its own. Dimmed until a
     game has been started or loaded.
-  - **Map** and **Extended Stats** (the shared rows marked `CHEAT`; dimmed while the automap or the item stats are
+  - **Map** and **Item Stats** (the shared rows marked `CHEAT`; dimmed while the automap or the item stats are
     off): the automap's Reveal Map, Items, Mechanisms, Creatures,
     Secrets and Hints (the guide's hand-written hints), and the extended stats' Spoilers (its last level names
     creatures' weaknesses before you meet them). No other section shows them. The developers' menu (Shift+F1) shows

@@ -217,7 +217,7 @@ section.lit {
 	color: #ffa648;
 }
 
-/* (the Guide, and Quit: apart from the settings' sections) */
+/* (Gameplay, the Guide and Quit: each begins a group) */
 section.apart {
 	margin-top: 7dp;
 }

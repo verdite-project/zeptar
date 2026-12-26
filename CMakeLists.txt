@@ -1825,7 +1825,7 @@ if(ST_SDL3)
         --max-vblanks 720 --renderer native --window 1280x720 --render-settings none --ui-open display
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_events.txt)
     set_tests_properties(player_menu_input PROPERTIES PASS_REGULAR_EXPRESSION
-        "display, row 4 .*graphics, row 1 .*audio, row 1 .*graphics, row 1 .*graphics, row 2 .Supersampling., its list open.*graphics, row 2 .Supersampling.\n.*display, row 3 .Aspect Ratio.\n.*display, row 3 .Aspect Ratio., its list open.*display, row 3 .Aspect Ratio.\n.*closed\n"
+        "display, row 5 .Frame Interpolation.*graphics, row 1 .*audio, row 1 .*graphics, row 1 .*graphics, row 2 .MSAA., its list open.*graphics, row 2 .MSAA.\n.*display, row 3 .Aspect Ratio.\n.*display, row 3 .Aspect Ratio., its list open.*display, row 3 .Aspect Ratio.\n.*closed\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|\\[menu\\] [a-z_]+ = ")
     # the Guide (tools/kbm/player_menu_guide.txt): Down moves through the topics, Return gives a long page the keys and
     # Down scrolls it, Escape gives them back, Down moves on, Escape closes

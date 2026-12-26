@@ -93,7 +93,7 @@ constexpr SetupRowRef qol_rows[] = {
     setting("interface", "Automap"),
     setting("interface", "Minimap"),
     heading("Menus and HUD"),
-    setting("interface", "Instant Menus"),
+    setting("gameplay", "Instant Menus"),
     setting("interface", "Potions First"),
     setting("interface", "Two-Handed Note"),
     setting("interface", "Item Stats"),

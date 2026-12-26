@@ -28,11 +28,11 @@ string(REPLACE "[menu] " "" lines "${lines}")
 string(REPLACE "player menu: graphics, " "" lines "${lines}")
 string(REPLACE ";" ", " text "${lines}")
 message("${text}")
-set(want "filter = sharp, row 4, preview: faded out, filter = bilinear, row 4, row 7, preview: back, row 4, "
-    "filter = sharp, row 4, preview: faded out, preview: back, row 6, row 7, texture_aa = 2, row 7, "
-    "preview: faded out, row 8, preview: back, row 9, filter_picture = sharp, row 9, preview: faded out, row 9, row 9, "
-    "row 9, row 11, preview: back, row 12, draw_distance = 1.5, row 12, preview: faded out, row 12, row 12, "
-    "draw_distance = 2, row 12, row 12, row 12, row 13, preview: back")
+set(want "filter = sharp, row 5, preview: faded out, filter = bilinear, row 5, row 8, preview: back, row 5, "
+    "filter = sharp, row 5, preview: faded out, preview: back, row 7, row 8, texture_aa = 2, row 8, "
+    "preview: faded out, row 9, preview: back, row 10, filter_picture = sharp, row 10, preview: faded out, row 10, row 10, "
+    "row 10, row 12, preview: back, row 13, draw_distance = 1.5, row 13, preview: faded out, row 13, row 13, "
+    "draw_distance = 2, row 13, row 13, row 13, row 14, preview: back")
 string(CONCAT want ${want})
 if(NOT text STREQUAL want OR log MATCHES "RmlUi:")
     message(FATAL_ERROR "the preview was not\n  ${want}\nbut\n  ${text}\nor RmlUi complained (${DIR}/run.log)")

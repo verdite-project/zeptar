@@ -93,7 +93,7 @@ front of a wall darkens it, not at all as an item) and `test_order`.
 ## 4. Settings (the F1 menu)
 
 Every key goes through `set_option` / `render_get_option` (render.c), the settings file and the command line.
-The F1 menu has them under Graphics: "Textures" (Texture Debanding), "Lighting" and "Post-Processing" (port/ui/menu_tables.cpp).
+The F1 menu has them under Graphics: "Filtering" (Texture Debanding), "Lighting" and "Post-Processing" (port/ui/menu_tables.cpp).
 
 | Key | Option | Values | Default | Menu row |
 | --- | --- | --- | --- | --- |
