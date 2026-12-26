@@ -47,14 +47,14 @@ enum class SetupOwn {
     skip,      // the first start: nothing changed, done
     cancel,    // run again: everything put back, done
     compare,   // Lighting: the view with the page's settings off, for as long as it is on
-    device,    // Controls: what the player plays with: the control scheme (its default keys or buttons, which rows show)
+    defaults,  // Controls: the default bindings to load (a scheme, a controller's layout); picks which rows show
     pad_note,  // Controls, with a controller: what the controller does
     keys_note, // Controls, keyboard only: the keys that turn, look and examine
     next,      // the end of each page
     finish,    // the last page's
 };
 
-// the Controls page's choice (port/include/port/control_schemes.h): keyboard and mouse, keyboard only, controller
+// what the player plays with, by the Default Bindings picked: which of the Controls page's rows show
 enum class SetupDevice { any, keyboard, keys_only, pad };
 
 // what the Lighting page has behind it (player_menu.cpp tells it)
