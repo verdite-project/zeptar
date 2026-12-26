@@ -13,6 +13,7 @@
  * The PS1's order is the OT's: a higher ot_key first; within one key, the primitive added last
  * first (addPrim inserts at the head), except R_PRIM_IMMEDIATE ones (DrawPrim: call order).
  */
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -262,6 +263,36 @@ static void add_batch(RDrawOut *out, int first, int count, int blend, int test, 
     b->pass = (r_u8)pass;
 }
 
+static r_u8 texel_byte(int t) {
+    return (r_u8)(t < 0 ? 0 : t > 255 ? 255 : t);
+}
+
+/* the texel rectangle the corners span, u0, v0, u1, v1, the last inside it: bilinear and the modern nearest stay in it,
+ * so a face never picks up its texture page neighbour. The 2D's is exact: the PS1 draws the texels up to the far
+ * corner's, not that one, which is the next letter's in a font page (at some window sizes a line of it showed along the
+ * letters' edges). The 3D's keeps the far corner's texel */
+static void texel_rect(const RPrim *p, int corners, r_u8 rect[4]) {
+    float u0 = p->v[0].u, v0 = p->v[0].v, u1 = u0, v1 = v0;
+    int i, last_u, last_v;
+
+    for (i = 1; i < corners; i++) {
+        u0 = fminf(u0, p->v[i].u);
+        v0 = fminf(v0, p->v[i].v);
+        u1 = fmaxf(u1, p->v[i].u);
+        v1 = fmaxf(v1, p->v[i].v);
+    }
+    last_u = (int)u1;
+    last_v = (int)v1;
+    if (p->flags & R_PRIM_2D) {
+        last_u = u1 > u0 ? (int)ceilf(u1) - 1 : last_u;
+        last_v = v1 > v0 ? (int)ceilf(v1) - 1 : last_v;
+    }
+    rect[0] = texel_byte((int)u0);
+    rect[1] = texel_byte((int)v0);
+    rect[2] = texel_byte(last_u);
+    rect[3] = texel_byte(last_v);
+}
+
 /* A screen-space fill in modern (a fade, a tint, a black screen, a menu backdrop: a primitive spanning the
  * logical screen's width or height). The 2D is drawn half a logical pixel right and down (the shader's PIX:
  * the PS1 samples a pixel at its corner), which at the PS1's 1x moves no edge but at 2560x1440 left 4
@@ -490,7 +521,7 @@ void render_build(const RDrawCtx *ctx, RDrawList *list, RDrawOut *out) {
         r_u16 flags = 0;
         static const int tri[2][3] = { { 0, 1, 2 }, { 1, 2, 3 } };
         int t, j, fill;
-        r_u8 rect[4] = { 255, 255, 0, 0 };
+        r_u8 rect[4];
         RVertex ext[4];
         const RVertex *vs;
 
@@ -563,18 +594,7 @@ void render_build(const RDrawCtx *ctx, RDrawList *list, RDrawOut *out) {
                              << RGV_ANCHOR_SHIFT);
             fill = !ctx->settings->ps1_look && (across || (top <= 0.0f && bottom >= sh));
         }
-        /* the texel rectangle the corners span (bilinear and the modern nearest stay inside it, so a face
-         * never picks up its texture page neighbour) */
-        for (j = 0; j < (quad ? 4 : 3); j++) {
-            int u = (int)p->v[j].u, w = (int)p->v[j].v;
-
-            u = u < 0 ? 0 : u > 255 ? 255 : u;
-            w = w < 0 ? 0 : w > 255 ? 255 : w;
-            rect[0] = u < rect[0] ? (r_u8)u : rect[0];
-            rect[1] = w < rect[1] ? (r_u8)w : rect[1];
-            rect[2] = u > rect[2] ? (r_u8)u : rect[2];
-            rect[3] = w > rect[3] ? (r_u8)w : rect[3];
-        }
+        texel_rect(p, quad ? 4 : 3, rect);
         vs = fill && extend_fill(p, quad ? 4 : 3, ext) ? ext : p->v;
         for (t = 0; t < (quad ? 2 : 1); t++) {
             for (j = 0; j < 3; j++) {
