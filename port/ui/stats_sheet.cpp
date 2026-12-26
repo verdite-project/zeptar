@@ -5,8 +5,7 @@
 // - Special: what the item does that no screen shows (regeneration, double damage, drain, light, seal, its element
 //   and what that element does from this slot, the shield's figures that count only while raised), its durability
 //   and repair price; a ring's magics (the spells it lets you equip, with the spell card's figures).
-// - The pick-up card (in play): only what the held item itself gives; a consumable the game's own description and its
-//   measured duration.
+// - An item held up in play: its name; a piece of equipment's own figures, a consumable the game's own description.
 #include "stats_sheet.h"
 
 #include <algorithm>
@@ -56,6 +55,10 @@ public:
     void against(const std::string &shown, const std::string &logged) {
         sheet_.against = shown;
         log(logged);
+    }
+    void description(const std::string &text) {
+        sheet_.description = text;
+        log(text);
     }
     void note(Ink ink, const std::string &text) {
         sheet_.notes.push_back({ink, text});
@@ -1019,7 +1022,10 @@ void write_focus(Writer &w, const Focus &f) {
         w.title(item_name(f.item));
         write_held_equipment(w, items[f.item], figures.with, figures.without);
     } else if (f.pick_up) {
-        write_consumable(w, f.item, true, true);
+        w.title(item_name(f.item));
+        if (const char *what = consumable_description(f.item); what != nullptr) {
+            w.description(what);
+        }
     } else {
         write_item(w, f, figures);
     }
@@ -1062,9 +1068,10 @@ StatsSheet stats_sheet_now() {
     Writer w(sheet);
     write_focus(w, f);
     log_sheet(f, w);
-    if (!sheet.blank()) {
-        sheet.layout = f.pick_up                              ? StatsSheet::Layout::card
-                       : game.screen == PORT_FOCUS_EQUIP_ITEM ? StatsSheet::Layout::equip
+    if (f.pick_up) {
+        sheet.layout = StatsSheet::Layout::held; // (its name, with nothing else to say too)
+    } else if (!sheet.blank()) {
+        sheet.layout = game.screen == PORT_FOCUS_EQUIP_ITEM ? StatsSheet::Layout::equip
                                                               : StatsSheet::Layout::page;
     }
     return sheet;

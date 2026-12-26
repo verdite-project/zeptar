@@ -64,6 +64,9 @@ void test_text() {
     CHECK(at(canvas, 16, 21) == black && at(canvas, 15, 32) == black && at(canvas, 10, 32) == nothing);
     canvas.text_right(Font::page, 100, 50, "AB", Ink::title);
     CHECK(at(canvas, 88, 50) == (Pixel{255, 136, 0, 255}) && at(canvas, 87, 50) == nothing);
+    canvas.text_middle(Font::page, 160, 80, "AB", Ink::text);
+    CHECK(at(canvas, 154, 80) == white && at(canvas, 153, 80) == nothing && at(canvas, 165, 80) == white);
+    CHECK(at(canvas, 167, 81) == nothing);
 
     canvas.reset(640);
     canvas.text(Font::wide, 0, 0, "%", Ink::text);

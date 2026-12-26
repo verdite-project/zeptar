@@ -54,6 +54,8 @@ public:
     int text(Font font, int x, int y, std::string_view text, Ink ink);
     // the same ending at `right`
     void text_right(Font font, int right, int y, std::string_view text, Ink ink);
+    // the same around `middle`
+    void text_middle(Font font, int middle, int y, std::string_view text, Ink ink);
     // another canvas over all of this one, its columns stretched to these, at `opacity` 0..1
     void lay(const Canvas &over, float opacity);
 

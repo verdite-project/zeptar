@@ -24,7 +24,7 @@ const char *const stats_panels[] = {
     "= Extra pages on the item screens show figures the game keeps hidden.",
     "# Where They Show",
     "- Equip screen, equip info and arrange lists",
-    "- Shops and the pick-up card",
+    "- Shops and picked-up items",
     "- Soul Pod screen and creature book",
     "# Keys",
     "|! Action | Key",

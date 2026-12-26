@@ -196,6 +196,10 @@ void Canvas::text_right(Font font, int right, int y, std::string_view words, Ink
     text(font, right - text_width(font, words), y, words, ink);
 }
 
+void Canvas::text_middle(Font font, int middle, int y, std::string_view words, Ink ink) {
+    text(font, middle - text_width(font, words) / 2, y, words, ink);
+}
+
 void Canvas::lay(const Canvas &over, float opacity) {
     const int part = int(std::lround(std::clamp(opacity, 0.0f, 1.0f) * 255.0f));
     if (over.blank_ || over.width_ == 0 || part == 0) {

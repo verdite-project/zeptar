@@ -320,7 +320,7 @@ const Row interface_rows[] = {
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_MAP | NEEDS_MINIMAP | PREVIEW | SUB},
     {nullptr, "Extended Stats", "", RowKind::heading},
     {"stats_overlay", "Item Stats",
-     "Adds pages of hidden stats to item screens, opened with the Item Stats button, and a card on picked-up items.",
+     "Adds pages of hidden stats to item screens, opened with the Item Stats button, and names and stats on picked-up items.",
      RowKind::toggle},
     {"stats_compare", "Compare", "Compares the item with your equipped gear: max HP/MP, attack, defense, "
      "weight and attributes.", RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_STATS | SUB},

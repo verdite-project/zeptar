@@ -18,7 +18,7 @@ icons at the sides, damage numbers at the lower left, the quick item row at the 
 | Hint ("F1 OPTIONS") | - | under the MP gauge, ending where it ends, 8 seconds at the start of play | `port/ui/hud_view.cpp` ([F1_MENU.md](F1_MENU.md)) |
 | Status row | `status_display` | under the HP gauge: the game's own icons, moved by the renderer, darkening clockwise as their time passes | `port/render/render_status_row.c` ([AUTOMAP.md](AUTOMAP.md)) |
 | Minimap | `automap` | a corner; not held to the rule (a map needs finer lines): drawn on the window, after the CRT filter | `port/ui/automap_view.cpp` ([AUTOMAP.md](AUTOMAP.md)) |
-| Pick-up card | `stats_overlay` | at the right of an item held up, what does not fit at the left | `port/ui/stats_view.cpp` ([STATS.md](STATS.md)) |
+| An item held up | `stats_overlay` | its name under the gauges, what it does in the last lines, both in the middle; equipment's figures in a window at the right, what does not fit at the left | `port/ui/stats_view.cpp` ([STATS.md](STATS.md)) |
 | Two-Handed Note, the shops' EQUIPPED | `two_handed_note`, `stats_overlay` | on the game's own pages, in their font and size | `port/ui/stats_view.cpp` |
 | Versus mode's button prompts and controls window | `versus_prompts` (the prompts) | the bottom of its menus; over them | `port/ui/versus_view.cpp` ([VERSUS.md](VERSUS.md)) |
 

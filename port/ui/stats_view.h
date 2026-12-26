@@ -1,5 +1,5 @@
 // The extended stats on the game's screens (docs/STATS.md): pages of figures over an item screen, turned with the Stats key
-// (port/include/port/stats.h), the card of an item held up in play, and the marks on the equip and shop screens. Drawn on
+// (port/include/port/stats.h), the words and figures of an item held up in play, and the marks on the equip and shop screens. Drawn on
 // the HUD's canvas; the words and numbers are stats_sheet.h's. Main thread (the menus').
 #ifndef PORT_UI_STATS_VIEW_H
 #define PORT_UI_STATS_VIEW_H

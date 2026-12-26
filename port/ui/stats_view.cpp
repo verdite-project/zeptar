@@ -253,6 +253,8 @@ void draw_page(Canvas &canvas, const StatsSheet &sheet) {
 // ---- In play: the item held up --------------------------------------------------------------------------------------
 
 constexpr int card_width = 112, card_rows = 12;
+// under the gauges, and at the screen's last lines: the item comes up between them, nearer or farther
+constexpr int held_name_y = 48, held_card_y = 64, held_description_y = 218;
 
 // its rows, the attributes two to one
 std::vector<PageRow> card_content(const StatsSheet &sheet) {
@@ -284,23 +286,34 @@ void draw_card_row(Canvas &canvas, int x, int y, const PageRow &row) {
 }
 
 // the rows from `from` that one window holds, at x
-void draw_card_window(Canvas &canvas, int x, const std::string &title, const std::vector<PageRow> &rows, size_t from) {
+void draw_card_window(Canvas &canvas, int x, const std::vector<PageRow> &rows, size_t from) {
     const size_t to = std::min(rows.size(), from + card_rows);
     // (whole tiles of the game's window, which is 4 high at the least)
-    const int height = std::max(64, (20 + 12 * int(to - from) + 8 + 15) / 16 * 16), y = 48;
-    hud::window(canvas, x, y, card_width, height, 120);
-    canvas.text(Font::page, x + 7, y + 7, title, Ink::title);
+    const int height = std::max(64, (8 + 12 * int(to - from) + 8 + 15) / 16 * 16);
+    hud::window(canvas, x, held_card_y, card_width, height, 120);
     for (size_t i = from; i < to; i++) {
-        draw_card_row(canvas, x + 7, y + 20 + 12 * int(i - from), rows[i]);
+        draw_card_row(canvas, x + 7, held_card_y + 8 + 12 * int(i - from), rows[i]);
     }
 }
 
-void draw_card(Canvas &canvas, const StatsSheet &sheet) {
-    const std::vector<PageRow> rows = card_content(sheet);
+// its name over the item and what it does under it; a piece of equipment's figures at the right, the rest at the left
+void draw_held(Canvas &canvas, const StatsSheet &sheet) {
+    const int middle = canvas.width() / 2;
     (void)offer_pages(sheet.screen, 0);
-    draw_card_window(canvas, canvas.width() - 6 - card_width, sheet.title, rows, 0);
+    canvas.text_middle(Font::page, middle, held_name_y, sheet.title, Ink::text); // (orange is lost on a brown floor)
+    // (the disc's are a line each; a mod's may be longer: up from the last line)
+    const std::vector<std::string> lines = hud::wrap(Font::page, sheet.description, 288);
+    int y = held_description_y - 12 * (int(lines.size()) - 1);
+    for (const std::string &line : lines) {
+        canvas.text_middle(Font::page, middle, y, line, Ink::text);
+        y += 12;
+    }
+    const std::vector<PageRow> rows = card_content(sheet);
+    if (!rows.empty()) {
+        draw_card_window(canvas, canvas.width() - 6 - card_width, rows, 0);
+    }
     if (rows.size() > card_rows) {
-        draw_card_window(canvas, 6, sheet.title, rows, card_rows);
+        draw_card_window(canvas, 6, rows, card_rows);
     }
 }
 
@@ -326,7 +339,7 @@ void draw_two_handed(Canvas &canvas) {
     }
     int y = 171;
     for (const char *line : {"TWO-HANDED", "NO SHIELD"}) {
-        canvas.text(Font::page, screen_left(canvas) + 241 - hud::text_width(Font::page, line) / 2, y, line, Ink::text);
+        canvas.text_middle(Font::page, screen_left(canvas) + 241, y, line, Ink::text);
         y += 13;
     }
 }
@@ -347,8 +360,8 @@ void stats_view_draw(Canvas &canvas) {
     case StatsSheet::Layout::page:
         draw_page(canvas, sheet);
         break;
-    case StatsSheet::Layout::card:
-        draw_card(canvas, sheet);
+    case StatsSheet::Layout::held:
+        draw_held(canvas, sheet);
         break;
     }
 }

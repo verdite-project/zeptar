@@ -22,7 +22,7 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 
 | Key (settings.ini) | Default | Meaning |
 | --- | --- | --- |
-| `stats_overlay` | 1 | the pages and the pick-up card at all |
+| `stats_overlay` | 1 | the pages, and the words and figures of an item held up, at all |
 | `stats_compare` | 1 | the compare figures (the item against what you wear in its slot) |
 | `stats_special` | 1 | the Special lines (hidden effects, durability, repair) |
 | `stats_spoilers` | 1 | 0: the item's own figures and the compare only; 1: + hidden effects and formulas, a ring's magics; 2: + weaknesses of creatures not met yet (S4) |
@@ -55,7 +55,7 @@ Units: weight as the game shows it (the record's weight * 100 / 454, with tenths
 | model | `port/stats/stats_model.c` | pure C, no game header: `stats_derive` mirrors `player_sum_equipment_bonuses` + `player_compute_derived_stats(0)` integer for integer; `stats_put` the equip screen's slot rules; damage, repair and weight helpers |
 | settings, tests | `port/stats/stats_options.c` | the `stats_*` keys (render.c's one settings writer keeps them, general keys before `[controls]`), `--stats-test`, `--stats-log`, the pages' state (`port_stats_offer`, `_key`, `_back`) |
 | content | `port/ui/stats_sheet.h` | a screen's figures and lines as words and numbers |
-| look | `port/ui/stats_view.cpp` | the pages, the pick-up card and the marks on the HUD's canvas ([ON_SCREEN.md](ON_SCREEN.md)) |
+| look | `port/ui/stats_view.cpp` | the pages, an item held up and the marks on the HUD's canvas ([ON_SCREEN.md](ON_SCREEN.md)) |
 
 The focus is "fresh" while its screen drew it in the last 8 vblanks; a pick-up's item is held between the two
 pick-up hooks. The compare puts the focused item into its slot (`stats_put`: a two-hander empties the left hand, a
@@ -67,7 +67,7 @@ other screens, the first slot of its category (right hand for weapons, right rin
 
 The screens: the equip screen's item lists; the shops' BUY, TRADE and REPAIR lists and their confirm box; the
 arrange lists and icon grid; the equip info's item list; the equip info's figure page (More figures, below); in play,
-an item held up by a pick-up (a card at the right, under the HUD's MP). A screen with nothing under its
+an item held up by a pick-up (its name over it, a consumable's description under it, equipment's figures in a window at the right). A screen with nothing under its
 cursor (an empty slot's "none", an empty list) shows nothing.
 
 ### What the panels show
@@ -155,7 +155,7 @@ Consumables: the game describes each one itself, but only on USE ITEM, a line un
 (`menu_use_item_draw`: STAT.T member 3, message 374 + id, for the items from 268 of category 20 or 30 that the
 screen lists; `st_names_item_description`, docs/NAMES.md). The shops' BUY and TRADE lists and their confirm box show
 no description, so there the panel shows that same line, word for word off the disc, under the item's name (no
-spoiler: the game shows it; only `stats_overlay` gates it). So does the pick-up card in play. Items 300 and 301 (the
+spoiler: the game shows it; only `stats_overlay` gates it). So does an item held up in play, under it and without the duration below. Items 300 and 301 (the
 later two records of the pitcher 299) get none: their message is a developers' placeholder. An effect's duration,
 which no screen gives, gets a line after it (spoiler level 1; in the shops also with `stats_special`, like the rest
 of their Special side): the measured items below. On the other screens (arrange lists, equip info) a consumable gets
@@ -304,8 +304,8 @@ first, so a schedule with combat or casting stops matching at its first refill.
 | `stats_book_met` (disc, SDL3) | the same place, `V:killed:4`: Weak / Strong with the weights |
 | `stats_fix_off`, `stats_fix_on` (disc) | the optional fixes off and on: the element attacks and the stats page's magic attack (`V:report`) |
 | `stats_guide` (disc, SDL3) | `--ui-shot guide@500,guide:ailments@540,guide:damage:end@580`: the Guide drawn, a topic chosen by id, a page at its end |
-| `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, E: the pick-up card (the helmet's own figures) |
-| `stats_pickup_potion` (disc, SDL3) | the same floor, facing a HEALING POTION (284), E: its card with the game's description |
+| `stats_pickup` (disc, SDL3) | `--auto-key-test 400:warp:...` facing a helmet on area 1's floor, E: its name and own figures |
+| `stats_pickup_potion` (disc, SDL3) | the same floor, facing a HEALING POTION (284), E: its name and the game's description |
 
 `--stats-test` steps (each at its vblank, in play): `V:equiv:N[:SEED]`, `V:give:ID`, `V:own:ID` (given and out of
 the bag: the equip info lists only items out of it), `V:equip:SLOT:ID` (as the equip screen puts it, then

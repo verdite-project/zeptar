@@ -34,10 +34,11 @@ struct StatsNote {
 };
 
 struct StatsSheet {
-    enum class Layout { none, equip, page, card }; // over the equip screen's figures, a page of its own, over play
+    enum class Layout { none, equip, page, held }; // over the equip screen's figures, a page of its own, an item held up
     Layout layout = Layout::none;
     int screen = 0;            // PORT_FOCUS_*
     std::string title, against; // the item, and what it is compared with ("VS SHORT SWORD")
+    std::string description;    // a held item's, the game's own words; empty: none
     std::vector<StatsFigure> figures;
     std::vector<StatsNote> notes;   // about the figures
     std::vector<StatsNote> special; // what it does that no screen shows
