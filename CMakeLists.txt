@@ -1285,6 +1285,11 @@ if(ST_SDL3)
     set_target_properties(st_menu_rows_vulkan_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_compile_definitions(st_menu_rows_vulkan_test PRIVATE ST_HAVE_VULKAN=1)
     add_test(NAME st_menu_rows_vulkan_test COMMAND st_menu_rows_vulkan_test)
+    # the presets' table: what changes the game is off in every one (docs/PRESETS.md)
+    add_executable(st_presets_test port/render/tests/test_presets.c port/render/presets.c)
+    target_include_directories(st_presets_test PRIVATE port/include)
+    target_compile_options(st_presets_test PRIVATE -Wall -Wextra)
+    add_test(NAME st_presets_test COMMAND st_presets_test)
     # the Guide's topics (port/ui/guide.h): well formed, short Title Case titles, nothing of the markup left on the page
     add_executable(st_guide_test port/ui/tests/test_guide.cpp port/ui/guide.cpp)
     target_include_directories(st_guide_test PRIVATE port/include port/ui)
@@ -1910,20 +1915,20 @@ if(ST_SDL3)
         "invincible on\n.*cheats, row [0-9]+ .Teleport.*FDAT_022.BIN .area 2. loaded.*Teleported: area 2 .*cheats, row [0-9]+ .All Equipment.*264 pieces of equipment added[.]\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:")
     # the first start's setup at launch (tools/kbm/setup_at_launch.txt): over STR.EXE's boot logo, its sounds from
-    # the disc's bank (the game has loaded none yet), Classic picked and Finish
+    # the disc's bank (the game has loaded none yet), Original picked and Finish
     st_disc_test(setup_at_launch COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --max-vblanks 320
         --renderer native --window 1280x720 --render-settings none --first-start
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_at_launch.txt)
     set_tests_properties(setup_at_launch PROPERTIES PASS_REGULAR_EXPRESSION
-        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset classic .40 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset classic\n"
+        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset original .40 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset original\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|running TITLE.EXE")
-    # the setup's Buttons and Quality of Life pages (tools/kbm/setup_buttons.txt): a hand's key bound, another emptied, a
-    # feature turned on
+    # the setup's Buttons and Gameplay pages (tools/kbm/setup_buttons.txt): a hand's key bound, another emptied, a
+    # feature turned on and its own option, which shows only then, changed
     st_disc_test(setup_buttons COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 640 --renderer native --window 1280x720 --render-settings none --run-button 0
         --ui-open setup-buttons --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_buttons.txt)
     set_tests_properties(setup_buttons PROPERTIES PASS_REGULAR_EXPRESSION
-        "page buttons.*right_hand slot 0 = K\n.*left_hand slot 0 emptied\n.*setup: display.*setup: qol.*run_button = 1.*setup: ready.*setup done"
+        "page buttons.*right_hand slot 0 = K\n.*left_hand slot 0 emptied\n.*setup: display.*setup: gameplay.*run_button = 1.*walk_speed = [0-9]+.*setup: interface.*setup: ready.*setup done"
         FAIL_REGULAR_EXPRESSION "RmlUi:")
     # the setup's Default Bindings (tools/kbm/setup_defaults.txt): stepped through its four sets, then the last one
     # loaded again from the list

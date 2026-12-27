@@ -50,7 +50,7 @@ presets by the keys, 1% by the mouse), `st_player_menu_test`, `st_menu_rows_test
 
 | settings.ini | Command line | F1 > Gameplay | Default |
 | --- | --- | --- | --- |
-| `run_button` | `--run-button 0\|1` | Run Button | 0; the Remake preset turns it on |
+| `run_button` | `--run-button 0\|1` | Run Button | 0, in every preset |
 | `walk_speed` | `--walk-speed 50..100` | Walk Speed | 80 (percent of the game's walk; only with Run Button on) |
 
 Hold Run (Left Shift, or the left stick's click) while walking or stepping any way. Shadow Tower has no run; this one goes

@@ -65,10 +65,10 @@ between its attacks, and out of the way of a special as often as it guards.
 
 | F1 menu | Settings key, option | Values |
 |---|---|---|
-| Round Time | `versus_time`, `--versus-time` | seconds, 10..99; 30 is the PS1's, 60 the Remake preset's; 0: no limit. Read as a round starts |
+| Round Time | `versus_time`, `--versus-time` | seconds, 10..99; 30 is the PS1's and every preset's; 0: no limit. Read as a round starts |
 | Player 1 Damage | `versus_damage_1p`, `--versus-damage-1p` | the damage that player's fighter does, 10..400 percent |
 | Player 2 Damage | `versus_damage_2p`, `--versus-damage-2p` | the same, for the computer too |
-| 2D Controls | `versus_2d`, `--versus-2d` | 0, 1 (the Remake preset turns it on) |
+| 2D Controls | `versus_2d`, `--versus-2d` | 0 (every preset), 1 |
 
 - **No limit**: the clock is wound on by 15 seconds before it runs out, and shows an infinity sign, the clock's own 8 on
   its side.
@@ -125,7 +125,7 @@ slide rather than walk stay turned to the opponent.
 
 ## Balanced creatures (`game/units/vs/vs_balance.c`)
 
-`versus_balance`, `--versus-balance 0|1`, F1's Balanced Creatures (the Remake preset turns it on); from the next round.
+`versus_balance`, `--versus-balance 0|1`, F1's Balanced Creatures (off in every preset); from the next round.
 
 A hit's damage is divided by the opponent's resistance to it, which goes from 10 to 65535, so the PS1's creatures are far
 apart: the strongest wins nearly all of its fights and the slimes nearly none, and about one fight in six has an attack

@@ -207,7 +207,7 @@ const Row gameplay_rows[] = {
     {"fast_menu_loads", "Instant Menus",
      "Removes loading screens from ARRANGE ITEMS, CREATURE BOOK, EQUIP INFO and versus mode's menus.",
      RowKind::toggle},
-    {nullptr, "Gameplay Fixes", "", RowKind::heading},
+    {nullptr, "Gameplay Changes", "", RowKind::heading},
     {"fix_weapon_element", "Weapon Elements", "Makes every weapon's element count. In the original, only Dark weapons add "
      "elemental damage, and it counts as Fire.", RowKind::toggle},
     {"fix_focus_speed", "Focus and Speed Gauges", "FOCUS refills the magic gauge faster and SPEED refills the weapon gauge "

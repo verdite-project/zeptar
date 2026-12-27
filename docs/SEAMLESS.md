@@ -2,7 +2,7 @@
 
 | Setting | Command line | F1 menu | Default |
 | --- | --- | --- | --- |
-| `seamless_doors` (settings.ini) | `--seamless-doors 0\|1` | Gameplay, "Seamless Doors" | 0; the Remake preset turns it on |
+| `seamless_doors` (settings.ini) | `--seamless-doors 0\|1` | Gameplay, "Seamless Doors" | 0; the Modern preset turns it on |
 
 A door to another area opens onto that area: it is seen through the doorway, and the player walks in, with no
 black screen and no jump, and can look or walk back. All 62 such doors (31 pairs). The teleport stones (kind 237)

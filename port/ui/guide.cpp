@@ -116,7 +116,7 @@ const char *const elements[] = {
     "- Only a *{E5}* weapon's element counts, and it hits as *{E0}*.",
     "- Its level = magic base + its amount / 2 + a {E5} bracelet's amount / 4.",
     "- Other weapon elements add nothing.",
-    "- Gameplay > Gameplay Fixes > Weapon Elements makes each element count as itself.",
+    "- Gameplay > Gameplay Changes > Weapon Elements makes each element count as itself.",
     "# Your Element Defense",
     "- See Combat Stats.",
 };
@@ -165,7 +165,7 @@ const char *const gauges[] = {
     "- Casting needs a full gauge.",
     "- After a cast the gauge waits 0.75 s, then refills in 1.8 s.",
     "- That is about *2.5 s* at any {A8}.",
-    "- Gameplay > Gameplay Fixes > Focus and Speed Gauges lets {A8} shorten it.",
+    "- Gameplay > Gameplay Changes > Focus and Speed Gauges lets {A8} shorten it.",
     "# Keys",
     "|! Action | Key",
     "| Attack | {K:right_hand}",

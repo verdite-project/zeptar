@@ -1,5 +1,5 @@
-# setup_at_launch (CMakeLists.txt): the setup opens over STR.EXE's boot logo; Enter on Classic, C through Buttons,
-# Display and Quality of Life to Finish, Enter on Finish
+# setup_at_launch (CMakeLists.txt): the setup opens over STR.EXE's boot logo; Enter on Original, C through Buttons,
+# Display, Gameplay and Map and HUD to Finish, Enter on Finish
 100 key down Return
 102 key up Return
 140 key down C
@@ -10,5 +10,7 @@
 192 key up C
 215 key down C
 217 key up C
-260 key down Return
-262 key up Return
+240 key down C
+242 key up C
+265 key down Return
+267 key up Return

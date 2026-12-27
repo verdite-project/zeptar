@@ -7,16 +7,25 @@ shape). Code: `port/ui/setup.h` (the pages and their flow), `port/render/presets
 
 ## The presets
 
-- **Classic**: Shadow Tower as it was on the PS1. The PS1 look, 4:3, the game's own frame rate, and nothing that
-  changes how it plays.
-- **Classic + Visuals**: the same game with every picture upgrade: the native renderer at the window's resolution,
-  widescreen, the high frame rate, no wobble, MSAA, filtered textures, smoother lighting. Nothing that changes play but a
-  controller's sticks, which are twin-stick ([CONTROLS.md](CONTROLS.md) section 5).
-- **Remake**: Classic + Visuals, plus the map and minimap, the item stats, the fixes for the game's stat bugs and
-  every convenience (keys used for you, potions first, no loading screens in the menus, and so on).
+They follow holyland's (Original, Balanced, Modern; `port/ui/setup_pages.cpp` there) and its rule: what changes how the
+game plays, or tells more than it did, is off in every preset, for the player to turn on. The one exception is Seamless Doors,
+on in Modern (the owner's choice, 2026-12-26).
+
+- **Original**: Shadow Tower as it was on the PS1. The PS1 look, 4:3, the game's own frame rate, its controller layout.
+- **Balanced**: the same game, sharp and smooth: the native renderer at the window's resolution, still 4:3, the high
+  frame rate, no wobble, MSAA, filtered textures, smoother lighting, no loading screens in the menus (Instant Menus) and
+  no black on entering an area (Skip Blackout). Nothing that changes play but a controller's
+  sticks, which are twin-stick ([CONTROLS.md](CONTROLS.md) section 5).
+- **Modern**: Balanced with widescreen, Seamless Doors and small conveniences: Geometry Fixes, Status Timers, Auto
+  Unlock, Potions First.
+- **In none**: the map and minimap, Item Stats, Run Button, the two gameplay changes, versus mode's changes.
+  The setup's Gameplay and Map and HUD pages offer them (versus mode's: F1). `st_presets_test` holds the rule.
+
+Until 2026-12-26 they were Classic, Classic + Visuals and Remake (which turned everything on). A settings file that names
+one of those keeps its values; its `preset` reads as none.
 
 A preset is a list of values set once, each a row in F1 (the setup never sets what the menu does not show). The player
-can change any of them afterwards in F1. The file keeps which preset was picked (`preset = remake`) for F1 to show; it
+can change any of them afterwards in F1. The file keeps which preset was picked (`preset = modern`) for F1 to show; it
 sets nothing by itself.
 
 ## The setup
@@ -24,11 +33,12 @@ sets nothing by itself.
 | Page | What it asks |
 | --- | --- |
 | Presets | the three presets as cards; **Current Settings** (when there was a settings file); **Skip** (first start) or **Cancel** (run again) |
-| Lighting | Ambient Occlusion, Deeper Shadows, Fog Shape, Smooth Shading, Vignette, Film Grain (the F1 rows themselves), and Compare: a panel at the left, a view of the game beside it (below). Not in the PS1 look, which turns them all off: Classic goes on to Controls, and the page stays dim in the sidebar |
+| Lighting | Ambient Occlusion, Deeper Shadows, Fog Shape, Smooth Shading, Vignette, Film Grain (the F1 rows themselves), and Compare: a panel at the left, a view of the game beside it (below). Not in the PS1 look, which turns them all off: Original goes on to Controls, and the page stays dim in the sidebar |
 | Controls | Default Bindings: Keyboard and Mouse, Keyboard Only, Controller (Modern) or Controller (Classic) ([CONTROLS.md](CONTROLS.md) section 1). Picking one, the one shown included, puts its default keys (or controller buttons, with the layout's stick controls) into Key Bindings at once, keeping the other kind's, and saves; it starts on the scheme picked last (on Controller when a controller was used). Then the mouse's sensitivity, look and invert (Keyboard and Mouse), a note naming the turn, look and interact keys as bound (Keyboard Only), or Stick Controls, Button Prompts and a note on the two layouts (Controller). Cancel puts the bindings back too |
 | Buttons | The hands (attack and guard, magic, swap), Interact and the quick items: Key Bindings' own rows, set and cleared the same way. It starts on the column of the device picked on Controls. Cancel puts them back. Picking Default Bindings again, or a preset with another controller layout, replaces them |
-| Display | Fullscreen, PS1 Look, Aspect Ratio, Frame Interpolation, MSAA (the F1 rows themselves) |
-| Quality of Life | The optional features as the preset set them, each to turn on or off: Run Button, Seamless Doors, Skip Blackout, Auto Unlock, Automap, Minimap; Instant Menus, Potions First, Item Stats, Status Timers; the two gameplay fixes. Those the PS1 look cannot show are dim there |
+| Display | Fullscreen, PS1 Look, Aspect Ratio, Frame Interpolation, MSAA, Geometry Fixes (the F1 rows themselves) |
+| Gameplay | Conveniences (Auto Unlock, Skip Blackout, Instant Menus, Potions First), then Changes to the Original: Run Button (with Walk Speed), Seamless Doors, Weapon Elements, Focus and Speed Gauges, Game Speed |
+| Map and HUD | Automap (with Pause While Open, Map Opacity, Trail, Minimap and its position, size, range and opacity), Status Timers, HUD Fade, Item Stats (with Special). An option of a feature shows only while the feature is on, on both pages. Those the PS1 look cannot show are dim there |
 | Finish | Finish |
 
 Its title is the page's name alone, first start and Run Setup alike.
@@ -55,8 +65,8 @@ Its title is the page's name alone, first start and Run Setup alike.
   shows again next time. Raise `PORT_SETUP_VERSION` (`port/include/port/presets.h`) to show it to everyone again.
 - **Never in tests**: not headless, not under a test's input (`--kbm-events`, `--input`), not with `--ui-shot` or
   `--ui-open`, as the hint. `--first-start` shows it in any run; `--ui-shot setup@V` / `setup-PAGE@V` takes its
-  picture (pages: welcome, lighting, controls, buttons, display, qol, ready).
-- **`--preset classic|visuals|remake`** applies a preset over the settings file at the start and saves it there, as a
+  picture (pages: welcome, lighting, controls, buttons, display, gameplay, interface, ready).
+- **`--preset original|balanced|modern`** applies a preset over the settings file at the start and saves it there, as a
   card does (and marks the setup as done). The command line's own options still win over it.
 
 | Input | Does |
@@ -98,24 +108,25 @@ numbers are in Zeptar; the scene is made from the player's disc each time.
 
 ## Every setting, by class
 
-- **a**: picture only. Classic has the PS1's value, Classic + Visuals and Remake the upgrade.
+- **a**: picture only. Original has the PS1's value, Balanced and Modern the upgrade (widescreen: Modern only).
 - **a\***: picture only, but every preset keeps the PS1's value (borderline: see below).
-- **b**: a convenience or a change to play. Remake only.
+- **b**: a convenience that leaves the game's balance alone. Modern; Balanced too where it only removes a wait.
+- **d**: a change to how the game plays, or to what it tells. Off in every preset, but Seamless Doors in Modern.
 - **c**: personal or hardware. No preset touches it.
 - **cheat**: a cheat or a spoiler (hidden in F1 until unlocked). No preset touches it.
 
 `preset_values` in `cmake/setup_presets_check.cmake` reads this table: a value in the three preset columns is what
 the setup must write for that key (`-`: the preset does not touch it).
 
-| Key | F1 row | Class | Classic | Classic + Visuals | Remake | Why |
+| Key | F1 row | Class | Original | Balanced | Modern | Why |
 | --- | --- | --- | --- | --- | --- | --- |
 | `renderer` | (developers' menu) | a | native | native | native | The PS1 look and every upgrade need the native renderer. |
 | `ps1_look` | Display > PS1 Look | a | 1 | 0 | 0 | The PS1's own picture: 320x240, wobble, 4:3. The picture only: the frame rate is `interpolate`'s. |
 | `gpu` | Display > Graphics API | c | - | - | - | Hardware. |
 | `fullscreen` | Display > Fullscreen | c | - | - | - | Personal (the setup's Display page asks). |
 | `window` | Display > Window Size | c | - | - | - | Personal. |
-| `aspect` | Display > Aspect Ratio | a | 4:3 | auto | auto | Widescreen. |
-| `scale` | Graphics > Internal Resolution | a | 1 | 0 | 0 | Classic: the PS1's 240 lines, also with the PS1 look turned off later. |
+| `aspect` | Display > Aspect Ratio | a | 4:3 | 4:3 | auto | Widescreen, in Modern alone, as holyland. |
+| `scale` | Graphics > Internal Resolution | a | 1 | 0 | 0 | Original: the PS1's 240 lines, also with the PS1 look turned off later. |
 | `msaa` | Graphics > MSAA | a | 0 | 4 | 4 | |
 | `supersample` | Graphics > Supersampling | c | - | - | - | Hardware: costs N x N the pixels, so it stays the player's call. |
 | `filter` | Graphics > Texture Filter | a | nearest | sharp | sharp | Crisp texels with smooth edges: the pixel art kept, without the stair steps. The default too (the owner's choice, 12-19; bicubic before). |
@@ -130,7 +141,7 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `fog_shape` | Graphics > Fog Shape | a\* | planar | planar | planar | Borderline: radial is a different look, not a better one. |
 | `vignette` | Graphics > Vignette | a\* | 0 | 0 | 0 | Borderline: a style. |
 | `film_grain` | Graphics > Film Grain | a\* | 0 | 0 | 0 | Borderline: a style. |
-| `crt` | Display > CRT Filter | a\* | off | off | off | Borderline: a style. Classic too: the PS1 look is the PS1's own picture, and a CRT filter is a taste on top of it (it works with the PS1 look). |
+| `crt` | Display > CRT Filter | a\* | off | off | off | Borderline: a style. Original too: the PS1 look is the PS1's own picture, and a CRT filter is a taste on top of it (it works with the PS1 look). |
 | `crt_scanlines` | Display > Scanlines | c | - | - | - | Personal: CRT Filter's Custom values. |
 | `crt_mask` | Display > Phosphor Mask | c | - | - | - | Personal: as Scanlines. |
 | `crt_mask_kind` | Display > Mask Type | c | - | - | - | Personal: as Scanlines. |
@@ -138,7 +149,7 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `crt_glow` | Display > Glow | c | - | - | - | Personal: as Scanlines. |
 | `status_display` | Interface > Status Timers | b | 0 | 0 | 1 | Borderline: display only, but it tells you more (how much time is left) than the PS1 did. |
 | `hud_fade` | Interface > HUD Fade | a\* | off | off | off | Borderline: a style; the PS1 always shows its HUD. |
-| `interpolate` | Display > Frame Interpolation | a | 0 | 1 | 1 | The high frame rate. The game still ticks at its own rate. Classic sets it off itself: the PS1 look no longer does (12-13), so Classic's 20 fps is this row's. |
+| `interpolate` | Display > Frame Interpolation | a | 0 | 1 | 1 | The high frame rate. The game still ticks at its own rate. Original sets it off itself: the PS1 look no longer does (12-13), so Original's 20 fps is this row's. |
 | `vsync` | Display > V-Sync | c | - | - | - | Hardware. |
 | `frame_cap` | Display > Frame Cap | c | - | - | - | Hardware. |
 | `show_fps` | Display > FPS Counter | c | - | - | - | Personal. |
@@ -148,32 +159,32 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `video_volume` | Audio > Movies and Voices | c | - | - | - | Personal. |
 | `mute_footsteps` | Audio > Mute Footsteps | c | - | - | - | Personal. |
 | `game_speed` | Gameplay > Game Speed | c | - | - | - | Borderline: the game's speed. Left alone, as holyland's presets leave game speed alone; the default is 100, the PS1's limit. |
-| `seamless_doors` | Gameplay > Seamless Doors | b | 0 | 0 | 1 | A change to play ([SEAMLESS.md](SEAMLESS.md)). |
-| `run_button` | Gameplay > Run Button | b | 0 | 0 | 1 | A change to play: a button to run, and a slower walk ([GAMEPLAY.md](GAMEPLAY.md)). |
+| `seamless_doors` | Gameplay > Seamless Doors | d | 0 | 0 | 1 | A change to play ([SEAMLESS.md](SEAMLESS.md)). |
+| `run_button` | Gameplay > Run Button | d | 0 | 0 | 0 | A change to play: a button to run, and a slower walk ([GAMEPLAY.md](GAMEPLAY.md)). |
 | `walk_speed` | Gameplay > Walk Speed | c | - | - | - | Personal; only with Run Button. |
-| `versus_time` | Gameplay > Round Time | b | 30 | 30 | 60 | Seconds. A change to play, versus mode only: with Balanced Creatures fights last longer ([VERSUS.md](VERSUS.md)). |
-| `versus_2d` | Gameplay > 2D Controls | b | 0 | 0 | 1 | A change to play, versus mode only ([VERSUS.md](VERSUS.md)). |
-| `versus_balance` | Gameplay > Balanced Creatures | b | 0 | 0 | 1 | A change to play, versus mode only ([VERSUS.md](VERSUS.md)). |
-| `skip_area_blackout` | Gameplay > Skip Blackout | b | 0 | 0 | 1 | A convenience, though display only. |
+| `versus_time` | Gameplay > Round Time | d | 30 | 30 | 30 | Seconds. A change to play, versus mode only: with Balanced Creatures fights last longer ([VERSUS.md](VERSUS.md)). |
+| `versus_2d` | Gameplay > 2D Controls | d | 0 | 0 | 0 | A change to play, versus mode only ([VERSUS.md](VERSUS.md)). |
+| `versus_balance` | Gameplay > Balanced Creatures | d | 0 | 0 | 0 | A change to play, versus mode only ([VERSUS.md](VERSUS.md)). |
+| `skip_area_blackout` | Gameplay > Skip Blackout | b | 0 | 1 | 1 | A convenience, though display only. |
 | `auto_key` | Gameplay > Auto Unlock | b | 0 | 0 | 1 | |
 | `potions_first` | Interface > Potions First | b | 0 | 0 | 1 | |
-| `fast_menu_loads` | Gameplay > Instant Menus | b | 0 | 0 | 1 | |
+| `fast_menu_loads` | Gameplay > Instant Menus | b | 0 | 1 | 1 | |
 | `shield_size` | Graphics > Shield Size | a\* | 100 | 100 | 100 | Borderline: a smaller shield shows more of the screen while blocking. |
 | `shield_ghost` | Graphics > Transparent Shield | a\* | 0 | 0 | 0 | Borderline: as Shield Size. |
-| `stats_overlay` | Interface > Item Stats | b | 0 | 0 | 1 | The extended stats. |
-| `stats_special` | Interface > Special | b | 1 | 1 | 1 | What the pages show once on: on in every preset, so turning Item Stats on later shows them whole. |
+| `stats_overlay` | Interface > Item Stats | d | 0 | 0 | 0 | The extended stats. |
+| `stats_special` | Interface > Special | d | 1 | 1 | 1 | What the pages show once on: on in every preset, so turning Item Stats on later shows them whole. |
 | `stats_spoilers` | Cheats > Spoilers | cheat | - | - | - | Level 2 tells creatures' weaknesses before you meet them. |
-| `fix_weapon_element` | Gameplay > Weapon Elements | b | 0 | 0 | 1 | Changes play: a retail bug fixed. |
-| `fix_focus_speed` | Gameplay > Focus and Speed Gauges | b | 0 | 0 | 1 | Changes play: a retail bug fixed. |
+| `fix_weapon_element` | Gameplay > Weapon Elements | d | 0 | 0 | 0 | Changes play: a retail bug fixed. |
+| `fix_focus_speed` | Gameplay > Focus and Speed Gauges | d | 0 | 0 | 0 | Changes play: a retail bug fixed. |
 | `ui_scale` | General > Menu Size | c | - | - | - | Personal. |
 | `controller_layout` | Controls > Controller Layout | b | classic | modern | modern | Classic is the PS1's own buttons; a preset that changes it puts the layout's buttons into Key Bindings. |
-| `stick_controls` | Controls > Stick Controls | b | tank | twin | twin | Both are analog. Classic keeps the PS1's layout; the others take the modern one (the owner's choice, though it changes how a controller plays in Classic + Visuals). |
+| `stick_controls` | Controls > Stick Controls | b | tank | twin | twin | Both are analog. Original keeps the PS1's layout; the others take the modern one (the owner's choice, though it changes how a controller plays in Balanced). |
 | `stick_turn_speed` | Controls > Turn Speed | c | - | - | - | Personal. |
 | `stick_invert_x` | Controls > Invert Right Stick X | c | - | - | - | Personal. |
 | `stick_invert_y` | Controls > Invert Right Stick Y | c | - | - | - | Personal. |
 | `pad_glyphs` | Controls > Button Prompts | c | - | - | - | Personal (the controller in hand). |
-| `automap` | Interface > Automap | b | 0 | 0 | 1 | |
-| `automap_minimap` | Interface > Minimap | b | 1 | 1 | 1 | Shown only with the automap on: on in every preset, so turning the automap on later brings the minimap. |
+| `automap` | Interface > Automap | d | 0 | 0 | 0 | |
+| `automap_minimap` | Interface > Minimap | d | 1 | 1 | 1 | Shown only with the automap on: on in every preset, so turning the automap on later brings the minimap. |
 | `automap_pause` | Interface > Pause While Open | c | - | - | - | Personal. |
 | `automap_full_opacity` | Interface > Map Opacity | c | - | - | - | Personal. |
 | `automap_trail` | Interface > Trail | c | - | - | - | Personal. |
@@ -194,17 +205,17 @@ Not in the list: the developers' menu's own keys (`debug`, `automap_cheat_ids`),
 
 ### Borderline, for the owner to decide
 
-- Draw distance and fog: retail (1x) in every preset, Remake included.
+- Draw distance and fog: retail (1x) in every preset, Modern included.
 - Field of view: the PS1's 56 everywhere.
 - Ambient occlusion, deeper shadows, radial fog, vignette, film grain: off everywhere (styles, not upgrades).
-- CRT filter: off everywhere, Classic included (a style; Classic is the PS1's picture as the console drew it, and
+- CRT filter: off everywhere, Original included (a style; Original is the PS1's picture as the console drew it, and
   the filter is one switch away in Display). Its Custom values are never touched.
 - Shield size and transparent shield: the PS1's everywhere.
-- Status timers: Remake only (they tell more than the PS1 did).
+- Status timers: Modern only (they show how long an effect lasts, as holyland's Smith Job Timers).
 - Game speed (`game_speed`): never touched.
 - Supersampling: never touched (hardware).
 - The PS1 look and the frame rate (WRAPUP "PS1 mode: allow an fps unlock", decided 12-13): the PS1 look is the
-  picture only, the frame rate the player's ([M2_HIGHFPS.md](M2_HIGHFPS.md) section 10). Classic keeps the PS1's
+  picture only, the frame rate the player's ([M2_HIGHFPS.md](M2_HIGHFPS.md) section 10). Original keeps the PS1's
   frame rate through `interpolate = 0`; a player who turns the PS1 look on later keeps the frame rate they had.
 
 ## Tests
@@ -218,9 +229,9 @@ Not in the list: the developers' menu's own keys (`debug`, `automap_cheat_ids`),
   Occlusion and Deeper Shadows, and is black with no preview (`--setup-preview-test loading|fail`); the game's state
   and the files written are the same with the preview, without it and (from the boot) without the setup, in the
   opening movie and in a new game; Run Setup in play shows the game's view and Cancel puts every setting back;
-  Classic passes the page.
-- `setup_buttons` (`tools/kbm/setup_buttons.txt`): on the Buttons page a key is bound and another emptied, on Quality of
-  Life a feature is turned on.
+  Original passes the page.
+- `setup_buttons` (`tools/kbm/setup_buttons.txt`): on the Buttons page a key is bound and another emptied, on Gameplay
+  Run Button is turned on and its Walk Speed, which shows only then, is changed.
 - `setup_at_launch` (`tools/kbm/setup_at_launch.txt`): `--first-start` from the boot, no `--skip-frontend`: the
-  setup opens at vblank 1 in STR.EXE, its sounds come from the disc's bank, Classic and Finish go through before the
+  setup opens at vblank 1 in STR.EXE, its sounds come from the disc's bank, Original and Finish go through before the
   title.

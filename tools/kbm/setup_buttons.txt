@@ -1,5 +1,6 @@
 # setup_buttons (CMakeLists.txt), on --ui-open setup-buttons: Right Hand's first slot takes K, Left Hand's is emptied;
-# C to Display and to Quality of Life, where Run Button is turned over; C to Finish, Enter
+# C to Display and to Gameplay, down to Run Button, turned on, and Walk Speed under it, turned down; C to Map and HUD
+# and to Finish, Enter
 420 key down Return
 422 key up Return
 440 key down K
@@ -12,9 +13,23 @@
 502 key up C
 520 key down C
 522 key up C
-540 key down D
-542 key up D
-560 key down C
-562 key up C
-580 key down Return
-582 key up Return
+532 key down S
+534 key up S
+542 key down S
+544 key up S
+552 key down S
+554 key up S
+562 key down S
+564 key up S
+572 key down D
+574 key up D
+582 key down S
+584 key up S
+592 key down A
+594 key up A
+602 key down C
+604 key up C
+612 key down C
+614 key up C
+622 key down Return
+624 key up Return

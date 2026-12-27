@@ -1,4 +1,4 @@
-/* The first-start setup's presets (docs/PRESETS.md): Classic, Classic + Visuals, Remake. A preset is a list of
+/* The first-start setup's presets (docs/PRESETS.md): Original, Balanced, Modern. A preset is a list of
  * settings-file keys and the value each preset gives it, applied once (by the setup's cards, or --preset NAME); the
  * player can change any of them afterwards. Keys not in the list (the window, the volumes, the bindings, ...) are
  * never touched by a preset. port/render/presets.c. */
@@ -13,12 +13,15 @@ extern "C" {
  * to show the setup to everyone again */
 #define PORT_SETUP_VERSION 1
 
-enum { PORT_PRESET_CLASSIC, PORT_PRESET_VISUALS, PORT_PRESET_REMAKE, PORT_PRESET_COUNT };
+enum { PORT_PRESET_ORIGINAL, PORT_PRESET_BALANCED, PORT_PRESET_MODERN, PORT_PRESET_COUNT };
 
-/* "classic", "visuals", "remake" (the settings file's preset key, --preset); -1 for another name */
+/* "original", "balanced", "modern" (the settings file's preset key, --preset); -1 for another name */
 int port_preset_of(const char *id);
+/* a preset of before Original, Balanced and Modern, which a settings file may still name (classic, visuals, remake):
+ * its values were others, so it reads as none */
+int port_preset_retired(const char *id);
 const char *port_preset_id(int preset);
-/* "Classic", "Classic + Visuals", "Remake" */
+/* "Original", "Balanced", "Modern" */
 const char *port_preset_title(int preset);
 
 /* the keys a preset sets, and the value preset p gives key i */
