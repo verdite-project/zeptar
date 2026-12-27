@@ -11,9 +11,12 @@
  * pressed. A choice (NEW GAME: the slot, CONTINUE: the save) gives the title one START, and it goes on as it would
  * have (its own sound, its fade, OPTXT.EXE or ST.EXE, whose card screen take-over then loads the save chosen). NEW
  * GAME with nothing saved anywhere starts in slot 1 with no picker. A New Game+ chosen under CONTINUE goes on as NEW GAME.
+ *
+ * A newer release is offered over the title, once a run (port/include/port/update_offer.h), not over the picker.
  */
 #include <port/saves.h>
 #include <port/title.h>
+#include <port/update_offer.h>
 
 #define PROGRAM_TITLE 1 /* PSX.EXE's index of TITLE.EXE (game/st_programs.c) */
 #define PAD_SELECT 0x0001u
@@ -24,6 +27,8 @@
 #define PAD_DOWN 0x0040u
 #define MENU_NEW_GAME 0
 #define MENU_CONTINUE 1
+#define TIMER_START 1320 /* title_menu's timer, in frames, as the title opens... */
+#define TIMER_FADE 64    /* ... and once it is leaving */
 
 extern int port_program_current; /* game/st_overlay.c */
 extern int prg_title_menu[];     /* TITLE.EXE's TitleState, all ints: [0] timer, [1] started, [2] cursor, [3] chosen */
@@ -45,7 +50,7 @@ static int picker_buttons(unsigned int held) {
         int r = port_saves_title_poll();
 
         if (r == PORT_SAVES_WAIT) {
-            if (prg_title_menu[0] > 64) {
+            if (prg_title_menu[0] > TIMER_FADE) {
                 prg_title_menu[0] = 1200; /* (no timeout to the opening movie while the player chooses) */
             }
             kept |= held & PAD_CONFIRM;
@@ -66,7 +71,7 @@ static int picker_buttons(unsigned int held) {
         give_start = 0;
         return (int)((held & ~kept & ~(PAD_UP | PAD_DOWN)) | PAD_START);
     }
-    if (pressed == 0 || prg_title_menu[3] != 0 || prg_title_menu[0] <= 64 ||
+    if (pressed == 0 || prg_title_menu[3] != 0 || prg_title_menu[0] <= TIMER_FADE ||
         (cursor != MENU_NEW_GAME && cursor != MENU_CONTINUE)) {
         return -1;
     }
@@ -76,6 +81,12 @@ static int picker_buttons(unsigned int held) {
     picker_open = 1;
     kept |= pressed;
     return 0;
+}
+
+/* The title's picture is up and nothing is chosen: not its first half second, not its fade out, not under the picker */
+static int title_waits(void) {
+    return port_program_current == PROGRAM_TITLE && !picker_open && !give_start && prg_title_menu[3] == 0 &&
+           prg_title_menu[0] > TIMER_FADE && prg_title_menu[0] < TIMER_START - 30;
 }
 
 unsigned int st_title_buttons(unsigned int held) {
@@ -92,6 +103,9 @@ unsigned int st_title_buttons(unsigned int held) {
         given = held & ~kept;
     } else if ((held & PAD_CROSS) != 0) {
         given |= PAD_START;
+    }
+    if (title_waits()) {
+        port_update_offer_title();
     }
     last_held = held;
     return given;

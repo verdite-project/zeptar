@@ -1,0 +1,6 @@
+# The update's offer at the title answered with the keyboard (CMakeLists.txt, update_offer_skip): S to the second choice,
+# Skip This Version, then Enter.
+300 key down S
+302 key up S
+320 key down Return
+322 key up Return

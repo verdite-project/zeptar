@@ -61,7 +61,8 @@ release as newer.
    keeps the key (and a backup of it); losing it means no launcher already out can update again.
 2. `scripts/release.sh 0.1.0` tags HEAD `v0.1.0` (above the newest tag; a clean tree). It commits and pushes nothing.
 3. `git push origin v0.1.0` starts `.github/workflows/release.yml`: the AppImage, the Windows zip, the installer
-   (installed silently and uninstalled as a check), then a **draft** release with every file and `SHA256SUMS`.
+   (installed silently and uninstalled as a check; then the zip and the installed copy each update themselves to a next
+   version made for the test: LAUNCHER.md, "Testing"), then a **draft** release with every file and `SHA256SUMS`.
 4. `scripts/release-sign.sh release v0.1.0` checks that `SHA256SUMS` lists exactly the draft's files, signs it and
    uploads `SHA256SUMS.sig`.
 5. Publishing the draft is what players' launchers see (GitHub's `releases/latest`).

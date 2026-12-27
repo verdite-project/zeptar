@@ -27,6 +27,28 @@ bool none_answered() {
     return port_mod_pages_take_answer(&page, &choice) == 0;
 }
 
+void boxes() {
+    CHECK(port_mod_pages_is_box() == 0);
+    const int box = port_mod_pages_add_box("A", "a", "Yes\nNo");
+    const int window = port_mod_pages_add("B", "b", "");
+    CHECK(port_mod_pages_first() == box && port_mod_pages_is_box() == 1 && port_mod_pages_choice_count() == 2);
+    port_mod_pages_answer(box, 1);
+    CHECK(port_mod_pages_first() == window && port_mod_pages_is_box() == 0);
+    port_mod_pages_clear();
+}
+
+void answer_of_one() {
+    const int first = port_mod_pages_add("A", "a", "Yes\nNo");
+    const int second = port_mod_pages_add("B", "b", "Yes\nNo");
+    int choice = 0;
+    CHECK(port_mod_pages_take_answer_of(second, &choice) == 0);
+    port_mod_pages_answer(first, 0);
+    port_mod_pages_answer(second, 1);
+    CHECK(port_mod_pages_take_answer_of(second, &choice) == 1 && choice == 1);
+    CHECK(port_mod_pages_take_answer_of(second, &choice) == 0);
+    CHECK(answered(first, 0) && none_answered());
+}
+
 void in_order() {
     CHECK(port_mod_pages_first() == 0 && port_mod_pages_choice_count() == 0 && std::string_view(port_mod_pages_title()).empty());
     const int shop = port_mod_pages_add("Shop", "What will it be?", "A sword\n\nA shield\n");
@@ -65,6 +87,8 @@ void limits() {
 
 int main() {
     in_order();
+    answer_of_one();
+    boxes();
     limits();
     std::puts(failed == 0 ? "ok" : "failed");
     return failed == 0 ? 0 : 1;

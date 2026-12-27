@@ -1093,3 +1093,13 @@ body.no-side #rows {
 body.no-side #status {
 	left: 180dp;
 }
+
+/* (in a small box: the window's own width, whatever it is) */
+body.box.no-side.no-help #main {
+	width: auto;
+	right: 12dp;
+}
+
+body.box #top {
+	right: 12dp;
+}

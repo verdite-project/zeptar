@@ -1,0 +1,33 @@
+# The update's offer at the title answered with the keyboard (port/include/port/update_offer.h; CMakeLists.txt,
+# update_offer_update and update_offer_skip): -DEXE -DDISC -DDIR (a scratch data folder) -DEVENTS (tools/kbm)
+# -DANSWER=update|skip
+file(REMOVE_RECURSE ${DIR})
+file(MAKE_DIRECTORY ${DIR})
+file(WRITE ${DIR}/update.json
+    "{\"tag\": \"v0.2.0\", \"url\": \"https://github.com/verdite-project/zeptar/releases/tag/v0.2.0\"}")
+set(ENV{ST_DATA_DIR} ${DIR})
+set(ENV{ZEPTAR_LAUNCHER} 1)
+set(ENV{ZEPTAR_UPDATE_TEST_VERSION} 0.1.0)
+execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --renderer native --window 1280x720
+    --render-settings none --start title --max-vblanks 500 --menu-pause-headless --kbm-events ${EVENTS}
+    OUTPUT_VARIABLE log ERROR_VARIABLE log RESULT_VARIABLE code)
+if(NOT log MATCHES "a mod's page opens: Zeptar v0.2.0 is available")
+    message(FATAL_ERROR "the title did not offer v0.2.0:\n${log}")
+endif()
+if(ANSWER STREQUAL "update")
+    if(NOT code EQUAL 0 OR NOT log MATCHES "Update was chosen" OR NOT EXISTS ${DIR}/update-request.json)
+        message(FATAL_ERROR "Update did not hand over to the launcher (exit ${code}):\n${log}")
+    endif()
+    file(READ ${DIR}/update-request.json request)
+    if(NOT request MATCHES "v0.2.0")
+        message(FATAL_ERROR "update-request.json does not name v0.2.0: ${request}")
+    endif()
+else()
+    file(READ ${DIR}/update.json kept)
+    if(NOT kept MATCHES "\"skipped\":[ \t]*\"v0.2.0\"" OR EXISTS ${DIR}/update-request.json)
+        message(FATAL_ERROR "Skip This Version was not kept: ${kept}\n${log}")
+    endif()
+    if(NOT log MATCHES "exit 2 after 500 vblanks")
+        message(FATAL_ERROR "the title did not go on after Skip (exit ${code}):\n${log}")
+    endif()
+endif()

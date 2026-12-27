@@ -1,10 +1,13 @@
 // A pretend zeptar for the launcher's tests (launcher_test.cpp): it answers the launcher's commands as the game does
 // (port/platform/main.c), from what FAKE_GAME_* in its environment say, and otherwise prints a few lines and exits
-// with the code --exit gives.
+// with the code --exit gives. With FAKE_GAME_UPDATE_TO=TAG it is played, whatever its options: it notes that in
+// FAKE_GAME_FOLDER/plays.txt and, the first time, asks for the update to TAG as the game's Update does
+// (packaging/windows/update_test.sh).
 //
 //   --data-status            @user-folder FAKE_GAME_FOLDER, @disc FAKE_GAME_DISC (if set), @disc-ok or
 //                            @disc-error FAKE_GAME_DISC_ERROR, @done
 //   --check-disc PATH        @progress (20 s later when PATH has "slow"), then @disc PATH and @done, or @error "not it" and exit 1 when PATH has "wrong"
+//   --offered                "offered TAG": the release the launcher says it offered already
 //   --exit N [--lines K] [--sleep-ms M]  after M ms, K lines of output ("line 1" ...), then exit N
 #include <cstdio>
 #include <cstdlib>
@@ -27,6 +30,26 @@ static void report(const char *key, const char *value) {
     std::printf("%s\n", line.c_str());
 }
 
+static int play_for_update(const char *tag) {
+    const char *given = std::getenv("FAKE_GAME_FOLDER");
+    const std::string folder = given ? given : ".";
+    std::FILE *plays = std::fopen((folder + "/plays.txt").c_str(), "ab+");
+    if (!plays)
+        return 1;
+    std::fseek(plays, 0, SEEK_END);
+    const bool first = std::ftell(plays) == 0;
+    const bool noted = std::fputs("played\n", plays) >= 0;
+    if (std::fclose(plays) != 0 || !noted)
+        return 1;
+    if (!first)
+        return 0;
+    std::FILE *request = std::fopen((folder + "/update-request.json").c_str(), "wb");
+    if (!request)
+        return 1;
+    const bool asked = std::fprintf(request, "{\"tag\": \"%s\"}\n", tag) > 0;
+    return std::fclose(request) == 0 && asked ? 0 : 1;
+}
+
 int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (std::strcmp(argv[i], "--data-status") == 0) {
@@ -43,6 +66,11 @@ int main(int argc, char **argv) {
                     std::printf("@disc-ok \n");
             }
             std::printf("@done \n");
+            return 0;
+        }
+        if (std::strcmp(argv[i], "--offered") == 0) {
+            const char *tag = std::getenv("ZEPTAR_UPDATE_OFFERED");
+            std::printf("offered %s\n", tag ? tag : "");
             return 0;
         }
         if (std::strcmp(argv[i], "--check-disc") == 0 && i + 1 < argc) {
@@ -78,6 +106,8 @@ int main(int argc, char **argv) {
             return code;
         }
     }
+    if (const char *tag = std::getenv("FAKE_GAME_UPDATE_TO"); tag && *tag)
+        return play_for_update(tag);
     std::printf("usage\n");
     return 1;
 }

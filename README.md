@@ -89,7 +89,7 @@ one per playthrough. F2 quick saves still load after an update. Details: [docs/S
 
 ## Updates
 
-While you play, the launcher checks GitHub for a newer release, at most once an hour. The next start offers it, and
+While you play, the launcher checks GitHub for a newer release, at most once an hour. The title screen offers it, or else the next start, and
 **F1 > General > Updates** shows it and can check at once. Updating is one step and keeps your settings and saves. Only releases signed with the
 project's key are installed. `ZEPTAR_UPDATE_CHECK=0` turns the check off.
 

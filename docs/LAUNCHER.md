@@ -103,12 +103,22 @@ with Zeptar's names; the repository is `verdite-project/zeptar`.
 Update, Skip this version, Later), and on the home page. A developer's build (no `ZEPTAR_VERSION`) never looks.
 `ZEPTAR_UPDATE_CHECK=0` turns the check off.
 
+**The offer at the title** (`port/report/update_offer.cpp`, `port/include/port/update_offer.h`), as Holyland's: once a
+run, when a newer release is known and not skipped while the title's picture is up, a small box over it says "Zeptar
+v0.2.0 is available. You have 0.1.0." with **Update**, **Skip This Version** and **Later** (Escape too). It is the menu's
+own window (a page as mods show, `port/include/port/mod_pages.h`, in a box), not a system dialog as Holyland's, so a
+controller answers it, it works in full screen, and nothing is left open when the game closes. The game holds still
+behind it. Update and Skip do what F1 > General's rows do; started without the launcher, Update is **Download**. A
+release found in a run is so offered in that run, if the title is still up (the game reads `update.json` every 5
+seconds). The launcher tells the game which release it has just offered itself (`ZEPTAR_UPDATE_OFFERED=TAG`), and the
+title does not ask about that one again. Tests: `st_report_test`, `update_offer_*`.
+
 **The notice in the game** (`port/report/update_notice.cpp`, `port/include/port/update_notice.h`), as Verdite1's: the
 game asks no one, it reads the launcher's `update.json` (again every few seconds, so a release the launcher finds
 while the game runs shows in the same run). With a newer release known and not skipped, **F1 > General > Updates**
 says "Zeptar v0.2.0 is available. You have 0.1.0." with **Update to v0.2.0** and **Skip This Version** (written to
 `update.json` as the launcher's Skip is), the sidebar's foot says "NEW: V0.2.0", and once a run, a few seconds into
-play, the screen's message line says "Zeptar v0.2.0 is out: F1 > General". Update, in a game the launcher started
+play, the screen's message line says "Zeptar v0.2.0 is out: F1 > General", unless the title has offered it. Update, in a game the launcher started
 (`ZEPTAR_LAUNCHER=1`), writes `update-request.json` (`{"tag": "v0.2.0"}`, `launcher/update_request.h`) and quits as
 closing the window does; the launcher reads it after the game and updates (or opens the release's page where this copy
 cannot update itself). Started without the launcher, Update is **Download v0.2.0**: the release's page in the
@@ -154,6 +164,16 @@ Any failure shows why (`res/update_failed.rml`): Try again, Download page, Play 
 **Testing.** `ZEPTAR_UPDATE_URL` (a test only; `file://` works) answers instead of GitHub for the update, its files may
 then be `file://` too, signed with `ZEPTAR_UPDATE_KEY` (64 hex digits). `ZEPTAR_UPDATE_LATEST_URL` answers instead of
 `releases/latest` for the check.
+
+Whole updates, from the old package to the new one playing, on a made-up release signed with a key made for the test
+(`packaging/test_release.sh`):
+
+- **AppImage**: `packaging/appimage/update_test.sh OLD.AppImage NEW.AppImage DISC.cue`, on a desktop: the real game, the
+  title's offer, Enter on Update, the new version started by itself with the saves kept; then a file changed after
+  signing, which is refused.
+- **Windows zip and installer**: `packaging/windows/update_test.sh`, run by `release.yml` on GitHub's Windows for every
+  release, preview and run by hand: this version updates itself to a next one built for the test. A pretend game asks
+  for the update there, as CI has no disc.
 
 ## Mods from verdite.org
 

@@ -24,6 +24,7 @@ std::vector<std::string> paragraphs(std::string_view text) {
 
 void ModPage::open() {
     number_ = port_mod_pages_first();
+    box_ = port_mod_pages_is_box() != 0;
     title_ = port_mod_pages_title();
     words_ = paragraphs(port_mod_pages_words());
     choices_.clear();
