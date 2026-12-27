@@ -388,8 +388,9 @@ blanks recovered from a made-up page, every button's picture), `st_player_menu_t
 
 ### Controller looks
 
-Once a controller was used last (any button pressed, or one connected at the start or later), every prompt shows its
-buttons. A key press or the mouse turns them back to keys (`player_menu::note_device`). The look (`port/ui/pad_glyphs.h`;
+On `auto`, once a controller was used last (any button pressed, or one connected at the start or later), every prompt
+shows its buttons, and a key press or the mouse turns them back to keys (`player_menu::note_device`). With a look chosen
+by name the prompts always show that controller's buttons, whatever is in use (`shows_pad`). The look (`port/ui/pad_glyphs.h`;
 Controls > Button Prompts, `pad_glyphs`):
 
 | Setting | Draws |

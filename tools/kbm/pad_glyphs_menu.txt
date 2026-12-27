@@ -1,6 +1,6 @@
 # The controller's pictures (pad_glyphs; port/ui/pad_glyphs.h): a controller press in play (the guide button, which
 # does nothing) so the hint, the F1 menu and the setup show the controller's buttons; then a key press in play
-# (Home levels the view) so the menu after it shows keys again.
+# (Home levels the view): the menu after it shows keys again on Auto, the controller's still with a look chosen.
 420 pad down Pad guide
 422 pad up Pad guide
 580 key down Home

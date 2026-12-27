@@ -150,6 +150,10 @@ PadLook pad_look(PadSetting setting, int sdl_gamepad_type) {
     }
 }
 
+bool shows_pad(PadSetting setting, bool pad_used_last) {
+    return setting != PadSetting::automatic || pad_used_last;
+}
+
 void set_pad_look(PadLook look) {
     look_now = look;
 }

@@ -370,7 +370,8 @@ const Row controls_rows[] = {
      "PS1 layout. Changing the layout resets controller buttons.",
      RowKind::choice, controller_layouts, COUNT(controller_layouts)},
     {"pad_glyphs", "Button Prompts",
-     "Button icons shown in prompts. Auto matches the connected controller.",
+     "Button icons shown in prompts. Auto follows the keyboard or controller in use. The others always show that "
+     "controller's buttons.",
      RowKind::choice, pad_glyph_looks, COUNT(pad_glyph_looks)},
     {"stick_controls", "Stick Controls",
      "Tank uses the left stick to walk and turn and the right stick to look up and down. Twin-Stick uses the left stick "

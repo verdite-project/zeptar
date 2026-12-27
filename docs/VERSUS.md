@@ -104,7 +104,7 @@ The pause menu's CONTROLS, between CONTINUE and EXIT, is in the game's own lette
 banners are pictures of whole words, so it is put together from the letters of CONTINUE, PAUSE and EXIT.
 
 Confirm, Back, Details, Tidy List or a click closes it; what is behind it gets no buttons meanwhile. Buttons are
-shown as the input used last has them (the F1 menu's Button Prompts for a controller), in a match of two players for both.
+shown as the input used last has them (the F1 menu's Button Prompts can keep them a controller's), in a match of two players for both.
 
 Button Prompts (Versus Mode; `versus_prompts`, `--versus-prompts`; the Remake preset turns it on) shows what the buttons do
 along the bottom of versus mode's menus.
