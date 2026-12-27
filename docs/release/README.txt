@@ -12,8 +12,8 @@ FIRST START
   2. Choose your disc image: drop the .cue on the window, click to browse, or type the path. It is read in place,
      never copied.
   3. The game opens Setup. Choose a preset (Original, Balanced or Modern) and your default
-     bindings (Keyboard and Mouse, Keyboard Only, Controller (Modern) or Controller (Classic)), check Display, then
-     choose Finish. Later starts go straight into the game.
+     bindings (Keyboard and Mouse, Keyboard Only, or a controller's Souls, Default (Classic) or Default (Twin Stick)),
+     check Display, then choose Finish. Later starts go straight into the game.
 
 KEYS (Keyboard and Mouse; change the scheme or rebind in F1 > Key Bindings)
   F1                 Options (all settings; General > Run Setup runs Setup again)
@@ -30,9 +30,9 @@ KEYS (Keyboard and Mouse; change the scheme or rebind in F1 > Key Bindings)
   `  (hold)          Fast forward
   F11, Alt+Enter     Fullscreen
   Keyboard Only scheme: Q E turn, R V look up and down, F interacts.
-  A controller works too: triggers for the hands, shoulder buttons for magic, the D-pad and B for quick items,
-  Start opens and closes the menu, L3 + R3 opens Options. F1 > Controls > Controller Layout has the PS1's own layout
-  (Classic).
+  A controller works too: shoulder buttons for the hands, triggers for magic, the D-pad and B for quick items,
+  Start opens and closes the menu, L3 + R3 opens Options. F1 > Controls > Controller Layout has the PS1's own
+  buttons (the two Defaults).
   Full list: https://github.com/verdite-project/zeptar/blob/main/docs/CONTROLS.md
 
 SAVES AND SETTINGS

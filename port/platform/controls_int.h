@@ -48,11 +48,11 @@ int controls_fixed_always(int code);
 /* the buttons the menu action presses on `screen` (PORT_MENU_*; PORT_MENU_NONE: a message, a movie, the title, the
  * pause screen); `pause`: the pause screen, which only START leaves; `flips`: left and right flip the screen's pages */
 unsigned int controls_menu_bits(int action, int screen, int pause, int flips);
-/* ... and as the PS1's pad has it, for the Classic layout's buttons (Confirm and Back leave the pause screen too) */
+/* ... and as the PS1's pad has it, for the PS1's buttons (Confirm and Back leave the pause screen too) */
 unsigned int controls_menu_ps1_bits(int action, int pause);
 unsigned int controls_flip_bits(unsigned int bits);
 
-/* Start on the Modern layout, out of the game's menu from any page: Back is pressed page after page until play goes on.
+/* Start on the Souls layout, out of the game's menu from any page: Back is pressed page after page until play goes on.
  * start: begins (`port_screen`: pressed on the port's Load screen, so once that has closed); bits: what it presses this
  * vblank, 0 for nothing. `open`: the game's menu is open; `screen`, `drawn`: the screen on show and the vblank it was drawn
  * last; `other`: the player presses something else, who then goes on by hand */

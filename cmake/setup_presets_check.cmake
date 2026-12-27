@@ -32,7 +32,7 @@ if(key_count LESS 40)
 endif()
 
 # Down N times, then Enter on the card (or Skip); then C to Finish (Lighting, but not in Original's PS1 look;
-# Controls, Buttons, Display, Gameplay, Map and HUD) and Enter on Finish
+# Controls, Display, Audio, Gameplay, Map and HUD) and Enter on Finish
 function(write_events path downs finish)
     set(text "# setup_presets_check.cmake's: ${downs} down, Enter\n")
     set(at 400)

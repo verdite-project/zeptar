@@ -2,6 +2,7 @@
  * game has evened out a diagonal, the carried fraction, easing, letting go, the options and the extremes. */
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include <port/sticks.h>
 
@@ -181,6 +182,36 @@ static void test_walk_keeps_buttons(void) {
     CHECK(w.ahead == 0);
 }
 
+/* Instant WASD: each way the keys can point is the twin layout's stick at its rim; no key leaves the walk alone */
+static void test_walk_keys(void) {
+    PortWalk stepping = { 96, 48 };
+    int right, ahead;
+
+    for (right = -1; right <= 1; right++) {
+        for (ahead = -1; ahead <= 1; ahead++) {
+            PortWalkKeys keys = { right, ahead };
+            float length = sqrtf((float)(right * right + ahead * ahead));
+            PortSticks pushed = left(0, 0);
+            PortWalk got = port_keys_walk(keys, stepping, 192), want;
+
+            if (length > 0) {
+                pushed = left((float)right / length, (float)-ahead / length);
+            }
+            want = port_stick_walk(&pushed, &twin, stepping, 192);
+            CHECK(abs(got.right - want.right) <= 1 && abs(got.ahead - want.ahead) <= 1);
+        }
+    }
+    {
+        PortWalkKeys ahead_key = { 0, 1 }, back_key = { 0, -1 }, none = { 0, 0 };
+        PortWalk still = { 0, 0 }, forward = { 0, 192 };
+
+        CHECK(port_keys_walk(ahead_key, still, 192).ahead == 192); /* at once */
+        CHECK(port_keys_walk(back_key, forward, 192).ahead == -192); /* and round at once */
+        CHECK(port_keys_walk(none, forward, 192).ahead == 192);
+        CHECK(port_keys_walk(ahead_key, still, 0).ahead == 0); /* paralysed */
+    }
+}
+
 static void test_walks_ahead(void) {
     PortSticks ahead = left(0, -0.5f), aside = left(1, 0);
 
@@ -205,6 +236,7 @@ int main(void) {
     test_walk();
     test_walk_direction();
     test_walk_keeps_buttons();
+    test_walk_keys();
     test_walks_ahead();
     test_no_limit();
     if (failures == 0) {

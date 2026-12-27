@@ -201,7 +201,7 @@ elseif(WHAT STREQUAL "again")
 elseif(WHAT STREQUAL "classic")
     # Original (on to Controls), back (to Presets), Modern (Lighting), Finish
     write_events(${DIR}/classic.txt 60 20 Return Z S S Return C C C C C C Return)
-    run(classic "preset original.*setup: controls.*setup: welcome.*preset modern.*setup: lighting.*lighting view the preview.*setup: controls.*setup: buttons.*setup: display.*setup: gameplay.*setup: interface.*setup: ready.*setup done: setup_version 1, preset modern"
+    run(classic "preset original.*setup: controls.*setup: welcome.*preset modern.*setup: lighting.*lighting view the preview.*setup: controls.*setup: display.*setup: audio.*setup: gameplay.*setup: interface.*setup: ready.*setup done: setup_version 1, preset modern"
         --render-settings ${DIR}/classic.ini --first-start --max-vblanks 700 --kbm-events ${DIR}/classic.txt)
     string(REGEX REPLACE "preset modern.*" "" before "${log}")
     if(before MATCHES "setup: lighting")

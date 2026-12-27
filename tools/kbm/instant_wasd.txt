@@ -1,0 +1,8 @@
+# Instant WASD (CMakeLists.txt, instant_wasd; cmake/instant_wasd_check.cmake), from area 0's start (--skip-frontend: in
+# play from vblank ~197): forward, straight over to back, let go; a step aside
+300 key down W
+340 key up W
+340 key down S
+380 key up S
+440 key down D
+460 key up D

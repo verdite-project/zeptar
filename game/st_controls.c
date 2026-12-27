@@ -138,6 +138,24 @@ void port_hook_player_look_speed(void) {
     viewer.pitch_speed = (s16)port_stick_look(&stick_look, &sticks, &options, now);
 }
 
+/* Instant WASD: the walk keys the game itself reads as held (not one that waits to be let go: a menu's, a flight's) */
+static PortWalkKeys instant_walk_keys(void) {
+    static const PortWalkKeys none;
+    PortWalkKeys keys;
+
+    if (!port_instant_wasd()) {
+        return none;
+    }
+    keys = port_controls_walk_keys();
+    if (!action_held(PAD_ACTION_FORWARD, PAD_ACTION_BACK)) {
+        keys.ahead = 0;
+    }
+    if (!action_held(PAD_ACTION_MOVE_LEFT, PAD_ACTION_MOVE_RIGHT)) {
+        keys.right = 0;
+    }
+    return keys;
+}
+
 void port_hook_player_walk_velocity(void) {
     PortSticks sticks = platform_pad_sticks();
     PortStickOptions options = port_stick_options();
@@ -146,6 +164,7 @@ void port_hook_player_walk_velocity(void) {
     walk.right = viewer.walk_velocity.vx;
     walk.ahead = viewer.walk_velocity.vz;
     walk = port_stick_walk(&sticks, &options, walk, viewer.walk_speed_max);
+    walk = port_keys_walk(instant_walk_keys(), walk, viewer.walk_speed_max);
     viewer.walk_velocity.vx = walk.right;
     viewer.walk_velocity.vz = walk.ahead;
 }

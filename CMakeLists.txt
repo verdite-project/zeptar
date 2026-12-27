@@ -1922,22 +1922,26 @@ if(ST_SDL3)
     set_tests_properties(setup_at_launch PROPERTIES PASS_REGULAR_EXPRESSION
         "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset original .40 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset original\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|running TITLE.EXE")
-    # the setup's Buttons and Gameplay pages (tools/kbm/setup_buttons.txt): a hand's key bound, another emptied, a
+    # the setup's Audio and Gameplay pages (tools/kbm/setup_audio.txt): the volume turned down, a
     # feature turned on and its own option, which shows only then, changed
-    st_disc_test(setup_buttons COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+    st_disc_test(setup_audio COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 640 --renderer native --window 1280x720 --render-settings none --run-button 0
-        --ui-open setup-buttons --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_buttons.txt)
-    set_tests_properties(setup_buttons PROPERTIES PASS_REGULAR_EXPRESSION
-        "page buttons.*right_hand slot 0 = K\n.*left_hand slot 0 emptied\n.*setup: display.*setup: gameplay.*run_button = 1.*walk_speed = [0-9]+.*setup: interface.*setup: ready.*setup done"
+        --ui-open setup-audio --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_audio.txt)
+    set_tests_properties(setup_audio PROPERTIES PASS_REGULAR_EXPRESSION
+        "page audio.*[^_]volume = 95\n.*setup: gameplay.*run_button = 1.*walk_speed = [0-9]+.*setup: interface.*setup: ready.*setup done"
         FAIL_REGULAR_EXPRESSION "RmlUi:")
-    # the setup's Default Bindings (tools/kbm/setup_defaults.txt): stepped through its four sets, then the last one
+    # the setup's Default Bindings (tools/kbm/setup_defaults.txt): stepped through its five sets, then the last one
     # loaded again from the list
     st_disc_test(setup_defaults COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 580 --renderer native --window 1280x720 --render-settings none
         --ui-open setup-controls --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_defaults.txt)
     set_tests_properties(setup_defaults PROPERTIES PASS_REGULAR_EXPRESSION
-        "page controls.*scheme keyboard\n.*controller_layout = modern\n.*scheme controller\n.*controller_layout = classic\n.*scheme controller\n.*controller_layout = classic\n.*scheme controller\n"
+        "page controls.*scheme keyboard\n.*controller_layout = souls\n.*scheme controller\n.*controller_layout = classic\n.*scheme controller\n.*controller_layout = twin_stick\n.*scheme controller\n.*controller_layout = twin_stick\n.*scheme controller\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:")
+    # the same steps with a settings file: the keys Keyboard Only put in on the way to a controller's set do not stay
+    st_disc_test(setup_defaults_keys COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
+        -DDIR=${CMAKE_BINARY_DIR}/test_setup_defaults_keys -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/setup_defaults.txt
+        -P ${CMAKE_SOURCE_DIR}/cmake/setup_defaults_keys.cmake)
     # the menu's sounds in the front end, from the disc's bank (tools/kbm/player_menu_sounds_fe.txt): on the title,
     # and on the boot logo and in the opening movie; not silent
     st_disc_test(player_menu_sounds_title COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --start title
@@ -1965,13 +1969,23 @@ if(ST_SDL3)
     st_disc_test(controls_old_defaults COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 30 --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/controls_old.ini --print-settings 1)
     set_tests_properties(controls_old_defaults PROPERTIES PASS_REGULAR_EXPRESSION
-        "an older .controls. section: the new default keys.*version = 2\n.*mouse_sensitivity = 2.500\n.*scheme = keyboard\n.*turn_right = E, Right\n.*map = M, Pad back\n.*right_hand = Space, Pad righttrigger\n.*swap_right = G, Pad y\n.*interact = F, Pad a\n.*quick_use = X, Pad b\n.*menu = Escape, Tab, Pad start\n.*confirm = F, Space, Pad a\n.*cancel = Backspace, Tab, Pad b\n"
+        "an older .controls. section: the new default keys.*version = 2\n.*mouse_sensitivity = 2.500\n.*scheme = keyboard\n.*turn_right = E, Right\n.*map = M, Pad back\n.*right_hand = Space, Pad rightshoulder\n.*swap_right = G, Pad y\n.*interact = F, Pad a\n.*quick_use = X, Pad b\n.*menu = Escape, Tab, Pad start\n.*confirm = F, Space, Pad a\n.*cancel = Backspace, Tab, Pad b\n"
         FAIL_REGULAR_EXPRESSION "swap_right = H|quick_next = Wheel|map = N|\npad_l1")
     st_disc_test(controls_kept COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 30 --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/controls_kept.ini --print-settings 1)
     set_tests_properties(controls_kept PROPERTIES PASS_REGULAR_EXPRESSION
-        "stick_controls = tank\n.*layout = classic\n.*mouse_look = 0\n.*scheme = keyboard\n.*turn_right = E, Right, Pad dpright\n.*right_hand = Space\n.*left_hand = Left Ctrl, Pad x\n.*interact = G, Pad y\n.*quick_use = J, Pad lefttrigger\n.*confirm =\n"
-        FAIL_REGULAR_EXPRESSION "an older .controls. section")
+        "stick_controls = tank\n.*layout = classic\n.*scheme = keyboard\n.*turn_right = E, Right, Pad dpright\n.*right_hand = Space\n.*left_hand = Left Ctrl, Pad x\n.*interact = G, Pad y\n.*quick_use = J, Pad lefttrigger\n.*confirm =\n"
+        FAIL_REGULAR_EXPRESSION "an older .controls. section|mouse_look")
+    # a file from when Souls was Modern: the hands go to the bumpers and magic to the triggers, unless a button of the
+    # four is the player's own
+    st_disc_test(controls_modern COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 30 --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/controls_modern.ini --print-settings 1)
+    set_tests_properties(controls_modern PROPERTIES PASS_REGULAR_EXPRESSION
+        "layout = souls\n.*right_hand = Mouse Left, Pad rightshoulder\n.*left_hand = Mouse Right, Pad leftshoulder\n.*cast_right = 1, Pad righttrigger\n.*cast_left = 2, Pad lefttrigger\n")
+    st_disc_test(controls_modern_own COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 30 --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/controls_modern_own.ini --print-settings 1)
+    set_tests_properties(controls_modern_own PROPERTIES PASS_REGULAR_EXPRESSION
+        "layout = souls\n.*right_hand = Mouse Left, Pad righttrigger\n.*left_hand = Mouse Right, Pad x\n.*cast_right = 1, Pad rightshoulder\n.*cast_left = 2, Pad leftshoulder\n")
     # a mod's key bound in the settings file, and one of a mod that is not here now, which is kept
     st_disc_test(controls_mods_keys COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --mods ${CMAKE_SOURCE_DIR}/tools/mods_test --max-vblanks 30
@@ -2530,6 +2544,18 @@ st_disc_test(cap_lead_ps1
         -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/cap_lead_turn.txt -DEXTRA=--ps1-look
         -P ${CMAKE_SOURCE_DIR}/cmake/cap_lead_check.cmake)
 set_tests_properties(cap_lead_ps1 PROPERTIES RUN_SERIAL TRUE)
+# the mouse whipped round (tools/kbm/mouse_whip.txt): no picture rolls, stands still or cuts to the next tick's, in either
+# look (docs/CONTROLS.md, "Mouse look")
+st_disc_test(mouse_whip COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
+    -DDIR=${CMAKE_BINARY_DIR}/test_mouse_whip -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/mouse_whip.txt
+    -P ${CMAKE_SOURCE_DIR}/cmake/mouse_whip_check.cmake)
+st_disc_test(mouse_whip_ps1 COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
+    -DDIR=${CMAKE_BINARY_DIR}/test_mouse_whip_ps1 -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/mouse_whip.txt
+    -DEXTRA=--ps1-look -P ${CMAKE_SOURCE_DIR}/cmake/mouse_whip_check.cmake)
+# Instant WASD (docs/CONTROLS.md): the walk keys at full speed at once, and the game's own walking without it
+st_disc_test(instant_wasd COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
+    -DDIR=${CMAKE_BINARY_DIR}/test_instant_wasd -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/instant_wasd.txt
+    -P ${CMAKE_SOURCE_DIR}/cmake/instant_wasd_check.cmake)
 # a frame cap slower than the vblanks (30): 30 pictures a second, the game's vblanks still about 59.8 a second (its
 # sound is made per vblank: until 12-13 each vblank waited for a picture's slot, the vblanks ran at the cap's rate,
 # the game at half speed and its sound starved, scratchy and lagging)
@@ -2650,7 +2676,7 @@ if(ST_SDL3)
         --max-vblanks 1220 --stats-test 300:give:266,301:give:7 --teleport 400:44:1
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_shop_item_events.txt --stats-shot 1130,1190)
     set_tests_properties(stats_shop_item PROPERTIES PASS_REGULAR_EXPRESSION
-        "panel shop_buy 268: [^|\n]+ \\| [A-Z][^|\n]+ \\| Lasts 300 s[^|\n]*\n.*panel shop_buy 270: [^|\n]+ \\| [A-Z][^|\n]+\n.*panel shop_confirm 270: [^|\n]+ \\| [A-Z][^|\n]+\n.*stats_001190.png"
+        "panel shop_buy 268: [^|\n]+ \\| [A-Z][^|\n]+ \\| Lasts 400 s[^|\n]*\n.*panel shop_buy 270: [^|\n]+ \\| [A-Z][^|\n]+\n.*panel shop_confirm 270: [^|\n]+ \\| [A-Z][^|\n]+\n.*stats_001190.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     st_disc_test(stats_trade COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/trade --max-vblanks 1180
         --stats-test 300:give:266,301:give:23,302:give:7 --teleport 400:45:1 --stats-shot 1140)
@@ -2721,7 +2747,7 @@ if(ST_SDL3)
         --max-vblanks 960 --stats-test 300:give:196,301:equip:0:196
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_spell_events.txt --stats-shot 920)
     set_tests_properties(stats_spell PROPERTIES PASS_REGULAR_EXPRESSION
-        "panel equip_magic -1: [^|]+ \\| [A-Z]+, 30 MP, 1 shot \\| Level 69, x3 on a hit \\| .*Ring wear 1 a cast \\(18 / 18\\) \\| Recast 2.5 s.*stats_000920.png"
+        "panel equip_magic -1: [^|]+ \\| [A-Z]+, 30 MP, 1 shot \\| Level 69, x3 on a hit \\| .*Ring wear 1 a cast \\(18 / 18\\) \\| Recast 3.3 s.*stats_000920.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     # the Soul Pod's attribute screen: the attribute's blurb, the next point, the points placed so far
     st_disc_test(stats_soul_pod COMMAND zeptar ${stats_run} --ui-shot-dir ${CMAKE_BINARY_DIR}/test_stats/soul_pod
@@ -2826,27 +2852,29 @@ set_tests_properties(quick_items PROPERTIES
 st_state_test(quick_items 560 900
     "--skip-frontend;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/quick_items_events.txt;--stats-test;${quick_items_steps}"
     start "--skip-frontend;--kbm-events;${CMAKE_SOURCE_DIR}/tools/kbm/quick_items_events.txt") # (loaded: the items are there)
-# the two controller layouts (tools/kbm/pad_modern_events.txt, pad_classic_events.txt): Modern's triggers press past
-# 12000 and hold down to 8000, each hand's magic and swap is one button, the D-pad and B the quick items; Classic has the
-# PS1's buttons and its combinations
+# the controller layouts (tools/kbm/pad_souls_events.txt, pad_classic_events.txt): Souls' triggers press past 12000 and
+# hold down to 8000, each hand's magic and swap is one button, the D-pad and B the quick items; Classic and Twin Stick have
+# the PS1's buttons and its combinations
 set(pad_layout_steps
     --stats-test 200:give:290,200:give:291,200:give:196,200:equip:0:196,200:equip:13:196,200:equip:5:290,200:equip:19:291,200:equip:6:0,200:equip:12:3
     --auto-key-test 200:equip:4:3,200:equip:16:163,200:equip:17:161)
-st_disc_test(pad_modern COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
-    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/pad_modern_events.txt --kbm-log --max-vblanks 1500 ${pad_layout_steps})
-set_tests_properties(pad_modern PROPERTIES
+st_disc_test(pad_souls COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/pad_souls_events.txt --kbm-log --max-vblanks 1500 ${pad_layout_steps})
+set_tests_properties(pad_souls PROPERTIES
     PASS_REGULAR_EXPRESSION "vblank 311 pad 1000 play\n.*vblank 326 pad 0000 play\n.*vblank 401 pad 8000 play\n.*vblank 431 pad 0000 play\n.*pad 2000 play\n.*pad 3000 play\n.*mp 520\n.*pad a000 play\n.*mp 481\n.*hands right 3 reserve 0 left 163 reserve 161\n.*hands right 3 reserve 0 left 161 reserve 163\n.*selected slot 1 item 291\n.*selected slot 0 item 290\n.*use slot 0 item 290\n.*pad 4000 play\n.*pad 0300 play\n.*pad 0001 play\n.*screen main cursor 1 .*screen area_info.*screen main cursor 1 .*pad 0000 play\n"
-    FAIL_REGULAR_EXPRESSION "vblank 3(0[0-9]|10|2[7-9]|[3-9][0-9]) pad 1000|vblank 14[0-9][0-9] (use|pad [1-9a-f][0-9a-f]+ play)")
-st_disc_test(pad_classic COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
-    --controller-layout classic --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/pad_classic_events.txt --kbm-log
-    --max-vblanks 1560 ${pad_layout_steps})
-set_tests_properties(pad_classic PROPERTIES
-    PASS_REGULAR_EXPRESSION "pad 0010 play\n.*pad 0800 play\n.*pad 0400 play\n.*pad 0100 play\n.*pad 0300 play\n.*pad 0200 play\n.*pad 1000 play\n.*hands busy.*pad 2000 play\n.*pad 3000 play\n.*mp 520\n.*pad 4000 play\n.*pad 1000 play\n.*hands right 3 reserve 0 left 163 reserve 161\n.*vblank 801 pad 2000 play\n.*vblank 861 pad 1000 play\n.*vblank 901 pad 4000 play\n.*vblank 1001 pad 0001 play\n.*screen area_info cursor 0 .*pad 0800 menu\n.*screen area_info cursor 1 .*screen main.*pad 0000 play\n.*vblank 1401 pad 0008 play\n.*vblank 1405 pad 0000 menu\n.*vblank 1481 pad 0008 menu\n.*pad 0000 play\n"
-    FAIL_REGULAR_EXPRESSION "\\[quick\\]")
+    FAIL_REGULAR_EXPRESSION "vblank 3(0[0-9]|10|2[7-9]|[3-9][0-9]) pad 1000|vblank 4(7[0-9]|80) pad [0-9a-f]*[1-9a-f][0-9a-f]* play|vblank 14[0-9][0-9] (use|pad [1-9a-f][0-9a-f]+ play)")
+foreach(layout classic twin_stick)
+    st_disc_test(pad_${layout} COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+        --controller-layout ${layout} --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/pad_classic_events.txt --kbm-log
+        --max-vblanks 1560 ${pad_layout_steps})
+    set_tests_properties(pad_${layout} PROPERTIES
+        PASS_REGULAR_EXPRESSION "pad 0010 play\n.*pad 0800 play\n.*pad 0400 play\n.*pad 0100 play\n.*pad 0300 play\n.*pad 0200 play\n.*pad 1000 play\n.*hands busy.*pad 2000 play\n.*pad 3000 play\n.*mp 520\n.*pad 4000 play\n.*pad 1000 play\n.*hands right 3 reserve 0 left 163 reserve 161\n.*vblank 801 pad 2000 play\n.*vblank 861 pad 1000 play\n.*vblank 901 pad 4000 play\n.*vblank 1001 pad 0001 play\n.*screen area_info cursor 0 .*pad 0800 menu\n.*screen area_info cursor 1 .*screen main.*pad 0000 play\n.*vblank 1401 pad 0008 play\n.*vblank 1405 pad 0000 menu\n.*vblank 1481 pad 0008 menu\n.*pad 0000 play\n"
+        FAIL_REGULAR_EXPRESSION "\\[quick\\]")
+endforeach()
 # the PS1's combinations typed by hand (tools/kbm/typed_combos_events.txt): Interact or the magic button, then a hand, is
-# two presses from the keyboard, the mouse and the Modern layout, also next to a Classic controller, whose own swap; the swap
+# two presses from the keyboard, the mouse and the Souls layout, also next to a Classic controller, whose own swap; the swap
 # keys swap everywhere
-foreach(layout modern classic)
+foreach(layout souls classic twin_stick)
     st_disc_test(typed_combos_${layout} COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --skip-frontend --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/controls_typed.ini
         --controller-layout ${layout} --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/typed_combos_events.txt --kbm-log
@@ -2915,14 +2943,14 @@ st_disc_test(kbm_menu_mouse COMMAND zeptar --disc ${ST_TEST_DISC} --headless --n
 set_tests_properties(kbm_menu_mouse PROPERTIES
     PASS_REGULAR_EXPRESSION "vblank 40[12] screen main cursor 4 scroll 0 target 4 .*screen main cursor 1 scroll 0 target 1 .*screen main cursor 1 scroll 0 target -1 kind 0 at 166 200.*press 4000 confirm.*screen equip cursor 0 .*screen equip cursor 2 scroll 0 target 2 .*screen equip cursor 3 scroll 0 .*screen equip cursor 4 scroll 0 .*screen equip cursor 4 scroll 1 .*pad 2000 menu.*screen main cursor 1 scroll 0 target 5 .*screen main cursor 5 scroll 0 target 5 .*press 4000 confirm.*screen options cursor 2 scroll 0 target 2 .*vblank 180[12] screen equip_info cursor 8 scroll 0 target 8 .*screen area_info cursor 0 .*press 0800 button.*screen area_info cursor 1 scroll 2 .*press 0400 button.*screen area_info cursor 0 scroll 2 .*pad 0000 play"
     FAIL_REGULAR_EXPRESSION "vblank 6[0-5][0-9] press")
-# the game's speed (docs/GAMEPLAY.md): at 75% the game's frames in play come 4 vblanks apart
-st_disc_test(game_speed_75 COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend --kbm-log
-    --game-speed 75 --max-vblanks 260)
-set_tests_properties(game_speed_75 PROPERTIES PASS_REGULAR_EXPRESSION "vblank 245 look.*vblank 249 look.*vblank 253 look"
+# the game's speed (docs/GAMEPLAY.md): at 100% the game's frames in play come 4 vblanks apart
+st_disc_test(game_speed_100 COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend --kbm-log
+    --game-speed 100 --max-vblanks 260)
+set_tests_properties(game_speed_100 PROPERTIES PASS_REGULAR_EXPRESSION "vblank 245 look.*vblank 249 look.*vblank 253 look"
     FAIL_REGULAR_EXPRESSION "vblank (24[678]|25[012]) look")
-# at 125% 2.4 apart, 2 or 3 and exact on average; and the pictures between the ticks even at a simulated 240 Hz, as at
-# 100% (docs/M2_HIGHFPS.md section 11)
-foreach(speed 100 125 137)
+# at 167% 2.4 apart, 2 or 3 and exact on average; and the pictures between the ticks even at a simulated 240 Hz, as at
+# the PS1's 133% (docs/M2_HIGHFPS.md section 11)
+foreach(speed 133 167 183)
     st_disc_test(game_speed_even_${speed}
         COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC} -DSPEED=${speed}
             -DDIR=${CMAKE_BINARY_DIR}/test_game_speed_${speed} -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/game_speed_turn.txt

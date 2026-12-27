@@ -59,7 +59,6 @@ const SetupRowRef lighting_rows[] = {
 const SetupRowRef controls_rows[] = {
     own(SetupOwn::intro),
     own(SetupOwn::defaults),
-    {"controls", "Mouse Look", keyboard, SetupOwn::none},
     {"controls", "Mouse Sensitivity", keyboard, SetupOwn::none},
     {"controls", "Invert Mouse Y", keyboard, SetupOwn::none},
     {"controls", "Stick Controls", pad, SetupOwn::none},
@@ -69,21 +68,13 @@ const SetupRowRef controls_rows[] = {
     own(SetupOwn::next),
 };
 
-constexpr SetupRowRef buttons_rows[] = {
+constexpr SetupRowRef audio_rows[] = {
     own(SetupOwn::intro),
-    heading("Hands"),
-    setting("bindings", "Right Hand"),
-    setting("bindings", "Left Hand"),
-    setting("bindings", "Right-Hand Magic"),
-    setting("bindings", "Left-Hand Magic"),
-    setting("bindings", "Swap Right Hand"),
-    setting("bindings", "Swap Left Hand"),
-    heading("Items"),
-    setting("bindings", "Interact"),
-    setting("bindings", "Next Quick Item"),
-    setting("bindings", "Previous Quick Item"),
-    setting("bindings", "Use Quick Item"),
-    setting("bindings", "Magic / Quick Items (Classic)"),
+    setting("audio", "Master Volume"),
+    setting("audio", "Music"),
+    setting("audio", "Sound Effects"),
+    setting("audio", "Movies and Voices"),
+    setting("audio", "Mute Footsteps"),
     own(SetupOwn::next),
 };
 
@@ -149,18 +140,16 @@ const Page pages[] = {
     {"welcome", "Presets", "Choose a preset. You can change every setting later with F1.", PAGE_ROWS(welcome_rows)},
     {"lighting", "Lighting", "Changes apply immediately.", PAGE_ROWS(lighting_rows)},
     {"controls", "Controls",
-     "Choose how you play to load its default bindings. You can change them on the next page.",
+     "Choose how you play to load its default bindings. Change single keys later in F1 > Key Bindings.",
      PAGE_ROWS(controls_rows)},
-    {"buttons", "Buttons", "Choose a slot, then press the new key or button within 5 seconds.",
-     PAGE_ROWS(buttons_rows)},
     {"display", "Display", "Changes apply immediately.", PAGE_ROWS(display_rows)},
+    {"audio", "Audio", "Changes apply immediately.", PAGE_ROWS(audio_rows)},
     {"gameplay", "Gameplay", "Changes to the original are off, but for Seamless Doors in Modern.", PAGE_ROWS(gameplay_rows)},
     {"interface", "Map and HUD", "The map and item stats are off in every preset.", PAGE_ROWS(interface_rows)},
     {"ready", "Finish", "Open this menu at any time with F1 (L3 + R3 on a controller).", PAGE_ROWS(ready_rows)},
 };
 constexpr int page_count = int(std::size(pages));
 constexpr int lighting_page = 1;
-constexpr int buttons_page = 3;
 
 // ---- The setup's own rows ---------------------------------------------------------------------------------------
 struct OwnText {
@@ -184,7 +173,8 @@ const OwnText own_texts[] = {
     {SetupOwn::defaults, "Default Bindings", "",
      "Replaces your keys or your controller buttons with these defaults. Every device keeps working."},
     {SetupOwn::pad_note,
-     "Modern has the hands on the triggers and magic on the shoulder buttons. Classic is the original PS1 layout.",
+     "Souls has the hands on the bumpers and magic on the triggers. Both Defaults have the PS1's buttons: Classic with "
+     "its stick controls, Twin Stick with the right stick turning and looking.",
      "", ""},
     {SetupOwn::next, "Next", "", "Goes to the next page."},
     {SetupOwn::finish, "Finish", "", "Closes the setup and continues to the game."},
@@ -210,8 +200,9 @@ constexpr int no_layout = -1;
 const DefaultSet default_sets[] = {
     {"Keyboard and Mouse", keyboard, PORT_SCHEME_KEYBOARD_MOUSE, no_layout},
     {"Keyboard Only", keys_only, PORT_SCHEME_KEYBOARD, no_layout},
-    {"Controller (Modern)", pad, PORT_SCHEME_CONTROLLER, PORT_LAYOUT_MODERN},
-    {"Controller (Classic)", pad, PORT_SCHEME_CONTROLLER, PORT_LAYOUT_CLASSIC},
+    {"Controller: Souls", pad, PORT_SCHEME_CONTROLLER, PORT_LAYOUT_SOULS},
+    {"Controller: Default (Classic)", pad, PORT_SCHEME_CONTROLLER, PORT_LAYOUT_CLASSIC},
+    {"Controller: Default (Twin Stick)", pad, PORT_SCHEME_CONTROLLER, PORT_LAYOUT_TWIN_STICK},
 };
 constexpr int default_set_count = int(std::size(default_sets));
 
@@ -224,34 +215,6 @@ std::string keys_note() {
     return key(PORT_ACT_TURN_LEFT) + " and " + key(PORT_ACT_TURN_RIGHT) + " turn, " + key(PORT_ACT_LOOK_UP) +
            " and " + key(PORT_ACT_LOOK_DOWN) + " look up and down, " + key(PORT_ACT_INTERACT) +
            " interacts, " + key(PORT_ACT_RIGHT_HAND) + " attacks. The other keys are listed in F1 > Key Bindings.";
-}
-
-// what the Buttons page's actions do (Key Bindings says only how its slots work)
-struct ActionHelp {
-    const char *label, *help;
-};
-const ActionHelp action_helps[] = {
-    {"Right Hand", "Attacks with the weapon in your right hand."},
-    {"Left Hand", "Raises the shield in your left hand while held."},
-    {"Right-Hand Magic", "Casts the magic of your right ring."},
-    {"Left-Hand Magic", "Casts the magic of your left ring."},
-    {"Swap Right Hand", "Swaps your weapon with the one in reserve."},
-    {"Swap Left Hand", "Swaps your shield with the one in reserve."},
-    {"Interact", "Examines, takes, opens and talks."},
-    {"Next Quick Item", "Selects the next of your five quick items."},
-    {"Previous Quick Item", "Selects the quick item before."},
-    {"Use Quick Item", "Uses the selected quick item."},
-    {"Magic / Quick Items (Classic)",
-     "The PS1's button: press it, then a hand's button, to cast. Alone it opens the quick items."},
-};
-
-const char *action_help(const char *label) {
-    for (const ActionHelp &action : action_helps) {
-        if (std::strcmp(action.label, label) == 0) {
-            return action.help;
-        }
-    }
-    return nullptr;
 }
 
 bool is_card(SetupOwn own) {
@@ -287,6 +250,23 @@ void load_defaults(const DefaultSet &set) {
     }
     port_controls_apply_scheme(set.scheme);
     port_controls_save();
+}
+
+// every action's keys and mouse buttons, in order
+std::vector<std::string> key_slots() {
+    std::vector<std::string> keys;
+    for (int a = 0; a < port_controls_action_count(); a++) {
+        for (int slot = 0; slot < PORT_CONTROLS_KEY_BINDS; slot++) {
+            keys.emplace_back(port_controls_binding(a, slot));
+        }
+    }
+    return keys;
+}
+
+void put_key_slots(const std::vector<std::string> &keys) {
+    for (size_t i = 0; i < keys.size(); i++) {
+        port_controls_set_binding(int(i) / PORT_CONTROLS_KEY_BINDS, int(i) % PORT_CONTROLS_KEY_BINDS, keys[i].c_str());
+    }
 }
 
 // (the lighting settings are the native renderer's modern look's: none of them does anything in the PS1 look)
@@ -392,9 +372,24 @@ void SetupFlow::choose(int page, int row, int choice) {
     } else if (r != nullptr && r->own == SetupOwn::compare) {
         compare_ = choice != 0;
     } else if (r != nullptr && r->own == SetupOwn::defaults && choice >= 0 && choice < default_set_count) {
-        device_ = default_sets[choice].device; // (the set in force picked again loads it again)
-        load_defaults(default_sets[choice]);
+        pick_set(choice);
     }
+}
+
+// Left and Right load each set they come to, so the way from Keyboard and Mouse to a controller's goes through Keyboard
+// Only. A controller's set has no keys of its own: it puts back those Keyboard Only replaced on the way
+void SetupFlow::pick_set(int choice) {
+    const DefaultSet &set = default_sets[choice];
+    if (set.device == keys_only && device_ != keys_only) {
+        passed_keys_ = key_slots();
+    } else if (set.device == pad && device_ == keys_only) {
+        put_key_slots(passed_keys_);
+    }
+    if (set.device != keys_only) {
+        passed_keys_.clear();
+    }
+    device_ = set.device;
+    load_defaults(set); // (the set in force picked again loads it again)
 }
 
 void SetupFlow::step(int page, int row, int delta) {
@@ -502,8 +497,7 @@ std::string SetupFlow::help(int page, int row) const {
     const SetupRowRef *r = ref(page, row);
     int s = 0, at = 0;
     if (found(r, s, at)) {
-        const char *does = page == buttons_page ? action_help(r->label) : nullptr;
-        return does != nullptr ? does : rows_.help(s, at);
+        return rows_.help(s, at);
     }
     const OwnText *text = r != nullptr ? own_text(r->own) : nullptr;
     return text != nullptr ? text->help : "";
@@ -611,7 +605,7 @@ void SetupFlow::remember() {
         }
     }
     scheme_was_ = port_controls_scheme();
-    mouse_look_was_ = port_controls_mouse_look();
+    passed_keys_.clear();
     for (const Page &page : pages) {
         for (int i = 0; i < page.count; i++) {
             int s = 0, at = 0;
@@ -639,7 +633,6 @@ void SetupFlow::put_back() {
         int a = int(i) / PORT_CONTROLS_MAX_BINDS, slot = int(i) % PORT_CONTROLS_MAX_BINDS;
         port_controls_set_binding(a, slot, binds_was_[i].c_str());
     }
-    port_controls_set_mouse_look(mouse_look_was_);
     port_controls_save();
     port_log("[menu] setup: cancelled, the settings put back\n");
 }
@@ -690,11 +683,9 @@ void SetupFlow::go_to(int page) {
         return;
     }
     compare_ = false;
+    passed_keys_.clear(); // (the set shown is the one stayed on)
     cue_ = page < model_.section() ? MenuCue::back : MenuCue::move;
     model_.open_at(page);
-    if (page == buttons_page) { // (on the column of the device picked)
-        model_.open_at_slot(page, model_.row(), device_ == pad ? PORT_CONTROLS_KEY_BINDS : 0);
-    }
     reached_ = std::max(reached_, page);
 }
 

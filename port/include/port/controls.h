@@ -13,6 +13,8 @@
 #ifndef PORT_CONTROLS_H
 #define PORT_CONTROLS_H
 
+#include "port/sticks.h" /* PortWalkKeys */
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -49,7 +51,7 @@ enum {
     PORT_ACT_QUICK_NEXT,   /* the quick item selector (game/st_quick_items.c): the next filled slot, */
     PORT_ACT_QUICK_PREV,   /* the previous one, */
     PORT_ACT_QUICK_USE,    /* and the selected one used */
-    PORT_ACT_QUICK_ITEMS,  /* the PS1's one button for magic and quick items (CIRCLE), for the Classic layout */
+    PORT_ACT_QUICK_ITEMS,  /* the PS1's one button for magic and quick items (CIRCLE), for the layouts with its buttons */
     PORT_ACT_MENU,         /* the game's menu (SELECT) */
     PORT_ACT_PAUSE,        /* the pause screen (START), and out of it again */
     /* the system: in play and in menus */
@@ -160,7 +162,7 @@ int port_controls_set_binding(int action, int slot, const char *name);
 void port_controls_reset_defaults(void);
 /* the control scheme picked last (PORT_SCHEME_*; the settings file's `scheme`), and picking one: its default
  * bindings into its own slots (a keyboard scheme the key slots, the controller's the controller slots; the others
- * kept), mouse look on for Keyboard and Mouse and off for Keyboard Only. Not saved: port_controls_save */
+ * kept). Not saved: port_controls_save */
 int port_controls_scheme(void);
 void port_controls_apply_scheme(int scheme);
 /* the first key or mouse button bound to the action, for a prompt ("E"); "" when it has none */
@@ -168,13 +170,11 @@ const char *port_controls_first_key(int action);
 /* the same, or a controller button when it has only those ("Pad y") */
 const char *port_controls_first_bound(int action);
 
-/* the mouse: sensitivity (1.0 = 0.15 degrees a count, 0.05 .. 20), invert Y, mouse look on */
+/* the mouse: sensitivity (1.0 = 0.15 degrees a count, 0.05 .. 20), invert Y. The mouse always turns and looks */
 double port_controls_mouse_sensitivity(void);
 void port_controls_set_mouse_sensitivity(double sensitivity);
 int port_controls_mouse_invert_y(void);
 void port_controls_set_mouse_invert_y(int invert);
-int port_controls_mouse_look(void);
-void port_controls_set_mouse_look(int on);
 
 /* writes the [controls] section of the settings file afresh (the rest of the file is kept, in its layout:
  * port/render/render.c, settings_write); 0, or -1 */
@@ -273,8 +273,8 @@ int port_controls_lead_button(int button);
 void port_controls_state_loaded(void);
 /* --kbm-events' `axis` lines: the controller axis' position (SDL_GamepadAxis; -32768 .. 32767), 0 without one */
 int port_controls_synthetic_axis(int axis);
-/* options: --kbm-events FILE, --kbm-log, --kbm-window WxH, --mouse-sensitivity S, --mouse-invert-y 0|1,
- * --mouse-look 0|1; 1 when taken */
+/* options: --kbm-events FILE, --kbm-log, --kbm-window WxH, --mouse-sensitivity S, --mouse-invert-y 0|1;
+ * 1 when taken */
 int port_controls_parse_option(int argc, char **argv, int *i);
 const char *port_controls_usage(void);
 
@@ -293,6 +293,9 @@ void port_controls_camera_captured(void);
 
 /* KF_PORT_HOOK(player_update_look) (src/game/player/player_motion.c, the end of player_update_look) */
 void port_hook_player_update_look(void);
+/* Forward, Back, Step Left and Step Right as the keyboard and mouse hold them now (a controller's buttons on them are
+ * left out); none in a replay */
+PortWalkKeys port_controls_walk_keys(void);
 /* KF_PORT_HOOK(player_turn_speed), (player_look_speed) in player_update_look and (player_walk_velocity) in
  * player_update_walk: the controller's analog sticks (port/include/port/sticks.h) set viewer.yaw_speed, pitch_speed
  * and walk_velocity before the game uses them; at rest they change nothing */

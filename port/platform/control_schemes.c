@@ -7,7 +7,9 @@
 
 static const char *const ids[PORT_SCHEME_COUNT] = {"keyboard_mouse", "keyboard", "controller"};
 static const char *const titles[PORT_SCHEME_COUNT] = {"Keyboard and Mouse", "Keyboard Only", "Controller"};
-static const char *const layout_ids[PORT_LAYOUT_COUNT] = {"modern", "classic"};
+static const char *const layout_ids[PORT_LAYOUT_COUNT] = {"souls", "classic", "twin_stick"};
+/* a layout's name in older files (until 2026-12-26, when its hands went from the triggers to the bumpers) */
+#define OLD_SOULS_ID "modern"
 
 /* versus mode's fights: player 1 on the left of the keyboard, player 2 on the arrows and the number pad (or the keys
  * right of the letters); the same with and without a mouse */
@@ -194,14 +196,15 @@ static const char *const keyboard[PORT_ACT_COUNT] = {
     [PORT_ACT_CINEMATIC] = "Pad misc1", /* the mute or share button */ \
     [PORT_ACT_FLY_FAST] = "Pad a"
 
-/* Modern: the sticks walk and look (port/sticks.h, twin) */
-static const char *const modern[PORT_ACT_COUNT] = {
+/* Souls: the hands on the bumpers, their magic on the triggers behind them; the sticks walk and look (port/sticks.h,
+ * twin) */
+static const char *const souls[PORT_ACT_COUNT] = {
     [PORT_ACT_LOOK_CENTER] = "Pad dpdown",
     [PORT_ACT_MAP] = "Pad back",
-    [PORT_ACT_RIGHT_HAND] = "Pad righttrigger",
-    [PORT_ACT_LEFT_HAND] = "Pad lefttrigger",
-    [PORT_ACT_CAST_RIGHT] = "Pad rightshoulder",
-    [PORT_ACT_CAST_LEFT] = "Pad leftshoulder",
+    [PORT_ACT_RIGHT_HAND] = "Pad rightshoulder",
+    [PORT_ACT_LEFT_HAND] = "Pad leftshoulder",
+    [PORT_ACT_CAST_RIGHT] = "Pad righttrigger",
+    [PORT_ACT_CAST_LEFT] = "Pad lefttrigger",
     [PORT_ACT_SWAP_RIGHT] = "Pad y",
     [PORT_ACT_SWAP_LEFT] = "Pad x",
     [PORT_ACT_INTERACT] = "Pad a",
@@ -216,10 +219,10 @@ static const char *const modern[PORT_ACT_COUNT] = {
     VERSUS_PAD(2P),
 };
 
-/* Classic: the PS1's own (Cross interacts, Triangle and Square are the hands, Circle the magic and the quick items and,
- * pressed before a hand's button, that hand's magic; Cross before a hand's button swaps it; both triggers level the
- * view), the left stick walks and turns (tank) */
-static const char *const classic[PORT_ACT_COUNT] = {
+/* Default (Classic) and Default (Twin Stick): the PS1's own (Cross interacts, Triangle and Square are the hands, Circle
+ * the magic and the quick items and, pressed before a hand's button, that hand's magic; Cross before a hand's button swaps
+ * it; both triggers level the view). The sticks alone differ: Classic's left walks and turns (tank), Twin Stick's are Souls' */
+static const char *const ps1[PORT_ACT_COUNT] = {
     [PORT_ACT_FORWARD] = "Pad dpup",
     [PORT_ACT_BACK] = "Pad dpdown",
     [PORT_ACT_STRAFE_LEFT] = "Pad leftshoulder",
@@ -269,7 +272,15 @@ const char *port_layout_id(int layout) {
 }
 
 int port_layout_of(const char *id) {
-    return word_of(id, layout_ids, PORT_LAYOUT_COUNT);
+    return id != NULL && strcmp(id, OLD_SOULS_ID) == 0 ? PORT_LAYOUT_SOULS : word_of(id, layout_ids, PORT_LAYOUT_COUNT);
+}
+
+int port_layout_ps1_buttons(int layout) {
+    return layout == PORT_LAYOUT_CLASSIC || layout == PORT_LAYOUT_TWIN_STICK;
+}
+
+int port_layout_twin_sticks(int layout) {
+    return layout != PORT_LAYOUT_CLASSIC;
 }
 
 static const char *entry_of(const char *const *table, int action) {
@@ -277,11 +288,11 @@ static const char *entry_of(const char *const *table, int action) {
 }
 
 const char *port_layout_binds(int layout, int action) {
-    return entry_of(layout == PORT_LAYOUT_CLASSIC ? classic : modern, action);
+    return entry_of(port_layout_ps1_buttons(layout) ? ps1 : souls, action);
 }
 
 const char *port_scheme_binds(int scheme, int action) {
-    return scheme == PORT_SCHEME_CONTROLLER ? port_layout_binds(PORT_LAYOUT_MODERN, action)
+    return scheme == PORT_SCHEME_CONTROLLER ? port_layout_binds(PORT_LAYOUT_SOULS, action)
                                             : entry_of(scheme == PORT_SCHEME_KEYBOARD ? keyboard : keyboard_mouse, action);
 }
 

@@ -83,27 +83,27 @@ static unsigned int blink_vblank; /* the vblank it was let through at */
 
 extern int port_program_current; /* game/st_overlay.c: the running program (3 = ST.EXE) */
 
-static int game_speed = 100, slow_motion = 100; /* percent */
+static int game_speed = PORT_GAME_SPEED_PS1, slow_motion = 100; /* percent */
 
-static int speed_now(void) {
-    int speed = game_speed * slow_motion / 100;
+static int tick_rate_now(void) {
+    int rate = port_tick_rate(game_speed) * slow_motion / 100;
 
-    return speed < PORT_GAME_SPEED_SLOWEST ? PORT_GAME_SPEED_SLOWEST : speed;
+    return rate < PORT_TICK_RATE_SLOWEST ? PORT_TICK_RATE_SLOWEST : rate;
 }
 
 void port_set_game_speed(int percent) {
     game_speed = percent;
-    tick_clock_set_speed(speed_now());
+    tick_clock_set_rate(tick_rate_now());
 }
 
 void port_set_slow_motion(int percent) {
     slow_motion = percent;
-    tick_clock_set_speed(speed_now());
+    tick_clock_set_rate(tick_rate_now());
 }
 
 int port_slow_tick_vblanks(void) {
-    const int retail = 100 * PORT_TICK_VBLANKS_RETAIL;
-    int longest = (retail + speed_now() - 1) / speed_now(), usual = retail / PORT_GAME_SPEED_MIN;
+    int rate = tick_rate_now(), longest = (PORT_TICK_RATE_VBLANKS + rate - 1) / rate;
+    int usual = PORT_TICK_RATE_VBLANKS / port_tick_rate(PORT_GAME_SPEED_MIN);
 
     return longest > usual ? longest - usual : 0;
 }

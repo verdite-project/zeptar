@@ -217,15 +217,16 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
   (`versus_*`, docs/VERSUS.md) are not in the template either: they join the file once they are changed. Keys an earlier build wrote that mean nothing now
   (`save_slot`, F6's quick-save slot until 2026-12-12; the settings that went on 2026-12-26, [F1_MENU.md](F1_MENU.md)) are read without a word and left out, with the comment right
   above them (but `menu_pause`'s, which was `show_fps`'s and `ui_scale`'s too), the next time the file is written (`render.c`, `retired_keys`).
-- **The format's version** (`settings_version`, the first key; `render.c`, `SETTINGS_VERSION`): 2 since the native
+- **The format's version** (`settings_version`, the first key; `render.c`, `SETTINGS_VERSION`): 3 since
+  `game_speed`'s 100 became 15 ticks a second (2026-12-26; an older file's number: [GAMEPLAY.md](GAMEPLAY.md)), 2 since the native
   renderer became the default (2026-12-06). Files written before have no such key: their template wrote
   `renderer = oracle` into every new file while the oracle was the default, so a player who always ran
   `--renderer native` still had it. **The migration**: in a file without `settings_version` (or older than 2),
   `renderer = oracle` reads as unset, so the native renderer runs; `renderer = native` and every other key read as
   they are. The writer (`settings_write`) brings such a file to the current format at its next save: it adds
-  `settings_version = 2` above the first key (with the template's comment) and rewrites the `renderer` line with
+  `settings_version = 3` above the first key (with the template's comment) and rewrites the `renderer` line with
   the renderer read (native, unless the player chose the oracle in the menu); the data folder's file is saved so
-  at the start of a session with a window (logged `moved to settings_version 2`). Files named by
+  at the start of a session with a window (logged `moved to settings_version 3`). Files named by
   `--render-settings` (the tests' fixtures) are only read. In a current file `renderer = oracle` is the player's
   choice and is kept. Test: `settings_migration` (`cmake/settings_migration.cmake`).
 - **Headless runs** (the tests, the comparisons) read no settings file unless `--render-settings FILE`

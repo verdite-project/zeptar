@@ -38,12 +38,6 @@ void mouse_settings() {
         port_controls_set_mouse_sensitivity(sens);
         save();
     }
-    bool look = port_controls_mouse_look() != 0;
-    if (ImGui::Checkbox("Mouse look", &look)) {
-        port_controls_set_mouse_look(look);
-        save();
-    }
-    ImGui::SameLine(0.0f, 30.0f);
     bool invert = port_controls_mouse_invert_y() != 0;
     if (ImGui::Checkbox("Invert Y", &invert)) {
         port_controls_set_mouse_invert_y(invert);
@@ -158,8 +152,6 @@ void controls_tab() {
 int controls_apply(const char *key, const char *value) {
     if (std::strcmp(key, "mouse_sensitivity") == 0) {
         port_controls_set_mouse_sensitivity(std::atof(value));
-    } else if (std::strcmp(key, "mouse_look") == 0) {
-        port_controls_set_mouse_look(std::atoi(value) != 0);
     } else if (std::strcmp(key, "mouse_invert_y") == 0) {
         port_controls_set_mouse_invert_y(std::atoi(value) != 0);
     } else {

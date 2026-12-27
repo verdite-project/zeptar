@@ -86,9 +86,10 @@ extern int port_program_current; /* game/st_overlay.c: the running program (3 = 
 #define SHIELD_SIZE_DEFAULT_NAME "100"
 /* the settings file's format (settings_version; docs/M2_FEATURES.md, "The settings file"): 1 (no key) the files
  * builds before 2026-12-06 wrote, whose template said renderer = oracle while the oracle was the default; 2 the
- * native renderer the default, a renderer = oracle line meant */
-#define SETTINGS_VERSION 2
-#define SETTINGS_VERSION_NAME "2"
+ * native renderer the default, a renderer = oracle line meant; 3 (2026-12-26) game_speed 100 is 15 ticks a second, until
+ * then 20 */
+#define SETTINGS_VERSION 3
+#define SETTINGS_VERSION_NAME "3"
 /* the settings file's version as read (0: no file read), and the renderer it chose (after the migration; the
  * command line not counted): settings_write keeps that renderer when it moves an older file to the current format */
 static int settings_file_version;
@@ -150,7 +151,8 @@ RenderSettings render_settings = {
     1,             /* skip_area_blackout: on */
     1,             /* status_display: on */
     PORT_HUD_FADE_OFF, /* hud_fade: always shown */
-    100,           /* game_speed: the PS1's */
+    -1,            /* game_speed: 100 with a window, the PS1's limit headless (render_options_done) */
+    0,             /* instant_wasd: off, the game's own walking */
     RENDER_GPU_UNSET, /* gpu: vulkan with a window, gl headless (render_options_done) */
     1,             /* potions_first: on */
     RENDER_CRT_OFF, /* crt: off */
@@ -160,8 +162,8 @@ RenderSettings render_settings = {
     CRT_CURVATURE_DEFAULT, /* crt_curvature */
     CRT_GLOW_DEFAULT, /* crt_glow */
     PAD_GLYPHS_AUTO, /* pad_glyphs: the controller's own look */
-    PORT_LAYOUT_MODERN, /* controller_layout */
-    PORT_STICKS_TWIN, /* stick_controls: the Modern layout's */
+    PORT_LAYOUT_SOULS, /* controller_layout */
+    PORT_STICKS_TWIN, /* stick_controls: the Souls layout's */
     PORT_STICK_VIEW_SPEED_MIN, /* stick_turn_speed: the game's own */
     0,             /* stick_invert_x: off */
     0,             /* stick_invert_y: off */
@@ -185,7 +187,6 @@ static int name_index(const char *value, const char *const *names, int n, int *o
 
 static const char *const hud_fade_names[PORT_HUD_FADE_COUNT] = { "off", "dim", "hide" };
 static const char *const pad_glyphs_names[] = { "auto", "playstation", "xbox", "switch" };
-static const char *const controller_layout_names[] = { "modern", "classic" }; /* PORT_LAYOUT_* */
 static const char *const stick_controls_names[] = { "tank", "twin" }; /* PORT_STICKS_* */
 
 static const RenderBackend *backend;
@@ -524,11 +525,13 @@ static int set_option(const char *key, const char *value) {
                           (int)(sizeof pad_glyphs_names / sizeof pad_glyphs_names[0]), &render_settings.pad_glyphs);
     } else if (strcmp(key, "controller_layout") == 0) {
         /* (the buttons follow in port/platform/controls.c; the sticks are the layout's until stick_controls is set) */
-        if (name_index(value, controller_layout_names, PORT_LAYOUT_COUNT, &render_settings.controller_layout) != 0) {
+        int layout = port_layout_of(value);
+
+        if (layout < 0) {
             return -1;
         }
-        render_settings.stick_controls =
-            render_settings.controller_layout == PORT_LAYOUT_CLASSIC ? PORT_STICKS_TANK : PORT_STICKS_TWIN;
+        render_settings.controller_layout = layout;
+        render_settings.stick_controls = port_layout_twin_sticks(layout) ? PORT_STICKS_TWIN : PORT_STICKS_TANK;
         return 0;
     } else if (strcmp(key, "stick_controls") == 0) {
         return name_index(value, stick_controls_names, 2, &render_settings.stick_controls);
@@ -554,6 +557,8 @@ static int set_option(const char *key, const char *value) {
         return on_off(value, &render_settings.mute_footsteps);
     } else if (strcmp(key, "fast_menu_loads") == 0) {
         return on_off(value, &render_settings.fast_menu_loads);
+    } else if (strcmp(key, "instant_wasd") == 0) {
+        return on_off(value, &render_settings.instant_wasd);
     } else if (strcmp(key, "game_speed") == 0) {
         char *end;
         long n = strtol(value, &end, 10);
@@ -619,6 +624,8 @@ static const char *const option_names[] = {
     "pad_glyphs",
     /* the controller's layout (port/include/port/control_schemes.h) and its sticks (port/include/port/sticks.h) */
     "controller_layout", "stick_controls", "stick_turn_speed", "stick_invert_x", "stick_invert_y",
+    /* the walk keys (port/include/port/sticks.h, port_keys_walk) */
+    "instant_wasd",
     /* the save slot (port/platform/save_slots.c keeps it; not in the template: written only while it differs from
      * the default, settings_write) */
     "current_slot",
@@ -707,6 +714,11 @@ PortStickOptions port_stick_options(void) {
     options.invert_x = render_settings.stick_invert_x;
     options.invert_y = render_settings.stick_invert_y;
     return options;
+}
+
+/* the walk keys at full speed at once (game/st_controls.c) */
+int port_instant_wasd(void) {
+    return render_settings.instant_wasd;
 }
 
 /* the HUD's fade when idle, where it applies (port/platform/hud_fade.c) */
@@ -860,7 +872,7 @@ int render_get_option(const char *key, char *out, int size) {
     } else if (strcmp(key, "pad_glyphs") == 0) {
         snprintf(out, (size_t)size, "%s", pad_glyphs_names[s->pad_glyphs]);
     } else if (strcmp(key, "controller_layout") == 0) {
-        snprintf(out, (size_t)size, "%s", controller_layout_names[s->controller_layout]);
+        snprintf(out, (size_t)size, "%s", port_layout_id(s->controller_layout));
     } else if (strcmp(key, "stick_controls") == 0) {
         snprintf(out, (size_t)size, "%s", stick_controls_names[s->stick_controls]);
     } else if (strcmp(key, "stick_turn_speed") == 0) {
@@ -883,6 +895,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->fast_menu_loads);
     } else if (strcmp(key, "game_speed") == 0) {
         snprintf(out, (size_t)size, "%d", s->game_speed);
+    } else if (strcmp(key, "instant_wasd") == 0) {
+        snprintf(out, (size_t)size, "%d", s->instant_wasd);
     } else if (strcmp(key, "gpu") == 0) {
         snprintf(out, (size_t)size, "%s", s->gpu == RENDER_GPU_VULKAN ? "vulkan" : "gl");
     } else if (strcmp(key, "setup_version") == 0) {
@@ -953,6 +967,7 @@ static const struct {
     { "--versus-damage-1p", "versus_damage_1p" }, { "--versus-damage-2p", "versus_damage_2p" },
     { "--versus-2d", "versus_2d" }, { "--versus-balance", "versus_balance" },
     { "--game-speed", "game_speed" },
+    { "--instant-wasd", "instant_wasd" },
     { "--status-display", "status_display" },
     { "--hud-fade", "hud_fade" },
     { "--potions-first", "potions_first" },
@@ -1130,8 +1145,9 @@ const char *render_usage(void) {
            "                    title (default 1; display only; 0 or the PS1 look: the PS1's black; docs/GAMEPLAY.md)\n"
            "  --status-display 0|1  native: the status icons as timers by the minimap (icon, bar, seconds left;\n"
            "                    default 1; display only; 0 or the PS1 look: the PS1's icons; docs/AUTOMAP.md)\n"
-           "  --game-speed 60..150  the game's speed in percent: walking, enemies, timers (default 100, the PS1's\n"
-           "                    limit; 75 is a typical speed on the console; docs/GAMEPLAY.md)\n"
+           "  --game-speed 80..200  the game's speed in percent: walking, enemies, timers (default 100, a typical speed on\n"
+           "                    the PS1; 133 is its limit, and the default with --headless; docs/GAMEPLAY.md)\n"
+           "  --instant-wasd 0|1  the walk keys at full speed at once (default 0; docs/CONTROLS.md)\n"
            "  --draw-distance N native, modern: extend the view N times (1..16; default 1: retail's fog and\n"
            "                    the map's range cut; creatures and objects keep retail's)\n"
            "  --render-debug vram|lighting|albedo|occlusion  native: show the VRAM store; or the 3D's light and\n"
@@ -1156,7 +1172,7 @@ const char *render_usage(void) {
            "                    than 4:3), 4:3, 16:9, 16:10, 21:9, ... (menus and movies stay 4:3)\n"
            "  --window WxH      the window's size, or maximized (the default; headless: the offscreen picture, 640x480)\n"
            "  --fullscreen      start fullscreen (F11 / Alt+Enter toggles)\n"
-           "  --interpolate 0|1 native: in-between pictures over the game's 20 Hz ticks (default 1; the PS1 look: off)\n"
+           "  --interpolate 0|1 native: in-between pictures over the game's ticks (default 1; the PS1 look: off)\n"
            "  --vsync 0|1       native, with a window: one picture per display refresh (default 1)\n"
            "  --frame-cap N     native: at most N pictures a second (default 0: none; with --vsync 0, uncapped)\n"
            "  --display-hz N    headless: pictures at a simulated N Hz display (tests; default 0: one per frame)\n"
@@ -1251,7 +1267,7 @@ static const char settings_template[] =
     "# none, vram (the VRAM store over the picture), lighting (light alone), albedo (textures alone),\n"
     "# occlusion (the ambient occlusion alone)\n"
     "debug = none\n"
-    "# high frame rate: pictures between the game's 20 Hz ticks, interpolated (1), or the ticks as they are (0)\n"
+    "# high frame rate: pictures between the game's ticks, interpolated (1), or the ticks as they are (0)\n"
     "interpolate = 1\n"
     "# one picture per display refresh (1), or as many as the frame cap allows (0)\n"
     "vsync = 1\n"
@@ -1293,8 +1309,8 @@ static const char settings_template[] =
     "stats_overlay = 1\n"
     "stats_special = 1\n"
     "stats_spoilers = 1\n"
-    "# the game's speed in percent (walking, turning, enemies, timers; not the music), 60 to 150. 100 is the PS1's\n"
-    "# limit; it ran slower in heavy scenes, and 75 is a typical speed there\n"
+    "# the game's speed in percent (walking, turning, enemies, timers; not the music), 80 to 200. 100 is a typical\n"
+    "# speed on the PS1, which slowed down in heavy scenes; 133 is the most it ever ran at\n"
     "game_speed = 100\n"
     "# the sound's volume in percent (Master), over the three below\n"
     "volume = 100\n"
@@ -1314,9 +1330,12 @@ static const char settings_template[] =
     "# keyboard or mouse is in use), or always playstation (the game's own buttons), xbox or switch (drawn in the\n"
     "# game's style)\n"
     "pad_glyphs = auto\n"
-    "# the controller's buttons (docs/CONTROLS.md): modern (the hands on the triggers, magic on the shoulders, twin\n"
-    "# sticks) or classic (the PS1's own layout). A change puts that layout's buttons into [controls]\n"
-    "controller_layout = modern\n"
+    "# the walk keys (W A S D) reach full speed at once (1); 0: they speed up and slow down as the game's walking does\n"
+    "instant_wasd = 0\n"
+    "# the controller's buttons (docs/CONTROLS.md): souls (the hands on the bumpers, magic on the triggers, twin\n"
+    "# sticks), classic (the PS1's own layout) or twin_stick (the PS1's buttons, twin sticks). A change puts that\n"
+    "# layout's buttons into [controls]\n"
+    "controller_layout = souls\n"
     "# a controller's sticks in play (docs/CONTROLS.md), both analog: tank (the left stick walks and turns, the right\n"
     "# looks up and down) or twin (the left walks and steps sideways, the right turns and looks); twin's turn and\n"
     "# look speed in percent of the game's (100 .. 300); the right stick's left / right and up / down swapped (1)\n"
@@ -1813,13 +1832,31 @@ void render_settings_print(void) {
     fflush(stdout);
 }
 
+/* Until settings_version 3 game_speed was in percent of the PS1's limit, 60 .. 150, and 100 the default that every file
+ * was written with: that one becomes today's 100. Any other was chosen, and goes on at the speed it was */
+#define SPEED_FROM_LIMIT_VERSION 3
+static void read_game_speed(const char *path, const char *value, int version) {
+    char today[16];
+    char *end;
+    long old = strtol(value, &end, 10);
+
+    if (version < SPEED_FROM_LIMIT_VERSION && *end == 0 && old >= 60 && old <= 150) {
+        snprintf(today, sizeof today, "%ld", old == 100 ? 100L : (old * 4 + 1) / 3);
+        value = today;
+        option_changed[option_index("game_speed")] = 1; /* (the next save writes it) */
+    }
+    if (set_option("game_speed", value) != 0) {
+        port_log("[render] %s: ignoring game_speed = %s\n", path, value);
+    }
+}
+
 /* the file's keys into render_settings. The migration (settings_version): a file without the key (or an older
  * one) was written by a build whose template said renderer = oracle while the oracle was the default, so its
  * renderer = oracle is not a choice: it is read as unset (native). renderer = native, and every other key, read
  * as they are */
 static void read_settings(const char *path, int write_missing) {
     FILE *f = fopen(path, "r");
-    char line[256], renderer[16] = "", sticks[16] = "";
+    char line[256], renderer[16] = "", sticks[16] = "", speed[16] = "";
     int section = 0; /* line_section's: 0 or 'r' (the general part), 'c' [controls], 'o' another */
     int version = 1, file_has_layout = 0;
 
@@ -1863,6 +1900,10 @@ static void read_settings(const char *path, int write_missing) {
             snprintf(renderer, sizeof renderer, "%.*s", (int)sizeof renderer - 1, value); /* (applied below, once the version is known) */
             continue;
         }
+        if (strcmp(key, "game_speed") == 0) {
+            snprintf(speed, sizeof speed, "%.*s", (int)sizeof speed - 1, value); /* (by the version, below) */
+            continue;
+        }
         if (strcmp(key, "stick_controls") == 0) {
             snprintf(sticks, sizeof sticks, "%.*s", (int)sizeof sticks - 1, value); /* (after the layout, below) */
             continue;
@@ -1871,6 +1912,9 @@ static void read_settings(const char *path, int write_missing) {
             port_log("[render] %s: ignoring %s = %s\n", path, key, value);
         } else if (strcmp(key, "controller_layout") == 0) {
             file_has_layout = 1;
+            if (strcmp(value, port_layout_id(render_settings.controller_layout)) != 0) {
+                option_changed[option_index(key)] = 1; /* (an older name: the next save writes today's) */
+            }
         }
     }
     fclose(f);
@@ -1879,6 +1923,9 @@ static void read_settings(const char *path, int write_missing) {
         port_log("[render] %s: ignoring stick_controls = %s\n", path, sticks);
     }
     settings_file_version = version;
+    if (speed[0] != 0) {
+        read_game_speed(path, speed, version);
+    }
     if (renderer[0] != 0) {
         if (version < 2 && strcmp(renderer, "oracle") == 0) {
             port_log("[render] %s: renderer = oracle read as the default, native (the file is older than "
@@ -1908,6 +1955,10 @@ static void frame_open_hook(void) {
 
 int render_options_done(void) {
     int i;
+
+    if (render_settings.game_speed < 0) { /* (a test, a comparison: the PS1's tick, three vblanks) */
+        render_settings.game_speed = port_options.headless ? PORT_GAME_SPEED_PS1 : PORT_GAME_SPEED_DEFAULT;
+    }
 
     /* the settings file, then the command line over it. A session with a window reads (and creates) the data
      * folder's settings.ini; a headless run (the tests) only the file --render-settings names */

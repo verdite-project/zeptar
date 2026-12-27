@@ -75,11 +75,11 @@ static void expect_preview_sliders_live() {
     }
 }
 
-// Each key once, in its tab (docs/F1_MENU.md's table): what a page holds, and none of the 81 settings left out
+// Each key once, in its tab (docs/F1_MENU.md's table): what a page holds, and none of the 82 settings left out
 static void expect_tabs() {
     static const struct {
         const char *key, *tab;
-    } places[] = {{"interpolate", "display"},  {"show_fps", "display"},         {"game_speed", "gameplay"},
+    } places[] = {{"interpolate", "display"},  {"show_fps", "display"},         {"game_speed", "gameplay"}, {"instant_wasd", "controls"},
                   {"scale", "graphics"},       {"status_display", "interface"}, {"automap", "interface"},
                   {"hud_fade", "interface"},   {"shield_size", "graphics"},     {"fast_menu_loads", "gameplay"},
                   {"ui_scale", "menu"},        {"versus_time", "gameplay"},
@@ -100,7 +100,7 @@ static void expect_tabs() {
     }
     const menu::Row *own = menu::menu_option_rows(&options); // (General's Menu; the developers' Tools)
     add(own, options, "menu");
-    constexpr size_t settings_in_all = 81; // (a new setting: one more)
+    constexpr size_t settings_in_all = 82; // (a new setting: one more)
     if (tab_of.size() != settings_in_all) {
         std::printf("FAIL: %zu settings in the tables, not %zu\n", tab_of.size(), settings_in_all);
         failures++;
@@ -118,9 +118,9 @@ static void expect_game_speed() {
     const menu::Row *r = row_of("game_speed");
     bool ok = r != nullptr && r->kind == menu::RowKind::slider && r->min == PORT_GAME_SPEED_MIN &&
               r->max == PORT_GAME_SPEED_MAX && r->step == 1 && r->stop_count == 5 && r->stops[0] == r->min &&
-              r->stops[1] == 75 && r->stops[2] == 100 && r->stops[3] == 125 && r->stops[4] == r->max;
+              r->stops[1] == PORT_GAME_SPEED_DEFAULT && r->stops[2] == PORT_GAME_SPEED_PS1 && r->stops[3] == 167 && r->stops[4] == r->max;
     if (!ok) {
-        std::printf("FAIL: game_speed is not a slider of 60 to 150 with the stops 60, 75, 100, 125, 150\n");
+        std::printf("FAIL: game_speed is not a slider of 80 to 200 with the stops 80, 100, 133, 167, 200\n");
         failures++;
     }
 }

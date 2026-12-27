@@ -103,10 +103,11 @@ live; none needs a restart.
 | | | Sound Effects | `sfx_volume` (new) | 0..100 % | yes: heard while dragging (in the mix) |
 | | | Movies and Voices | `video_volume` (new) | 0..100 % | yes: heard while dragging (in the mix) |
 | | | Mute Footsteps | `mute_footsteps` (new) | 0, 1 | yes: the player's own steps from the next one on ([AUDIO.md](AUDIO.md) "Mute Footsteps") |
-| Controls | Controller | Controller Layout | `controller_layout` | modern, classic | yes: the next vblank; the controller slots of Key Bindings and Stick Controls become the layout's ([CONTROLS.md](CONTROLS.md) sections 1 and 5) |
+| Controls | Keyboard | Instant WASD (new) | `instant_wasd` | 0, 1 | yes: the next tick ([CONTROLS.md](CONTROLS.md) "Instant WASD") |
+| | Controller | Controller Layout | `controller_layout` | souls, classic, twin_stick | yes: the next vblank; the controller slots of Key Bindings and Stick Controls become the layout's ([CONTROLS.md](CONTROLS.md) sections 1 and 5) |
 | | | Button Prompts (new) | `pad_glyphs` | auto, playstation, xbox, switch | yes: the next picture (see "Controller looks") |
 | | | Stick Controls, Turn Speed, Invert Right Stick X, Invert Right Stick Y | `stick_controls`, `stick_turn_speed`, `stick_invert_x`, `stick_invert_y` | tank, twin; 100..300 %; 0, 1 | yes: the next tick ([CONTROLS.md](CONTROLS.md) section 5) |
-| Gameplay | Speed | Game Speed | `game_speed` | 60..150 %; 100 is the PS1's limit and the default | yes ([GAMEPLAY.md](GAMEPLAY.md)) |
+| Gameplay | Speed | Game Speed | `game_speed` | 80..200 %; 100, the default, is a typical PS1 speed, 133 the PS1's limit | yes ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Run Button | `run_button` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Walk Speed | `walk_speed` (new) | 50..100 % | yes, with Run Button |
 | | Doors and Loading | Seamless Doors | `seamless_doors` (new) | 0, 1 | yes (native, modern; [SEAMLESS.md](SEAMLESS.md)) |
@@ -192,7 +193,7 @@ The section ids for `--ui-open` / `--ui-shot` are `display, graphics, audio, con
 general, guide, mods, report, quit`, and `cheats` while it is shown. The sections that were folded into others on 2026-12-19
 keep their ids: `framerate` opens Display at Frame Rate, `map` Interface at Map, `updates` General at Updates and
 `menu` General at Menu (`section_aliases`, `port/ui/player_rows.cpp`). `setup` and `setup-PAGE` (welcome, lighting,
-controls, buttons, display, gameplay, interface, ready) open the first-start setup's pages.
+controls, display, audio, gameplay, interface, ready) open the first-start setup's pages.
 
 ### General
 
@@ -311,7 +312,7 @@ and never saved, the settings neither:
 The rows under the first are dimmed while the cheat is off (the marks' while the area has none). The keys are bindings ([CONTROLS.md](CONTROLS.md)), in a group at
 the end of Key Bindings that is listed only while the cheat is on: V starts and ends the flight (a controller's mute
 or share button), the walking keys move where the camera looks, the mouse or the right stick looks, X and Left Ctrl
-(RB and LB; Y and X in the Classic layout) rise and sink, Left Shift (A) is four times as fast.
+(RB and LB; Y and X in the Classic and Twin Stick layouts) rise and sink, Left Shift (A) is four times as fast.
 The controller's sticks are the camera's in flight, in both stick layouts, with the player's inverted axes; a stick still
 pushed as the flight ends walks the player only once it is let go and pushed again (test `cinematic_sticks`).
 
@@ -455,7 +456,7 @@ The mouse's steps (`number_at`): whole units on a range of 100 or less, else hun
 | the four volumes, Ambient Occlusion, Deeper Shadows, Vignette, Film Grain | 0..100 | 1 (1%) | 5 |
 | Field of View | 40..110 degrees | 1 degree (coarser than 1% of 70 by nature) | 1 |
 | Shield Size | 60..100% | 1 | 5 |
-| Game Speed | 60..150% | 1 | between its presets 60, 75, 100, 125, 150 (a row's `stops`) |
+| Game Speed | 80..200% | 1 | between its presets 80, 100, 133, 167, 200 (a row's `stops`) |
 | Map: Map Opacity, Opacity (minimap) | 40..100, 20..100% | 1 | 5 |
 | Map: Size (minimap) | 10..45% | 1 | 1 |
 | Map: Range (minimap) | 1..8 blocks | 1 block | 1 |
@@ -502,7 +503,7 @@ wheel, a controller slot a controller button or trigger, and a press of the othe
 gives up a key slot's wait). F1 or Escape gives up, Delete empties the slot, and the wait ends by itself after
 5 s (`PORT_CONTROLS_LISTEN_MS`; in `--kbm-events` runs 300 vblanks). Delete (Square) on a slot empties it. Above the
 actions, under Defaults, the three control schemes ([CONTROLS.md](CONTROLS.md) section 1): Keyboard and Mouse Defaults
-and Keyboard Only Defaults put that scheme's keys back (the key slots; mouse look on, or off for Keyboard Only),
+and Keyboard Only Defaults put that scheme's keys back (the key slots),
 Controller Defaults the selected Controller Layout's buttons (the controller slots); the other slots are kept, and a note names the
 scheme picked last. The actions are the game's features by name, in groups: Movement, Combat,
 Items, View, System, Menus, Versus Mode: Player 1 and Player 2 (its fights' keys, CONTROLS.md "Versus mode") and, with

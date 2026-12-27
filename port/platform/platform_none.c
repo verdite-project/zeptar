@@ -215,6 +215,12 @@ int port_controls_lead(double *yaw, double *pitch) {
     return 0;
 }
 
+PortWalkKeys port_controls_walk_keys(void) {
+    PortWalkKeys none = { 0, 0 };
+
+    return none;
+}
+
 void port_hook_menu_page_flip(void) {
 }
 

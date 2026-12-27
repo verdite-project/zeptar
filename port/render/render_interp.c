@@ -6,8 +6,9 @@
  * (render_tick_factor): nothing here assumes 20 Hz.
  *
  * - The camera (the world chunk's eye, view rotation and translation): eye and translation lerped, the
- *   rotation slerped. It snaps (the latest tick is drawn as it is) when the eye moved more than 4000 units or
- *   the view turned more than a quarter turn in a tick (a warp, a cut), and when either record has no world
+ *   rotation slerped but for the mouse's turn, which goes by its own yaw and pitch (render_interp_setup). It snaps
+ *   (the latest tick is drawn as it is) when the eye moved more than 4000 units or the view turned more than a
+ *   quarter turn in a tick beside the mouse's turn (a warp, a cut), and when either record has no world
  *   (an area change passes through the loading picture; a state load resets the records).
  * - Model parts (render_model.c) go to world space with their own tick's camera, pair by identity, lerp and
  *   slerp there, and come back through the picture's camera.
@@ -306,7 +307,8 @@ int render_seam_crossed(const RFrame *cur, const RFrame *prev) {
 
 void render_interp_setup(RInterp *ip, const RFrame *cur, const RFrame *prev, float t, float tcam) {
     /* (versus mode's camera moves at most about 500 units a frame: more is its cut to the winner) */
-    double cut = cur != NULL && cur->versus ? 1500.0 : R_SNAP_CAMERA_DIST, d2 = 0.0;
+    double cut = cur != NULL && cur->versus ? 1500.0 : R_SNAP_CAMERA_DIST, d2 = 0.0, mouse_yaw, mouse_pitch;
+    RCamera from;
     int i;
 
     memset(ip, 0, sizeof *ip);
@@ -326,13 +328,20 @@ void render_interp_setup(RInterp *ip, const RFrame *cur, const RFrame *prev, flo
 
         d2 += d * d;
     }
-    if (d2 > cut * cut ||
-            render_rotation_cos_half(ip->cur.r, ip->prev.r) < R_SNAP_CAMERA_TURN) {
+    /* The mouse can turn the view any way round in one tick. Slerped, a turn and a look at once go by the shortest arc,
+     * which rolls the picture, and more than a quarter turn passed for a cut. So the last tick's camera is first given
+     * the mouse's turn of this tick, and the picture's camera takes back the share of it still to come */
+    mouse_yaw = (double)cur->mouse_yaw - (double)prev->mouse_yaw;
+    mouse_pitch = (double)cur->mouse_pitch - (double)prev->mouse_pitch;
+    from = ip->prev;
+    render_camera_turn(&from, mouse_yaw, mouse_pitch);
+    if (d2 > cut * cut || render_rotation_cos_half(ip->cur.r, from.r) < R_SNAP_CAMERA_TURN) {
         ip->snap = 1; /* a warp, a cut: the latest tick as it is */
         return;
     }
     ip->on = 1;
-    render_camera_lerp(&ip->prev, &ip->cur, (double)tcam, &ip->view);
+    render_camera_lerp(&from, &ip->cur, (double)tcam, &ip->view);
+    render_camera_turn(&ip->view, mouse_yaw * ((double)tcam - 1.0), mouse_pitch * ((double)tcam - 1.0));
 }
 
 /* ---- seamless doors (docs/SEAMLESS.md) ------------------------------------------------------------ */

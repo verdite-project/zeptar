@@ -1,6 +1,6 @@
 # M2h: high frame rate
 
-The game runs at 20 Hz (VSync(3); its other speeds: section 11). M2h draws pictures between its ticks: the native
+The game runs at 15 Hz at Game Speed 100% and 20 Hz (the PS1's VSync(3)) at 133% ([GAMEPLAY.md](GAMEPLAY.md); section 11). M2h draws pictures between its ticks: the native
 renderer presents once per display refresh (vsync), per frame-cap period, or as fast as it draws, and
 each picture is the latest tick's record with the camera and the models moved back toward the previous
 tick's by how far the picture's time is between the two ticks' timestamps. The picture is one tick
@@ -33,10 +33,10 @@ The plan is [M2_RENDERER_PLAN.md](M2_RENDERER_PLAN.md) (sections 3, 4 and 6), th
    own running time does not shake the interpolation); headless the simulated vblank time (runs repeat
    exactly), and, at a game speed whose ticks are not whole vblanks, the rest of a vblank up to the tick's even
    time (section 11). `render_tick_factor` gives `t = (now - latest) / (latest - previous)`, clamped to 0..1;
-   a gap over `R_TICK_GAP_NS` (250 ms: a load, a hitch, a pause) gives 1 (the latest tick as it is).
+   a gap over `R_TICK_GAP_NS` (300 ms: a load, a hitch, a pause) gives 1 (the latest tick as it is).
    Nothing assumes 20 Hz: the factor is from the actual interval.
 2. **The camera** (`render_interp_setup`): the world chunk's eye, view rotation and translation of both
-   records (`render_camera_of`). The picture's camera lerps the eye and slerps the rotation by `tcam`
+   records (`render_camera_of`). The picture's camera lerps the eye and slerps the rotation by `tcam`, the mouse's turn apart
    (= `t`, or `1 + t` with the extrapolation option). The world's quarter-turn matrices are rebuilt
    from the interpolated rotation. At `t` = 1 the camera is the latest record's exactly
    (`exact`): the world then takes retail's integer path, so a picture at a tick is bit-identical to
@@ -88,7 +88,7 @@ A snap draws the latest tick as it is (no blend) for the thing that snapped:
 
 | Case | Rule |
 | --- | --- |
-| Warp, teleport, camera cut | the eye moved more than 4000 units (`R_SNAP_CAMERA_DIST`) or the view turned more than a quarter turn (`R_SNAP_CAMERA_TURN`, cos of the half angle under 0.7071) between the ticks: the camera and every model snap |
+| Warp, teleport, camera cut | the eye moved more than 4000 units (`R_SNAP_CAMERA_DIST`) or the view turned more than a quarter turn (`R_SNAP_CAMERA_TURN`, cos of the half angle under 0.7071) between the ticks, the mouse's own turn left out ([CONTROLS.md](CONTROLS.md) section 3): the camera and every model snap |
 | The cinematic camera's flight ends | the record before is of the flight, this one is not: the camera and every model snap |
 | Area change, loading picture | either record has no world chunk: no interpolation (the arrival's first tick is drawn as it is) |
 | State load (F-load, `--load-state`) | the records are reset; the first tick after the load has no previous record: drawn as it is, interpolation resumes from the next |
@@ -96,7 +96,7 @@ A snap draws the latest tick as it is (no blend) for the thing that snapped:
 | Vertices jump | a vertex-animated part's vertex moved more than 3000 units (`R_SNAP_PART_DIST`, through the pose) between the ticks (`part_vertices_jumped`): its latest vertices, not lerped. Area 6's falling corpses (objects 24 and 25) fall by their vertices, then go back up to the ceiling in one tick and fall again; lerped, they flew back up through the picture |
 | New identity | no previous chunk: drawn at its latest pose through the picture's camera |
 | Removed identity | gone at the tick (it is not in the latest record) |
-| Long gap (load, hitch over 250 ms, pause) | `t` = 1 |
+| Long gap (load, hitch over 300 ms, pause) | `t` = 1 |
 | Repeated identities (placements sharing an id) | paired in order (the n-th with the n-th) |
 
 `R_BASE_KEEP` records (drawn over the last picture: the loading screen, menus over a frozen picture)
@@ -135,11 +135,11 @@ The native settings line adds `interpolate, vsync, frame cap`.
   backward; it prints the jumps and holds the simple scheme gives (a short tick after a long one jumps,
   a long one after a short one holds: inherent in interpolating over the actual intervals). Then: the
   hands lerp in camera space, repeated identities pair in order, a warp snaps, a new identity appears at
-  its latest pose, a record after a load is not interpolated, a hitch over 250 ms gives `t` = 1, `t` = 1
+  its latest pose, a record after a load is not interpolated, a hitch over 300 ms gives `t` = 1, `t` = 1
   is bit-identical to the tick's primitives, `t` = 0.5 moves. `test_hud_gauges` (`test_render.c`): a gauge's edge
   lerps, and t = 1, interpolation off and the other HUD records draw the latest tick's.
 - `ti_speed` (`test_interp.inc`): every game speed from 60 to 150% at 60 and 240 Hz, each picture one tick behind its
-  time, none held; ctest `game_speed_even_100`, `_125`, `_137` (section 11).
+  time, none held; ctest `game_speed_even_133`, `_167`, `_183` (section 11).
 - ctest `render_highfps` (240 Hz simulated, at least 100 interpolated pictures), `render_highfps_ps1`, `render_highfps_ps1_combat` (the PS1 look: interpolated, the replay's check 0 differ;
 section 10), `render_highfps_ps1_off` (the PS1 look with interpolation off: none), `cap_lead`, `cap_lead_ps1`
   (`cmake/cap_lead_check.cmake`: headless at real time, frame cap 240, vsync off, a steady mouse turn with the
@@ -329,11 +329,13 @@ renderer's.
 
 ## 11. Game speeds whose ticks are not whole vblanks
 
-At 60, 75, 100 and 150% ([GAMEPLAY.md](GAMEPLAY.md) "Game speed") a tick is 5, 4, 3 or 2 vblanks. At any other percent
-it is not a whole number (2.4 at 125%), and ticks come 2 or 3 vblanks apart by turns. Each tick is the same step of the
+(The measurements below are of 2026-12-19, their percents the PS1's limit's: multiply by 4/3 for today's, 75% there is 100% now.)
+
+At 80, 100, 133 and 200% ([GAMEPLAY.md](GAMEPLAY.md) "Game speed") a tick is 5, 4, 3 or 2 vblanks. At any other percent
+it is not a whole number (2.4 at 167%), and ticks come 2 or 3 vblanks apart by turns. Each tick is the same step of the
 game, so pictures placed by the ticks' arrivals show that step over 33 ms, then over 50 ms: a judder.
 
-**The even times.** Tick k comes at vblank floor(k * P), with P = 300 / percent vblanks a tick, and belongs at k * P: a
+**The even times.** Tick k comes at vblank floor(k * P), with P = 1200 / rate vblanks a tick (the rate: `port_tick_rate`), and belongs at k * P: a
 fraction of a vblank later, never earlier (`port_tick_fraction`, `port/sdk/tick_clock.c`). Its record takes the fraction
 as it closes (`RFrame.late`), and `render_records_stamp` puts the record's time at the even time, not the arrival. The
 stamps are then exactly P apart, and `render_tick_factor` over them moves everything at one speed: the camera, the
@@ -345,19 +347,17 @@ picture's time. No picture needs a tick that has not come: the even time is neve
 interpolation off, the oracle, and headless with a picture a tick the newest record is drawn at once, as before.
 
 **Latency.** The pictures are one tick behind, as at every speed, and behind the arrivals by the fraction. With
-percent / gcd(300, percent) = q the fractions are 0, 1/q .. (q - 1)/q of a vblank in turn: (q - 1) / 2q on average, under
+rate / gcd(1200, rate) = q the fractions are 0, 1/q .. (q - 1)/q of a vblank in turn: (q - 1) / 2q on average, under
 one vblank (16.7 ms) at most. That is the least there is for even pictures: the tick that comes latest against its even
-time waits for nothing. At 60, 75, 100 and 150% q is 1 and nothing is added. The mouse's turn is not delayed at any speed
+time waits for nothing. At 80, 100, 133 and 200% q is 1 and nothing is added. The mouse's turn is not delayed at any speed
 (the mouse lead puts the whole turn so far on each picture's camera, from the picture's own pair of records).
 
 | Speed | P (vblanks) | q | Added, mean / most (ms) |
 | --- | --- | --- | --- |
-| 60, 75, 100, 150% | 5, 4, 3, 2 | 1 | 0 / 0 |
-| 96% | 3.125 | 8 | 7.3 / 14.6 |
-| 110% | 2.727 | 11 | 7.6 / 15.2 |
-| 120% | 2.5 | 2 | 4.2 / 8.4 |
-| 125% | 2.4 | 5 | 6.7 / 13.4 |
-| 137% | 2.190 | 137 | 8.3 / 16.6 |
+| 80, 100, 133, 200% | 5, 4, 3, 2 | 1 | 0 / 0 |
+| 128% | 3.125 | 8 | 7.3 / 14.6 |
+| 160% | 2.5 | 2 | 4.2 / 8.4 |
+| 167% | 2.395 | 167 | 8.3 / 16.6 |
 
 **Measured** (2026-12-19, `tools/highfps/even.py` on `--picture-log`, headless at a simulated display; the largest distance
 of a picture's step from the mean step, in percent of it; "before" is the same build with the records stamped at their

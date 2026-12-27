@@ -169,13 +169,6 @@ void saved() {
     port_controls_save();
 }
 
-// (what the mouse's looking goes by does nothing with it off)
-bool mouse_looks() {
-    return port_controls_mouse_look() != 0;
-}
-std::string needs_mouse_look() {
-    return mouse_looks() ? "" : "Requires Mouse Look.";
-}
 // the sensitivity in hundredths (1.00: 0.15 degrees a mouse count)
 const OwnRow sensitivity = {
     "Mouse Sensitivity", "How fast the view turns with the mouse.",
@@ -184,16 +177,10 @@ const OwnRow sensitivity = {
     [](int v) { port_controls_set_mouse_sensitivity(v / 100.0); saved(); },
     5, 500, 5,
     [](int v, char *out, size_t size) { std::snprintf(out, size, "%d.%02d", v / 100, v % 100); },
-    nullptr, nullptr, mouse_looks, nullptr, nullptr, needs_mouse_look,
-};
-const OwnRow mouse_look = {
-    "Mouse Look", "Turns and looks up and down with the mouse.", RowKind::toggle,
-    [] { return port_controls_mouse_look(); }, [](int v) { port_controls_set_mouse_look(v); saved(); },
 };
 const OwnRow invert_y = {
     "Invert Mouse Y", "Moving the mouse forward looks down.", RowKind::toggle,
     [] { return port_controls_mouse_invert_y(); }, [](int v) { port_controls_set_mouse_invert_y(v); saved(); },
-    0, 1, 1, nullptr, nullptr, nullptr, mouse_looks, nullptr, nullptr, needs_mouse_look,
 };
 // the control schemes (port/include/port/control_schemes.h): each puts its default keys or buttons back
 void pick_scheme(int scheme) {
@@ -202,13 +189,13 @@ void pick_scheme(int scheme) {
 }
 const OwnRow scheme_keyboard_mouse = {
     "Keyboard and Mouse Defaults",
-    "Restores the default keys and mouse buttons and turns on Mouse Look. Controller buttons are not changed.",
+    "Restores the default keys and mouse buttons. Controller buttons are not changed.",
     RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { pick_scheme(PORT_SCHEME_KEYBOARD_MOUSE); },
 };
 const OwnRow scheme_keyboard = {
     "Keyboard Only Defaults",
-    "Restores keys for playing without a mouse (Q/E turn, R/V look, F interacts) and turns off Mouse Look. "
-    "Controller buttons are not changed.",
+    "Restores keys for playing without a mouse (Q/E turn, R/V look, F interacts). "
+    "The mouse still looks. Controller buttons are not changed.",
     RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { pick_scheme(PORT_SCHEME_KEYBOARD); },
 };
 const OwnRow scheme_controller = {
@@ -630,12 +617,12 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
             break;
         case Source::controls:
             words(RowKind::heading, "Mouse");
-            for (const OwnRow *row : {&mouse_look, &sensitivity, &invert_y}) {
+            for (const OwnRow *row : {&sensitivity, &invert_y}) {
                 own(*row);
             }
             own(release_mouse_note);
             if (const menu::Tab *tab = shared_tab(spec.id)) {
-                add_setting_rows(tab->rows, tab->row_count); // (Controller)
+                add_setting_rows(tab->rows, tab->row_count); // (Keyboard, Controller)
             }
             words(RowKind::note, "In menus the left stick acts as the D-pad. Change buttons in Key Bindings.");
             words(RowKind::heading, "Menu Keys");

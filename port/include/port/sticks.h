@@ -57,8 +57,15 @@ typedef struct {
     int right, ahead;
 } PortWalk;
 
+/* the walk keys held: -1, 0 or 1 each way (two opposite ones: 0) */
+typedef struct {
+    int right, ahead;
+} PortWalkKeys;
+
 /* (port/render/render.c) the player's settings: stick_controls, stick_turn_speed, stick_invert_x, stick_invert_y */
 PortStickOptions port_stick_options(void);
+/* (port/render/render.c) the setting instant_wasd */
+int port_instant_wasd(void);
 
 /* an axis as SDL gives it (-32768 .. 32767) as -1 .. 1 */
 float port_stick_position(int sdl_value);
@@ -73,6 +80,9 @@ int port_stick_look(PortStickAxis *axis, const PortSticks *sticks, const PortSti
  * each part by its own share, which would bend a part-diagonal push towards the nearer axis; the velocity returned
  * allows for that, so the player goes where the stick points, at the stick's speed */
 PortWalk port_stick_walk(const PortSticks *sticks, const PortStickOptions *options, PortWalk now, int limit);
+/* Instant WASD: the walk keys as the left stick pushed all the way, whatever the layout: the top speed at once, and a
+ * turn round at once. An axis no key is held along stays as the buttons left it */
+PortWalk port_keys_walk(PortWalkKeys keys, PortWalk now, int limit);
 /* the left stick walks ahead or back now */
 int port_stick_walks_ahead(const PortSticks *sticks, const PortStickOptions *options);
 

@@ -119,8 +119,9 @@ typedef struct {
                              render_status_row.c); 0 or the PS1 look: retail's places */
     int hud_fade;         /* native, modern: the HUD fades when idle, PORT_HUD_FADE_* (port/hud_fade.h; 0 off, default;
                              display only); 0 or the PS1 look: always shown */
-    int game_speed;       /* the game's speed in percent of the PS1's 20 ticks a second (100, default):
+    int game_speed;       /* the game's speed in percent (100, default: 15 ticks a second; 133: the PS1's 20):
                              PORT_GAME_SPEED_MIN .. MAX */
+    int instant_wasd;     /* the walk keys at full speed at once (port/sticks.h, port_keys_walk) */
     int gpu;              /* RENDER_GPU_*: read once, when the window opens */
     int potions_first;    /* the item use page lists the healing and magic potions first (1, default; gameplay;
                              game/st_use_item.c); 0: retail's item id order */
@@ -133,9 +134,9 @@ typedef struct {
     int crt_curvature;    /* custom: 0..100, the tube's curve */
     int crt_glow;         /* custom: 0..100, bright parts bleeding around */
     int pad_glyphs;       /* the controller's button pictures in the prompts (port/ui/pad_glyphs.h): PAD_GLYPHS_* */
-    int controller_layout; /* PORT_LAYOUT_* (port/include/port/control_schemes.h): modern (default) or classic */
+    int controller_layout; /* PORT_LAYOUT_* (port/include/port/control_schemes.h): souls (default), classic or twin_stick */
     /* the controller's analog sticks in play (port/include/port/sticks.h) */
-    int stick_controls;   /* PORT_STICKS_*: tank or twin (the Modern layout's default) */
+    int stick_controls;   /* PORT_STICKS_*: tank or twin (the layout's until it is set) */
     int stick_turn_speed; /* twin: the right stick's top speeds, percent of the game's */
     int stick_invert_x;   /* twin: the right stick's left and right swapped */
     int stick_invert_y;   /* the right stick's up and down swapped */
@@ -422,7 +423,7 @@ typedef struct {
 #define R_SNAP_CAMERA_DIST 4000.0 /* the eye moved more than this in a tick: a warp, a cut */
 #define R_SNAP_CAMERA_TURN 0.7071 /* cos of the half angle of a quarter turn: turned more than 90 degrees */
 #define R_SNAP_PART_DIST 3000.0   /* a part moved more than this: a new occupant of the slot, a warp */
-#define R_TICK_GAP_NS 250000000ull /* ticks further apart than this are not interpolated (a hitch, a load) */
+#define R_TICK_GAP_NS 300000000ull /* ticks further apart than this are not interpolated (a hitch, a load) */
 
 /* how a picture between two ticks is drawn */
 typedef struct {

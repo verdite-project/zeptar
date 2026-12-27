@@ -1,7 +1,7 @@
 // The first-start setup (docs/PRESETS.md, docs/F1_MENU.md "The first-start setup"): the shape holyland's, citadel's
 // and verdite1's share (holyland docs/port/PLAYER_UI.md "The first-start setup", citadel port/ui/setup_model.hpp):
 // in the player menu's own window, a Welcome with the presets as cards (Original, Balanced, Modern), then a
-// page per subject the player walks to the end (Controls, Buttons, Display, Gameplay, Map and HUD, Ready). A card applies its preset at once (the
+// page per subject the player walks to the end (Controls, Display, Audio, Gameplay, Map and HUD, Ready). A card applies its preset at once (the
 // game behind shows it) and goes on; the pages' rows are the player menu's own (found by section id and label), so
 // each behaves and saves as in F1.
 //
@@ -10,7 +10,6 @@
 //                   again from F1) puts back what the setup changed and closes
 //   Lighting        the lighting rows in a narrow panel beside the game's view (its own, or the preview:
 //                   setup_preview.h), and Compare; passed over while the PS1 look (Original) has no use for them
-//   Buttons         the hands, their magic and swaps, the quick items: Key Bindings' own rows, the same keys
 //   Other pages     the rows move as the player menu's; Next, Q / E, L1 / R1, Start go on and back; Back (Esc,
 //                   Circle) goes back a page
 //   Ready           Finish
@@ -156,6 +155,7 @@ private:
     // the next page that way that is of use, or the same page at the end
     int page_beside(int page, int direction) const;
     void apply(int preset);
+    void pick_set(int choice);
     void remember();
     void put_back();
     // the preset whose values the settings hold now, or -1
@@ -174,8 +174,9 @@ private:
     // what the setup can change, as it was when it opened (Cancel): settings keys, and the pages' rows
     std::vector<std::pair<std::string, std::string>> keys_was_;
     std::vector<std::pair<std::pair<int, int>, std::string>> rows_was_;
-    std::vector<std::string> binds_was_; // every action's slots, then the scheme and mouse look (Cancel)
-    int scheme_was_ = 0, mouse_look_was_ = 1;
+    std::vector<std::string> binds_was_; // every action's slots, then the scheme (Cancel)
+    int scheme_was_ = 0;
+    std::vector<std::string> passed_keys_; // the key slots Keyboard Only took over, until a set is stayed on (pick_set)
 };
 
 } // namespace player_menu

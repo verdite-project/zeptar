@@ -175,7 +175,7 @@ const Row audio_rows[] = {
 
 // the extended stats (port/stats/stats_options.c's keys, docs/STATS.md)
 const Choice stats_spoilers[] = {{"Figures Only", "0"}, {"Hidden Effects", "1"}, {"Everything", "2"}};
-const int game_speeds[] = {60, 75, 100, 125, 150}; // (port/host.h: PORT_GAME_SPEED_MIN, MAX)
+const int game_speeds[] = {80, 100, 133, 167, 200}; // (port/host.h: PORT_GAME_SPEED_MIN, MAX)
 
 const int walk_speeds[] = {50, 60, 70, 75, 80, 85, 90, 95, 100};
 const Choice versus_times[] = {{"30 s (PS1)", "30"}, {"45 s", "45"}, {"60 s", "60"}, {"75 s", "75"},
@@ -185,8 +185,8 @@ const int versus_damages[] = {10, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400}
 const Row gameplay_rows[] = {
     {nullptr, "Speed", "", RowKind::heading},
     {"game_speed", "Game Speed",
-     "Speed of movement, enemies and timers. Audio is not affected. 100% is the default; 75% is a typical PS1 speed.",
-     RowKind::slider, nullptr, 0, 60, 150, 1, "%d%%", 0, true, game_speeds, COUNT(game_speeds)},
+     "Speed of movement, enemies and timers. Audio is not affected. 100% is a typical PS1 speed; 133% is the fastest the PS1 ran.",
+     RowKind::slider, nullptr, 0, 80, 200, 1, "%d%%", 0, true, game_speeds, COUNT(game_speeds)},
     {"run_button", "Run Button",
      "Hold the Run key to move faster. Running drains the weapon and magic gauges, lowers defense and prevents weapon "
      "attacks.",
@@ -312,16 +312,22 @@ const Choice pad_glyph_looks[] = {{"Auto", "auto"},
                                   {"Switch", "switch"}};
 
 // a controller's buttons (port/include/port/control_schemes.h) and sticks (port/include/port/sticks.h)
-const Choice controller_layouts[] = {{"Modern", "modern"}, {"Classic (PS1)", "classic"}};
+const Choice controller_layouts[] = {{"Souls", "souls"},
+                                     {"Default (Classic)", "classic"},
+                                     {"Default (Twin Stick)", "twin_stick"}};
 const Choice stick_layouts[] = {{"Tank (PS1)", "tank"}, {"Twin-Stick", "twin"}};
 const Choice stick_turn_speeds[] = {
     {"1x (PS1)", "100"}, {"1.5x", "150"}, {"2x", "200"}, {"2.5x", "250"}, {"3x", "300"}};
 
 const Row controls_rows[] = {
+    {nullptr, "Keyboard", "", RowKind::heading},
+    {"instant_wasd", "Instant WASD",
+     "The walk keys reach full speed at once. Off: they speed up and slow down as the game's own walking does.",
+     RowKind::toggle},
     {nullptr, "Controller", "", RowKind::heading},
     {"controller_layout", "Controller Layout",
-     "Modern puts the hands on the triggers, magic on the shoulder buttons and quick items on the D-pad. Classic is the "
-     "PS1 layout. Changing the layout resets controller buttons.",
+     "Souls puts the hands on the bumpers, magic on the triggers and quick items on the D-pad. The Defaults have the "
+     "PS1's buttons, with its stick controls or twin sticks. Changing the layout resets controller buttons.",
      RowKind::choice, controller_layouts, COUNT(controller_layouts)},
     {"pad_glyphs", "Button Prompts",
      "Button icons shown in prompts. Auto follows the keyboard or controller in use. The others always show that "

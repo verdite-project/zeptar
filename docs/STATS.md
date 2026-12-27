@@ -41,8 +41,8 @@ whose range has Square) shows the next page of figures; each screen that has som
 
 The F1 menu has them all under Interface, "Item Screens" ([F1_MENU.md](F1_MENU.md)).
 
-Units: weight as the game shows it (the record's weight * 100 / 454, with tenths); times in seconds at the game's
-20 ticks a second.
+Units: weight as the game shows it (the record's weight * 100 / 454, with tenths); times in seconds at Game Speed
+100%, 15 ticks a second.
 
 ## How it works
 
@@ -327,7 +327,7 @@ REPAIR lists the rows drawn (`[stats] marks shop_repair: 0 7* 23, cursor 1`: the
 
 | Question | Result |
 | --- | --- |
-| tick rate in play | 3 vblanks a tick, 20 ticks a second (headless, no load in the way) |
+| tick rate in play | 3 vblanks a tick, 20 ticks a second (headless, no load in the way; the times below at that speed) |
 | timers last twice their peak | yes: item 268 6000 ticks (peak 3000) = 5 min; item 290 600 (300) = 30 s; item 292 1200 (600) = 60 s; item 293 600 (300) = 30 s |
 | the model against the game | exact on 13,000 random sets |
 | arrow with a magic on the bow hand | code reading as above; not measured |
