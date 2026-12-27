@@ -1,9 +1,10 @@
 # The F1 menu's Report a Problem (docs/PROBLEM_REPORTS.md), made with --report-at in a headless run (nothing opened:
 # the issue form's link goes to <zip>.url.txt):
-#   1. the log from memory (the output a pipe), with Include Quick Save (F2 first): the zip's files, the quick save
-#      in saves/, game.txt's place and log source, the link to verdite-project/zeptar's form with its boxes
+#   1. the log from memory (the output a pipe), in play, after an F2: the zip's files, the picture,
+#      the quick save taken for the report (it loads) and the slot's in saves/, game.txt's place and log source, the link to verdite-project/zeptar's form with its boxes
 #   2. the output sent to a file: that file is the log
 #   3. as the launcher starts it (ZEPTAR_LAUNCHER=1): the launcher's zeptar.log and zeptar.prev.log are the logs
+#   4. Create Report chosen in the open F1 menu: the menu closes, and the quick save where the player stands is in the zip
 # In each, no text in the zip or the link holds the user's name or the home folder, which the data folder's path, the
 # settings file's path, a variable and the logs all put there on purpose.
 #
@@ -34,7 +35,9 @@ if(NOT in_home EQUAL 0)
     set(scratch "${home_fwd}/.cache") # (the data folder under the home folder: its path must be redacted)
 endif()
 # (a folder of the test's own, under the home folder, with the user's name in its name too)
-set(data "${scratch}/zeptar-report-test-${user}")
+string(MD5 build "${DIR}") # (two builds' tests may run at once)
+string(SUBSTRING "${build}" 0 8 build)
+set(data "${scratch}/zeptar-report-test-${user}-${build}")
 file(REMOVE_RECURSE ${DIR} "${data}")
 file(MAKE_DIRECTORY ${DIR} "${data}")
 set(ENV{ST_DATA_DIR} "${data}")
@@ -118,17 +121,25 @@ function(all_clean step url)
 endfunction()
 
 # 1. the log from memory, with the quick save
-run(1 --max-vblanks 1200 --press 1000:F2 --report-at 1100,quick)
+run(1 --automap --max-vblanks 1200 --press 1000:F2 --report-at 1100)
 unpack(1 zip url)
-foreach(f README.txt system.txt game.txt settings.ini environment.txt logs/game.log saves/q0.stquick)
+foreach(f README.txt system.txt game.txt settings.ini environment.txt logs/game.log screenshot.png
+        saves/quick-now.stquick saves/quick-now.stamap saves/quick/q0.stquick)
     if(NOT EXISTS ${DIR}/1/${f})
         message(FATAL_ERROR "report_check (1): no ${f} in ${zip}")
     endif()
 endforeach()
-if(EXISTS ${DIR}/1/saves/q0.ststate)
+if(EXISTS ${DIR}/1/saves/quick/q0.ststate OR EXISTS ${DIR}/1/saves/quick-now.ststate)
     message(FATAL_ERROR "report_check (1): the quick save's exact state is in the zip")
 endif()
+file(GLOB rest "${data}/reports/*")
+if(NOT rest STREQUAL "")
+    message(FATAL_ERROR "report_check (1): left behind: ${rest}")
+endif()
 file(READ ${DIR}/1/game.txt game)
+if(game MATCHES "No (quick save|screenshot)")
+    message(FATAL_ERROR "report_check (1): something was left out:\n${game}")
+endif()
 want(1 game.txt "${game}" "Where: " "(area " "Log: the port's own lines kept in memory" "Started by: itself"
     "Save slot: 1")
 file(READ ${DIR}/1/system.txt system)
@@ -141,10 +152,13 @@ file(READ ${DIR}/1/logs/game.log log)
 want(1 logs/game.log "${log}" "[slots] slot 1: ~/")
 want(1 "the link" "${url}" "https://github.com/verdite-project/zeptar/issues/new?template=report.yml" "&where=" "&details=")
 all_clean(1 "${url}")
+run(1_load --quick-load ${DIR}/1/saves/quick-now.stquick --max-vblanks 1500)
+file(READ ${DIR}/report_1_load.log log)
+want(1_load "the game's output" "${log}" "[quick] loaded: ")
 
 # 2. the output sent to a file: it is the log
 execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --renderer oracle --skip-frontend
-        --render-settings "${ini}" --max-vblanks 200 --report-at 150
+        --render-settings "${ini}" --max-vblanks 400 --report-at 150
     RESULT_VARIABLE r OUTPUT_FILE "${data}/output.log" ERROR_FILE "${data}/output.log")
 if(NOT r EQUAL 0 AND NOT r EQUAL 2)
     message(FATAL_ERROR "report_check (2): the game ended with ${r}")
@@ -154,8 +168,8 @@ file(READ ${DIR}/2/game.txt game)
 want(2 game.txt "${game}" "Log: the game's output, ~" "output.log")
 file(READ ${DIR}/2/logs/game.log log)
 want(2 logs/game.log "${log}" "[programs] running ST.EXE")
-if(EXISTS ${DIR}/2/saves)
-    message(FATAL_ERROR "report_check (2): saves in a report without Include Quick Save")
+if(NOT EXISTS ${DIR}/2/saves/quick/q0.stquick)
+    message(FATAL_ERROR "report_check (2): the slot's quick save is not in the report")
 endif()
 all_clean(2 "${url}")
 
@@ -163,7 +177,7 @@ all_clean(2 "${url}")
 set(ENV{ZEPTAR_LAUNCHER} 1)
 file(WRITE "${data}/zeptar.log" "[launcher-test] this run, in ${home}/x by ${user}\n")
 file(WRITE "${data}/zeptar.prev.log" "[launcher-test] the run before, in ${home}\n")
-run(3 --max-vblanks 200 --report-at 150)
+run(3 --max-vblanks 400 --report-at 150)
 unset(ENV{ZEPTAR_LAUNCHER})
 unpack(3 zip url)
 file(READ ${DIR}/3/game.txt game)
@@ -174,6 +188,17 @@ file(READ ${DIR}/3/logs/previous.log previous)
 want(3 logs/previous.log "${previous}" "[launcher-test] the run before, in ~")
 all_clean(3 "${url}")
 
+# 4. the F1 menu's row
+run(4 --renderer native --window 1280x720 --max-vblanks 1300 --ui-open report
+    --kbm-events ${CMAKE_CURRENT_LIST_DIR}/../tools/kbm/report_row.txt)
+unpack(4 zip url)
+foreach(f screenshot.png saves/quick-now.stquick)
+    if(NOT EXISTS ${DIR}/4/${f})
+        message(FATAL_ERROR "report_check (4): no ${f} in ${zip}")
+    endif()
+endforeach()
+all_clean(4 "${url}")
+
 file(REMOVE_RECURSE "${data}")
-message(STATUS "report_check: 3 reports made; the files, the logs and the link as they should be, no user name or "
+message(STATUS "report_check: 4 reports made; the files, the logs and the link as they should be, no user name or "
     "home folder in them")

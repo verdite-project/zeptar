@@ -32,8 +32,11 @@ target_compile_options(st_monocypher PRIVATE -w -O2)
 # The launcher's parts without a window (no SDL): tested on their own (tests/launcher_test.cpp)
 add_library(st_launcher_core STATIC
     process.cpp game_process.cpp game_stopped.cpp report_lines.cpp setup_flow.cpp sha256.cpp release_update.cpp
-    curl_download.cpp update_check_thread.cpp mod_list.cpp mod_fetch.cpp)
-target_include_directories(st_launcher_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    curl_download.cpp update_check_thread.cpp mod_list.cpp mod_fetch.cpp
+    # the crash report, with the parts the game's report is made of (docs/PROBLEM_REPORTS.md)
+    crash_report.cpp ${CMAKE_SOURCE_DIR}/port/report/pc_facts.cpp ${CMAKE_SOURCE_DIR}/port/report/report_bundle.cpp
+    ${CMAKE_SOURCE_DIR}/port/report/report_text.cpp ${CMAKE_SOURCE_DIR}/port/report/zip_archive.cpp)
+target_include_directories(st_launcher_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/port/report)
 target_compile_options(st_launcher_core PRIVATE ${ST_LAUNCHER_FLAGS})
 target_compile_definitions(st_launcher_core PRIVATE ZEPTAR_VERSION="${ZEPTAR_VERSION}")
 target_link_libraries(st_launcher_core PUBLIC st_update_core st_cjson st_monocypher)

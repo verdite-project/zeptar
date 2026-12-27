@@ -47,7 +47,7 @@ UPDATES
 
 REPORTING A PROBLEM
   F1 > Report a Problem > Create Report saves a zip and opens a GitHub issue form. Attach the zip and describe what
-  happened. If the game closes with an error, the launcher shows the end of the log.
+  happened. If the game closes with an error, the launcher's Report problem does the same.
 
 RUNNING THE GAME WITHOUT THE LAUNCHER
   zeptar --disc PATH, or plain zeptar once the launcher has remembered the disc.

@@ -28,10 +28,13 @@ public:
     // A text file's first head_lines lines and its last tail_bytes, redacted; false when it could not be read
     bool add_log(const std::string &name, const std::filesystem::path &path, std::size_t head_lines,
                  std::size_t tail_bytes);
-    // A save as it is: nothing past 8 MB a file or 32 MB of saves in all
+    // A save as it is: nothing past 8 MB a file or 16 MB of saves in all (GitHub takes a 25 MB zip)
     void add_save(const std::string &name, const std::filesystem::path &path);
-    // Each file of a folder as a save, as prefix + its name
+    // Each file of a folder as a save, as prefix + its name, the last written first; not the exact states (megabytes,
+    // for the build that made them only) or the thumbnails
     void add_save_folder(const std::string &prefix, const std::filesystem::path &folder);
+    // A save slot (<data>/saves/slotNN): its quick saves in saves/quick/, its manual saves in saves/manual/
+    void add_save_slot(const std::filesystem::path &slot);
 
     // The zip, written whole as <folder>/<stem>.zip (a .tmp put in place, the folder made): its path, or nullopt
     std::optional<std::filesystem::path> write(const std::filesystem::path &folder, const std::string &stem) const;

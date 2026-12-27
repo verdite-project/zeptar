@@ -1,0 +1,4 @@
+# report_zip (cmake/report_check.cmake; --ui-open report): Create Report chosen in the open menu, which closes, and the
+# game in play again takes the report's quick save.
+900 key down Return
+902 key up Return

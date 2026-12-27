@@ -95,11 +95,11 @@ project's key are installed. `ZEPTAR_UPDATE_CHECK=0` turns the check off.
 
 ## Report a problem
 
-In the game: **F1 > Report a Problem > Create Report**. It saves a zip (log, settings, system details) and opens a
-GitHub issue form in your browser. Attach the zip and describe what happened. Nothing is sent automatically.
+In the game: **F1 > Report a Problem > Create Report**. It saves a zip (log, settings, system details, a
+screenshot and your saves) and opens a GitHub issue form in your browser. Attach the zip and describe what happened. Nothing is sent automatically.
 
-If the game closes with an error, the launcher shows the end of the log. You can also
-[open an issue](https://github.com/verdite-project/zeptar/issues) and attach `zeptar.log`.
+If the game closes with an error, the launcher shows the end of the log, and **Report problem** there does the
+same.
 
 ## Known issues
 

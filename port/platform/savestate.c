@@ -101,6 +101,10 @@ void port_state_notify(const char *format, ...) {
     message_until = port_run_seconds() + 3.0;
 }
 
+void port_state_notify_hold(double seconds) {
+    message_until = port_run_seconds() + seconds;
+}
+
 const char *port_state_message(void) {
     return message;
 }

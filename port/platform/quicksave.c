@@ -18,6 +18,7 @@
  */
 #include "quicksave.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -65,6 +66,7 @@ typedef struct {
     char area_name[104];   /* the area's, "my-mod/sunken_hall", until the mods are in; "" none */
     int exact;             /* a teleport to `to`, not to an arrival point */
     PortTeleportPlace to;
+    int for_report;        /* the problem report's: the image and its map only, its messages in the log alone */
     int patient;           /* the command line's: waits as long as it takes */
     double since;
     int refused_logged;
@@ -90,6 +92,22 @@ static int image_only;      /* --quick-image-only */
 static uint8_t image_buf[IMAGE_MAX];
 
 static const char *const kind_names[] = { "", "Save", "Load", "Teleport" };
+
+/* a message about the active request: on the screen, or for a report's in the log alone */
+static void tell(const char *format, ...) __attribute__((__format__(__printf__, 1, 2)));
+static void tell(const char *format, ...) {
+    char text[1200];
+    va_list args;
+
+    va_start(args, format);
+    vsnprintf(text, sizeof(text), format, args);
+    va_end(args);
+    if (active.for_report) {
+        port_log("[quick] (for a report) %s\n", text);
+    } else {
+        port_state_notify("%s", text);
+    }
+}
 
 static void quick_path(char *out, size_t size, const Request *r) {
     snprintf(out, size, "%s", r->path);
@@ -167,6 +185,21 @@ void port_quick_request_save_in(int slot) {
 void port_quick_request_load_from(int slot, const char *path) {
     start(PORT_QUICK_LOAD, 1, path);
     active.slot = slot;
+}
+
+void port_quick_request_report_save(const char *path) {
+    start(PORT_QUICK_SAVE, 0, path);
+    active.for_report = 1;
+}
+
+int port_quick_report_save_waits(void) {
+    return active.kind == PORT_QUICK_SAVE && active.for_report;
+}
+
+void port_quick_report_save_cancel(void) {
+    if (port_quick_report_save_waits()) {
+        active.kind = PORT_QUICK_NONE;
+    }
 }
 
 /* ---- The teleport's target (F9, F10) -------------------------------------------------------- */
@@ -324,13 +357,13 @@ static void refuse_now(const char *why) {
         return;
     }
     if (port_run_seconds() - active.since > KEY_PATIENCE) {
-        port_state_notify("%s: %s", kind_names[active.kind], why);
+        tell("%s: %s", kind_names[active.kind], why);
         active.kind = PORT_QUICK_NONE;
     }
 }
 
 static void fail_now(const char *why) {
-    port_state_notify("%s: %s", kind_names[active.kind], why);
+    tell("%s: %s", kind_names[active.kind], why);
     active.kind = PORT_QUICK_NONE;
 }
 
@@ -437,14 +470,21 @@ static int write_now(const void *image, int size, const PortQuickInfo *info) {
     save_file_header(&h, SAVE_KIND_QUICK, size, info, port_build_id());
     /* port_vblank counts this vblank before its safe point saves (from st_quick_vblank: counted) */
     h.vblank = port_vblank_count + (port_quick_vblank_end ? 0 : 1);
-    save_thumb_capture(); /* (the last picture presented: this play frame's) */
+    if (!active.for_report) {
+        save_thumb_capture(); /* (the last picture presented: this play frame's) */
+    }
     mods = port_scripts_save();
     ok = save_file_write(path, &h, image, mods);
     free(mods);
     active.kind = PORT_QUICK_NONE;
     if (!ok) {
-        port_state_notify("Save: cannot write %s", path);
+        tell("Save: cannot write %s", path);
         return 0;
+    }
+    if (active.for_report) {
+        port_automap_quick_saved(path);
+        port_log("[quick] saved for a report (area %d)\n", info->area);
+        return 1;
     }
     /* and the exact state beside it, at the end of this vblank, with this file's stamp */
     exact_path(exact, sizeof(exact), path);
@@ -791,7 +831,7 @@ void port_quick_vblank(void) {
     if (active.kind != PORT_QUICK_NONE && !active.patient && !port_quick_taking &&
         port_run_seconds() - active.since > KEY_PATIENCE + 1.0) {
         /* (the game never took it: a scene, an area load that went on) */
-        port_state_notify("%s: not now, try again in play", kind_names[active.kind]);
+        tell("%s: not now, try again in play", kind_names[active.kind]);
         active.kind = PORT_QUICK_NONE;
     }
 }

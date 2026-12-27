@@ -54,8 +54,7 @@ the data folder; without `--disc` or `ST_DISC` the game starts on it (`port/plat
 
 ## The game stopped
 
-Zeptar writes no crash reports (Verdite1's game writes a report folder with a stack; the stopped page there opens
-it). So the launcher decides from the exit code (`launcher/game_stopped.cpp`):
+The game writes no crash reports of its own. So the launcher decides from the exit code (`launcher/game_stopped.cpp`):
 
 - a crash: exit code 3 (the game's crash handler, `port/platform/host.c`, logs the fault and exits with 3), or a fault
   the system ended it for (Windows' `0xC0000005` and the like, a signal on Linux): "The game crashed";
@@ -63,8 +62,8 @@ it). So the launcher decides from the exit code (`launcher/game_stopped.cpp`):
 - nothing for 0, Ctrl+C, closing the console or a kill asked for (SIGHUP, SIGINT, SIGTERM).
 
 The page (`res/stopped.rml`, `stopped_page.cpp`) shows the log's last 12 lines (the launcher appends "the game ended
-with exit code N"), Open log folder, Copy log, Close. Without a window, an SDL message box says the same.
-What Verdite1 has and Zeptar lacks: a stack in a report, and a report folder to send.
+with exit code N"), Open folder, Copy log, Report problem and Close. Report problem
+(`launcher/crash_report.cpp`) saves a report and opens the issue form: [PROBLEM_REPORTS.md](PROBLEM_REPORTS.md). Without a window, an SDL message box says the same.
 
 ## The window
 
@@ -189,12 +188,12 @@ The launcher is built beside the game (`ST_LAUNCHER`, on with SDL3): `out/<prese
 data folder elsewhere to see a first start without touching your own: `ST_DATA_DIR=<empty folder>`.
 `ZEPTAR_LAUNCHER_GAME` names another game program (the tests' pretend game). The test `launcher`
 (`launcher/tests/launcher_test.cpp` with `tests/fake_game.cpp`) covers the report lines, the commands, the log, the
-stopped decision, the setup flow and the update checks; `check_disc`, `check_disc_wrong` and `data_status` run the
+stopped decision, the crash report, the setup flow and the update checks; `check_disc`, `check_disc_wrong` and `data_status` run the
 game's commands (the first and last on the retail disc).
 
 ## Not done
 
-- A crash report with a stack, and a "Report the problem" button (Holyland makes a zip and opens the issue form).
+- A stack of its own in the crash report (the log holds the crash handler's).
 - Delta updates (Holyland's): the packages are small enough without.
 - macOS: Zeptar has no Mac build.
 - `.chd` discs: the game reads `.cue`/`.bin`/`.iso` only.

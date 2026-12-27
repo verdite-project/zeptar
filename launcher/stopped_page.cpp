@@ -2,6 +2,8 @@
 #include "stopped_page.h"
 
 #include "process.h"
+#include "report_bundle.hpp"
+#include "report_text.hpp"
 #include "window.h"
 
 #include <SDL3/SDL.h>
@@ -50,6 +52,23 @@ void show_pop_up(const GameStopped &stopped) {
         std::fprintf(stderr, "[launcher] cannot tell the player the game stopped: %s\n", SDL_GetError());
 }
 
+// The report made and the issue form opened, with the folder that holds the zip; what the page says of it
+std::string report_problem(const std::filesystem::path &data, const CrashFacts &facts) {
+    const std::optional<CrashReport> made = make_crash_report(data, facts);
+    if (!made)
+        return "The report could not be saved in " + utf8(data / "reports") + ".";
+    const std::string name = utf8(made->zip.filename());
+    std::fprintf(stderr, "[launcher] report saved: %s\n", name.c_str());
+    if (report::keep_link_instead(made->zip, made->url))
+        return "Report saved: " + name + ".";
+    open_folder(utf8(made->zip.parent_path()));
+    if (!SDL_OpenURL(made->url.c_str())) {
+        std::fprintf(stderr, "[launcher] cannot open the issue form: %s\n", SDL_GetError());
+        return "Report saved: " + name + ". Attach it to a new issue at github.com/verdite-project/zeptar/issues.";
+    }
+    return "Report saved: " + name + ". Drag it from the open folder into the GitHub form in your browser.";
+}
+
 } // namespace
 
 std::string stopped_title(const GameStopped &stopped) {
@@ -60,11 +79,12 @@ std::string stopped_body(const GameStopped &stopped) {
     const std::string where = stopped.log.empty() ? "" : " The log is in:";
     if (stopped.kind == StopKind::crash)
         return "Zeptar crashed (" + stopped.how +
-               "). Sending the log, with what you were doing, helps get this fixed." + where;
+               "). Choose Report problem to save a report and open a form for it." + where;
     return "Zeptar stopped with an error (" + stopped.how + "). The end of the log shows why." + where;
 }
 
-void show_game_stopped(const GameStopped &stopped, const std::string &version_text) {
+void show_game_stopped(const std::filesystem::path &data, const CrashFacts &facts, const std::string &version_text) {
+    const GameStopped &stopped = facts.stopped;
     std::fprintf(stderr, "[launcher] the game stopped: %s\n", stopped.how.c_str());
     std::unique_ptr<Window> window = Window::open("Zeptar");
     if (!window) {
@@ -73,6 +93,7 @@ void show_game_stopped(const GameStopped &stopped, const std::string &version_te
     }
     const std::string folder = log_folder(stopped);
     const std::string log = log_end(stopped.log);
+    std::string report_note;
     while (window->begin_frame()) {
         window->show_page("stopped.rml");
         window->set_text("title", stopped_title(stopped));
@@ -90,6 +111,10 @@ void show_game_stopped(const GameStopped &stopped, const std::string &version_te
             if (!SDL_SetClipboardText(whole.c_str()))
                 std::fprintf(stderr, "[launcher] cannot copy the log: %s\n", SDL_GetError());
         }
+        window->set_text("report-note", report_note);
+        window->set_classes("report-note", report_note.empty() ? "hidden" : "");
+        if (window->take_action("report"))
+            report_note = report_problem(data, facts);
         if (window->take_action("close"))
             return;
         window->end_frame();
