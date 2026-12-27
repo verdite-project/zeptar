@@ -1,23 +1,124 @@
-# The Guide's keys (player_menu_guide; --ui-open guide, 1280x720): Down three times to Damage, Return gives its page
-# the keys, Down scrolls it three times, Escape gives the keys back to the topics, Down moves to Elements, Escape
-# closes the menu.
-420 key down S
-422 key up S
-430 key down S
-432 key up S
-440 key down S
-442 key up S
-460 key down Return
-462 key up Return
-480 key down S
-482 key up S
-490 key down S
-492 key up S
-500 key down S
-502 key up S
-520 key down Escape
-522 key up Escape
-540 key down S
-542 key up S
-560 key down Escape
-562 key up Escape
+# The Guide on the d-pad (player_menu_guide; --ui-open guide, 1280x720): Down, pressed until the focus is past Damage,
+# scrolls each page longer than its column before it goes to the next topic; Up goes back; B closes the menu.
+420 pad down Pad dpdown
+422 pad up Pad dpdown
+424 pad down Pad dpdown
+426 pad up Pad dpdown
+428 pad down Pad dpdown
+430 pad up Pad dpdown
+432 pad down Pad dpdown
+434 pad up Pad dpdown
+436 pad down Pad dpdown
+438 pad up Pad dpdown
+440 pad down Pad dpdown
+442 pad up Pad dpdown
+444 pad down Pad dpdown
+446 pad up Pad dpdown
+448 pad down Pad dpdown
+450 pad up Pad dpdown
+452 pad down Pad dpdown
+454 pad up Pad dpdown
+456 pad down Pad dpdown
+458 pad up Pad dpdown
+460 pad down Pad dpdown
+462 pad up Pad dpdown
+464 pad down Pad dpdown
+466 pad up Pad dpdown
+468 pad down Pad dpdown
+470 pad up Pad dpdown
+472 pad down Pad dpdown
+474 pad up Pad dpdown
+476 pad down Pad dpdown
+478 pad up Pad dpdown
+480 pad down Pad dpdown
+482 pad up Pad dpdown
+484 pad down Pad dpdown
+486 pad up Pad dpdown
+488 pad down Pad dpdown
+490 pad up Pad dpdown
+492 pad down Pad dpdown
+494 pad up Pad dpdown
+496 pad down Pad dpdown
+498 pad up Pad dpdown
+500 pad down Pad dpdown
+502 pad up Pad dpdown
+504 pad down Pad dpdown
+506 pad up Pad dpdown
+508 pad down Pad dpdown
+510 pad up Pad dpdown
+512 pad down Pad dpdown
+514 pad up Pad dpdown
+516 pad down Pad dpdown
+518 pad up Pad dpdown
+520 pad down Pad dpdown
+522 pad up Pad dpdown
+524 pad down Pad dpdown
+526 pad up Pad dpdown
+528 pad down Pad dpdown
+530 pad up Pad dpdown
+532 pad down Pad dpdown
+534 pad up Pad dpdown
+536 pad down Pad dpdown
+538 pad up Pad dpdown
+540 pad down Pad dpup
+542 pad up Pad dpup
+544 pad down Pad dpup
+546 pad up Pad dpup
+548 pad down Pad dpup
+550 pad up Pad dpup
+552 pad down Pad dpup
+554 pad up Pad dpup
+556 pad down Pad dpup
+558 pad up Pad dpup
+560 pad down Pad dpup
+562 pad up Pad dpup
+564 pad down Pad dpup
+566 pad up Pad dpup
+568 pad down Pad dpup
+570 pad up Pad dpup
+572 pad down Pad dpup
+574 pad up Pad dpup
+576 pad down Pad dpup
+578 pad up Pad dpup
+580 pad down Pad dpup
+582 pad up Pad dpup
+584 pad down Pad dpup
+586 pad up Pad dpup
+588 pad down Pad dpup
+590 pad up Pad dpup
+592 pad down Pad dpup
+594 pad up Pad dpup
+596 pad down Pad dpup
+598 pad up Pad dpup
+600 pad down Pad dpup
+602 pad up Pad dpup
+604 pad down Pad dpup
+606 pad up Pad dpup
+608 pad down Pad dpup
+610 pad up Pad dpup
+612 pad down Pad dpup
+614 pad up Pad dpup
+616 pad down Pad dpup
+618 pad up Pad dpup
+620 pad down Pad dpup
+622 pad up Pad dpup
+624 pad down Pad dpup
+626 pad up Pad dpup
+628 pad down Pad dpup
+630 pad up Pad dpup
+632 pad down Pad dpup
+634 pad up Pad dpup
+636 pad down Pad dpup
+638 pad up Pad dpup
+640 pad down Pad dpup
+642 pad up Pad dpup
+644 pad down Pad dpup
+646 pad up Pad dpup
+648 pad down Pad dpup
+650 pad up Pad dpup
+652 pad down Pad dpup
+654 pad up Pad dpup
+656 pad down Pad dpup
+658 pad up Pad dpup
+680 pad down Pad b
+682 pad up Pad b

@@ -122,6 +122,13 @@ public:
     int row() const {
         return row_;
     }
+    // the focus is on the first, the last of the rows that can have it: only headings, notes and dimmed rows beyond
+    bool on_first_row() const {
+        return row_ >= 0 && usable_from(row_, -1) < 0;
+    }
+    bool on_last_row() const {
+        return row_ >= 0 && usable_from(row_, 1) < 0;
+    }
     bool list_open() const {
         return list_open_;
     }
