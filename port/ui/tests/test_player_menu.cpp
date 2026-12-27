@@ -258,6 +258,11 @@ void test_pad_glyphs() {
         CHECK(pad_look(PadSetting::xbox, type) == PadLook::xbox);
         CHECK(pad_look(PadSetting::nintendo, type) == PadLook::nintendo);
     }
+    // Auto shows the keys while the keyboard or mouse is in use; a forced look stays
+    CHECK(shows_pad(PadSetting::automatic, true) && !shows_pad(PadSetting::automatic, false));
+    for (PadSetting s : {PadSetting::playstation, PadSetting::xbox, PadSetting::nintendo}) {
+        CHECK(shows_pad(s, true) && shows_pad(s, false));
+    }
     // the face buttons, south east west north, as SDL_GetGamepadButtonLabelForType has each family's
     const struct {
         PadLook look;

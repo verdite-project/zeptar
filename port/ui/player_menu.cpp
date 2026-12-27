@@ -145,7 +145,7 @@ public:
     void ProcessEvent(Rml::Event &event) override;
 };
 
-// The input last used, for the prompts' keys or the pad's pictures
+// The input last used: with Button Prompts on Auto, the prompts' keys or the pad's pictures (prompts_on_pad)
 enum class Device { keyboard, pad };
 
 // at most (less only on a window under 600 x 360 pixels). The dp is fitted to the picture as the other ports fit
@@ -614,7 +614,7 @@ void saves_pointed(int x, int y) {
 
 void saves_clicked(int x, int y) {
     // (the prompts as they are on the screen: the controller's buttons take another width)
-    const SaveSheet sheet = menu.saves->sheet(menu.device == Device::pad);
+    const SaveSheet sheet = menu.saves->sheet(prompts_on_pad());
     const SaveSpot spot = saves_spot(sheet, x, y);
     menu.device = Device::keyboard; // (the mouse's prompts are the keyboard's)
     switch (spot.kind) {
@@ -1160,11 +1160,11 @@ std::string status_rml() {
 }
 
 // A prompt: the keyboard's keys (binding names, key_caps.h) or the controller's pictures (binding names too:
-// "Pad a"), whichever was used last, then what they do
+// "Pad a"), whichever the prompts show now (prompts_on_pad), then what they do
 std::string prompt_rml(std::initializer_list<const char *> keys, std::initializer_list<const char *> pad,
                        const char *what) {
     std::string out = "<prompt>";
-    for (const char *name : menu.device == Device::pad ? pad : keys) {
+    for (const char *name : prompts_on_pad() ? pad : keys) {
         out += key_rml(name);
     }
     return out + what + "</prompt>";
@@ -1176,7 +1176,7 @@ std::string listen_prompts_rml() {
     std::string out = std::string("<prompt class=\"wait\">") + (pad_slot ? "Press a Button" : "Press a Key") + "</prompt>";
     out += "<prompt>" + key_rml("Delete") + "Clear</prompt>";
     out += "<prompt>" + key_rml("F1") + key_rml("Escape") + "Cancel</prompt>";
-    if (!pad_slot && menu.device == Device::pad) {
+    if (!pad_slot && prompts_on_pad()) {
         out += "<prompt>" + key_rml("Pad b") + "Cancel</prompt>";
     }
     return out;
@@ -1228,12 +1228,12 @@ std::string setup_prompts_rml() {
 void set_part(const char *id, std::string &last, std::string now);
 
 // ---- The Guide (guide.h): its topics down the rows, the focused one's page in the help's place -------------------
-// An action's keys or buttons as pictures, for the page's key tables: the binds of the input in use (the keys and mouse
+// An action's keys or buttons as pictures, for the page's key tables: the binds the prompts show (the keys and mouse
 // buttons, or the controller's), else the other's
 std::string guide_key(int action) {
     std::string out;
     for (int pass = 0; pass < 2 && out.empty(); pass++) {
-        bool pad = (menu.device == Device::pad) != (pass == 1);
+        bool pad = prompts_on_pad() != (pass == 1);
         int from = pad ? PORT_CONTROLS_KEY_BINDS : 0, to = pad ? PORT_CONTROLS_MAX_BINDS : PORT_CONTROLS_KEY_BINDS;
         for (int slot = from; slot < to; slot++) {
             const char *name = port_controls_binding(action, slot);
@@ -1947,7 +1947,7 @@ void draw_saves(hud::Canvas &canvas) {
     if (!menu.in_saves) {
         return;
     }
-    const bool pad = menu.device == Device::pad;
+    const bool pad = prompts_on_pad();
     const PadLook look = pad_look_now(); // (the controller's pictures in the setting's look)
     log_prompts("saves", pad ? pad_look_name(look) : "keys");
     menu.saves_view.draw(canvas, menu.saves->sheet(pad), SDL_GetTicks());
@@ -2030,8 +2030,16 @@ void note_device(bool pad) {
     menu.device = pad ? Device::pad : Device::keyboard;
 }
 
+namespace {
+PadSetting pad_setting_now() {
+    char value[32] = "auto";
+    render_get_option("pad_glyphs", value, sizeof value);
+    return pad_setting_of(value).value_or(PadSetting::automatic);
+}
+} // namespace
+
 bool prompts_on_pad() {
-    return menu.device == Device::pad;
+    return shows_pad(pad_setting_now(), menu.device == Device::pad);
 }
 
 // ---- The controller's pictures (pad_glyphs.h) -----------------------------------------------------------------------
@@ -2049,9 +2057,7 @@ void note_pad(unsigned int joystick_id) {
 }
 
 PadLook pad_look_now() {
-    char value[32] = "auto";
-    render_get_option("pad_glyphs", value, sizeof value);
-    PadSetting setting = pad_setting_of(value).value_or(PadSetting::automatic);
+    PadSetting setting = pad_setting_now();
     int type = last_pad_type;
     if (type == SDL_GAMEPAD_TYPE_UNKNOWN) { // (none pressed yet: the first one connected)
         int count = 0;

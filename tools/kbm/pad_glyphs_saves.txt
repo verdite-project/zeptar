@@ -1,5 +1,5 @@
 # The controller's pictures on the Load screen (pad_glyphs_saves): the pause menu (Tab), up twice to LOAD DATA and
-# E, as saves_load_open.txt: the Load screen opens with the keys' prompts; then a controller press (d-pad down)
+# E, as saves_load_open.txt: the Load screen opens with the keys' prompts (on Auto); then a controller press (d-pad down)
 # there: its prompts are the controller's.
 400 key down Tab
 404 key up Tab

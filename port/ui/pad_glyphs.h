@@ -35,6 +35,10 @@ const char *pad_look_name(PadLook look); // "playstation", "xbox", "switch" (in 
 // known)
 PadLook pad_look(PadSetting setting, int sdl_gamepad_type);
 
+// Whether the prompts show the controller's buttons, not the keys: Auto follows the input used last; a look chosen by
+// name stays, also while the keyboard or mouse is in use
+bool shows_pad(PadSetting setting, bool pad_used_last);
+
 // The look every prompt uses now (the player menu sets it each picture; the PlayStation's at the start)
 void set_pad_look(PadLook look);
 PadLook current_pad_look();

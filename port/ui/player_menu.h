@@ -78,7 +78,8 @@ void show_hint(int seconds);
 // the input used last, while the menu is closed (menu.cpp, from every key and controller press, and a controller
 // connected): the hint shows its keys, and the menu opens with its prompts
 void note_device(bool pad);
-// true while the prompts show the controller's buttons (the input used last was a controller's)
+// true while the prompts show the controller's buttons: the input used last was a controller's, or Button Prompts
+// (pad_glyphs) names a controller (pad_glyphs.h shows_pad)
 bool prompts_on_pad();
 // a controller's press or connection (menu.cpp, from every one, open or closed): Auto's pictures follow its type
 void note_pad(unsigned int joystick_id);

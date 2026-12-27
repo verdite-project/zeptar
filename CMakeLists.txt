@@ -1733,15 +1733,23 @@ if(ST_SDL3)
         FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|no game art|did not load")
     # the controller's pictures (port/ui/pad_glyphs.h, tools/kbm/pad_glyphs_menu.txt): with the Switch look forced, a
     # controller press makes the hint, Key Bindings (its prompt bar and its controller slots) and the setup show
-    # its pictures; a key press after it, keys again; "game", an older settings file's word, is the PlayStation look
+    # its pictures, and still after a key press; on Auto the key press brings the keys back; "game", an older settings file's word, is the PlayStation look
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_render/pad_glyphs)
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_render/pad_glyphs_auto)
     st_disc_test(pad_glyphs_menu COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 640 --renderer native --window 1280x720 --render-settings none --pad-glyphs switch
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/pad_glyphs_menu.txt
         --ui-shot hint@440,bindings:end@500,setup-controls@540,bindings@600
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/pad_glyphs)
     set_tests_properties(pad_glyphs_menu PROPERTIES PASS_REGULAR_EXPRESSION
-        "button pictures: switch .pad_glyphs switch.*hint prompts: switch.*ui_hint_000440.png.*menu prompts: switch.*ui_bindings_end_000500.png.*setup prompts: switch.*ui_setup-controls_000540.png.*menu prompts: keys.*ui_bindings_000600.png"
+        "button pictures: switch .pad_glyphs switch.*hint prompts: switch.*ui_hint_000440.png.*menu prompts: switch.*ui_bindings_end_000500.png.*setup prompts: switch.*ui_setup-controls_000540.png.*menu prompts: switch.*ui_bindings_000600.png"
+        FAIL_REGULAR_EXPRESSION "RmlUi:|did not load|prompts: keys")
+    st_disc_test(pad_glyphs_auto COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 640 --renderer native --window 1280x720 --render-settings none --pad-glyphs auto
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/pad_glyphs_menu.txt --ui-shot bindings@500,bindings@600
+        --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/pad_glyphs_auto)
+    set_tests_properties(pad_glyphs_auto PROPERTIES PASS_REGULAR_EXPRESSION
+        "menu prompts: (playstation|xbox|switch).*ui_bindings_000500.png.*menu prompts: keys.*ui_bindings_000600.png"
         FAIL_REGULAR_EXPRESSION "RmlUi:|did not load")
     st_disc_test(pad_glyphs_game COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 560 --renderer native --window 1280x720 --render-settings none --pad-glyphs game
@@ -1750,14 +1758,21 @@ if(ST_SDL3)
     set_tests_properties(pad_glyphs_game PROPERTIES PASS_REGULAR_EXPRESSION
         "button pictures: playstation .pad_glyphs playstation.*menu prompts: playstation.*ui_bindings_000500.png"
         FAIL_REGULAR_EXPRESSION "RmlUi:|did not load|prompts: (switch|xbox)")
-    # the Load screen's prompts (tools/kbm/pad_glyphs_saves.txt): the keys' as it opens by the keys, the Xbox look's
-    # after a controller press in it; the automap's keys in the PlayStation look after a controller press in play
+    # the Load screen's prompts (tools/kbm/pad_glyphs_saves.txt): opened by the keys, the Xbox look's when that is
+    # chosen; on Auto the keys', then the controller's after a press in it; the automap's keys in the PlayStation look after a controller press in play
     st_disc_test(pad_glyphs_saves COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 700 --renderer native --window 1280x720 --render-settings none --pad-glyphs xbox --saves
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/pad_glyphs_saves.txt --ui-shot saves-load@640
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/pad_glyphs)
     set_tests_properties(pad_glyphs_saves PROPERTIES PASS_REGULAR_EXPRESSION
-        "the Load screen opens.*saves prompts: keys.*saves prompts: xbox.*ui_saves-load_000640.png"
+        "the Load screen opens.*saves prompts: xbox.*ui_saves-load_000640.png"
+        FAIL_REGULAR_EXPRESSION "RmlUi:|did not load|prompts: keys")
+    st_disc_test(pad_glyphs_saves_auto COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 700 --renderer native --window 1280x720 --render-settings none --pad-glyphs auto --saves
+        --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/pad_glyphs_saves.txt --ui-shot saves-load@640
+        --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/pad_glyphs_auto)
+    set_tests_properties(pad_glyphs_saves_auto PROPERTIES PASS_REGULAR_EXPRESSION
+        "the Load screen opens.*saves prompts: keys.*saves prompts: (playstation|xbox|switch).*ui_saves-load_000640.png"
         FAIL_REGULAR_EXPRESSION "RmlUi:|did not load")
     st_disc_test(pad_glyphs_automap COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 600 --renderer native --window 1280x720 --render-settings none --pad-glyphs playstation
