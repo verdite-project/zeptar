@@ -141,12 +141,12 @@ RenderSettings render_settings = {
     FOV_DEFAULT,   /* fov */
     1,             /* auto_key: on */
     -1,            /* fast_menu_loads: 1 with a window, 0 headless (render_options_done) */
-    0,             /* seamless_doors: off (the Remake preset turns it on) */
-    0,             /* run_button: off (the Remake preset turns it on) */
+    0,             /* seamless_doors: off (the Modern preset turns it on) */
+    0,             /* run_button: off (in every preset) */
     80,            /* walk_speed: with run_button */
     PORT_VERSUS_CPU_NORMAL, /* versus_opponent */
     PORT_VERSUS_TIME, { 100, 100 }, 0, 0, /* versus_time, versus_damage, versus_2d, versus_balance: the game's */
-    0,             /* geometry_fixes: off (the Remake preset turns it on) */
+    0,             /* geometry_fixes: off (the Modern preset turns it on) */
     1,             /* skip_area_blackout: on */
     1,             /* status_display: on */
     PORT_HUD_FADE_OFF, /* hud_fade: always shown */
@@ -580,7 +580,7 @@ static int set_option(const char *key, const char *value) {
         }
         setup_version = (int)n;
     } else if (strcmp(key, "preset") == 0) {
-        if (strcmp(value, "none") != 0 && port_preset_of(value) < 0) {
+        if (strcmp(value, "none") != 0 && port_preset_of(value) < 0 && !port_preset_retired(value)) {
             return -1;
         }
         preset_picked = port_preset_of(value);
@@ -1022,7 +1022,7 @@ int render_parse_option(int argc, char **argv, int *i) {
     if (strcmp(arg, "--preset") == 0) {
         preset_wanted = port_preset_of(next);
         if (preset_wanted < 0) {
-            fprintf(stderr, "--preset wants classic, visuals or remake, not %s\n", next);
+            fprintf(stderr, "--preset wants original, balanced or modern, not %s\n", next);
             exit(1);
         }
         (*i)++;
@@ -1107,7 +1107,7 @@ const char *render_usage(void) {
            "  --gpu gl|vulkan   the graphics API of the window and the native renderer (default vulkan, headless\n"
            "                    gl; vulkan: Vulkan 1.1, docs/VULKAN.md; GL when it does not start)\n"
            "  --render-scale N  native internal resolution N x 240 (default 0: the window's size)\n"
-           "  --preset classic|visuals|remake  apply a preset (docs/PRESETS.md) over the settings file, once,\n"
+           "  --preset original|balanced|modern  apply a preset (docs/PRESETS.md) over the settings file, once,\n"
            "                    and save it there as the first-start setup's cards do (no setup then)\n"
            "  --first-start     show the first-start setup at the start of play (also headless or under a test's\n"
            "                    input: the tests of the setup)\n"
@@ -1350,7 +1350,7 @@ static const char settings_template[] =
     "automap_cheat_hints = 0\n"
     "automap_cheat_ids = 0\n"
     "# the first-start setup (docs/PRESETS.md): the version you went through (0: not yet, so it shows at the next\n"
-    "# start), and the preset you picked there (none, classic, visuals, remake: shown in F1, it sets nothing)\n"
+    "# start), and the preset you picked there (none, original, balanced, modern: shown in F1, it sets nothing)\n"
     "setup_version = 0\n"
     "preset = none\n"
     "# the F1 menu shows its Cheats section (five clicks on the ZEPTAR name show or hide it)\n"

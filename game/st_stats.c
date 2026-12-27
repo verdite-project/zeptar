@@ -590,7 +590,7 @@ static void watch_timers(void) {
 }
 
 
-/* ---- the optional gameplay fixes (off by default; off, nothing changes) ----------------------------------------- */
+/* ---- the optional gameplay changes (off by default; off, nothing changes) ----------------------------------------- */
 
 /* player_compute_derived_stats: each element of the weapon into its own slot (the loop writes them all to slot 0) */
 void port_hook_fix_weapon_element(void) {

@@ -274,7 +274,7 @@ static void ask_setting(void) {
     static const char *const values[] = {
         "0", "1", "0", "1", "2", "3", "4", "10", "25", "50", "60", "75", "90", "100", "120", "150", "200", "400",
         "nearest", "bilinear", "bicubic", "sharp", "3point", "16:9", "4:3", "21:9", "auto", "modern", "classic", "full",
-        "recent", "off", "remake", "bottom_left", "top_right",
+        "recent", "off", "modern", "bottom_left", "top_right",
     };
     const char *key = render_option_name((int)below((unsigned int)render_option_count()));
 

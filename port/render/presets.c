@@ -1,5 +1,5 @@
-/* The presets (port/include/port/presets.h, docs/PRESETS.md). One line per key: its value in Classic, Classic +
- * Visuals and Remake. docs/PRESETS.md has the reasons, and the keys no preset touches. */
+/* The presets (port/include/port/presets.h, docs/PRESETS.md). One line per key: its value in Original,
+ * Balanced and Modern. docs/PRESETS.md has the reasons, and the keys no preset touches. */
 #include <string.h>
 
 #include <port/presets.h>
@@ -8,13 +8,13 @@ int render_get_option(const char *key, char *out, int size);
 
 static const struct {
     const char *key;
-    const char *value[PORT_PRESET_COUNT]; /* classic, visuals, remake */
+    const char *value[PORT_PRESET_COUNT]; /* original, balanced, modern */
 } values[] = {
-    /* the picture: every upgrade in Classic + Visuals and Remake; Classic is the PS1's (the PS1 look, and the rows
+    /* the picture: every upgrade in Balanced and Modern, widescreen in Modern alone; Original is the PS1's (the PS1 look, and the rows
      * under it at the PS1's values, so turning the PS1 look off later changes little) */
     { "renderer", { "native", "native", "native" } },
     { "ps1_look", { "1", "0", "0" } },
-    { "aspect", { "4:3", "auto", "auto" } },
+    { "aspect", { "4:3", "4:3", "auto" } },
     { "scale", { "1", "0", "0" } },
     { "msaa", { "0", "4", "4" } },
     { "filter", { "nearest", "sharp", "sharp" } },
@@ -37,31 +37,33 @@ static const struct {
     /* a controller: the PS1's buttons and sticks (analog), or a modern layout */
     { "controller_layout", { "classic", "modern", "modern" } },
     { "stick_controls", { "tank", "twin", "twin" } },
-    /* conveniences and changes to play: Remake only */
-    { "status_display", { "0", "0", "1" } },
-    { "hud_fade", { "off", "off", "off" } }, /* (a taste, and the PS1 always shows it) */
+    /* loading screens and black gone, play the same: Balanced and Modern */
+    { "skip_area_blackout", { "0", "1", "1" } },
+    { "fast_menu_loads", { "0", "1", "1" } },
+    /* conveniences, and the doors without loading screens (the one change to play a preset makes): Modern only */
     { "seamless_doors", { "0", "0", "1" } },
+    { "status_display", { "0", "0", "1" } },
     { "geometry_fixes", { "0", "0", "1" } },
-    { "run_button", { "0", "0", "1" } },
-    { "versus_time", { "30", "30", "60" } }, /* (Balanced Creatures' fights take longer) */
-    { "versus_2d", { "0", "0", "1" } },
-    { "versus_balance", { "0", "0", "1" } },
-    { "skip_area_blackout", { "0", "0", "1" } },
     { "auto_key", { "0", "0", "1" } },
     { "potions_first", { "0", "0", "1" } },
-    { "fast_menu_loads", { "0", "0", "1" } },
-    { "stats_overlay", { "0", "0", "1" } },
-    { "stats_special", { "1", "1", "1" } }, /* (what the pages show once they are on) */
-    { "fix_weapon_element", { "0", "0", "1" } },
-    { "fix_focus_speed", { "0", "0", "1" } },
-    { "automap", { "0", "0", "1" } },
+    /* what else changes how the game plays, or tells more than it did: off in every preset, the player opts in */
+    { "automap", { "0", "0", "0" } },
     { "automap_minimap", { "1", "1", "1" } }, /* (shown once the automap is on) */
+    { "stats_overlay", { "0", "0", "0" } },
+    { "stats_special", { "1", "1", "1" } }, /* (what the pages show once they are on) */
+    { "run_button", { "0", "0", "0" } },
+    { "fix_weapon_element", { "0", "0", "0" } },
+    { "fix_focus_speed", { "0", "0", "0" } },
+    { "hud_fade", { "off", "off", "off" } },
+    { "versus_time", { "30", "30", "30" } },
+    { "versus_2d", { "0", "0", "0" } },
+    { "versus_balance", { "0", "0", "0" } },
 };
 
 #define KEY_COUNT ((int)(sizeof values / sizeof values[0]))
 
-static const char *const ids[PORT_PRESET_COUNT] = { "classic", "visuals", "remake" };
-static const char *const titles[PORT_PRESET_COUNT] = { "Classic", "Classic + Visuals", "Remake" };
+static const char *const ids[PORT_PRESET_COUNT] = { "original", "balanced", "modern" };
+static const char *const titles[PORT_PRESET_COUNT] = { "Original", "Balanced", "Modern" };
 
 int port_preset_of(const char *id) {
     int p;
@@ -72,6 +74,10 @@ int port_preset_of(const char *id) {
         }
     }
     return -1;
+}
+
+int port_preset_retired(const char *id) {
+    return strcmp(id, "classic") == 0 || strcmp(id, "visuals") == 0 || strcmp(id, "remake") == 0;
 }
 
 const char *port_preset_id(int preset) {

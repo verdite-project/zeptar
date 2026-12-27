@@ -30,11 +30,14 @@ API). The Windows programs are not code-signed, so SmartScreen may warn about an
 1. Start **Zeptar** (`zeptar-launcher`). Choose your disc image: drop the `.cue` on the window, click to browse, or
    type the path. The image is read in place, never copied.
 2. The game opens **Setup**. Choose a preset:
-   - **Classic**: the PS1 look, 4:3 and frame rate. No gameplay changes.
-   - **Classic + Visuals**: every graphics upgrade (native resolution, widescreen, high frame rate, MSAA, texture
-     filtering) and twin-stick controller controls. No gameplay changes.
-   - **Remake**: Classic + Visuals, plus the map and minimap, item stats, fixes for the game's stat bugs and the
-     quality-of-life options.
+   - **Original**: the PS1 look, 4:3 and frame rate. No gameplay changes.
+   - **Balanced**: 4:3 with native resolution, high frame rate, MSAA, texture filtering, twin-stick controller
+     controls and no loading screens in menus. No gameplay changes.
+   - **Modern**: Balanced with widescreen, seamless doors between areas and small conveniences such as automatic
+     unlocking.
+
+   The map, item stats, run button and gameplay changes are off in every preset. Turn on the ones you
+   want on the **Gameplay** and **Map and HUD** pages.
 3. On **Controls**, choose the default bindings: **Keyboard and Mouse**, **Keyboard Only**, **Controller (Modern)** or
    **Controller (Classic)**. Then check **Display** and choose **Finish**.
 

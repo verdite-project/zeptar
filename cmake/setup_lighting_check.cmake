@@ -8,7 +8,7 @@
 #            setup: the same game at play. The settings files and all other files written are the same
 #   again    Run Setup from F1 in play: the view is the game's own (no preview made), Cancel puts back every setting,
 #            and the game goes on as it does after a setup cancelled at once
-#   classic  the PS1 look: Classic goes past the Lighting page both ways; Remake picked then opens it
+#   classic  the PS1 look: Original goes past the Lighting page both ways; Modern picked then opens it
 #
 #   cmake -DWHAT=... -DEXE=zeptar -DTOOL=st_state_tool -DDIR=out -DDISC=... -P setup_lighting_check.cmake
 foreach(v WHAT EXE TOOL DIR DISC)
@@ -135,9 +135,9 @@ if(WHAT STREQUAL "picture")
         message(FATAL_ERROR "something shows beside the page with no preview (${DIR}/none, ${DIR}/loading)")
     endif()
 elseif(WHAT STREQUAL "state")
-    # Remake; on the Lighting page Ambient Occlusion up three and back, Compare on and off; on to Finish
-    set(setup S S Return D D D F F A A A C C C C C Return)
-    set(there "page welcome.*lighting view the preview.*ssao = 15.*ssao = 0.*setup done: setup_version 1, preset remake")
+    # Modern; on the Lighting page Ambient Occlusion up three and back, Compare on and off; on to Finish
+    set(setup S S Return D D D F F A A A C C C C C C Return)
+    set(there "page welcome.*lighting view the preview.*ssao = 15.*ssao = 0.*setup done: setup_version 1, preset modern")
     string(REPLACE "the preview" "unavailable" missing "${there}")
     write_events(${DIR}/boot.txt 60 20 ${setup})
     set(boot --max-vblanks 1502 --menu-pause-headless)
@@ -182,7 +182,7 @@ elseif(WHAT STREQUAL "again")
         set(want "setup opens .run again from F1.*")
         string(COMPARE EQUAL ${name} visit want_view)
         if(want_view)
-            string(APPEND want "preset visuals.*lighting view the game's.*ssao = 15.*darkness = 5.*ssao = 20.*")
+            string(APPEND want "preset balanced.*lighting view the game's.*ssao = 15.*darkness = 5.*ssao = 20.*")
         endif()
         run(${name} "${want}setup: cancelled, the settings put back.*closed" --skip-frontend --menu-pause-headless
             --ui-open general --render-settings ${DIR}/${name}.ini --kbm-events ${DIR}/${name}.txt --max-vblanks 1502
@@ -199,11 +199,11 @@ elseif(WHAT STREQUAL "again")
     endforeach()
     same_state(visit.st cancel.st)
 elseif(WHAT STREQUAL "classic")
-    # Classic (on to Controls), back (to Presets), Remake (Lighting), Finish
-    write_events(${DIR}/classic.txt 60 20 Return Z S S Return C C C C C Return)
-    run(classic "preset classic.*setup: controls.*setup: welcome.*preset remake.*setup: lighting.*lighting view the preview.*setup: controls.*setup: buttons.*setup: display.*setup: qol.*setup: ready.*setup done: setup_version 1, preset remake"
+    # Original (on to Controls), back (to Presets), Modern (Lighting), Finish
+    write_events(${DIR}/classic.txt 60 20 Return Z S S Return C C C C C C Return)
+    run(classic "preset original.*setup: controls.*setup: welcome.*preset modern.*setup: lighting.*lighting view the preview.*setup: controls.*setup: buttons.*setup: display.*setup: gameplay.*setup: interface.*setup: ready.*setup done: setup_version 1, preset modern"
         --render-settings ${DIR}/classic.ini --first-start --max-vblanks 700 --kbm-events ${DIR}/classic.txt)
-    string(REGEX REPLACE "preset remake.*" "" before "${log}")
+    string(REGEX REPLACE "preset modern.*" "" before "${log}")
     if(before MATCHES "setup: lighting")
         message(FATAL_ERROR "the Lighting page showed in the PS1 look (${DIR}/classic.log)")
     endif()

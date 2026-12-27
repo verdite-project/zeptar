@@ -31,11 +31,16 @@ constexpr SetupRowRef heading(const char *words) {
 constexpr SetupRowRef setting(const char *section_id, const char *label) {
     return SetupRowRef{section_id, label, any, SetupOwn::none};
 }
+// a setting that shows only while those toggles are on
+constexpr SetupRowRef option_of(const char *toggle, const char *section_id, const char *label,
+                                const char *second_toggle = nullptr) {
+    return SetupRowRef{section_id, label, any, SetupOwn::none, {toggle, second_toggle}};
+}
 
 // ---- The pages ----------------------------------------------------------------------------------------------------
-// (the map's and the HUD's details and the game's speed are left to F1)
+// (versus mode's rows are left to F1)
 const SetupRowRef welcome_rows[] = {
-    own(SetupOwn::intro),       own(SetupOwn::card_classic), own(SetupOwn::card_visuals), own(SetupOwn::card_remake),
+    own(SetupOwn::intro),       own(SetupOwn::card_original), own(SetupOwn::card_balanced), own(SetupOwn::card_modern),
     own(SetupOwn::card_keep),   own(SetupOwn::skip),         own(SetupOwn::cancel),
 };
 
@@ -82,23 +87,41 @@ constexpr SetupRowRef buttons_rows[] = {
     own(SetupOwn::next),
 };
 
-constexpr SetupRowRef qol_rows[] = {
+constexpr SetupRowRef gameplay_rows[] = {
     own(SetupOwn::intro),
-    heading("Exploration"),
-    setting("gameplay", "Run Button"),
-    setting("gameplay", "Seamless Doors"),
-    setting("gameplay", "Skip Blackout"),
+    heading("Conveniences"),
     setting("gameplay", "Auto Unlock"),
-    setting("interface", "Automap"),
-    setting("interface", "Minimap"),
-    heading("Menus and HUD"),
+    setting("gameplay", "Skip Blackout"),
     setting("gameplay", "Instant Menus"),
     setting("interface", "Potions First"),
-    setting("interface", "Item Stats"),
-    setting("interface", "Status Timers"),
-    heading("Gameplay Fixes"),
+    heading("Changes to the Original"),
+    setting("gameplay", "Run Button"),
+    option_of("run_button", "gameplay", "Walk Speed"),
+    setting("gameplay", "Seamless Doors"),
     setting("gameplay", "Weapon Elements"),
     setting("gameplay", "Focus and Speed Gauges"),
+    setting("gameplay", "Game Speed"),
+    own(SetupOwn::next),
+};
+
+constexpr SetupRowRef interface_rows[] = {
+    own(SetupOwn::intro),
+    heading("Map"),
+    setting("interface", "Automap"),
+    option_of("automap", "interface", "Pause While Open"),
+    option_of("automap", "interface", "Map Opacity"),
+    option_of("automap", "interface", "Trail"),
+    option_of("automap", "interface", "Minimap"),
+    option_of("automap", "interface", "Position", "automap_minimap"),
+    option_of("automap", "interface", "Size", "automap_minimap"),
+    option_of("automap", "interface", "Range", "automap_minimap"),
+    option_of("automap", "interface", "Opacity", "automap_minimap"),
+    heading("HUD"),
+    setting("interface", "Status Timers"),
+    setting("interface", "HUD Fade"),
+    heading("Items"),
+    setting("interface", "Item Stats"),
+    option_of("stats_overlay", "interface", "Special"),
     own(SetupOwn::next),
 };
 
@@ -109,6 +132,7 @@ const SetupRowRef display_rows[] = {
     {"display", "Aspect Ratio", any, SetupOwn::none},
     {"display", "Frame Interpolation", any, SetupOwn::none},
     {"graphics", "MSAA", any, SetupOwn::none},
+    {"graphics", "Geometry Fixes", any, SetupOwn::none},
     own(SetupOwn::next),
 };
 
@@ -130,7 +154,8 @@ const Page pages[] = {
     {"buttons", "Buttons", "Choose a slot, then press the new key or button within 5 seconds.",
      PAGE_ROWS(buttons_rows)},
     {"display", "Display", "Changes apply immediately.", PAGE_ROWS(display_rows)},
-    {"qol", "Quality of Life", "Optional features. Your preset chose the starting values.", PAGE_ROWS(qol_rows)},
+    {"gameplay", "Gameplay", "Changes to the original are off, but for Seamless Doors in Modern.", PAGE_ROWS(gameplay_rows)},
+    {"interface", "Map and HUD", "The map and item stats are off in every preset.", PAGE_ROWS(interface_rows)},
     {"ready", "Finish", "Open this menu at any time with F1 (L3 + R3 on a controller).", PAGE_ROWS(ready_rows)},
 };
 constexpr int page_count = int(std::size(pages));
@@ -143,12 +168,14 @@ struct OwnText {
     const char *label, *detail, *help;
 };
 const OwnText own_texts[] = {
-    {SetupOwn::card_classic, "Classic", "Original PS1 look and gameplay.",
+    {SetupOwn::card_original, "Original", "The PS1's look, frame rate and controls.",
      "4:3 at 240p with the original frame rate, controller layout and gameplay."},
-    {SetupOwn::card_visuals, "Classic + Visuals", "Modern visuals, original gameplay.",
-     "Widescreen, high resolution and high FPS, with twin-stick controls. Gameplay is unchanged."},
-    {SetupOwn::card_remake, "Remake", "Modern visuals, gameplay fixes and QoL features.",
-     "Classic + Visuals with the map, item stats, gameplay fixes, Run Button, Auto Unlock and other QoL features."},
+    {SetupOwn::card_balanced, "Balanced", "Sharp and smooth in 4:3. Original gameplay.",
+     "High resolution, high FPS, MSAA, twin-stick controls, Instant Menus and Skip Blackout. Gameplay is "
+     "unchanged."},
+    {SetupOwn::card_modern, "Modern", "Balanced with widescreen, seamless doors and conveniences.",
+     "Adds widescreen, Seamless Doors, Geometry Fixes, Status Timers, Auto Unlock and Potions First. The map, item stats "
+     "and other gameplay changes stay off until you turn them on."},
     {SetupOwn::card_keep, "Current Settings", "No changes.",
      "Continues without changing any settings."},
     {SetupOwn::skip, "Skip", "", "Starts the game with your current settings. You can change them later with F1."},
@@ -228,13 +255,13 @@ const char *action_help(const char *label) {
 }
 
 bool is_card(SetupOwn own) {
-    return own == SetupOwn::card_classic || own == SetupOwn::card_visuals || own == SetupOwn::card_remake;
+    return own == SetupOwn::card_original || own == SetupOwn::card_balanced || own == SetupOwn::card_modern;
 }
 
 int card_preset(SetupOwn own) {
-    return own == SetupOwn::card_classic   ? PORT_PRESET_CLASSIC
-           : own == SetupOwn::card_visuals ? PORT_PRESET_VISUALS
-                                           : PORT_PRESET_REMAKE;
+    return own == SetupOwn::card_original   ? PORT_PRESET_ORIGINAL
+           : own == SetupOwn::card_balanced ? PORT_PRESET_BALANCED
+                                           : PORT_PRESET_MODERN;
 }
 
 std::string option(const char *key) {
@@ -273,6 +300,11 @@ bool of_use(int page) {
 bool SetupFlow::shown(const SetupRowRef &r) const {
     if (r.device != any && r.device != device_) {
         return false;
+    }
+    for (const char *toggle : r.while_on) {
+        if (toggle != nullptr && option(toggle) != "1") {
+            return false;
+        }
     }
     switch (r.own) {
     case SetupOwn::card_keep:
@@ -520,6 +552,10 @@ std::string SetupFlow::row_class(int page, int row) const {
     if (r == nullptr) {
         return "";
     }
+    int s = 0, at = 0;
+    if (found(r, s, at)) {
+        return rows_.row_class(s, at);
+    }
     if (is_card(r->own)) {
         return card_preset(r->own) == preset_now() ? "card lit" : "card";
     }
@@ -549,7 +585,7 @@ int SetupFlow::page_of(const char *id) {
 }
 
 const char *SetupFlow::page_ids() {
-    return "welcome, lighting, controls, buttons, display, qol, ready";
+    return "welcome, lighting, controls, buttons, display, gameplay, interface, ready";
 }
 
 int SetupFlow::preset_now() const {

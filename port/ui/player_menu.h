@@ -55,7 +55,7 @@ void draw_saves(hud::Canvas &canvas);
 // left for the mod. false: no menu
 bool open_mod_page();
 bool in_mod_page();
-// "welcome", "lighting", "controls", "buttons", "display", "qol", "ready": a page of the setup (--ui-open setup-PAGE, --ui-shot setup-PAGE@V)
+// "welcome", "lighting", "controls", "buttons", "display", "gameplay", "interface", "ready": a page of the setup (--ui-open setup-PAGE, --ui-shot setup-PAGE@V)
 bool has_setup_page(const char *page);
 const char *setup_page_ids();
 // the open section's rows scrolled to their end at the next picture (--ui-shot TAB:end); on the Guide, the focused

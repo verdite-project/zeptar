@@ -16,7 +16,7 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 | S3 | consumable, spell and key lines; ailment lines; the F1 "Guide" tab | Guide done (ailments are in it); spells and consumables as in S1b |
 | S4 | creature book: weaknesses (Weak / Strong, with their numbers), live vs book HP, hits to kill, drops | done |
 | S5 | pages on the game's own screens in place of side panels, key and controller button | done |
-| fixes | optional gameplay fixes, default off: `fix_weapon_element`, `fix_focus_speed`; the magic attack's figure is always right | done (below) |
+| fixes | optional gameplay changes, default off: `fix_weapon_element`, `fix_focus_speed`; the magic attack's figure is always right | done (below) |
 
 ## Settings
 
@@ -262,9 +262,9 @@ always 0 in integer maths) after a 30-run delay that also counts down twice a ti
 36 ticks, about 2.5 s at any FOCUS. The weapon gauge's SPEED part (`player_hands.c` near line 834) is the same
 0: 96 per update, halved while the left hand's action runs.
 
-## Optional gameplay fixes (default off)
+## Optional gameplay changes (default off)
 
-Owner's decision: separate switches, default off, each with its own row in F1 > Gameplay > Gameplay Fixes and its
+Owner's decision: separate switches, default off, each with its own row in F1 > Gameplay > Gameplay Changes and its
 key in settings.ini (render.c writes it with the others). Each is a decomp hook (`KF_PORT_HOOK(fix_...)`, empty in
 retail, so ST.EXE stays byte-identical) whose port function (game/st_stats.c) does nothing while its switch is off:
 

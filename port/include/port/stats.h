@@ -41,7 +41,7 @@ void port_hook_menu_focus(int screen, int id);
 /* ground_item_pick_up: the GroundItem held (the pick-up's hold), then let go (`take`: picked up, else put back) */
 void port_hook_ground_item_held(void *ground_item);
 void port_hook_ground_item_released(int take);
-/* the optional gameplay fixes (docs/STATS.md; settings fix_weapon_element, fix_focus_speed, both off by
+/* the optional gameplay changes (docs/STATS.md; settings fix_weapon_element, fix_focus_speed, both off by
  * default; off, each hook changes nothing): game/st_stats.c */
 void port_hook_fix_weapon_element(void);
 /* (always on: the stats page's magic attacks are the ones the spells hit with; display only; not in an

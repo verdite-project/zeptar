@@ -1,4 +1,4 @@
-# The first-start setup's presets (docs/PRESETS.md): for each card (Classic, Classic + Visuals, Remake), a run with
+# The first-start setup's presets (docs/PRESETS.md): for each card (Original, Balanced, Modern), a run with
 # --first-start and a settings file that is not there yet (a new player): the setup opens at launch (vblank 1), the
 # keys pick the card and walk to Finish, and the file written must hold every value docs/PRESETS.md's table gives
 # that preset, setup_version = 1 and preset = NAME. A fourth run picks Skip: setup_version = 1 and nothing else of the
@@ -14,16 +14,16 @@ file(REMOVE_RECURSE ${DIR})
 file(MAKE_DIRECTORY ${DIR}/data)
 set(ENV{ST_DATA_DIR} ${DIR}/data)
 
-# the table: | `key` | row | class | classic | visuals | remake | why |
+# the table: | `key` | row | class | original | balanced | modern | why |
 file(STRINGS ${DOC} rows REGEX "^\\| `[a-z_0-9]+` \\|")
 set(keys "")
 foreach(row IN LISTS rows)
     if(row MATCHES "^\\| `([a-z_0-9]+)` \\|[^|]*\\|[^|]*\\| ([^ |]+) \\| ([^ |]+) \\| ([^ |]+) \\|")
         set(key ${CMAKE_MATCH_1})
         list(APPEND keys ${key})
-        set(value_classic_${key} ${CMAKE_MATCH_2})
-        set(value_visuals_${key} ${CMAKE_MATCH_3})
-        set(value_remake_${key} ${CMAKE_MATCH_4})
+        set(value_original_${key} ${CMAKE_MATCH_2})
+        set(value_balanced_${key} ${CMAKE_MATCH_3})
+        set(value_modern_${key} ${CMAKE_MATCH_4})
     endif()
 endforeach()
 list(LENGTH keys key_count)
@@ -31,8 +31,8 @@ if(key_count LESS 40)
     message(FATAL_ERROR "setup_presets_check: only ${key_count} keys read from ${DOC}'s table")
 endif()
 
-# Down N times, then Enter on the card (or Skip); then C to Finish (Lighting, but not in Classic's PS1 look;
-# Controls, Buttons, Display, Quality of Life) and Enter on Finish
+# Down N times, then Enter on the card (or Skip); then C to Finish (Lighting, but not in Original's PS1 look;
+# Controls, Buttons, Display, Gameplay, Map and HUD) and Enter on Finish
 function(write_events path downs finish)
     set(text "# setup_presets_check.cmake's: ${downs} down, Enter\n")
     set(at 400)
@@ -46,9 +46,9 @@ function(write_events path downs finish)
     math(EXPR up "${at} + 2")
     string(APPEND text "${at} key down Return\n${up} key up Return\n")
     if(finish)
-        set(pages C C C C C)
+        set(pages C C C C C C)
         if(downs EQUAL 0)
-            set(pages C C C C)
+            set(pages C C C C C)
         endif()
         foreach(key IN LISTS pages ITEMS Return)
             math(EXPR at "${at} + 30")
@@ -101,7 +101,7 @@ function(run name downs finish)
     message("setup_presets: ${name}: ${checked} values as the table has them, setup_version 1")
 endfunction()
 
-run(classic 0 TRUE)
-run(visuals 1 TRUE)
-run(remake 2 TRUE)
+run(original 0 TRUE)
+run(balanced 1 TRUE)
+run(modern 2 TRUE)
 run(skip 3 FALSE)

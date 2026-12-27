@@ -2,7 +2,7 @@
 
 | Setting | Command line | F1 menu | Default |
 | --- | --- | --- | --- |
-| `geometry_fixes` (settings.ini) | `--geometry-fixes 0\|1` | Graphics, "Geometry Fixes" | 0; the Remake preset turns it on |
+| `geometry_fixes` (settings.ini) | `--geometry-fixes 0\|1` | Graphics, "Geometry Fixes" | 0; the Modern preset turns it on |
 
 Some of the game's models lack a face where it was not thought to be seen: the renderer draws no back faces, so there one
 sees through them. With this on those faces are there, in the texture next to them. Elsewhere a corner is out of line with

@@ -100,9 +100,9 @@ typedef struct {
                              headless, as retail, unless given; -1 until the options are read; port/sdk/menu_load.c);
                              the game runs every vblank either way */
     int seamless_doors;   /* a door to another area opens onto it, seen and walked into (docs/SEAMLESS.md; 0,
-                             default: the Remake preset turns it on) */
-    int run_button;       /* a button to run, as in King's Field II and III (game/st_run.c, docs/GAMEPLAY.md; 0, default:
-                             the Remake preset turns it on) */
+                             default: the Modern preset turns it on) */
+    int run_button;       /* a button to run, as in King's Field II and III (game/st_run.c, docs/GAMEPLAY.md; 0,
+                             default, and in every preset) */
     int walk_speed;       /* with run_button: the walk's speed in percent of the game's, 50..100 (80, default); the run goes by it */
     int versus_opponent;  /* versus mode: who player 1 fights, PORT_VERSUS_* (port/versus.h, docs/VERSUS.md; chosen on
                              its setup page; the computer at its normal level, default) */
@@ -111,7 +111,7 @@ typedef struct {
     int versus_2d;        /* 1: a 2D fighting game's controls (game/units/vs/vs_2d.c; 0, default: the game's) */
     int versus_balance;   /* 1: the creatures' hit points and damage evened out (game/units/vs/vs_balance.c; 0, default) */
     int geometry_fixes;   /* native, modern: faces the models lack are added, textures and a stairway mended
-                             (docs/GEOMETRY_FIXES.md; 0, default: the Remake preset turns it on) */
+                             (docs/GEOMETRY_FIXES.md; 0, default: the Modern preset turns it on) */
     int skip_area_blackout; /* native, modern: the world shows through the 2 seconds of black the area entry fade
                              draws before an area's title (1, default; display only); 0 or the PS1 look: retail's */
     int status_display;   /* native, modern: the game's status icons (ailments right, timed effects left) in a row under

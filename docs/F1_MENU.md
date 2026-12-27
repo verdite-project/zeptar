@@ -113,7 +113,7 @@ live; none needs a restart.
 | | | Auto Unlock | `auto_key` | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Skip Blackout | `skip_area_blackout` (new) | 0, 1 | yes (native, modern; display only; [GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Instant Menus | `fast_menu_loads` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md) "No loading screens in the pause menu") |
-| | Gameplay Fixes | Weapon Elements, Focus and Speed Gauges | `fix_weapon_element`, `fix_focus_speed` | 0, 1 | yes ([STATS.md](STATS.md)) |
+| | Gameplay Changes | Weapon Elements, Focus and Speed Gauges | `fix_weapon_element`, `fix_focus_speed` | 0, 1 | yes ([STATS.md](STATS.md)) |
 | | Versus Mode | Round Time | `versus_time` (new) | 30 s (the PS1's), 45, 60, 75, 99, no limit | from the next round |
 | | | Player 1 Damage, Player 2 Damage | `versus_damage_1p`, `versus_damage_2p` (new) | 10..400 % | yes |
 | | | Balanced Creatures | `versus_balance` (new) | 0, 1 | from the next round |
@@ -176,7 +176,7 @@ settings are the same tables as the developers' menu's (`port/ui/menu_tables.cpp
 | Audio | Volume |
 | Controls | Mouse; Controller (its layout, prompts and sticks); Menu Keys (the keys in the game's menus, named from the bindings as they are now) |
 | Key Bindings | Defaults; the actions in groups, under the columns Keyboard and Mouse, and Controller ("Key Bindings" below) |
-| Gameplay | Speed (Game Speed, Run Button); Doors and Loading; Gameplay Fixes; Versus Mode |
+| Gameplay | Speed (Game Speed, Run Button); Doors and Loading; Gameplay Changes; Versus Mode |
 | Interface | HUD (Status Timers, HUD Fade); Map; Minimap; Item Screens (Potions First, Item Stats) |
 | General | Save Slot; Menu (Menu Size); Updates; Setup (Run Setup, [PRESETS.md](PRESETS.md)): "General", below |
 | Guide | how the game works, with the true numbers (`port/ui/guide.h`, "The Guide" below) |
@@ -192,7 +192,7 @@ The section ids for `--ui-open` / `--ui-shot` are `display, graphics, audio, con
 general, guide, mods, report, quit`, and `cheats` while it is shown. The sections that were folded into others on 2026-12-19
 keep their ids: `framerate` opens Display at Frame Rate, `map` Interface at Map, `updates` General at Updates and
 `menu` General at Menu (`section_aliases`, `port/ui/player_rows.cpp`). `setup` and `setup-PAGE` (welcome, lighting,
-controls, buttons, display, qol, ready) open the first-start setup's pages.
+controls, buttons, display, gameplay, interface, ready) open the first-start setup's pages.
 
 ### General
 
