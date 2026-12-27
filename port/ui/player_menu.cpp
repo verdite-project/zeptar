@@ -170,8 +170,8 @@ constexpr uint64_t pad_delay_ms = 350, pad_repeat_ms = 85;
 // the picture shows is changed, over preview_out_ms, and back over preview_in_ms
 constexpr float preview_opacity = 0.0f;
 constexpr uint64_t preview_out_ms = 150, preview_in_ms = 120;
-// the Guide's page: a key's scroll, in lines of its text; the right stick's at full tilt, in lines a second
-constexpr float guide_key_lines = 3.0f, guide_stick_lines = 24.0f;
+// the Guide's page: a key's scroll, in lines of its text
+constexpr float guide_key_lines = 3.0f;
 // The clicks on the Zeptar name that show the Cheats section, as holyland's on its logo (port/ui/player_ui.cpp,
 // LOGO_CLICKS_FOR_CHEATS...): five in a row, each within 1.5 s of the last, show it (or hide it again); each click
 // lights the name up for a moment, the fifth for longer
@@ -226,11 +226,9 @@ struct Menu {
     // a number's bar held by the mouse (MenuModel::dragging): the pointer's x at the bar's 0 and 1, as at the press
     float bar_x0 = 0.0f, bar_x1 = 1.0f;
     bool scroll_wanted = false; // the focus moved by a key: the focused row into view
-    // the Guide (guide.h): its body class as last set, the topic its page shows (-1 none), and whether the keys scroll
-    // the page (Confirm or Right on a topic whose page is longer than its column; Back or Left gives them back)
+    // the Guide (guide.h): its body class as last set, and the topic its page shows (-1 none)
     bool body_guide = false;
     int guide_topic = -1;
-    bool guide_reading = false;
     float guide_scroll_logged = -1.0f;
     bool end_wanted = false;    // (show_end) the rows scrolled to their end
     int scrolled_page = -1;     // the section the rows' scroll is of (scroll_to_focus)
@@ -484,10 +482,9 @@ void log_focus() {
     }
     const MenuModel &m = model();
     int row = m.row();
-    port_log("[menu] %s: %s, row %d (%s)%s%s%s\n", menu.in_page ? "a mod's page" : menu.in_setup ? "setup" : "player menu",
+    port_log("[menu] %s: %s, row %d (%s)%s%s\n", menu.in_page ? "a mod's page" : menu.in_setup ? "setup" : "player menu",
              view().section_id(m.section()), row, row >= 0 ? view().label(m.section(), row).c_str() : "none",
-             m.list_open() ? ", its list open" : "", menu.guide_reading ? ", its page scrolling" : "",
-             menu.open ? "" : ", closed");
+             m.list_open() ? ", its list open" : "", menu.open ? "" : ", closed");
 }
 
 // the cheat rows the sections show now (the tests: none until the name's five clicks)
@@ -1066,7 +1063,6 @@ std::string rows_rml() {
         out += shape.kind == RowKind::action ? "action " : "";
         out += shape.kind == RowKind::binding ? "binding " : "";
         out += shape.kind == RowKind::topic ? "topic " : "";
-        out += shape.kind == RowKind::topic && focused && menu.guide_reading ? "reading " : "";
         out += rows.row_class(s, r);
         out += "\">";
         if (focused) {
@@ -1255,13 +1251,7 @@ bool guide_shown() {
     return !menu.in_setup && !menu.in_saves && !menu.in_page && menu.rows != nullptr && menu.rows->is_guide(menu.model->section());
 }
 
-// the page is longer than its column (the keys can scroll it)
-bool guide_page_scrolls() {
-    Rml::Element *page = guide_page();
-    return guide_shown() && page != nullptr && page->GetScrollHeight() > page->GetClientHeight() + 1.0f;
-}
-
-// the page's scroll, in pixels, kept within it; logged when a key or the stick moved it (the tests)
+// the page's scroll, in pixels, kept within it; logged when a key moved it (the tests)
 void guide_scroll_to(float top) {
     Rml::Element *page = guide_page();
     if (page == nullptr) {
@@ -1283,58 +1273,21 @@ float guide_line_px() {
     return text_dp * std::max(menu.text_size, 0.5f) * 1.45f * dp;
 }
 
-// The keys on the Guide: Confirm or Right on a topic whose page is longer than its column gives the page the keys
-// (Up and Down scroll it); Back, Left or Confirm gives them back to the topics. true: taken
+// Up and Down on the Guide: down the topic's page, and at its end on to the next topic; up it, and at its top to the one
+// before. true: the page moved, the focus stays
 bool guide_press(MenuInput input) {
-    if (!guide_shown()) {
-        menu.guide_reading = false;
+    Rml::Element *page = guide_page();
+    if ((input != MenuInput::up && input != MenuInput::down) || !guide_shown() || page == nullptr) {
         return false;
     }
-    Rml::Element *page = guide_page();
-    if (menu.guide_reading) {
-        switch (input) {
-        case MenuInput::up:
-        case MenuInput::down:
-            if (page != nullptr) {
-                guide_scroll_to(page->GetScrollTop() +
-                                (input == MenuInput::up ? -1.0f : 1.0f) * guide_key_lines * guide_line_px());
-            }
-            return true;
-        case MenuInput::left:
-        case MenuInput::back:
-        case MenuInput::confirm:
-            menu.guide_reading = false;
-            port_menu_sound(PORT_MENU_SOUND_BACK);
-            return true;
-        case MenuInput::next_section:
-        case MenuInput::previous_section:
-            menu.guide_reading = false;
-            return false; // (the section changes as anywhere)
-        case MenuInput::right:
-        case MenuInput::clear:
-            return true;
-        }
-        return true;
-    }
-    if ((input == MenuInput::confirm || input == MenuInput::right) && model().row() >= 0 &&
-        view().shape(model().section(), model().row()).kind == RowKind::topic) {
-        if (guide_page_scrolls()) {
-            menu.guide_reading = true;
-            port_menu_sound(PORT_MENU_SOUND_CONFIRM);
-        } else if (input == MenuInput::confirm) {
-            port_menu_sound(PORT_MENU_SOUND_REFUSED); // (all of it shows: nothing to scroll)
-        }
-        return true;
-    }
-    return false;
+    const float before = page->GetScrollTop();
+    guide_scroll_to(before + (input == MenuInput::up ? -1.0f : 1.0f) * guide_key_lines * guide_line_px());
+    return std::fabs(page->GetScrollTop() - before) >= 1.0f;
 }
 
 // the page of the focused topic into the help's place (body.guide: menu.rcss "The Guide"); a new topic's from its top
 void write_guide_page() {
     int topic = view().guide_topic(model().section(), model().row());
-    if (topic != menu.guide_topic) {
-        menu.guide_reading = false; // (the pointer chose another topic)
-    }
     stats_guide_use_disc_names();
     set_part("help", menu.help_rml, guide_topic_rml(topic, guide_key));
     if (topic != menu.guide_topic) {
@@ -1343,33 +1296,6 @@ void write_guide_page() {
         if (Rml::Element *page = guide_page()) {
             page->SetScrollTop(0.0f);
         }
-    }
-    if (Rml::Element *page = guide_page()) {
-        page->SetClass("reading", menu.guide_reading);
-    }
-}
-
-// each picture on the Guide: the controller's right stick scrolls the page, the keys' focus wherever it is
-void guide_stick() {
-    if (!guide_shown()) {
-        return;
-    }
-    int count = 0;
-    SDL_JoystickID *ids = SDL_GetGamepads(&count);
-    SDL_Gamepad *pad = ids != nullptr && count > 0 ? SDL_GetGamepadFromID(ids[0]) : nullptr;
-    SDL_free(ids);
-    if (pad == nullptr) {
-        return;
-    }
-    const int dead = 8000;
-    int y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY);
-    if (y > -dead && y < dead) {
-        return;
-    }
-    menu.device = Device::pad;
-    float tilt = float(y + (y > 0 ? -dead : dead)) / float(32767 - dead);
-    if (Rml::Element *page = guide_page()) {
-        guide_scroll_to(page->GetScrollTop() + tilt * guide_stick_lines * guide_line_px() / 60.0f);
     }
 }
 
@@ -1396,17 +1322,7 @@ std::string prompts_rml() {
         return out;
     }
     RowShape shape = r >= 0 ? rows.shape(s, r) : RowShape{};
-    if (menu.guide_reading) {
-        // (the Guide's page has the keys: they scroll it; Back gives them to the topics again)
-        out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Scroll");
-        out += prompt_rml({"Escape"}, {"Pad b"}, "Back");
-        out += prompt_rml({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, "Sections");
-        return out;
-    }
     out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Move");
-    if (shape.kind == RowKind::topic && guide_page_scrolls()) {
-        out += prompt_rml({"Return"}, {"Pad a"}, "Read");
-    }
     if (shape.kind == RowKind::binding) {
         out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
         out += prompt_rml({"Delete"}, {"Pad x"}, "Clear");
@@ -1492,7 +1408,6 @@ void write_page() {
         menu.body_guide = guide;
         menu.document->SetClass("guide", guide);
         menu.guide_topic = -1;
-        menu.guide_reading = false;
     }
     bool no_help = !guide && !view().has_help(model().section());
     if (no_help != menu.no_help) {
@@ -1510,7 +1425,9 @@ void write_page() {
     log_prompts(menu.in_setup ? "setup" : "menu", prompts_kind(menu.prompts_rml));
 }
 
-// The focused row (and its open list) into view after a key moved it; not after the pointer did
+// The focused row (and its open list) into view after a key moved it; not after the pointer did. The first and the last
+// row that can have the focus bring the page's top and end with them: the headings, notes and dimmed rows there, which
+// no key reaches
 void scroll_to_focus() {
     Rml::Element *rows = menu.document->GetElementById("rows");
     int page = menu.in_setup ? -3 - model().section() : model().section();
@@ -1544,14 +1461,24 @@ void scroll_to_focus() {
         return;
     }
     menu.scroll_wanted = false;
+    if (rows != nullptr && !model().list_open()) {
+        if (model().on_last_row()) {
+            rows->SetScrollTop(rows->GetScrollHeight());
+        }
+        if (model().on_first_row()) {
+            rows->SetScrollTop(0.0f);
+        }
+    }
     if (Rml::Element *element = menu.document->GetElementById("row-" + std::to_string(row))) {
         Rml::ScrollIntoViewOptions nearest(Rml::ScrollAlignment::Nearest, Rml::ScrollAlignment::Nearest);
-        if (model().list_open()) {
-            if (Rml::Element *list = element->GetNextSibling()) {
-                list->ScrollIntoView(nearest);
-            }
+        Rml::Element *list = model().list_open() ? element->GetNextSibling() : nullptr;
+        if (list != nullptr) {
+            list->ScrollIntoView(nearest);
         }
         element->ScrollIntoView(nearest);
+        if (Rml::Element *choice = list != nullptr ? list->GetChild(model().list_choice()) : nullptr) {
+            choice->ScrollIntoView(nearest); // (a list longer than the rows' box: the choice before its row)
+        }
     }
 }
 
@@ -2012,7 +1939,6 @@ void close() {
     show_menu(1.0f);
     menu.end_wanted = false;
     menu.top_row = -1;
-    menu.guide_reading = false;
     quit_let_go();
     menu.model->release_number(); // (a held bar: its value kept)
     if (menu.model->list_open()) {
@@ -2381,7 +2307,6 @@ void draw(int w, int h, float size) {
     if (!menu.open) {
         return; // (a held Back closed it)
     }
-    guide_stick();
     size_context(w, h, size);
     if (menu.in_saves) {
         return; // (on the HUD's canvas: draw_saves)

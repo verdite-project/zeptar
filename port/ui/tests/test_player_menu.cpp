@@ -535,6 +535,20 @@ void test_cut() {
     CHECK(lens && lens->width == 126 && lens->height == 10);
 }
 
+// the first and the last row that can have the focus, past the headings, notes and dimmed rows (the page's ends)
+void test_ends() {
+    TestRows rows;
+    MenuModel m(rows);
+    m.open_at(0);
+    CHECK(m.row() == 1 && m.on_first_row() && !m.on_last_row());
+    m.press(MenuInput::down);
+    CHECK(m.row() == 2 && !m.on_first_row() && !m.on_last_row());
+    m.press(MenuInput::down);
+    CHECK(m.row() == 4 && !m.on_first_row() && m.on_last_row());
+    m.open_at(1);
+    CHECK(m.row() == 1 && m.on_first_row() && m.on_last_row());
+}
+
 } // namespace
 
 // Quit to Desktop's two presses (PressTwice): a double click is one, a second one too late asks again
@@ -550,6 +564,7 @@ void test_press_twice() {
 }
 
 int main() {
+    test_ends();
     test_press_twice();
     test_navigation();
     test_toggle_and_choice();

@@ -1833,13 +1833,13 @@ if(ST_SDL3)
     set_tests_properties(player_menu_input PROPERTIES PASS_REGULAR_EXPRESSION
         "display, row 5 .Frame Interpolation.*graphics, row 1 .*audio, row 1 .*graphics, row 1 .*graphics, row 2 .MSAA., its list open.*graphics, row 2 .MSAA.\n.*display, row 3 .Aspect Ratio.\n.*display, row 3 .Aspect Ratio., its list open.*display, row 3 .Aspect Ratio.\n.*closed\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|\\[menu\\] [a-z_]+ = ")
-    # the Guide (tools/kbm/player_menu_guide.txt): Down moves through the topics, Return gives a long page the keys and
-    # Down scrolls it, Escape gives them back, Down moves on, Escape closes
+    # the Guide (tools/kbm/player_menu_guide.txt): the d-pad down scrolls a long page to its end, then goes to the next
+    # topic; up from there goes back to the topic before; B closes
     st_disc_test(player_menu_guide COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
-        --max-vblanks 600 --renderer native --window 1280x720 --render-settings none --ui-open guide
+        --max-vblanks 720 --renderer native --window 1280x720 --render-settings none --ui-open guide
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_guide.txt)
     set_tests_properties(player_menu_guide PROPERTIES PASS_REGULAR_EXPRESSION
-        "guide, row 3 .Damage.\n.*guide, row 3 .Damage., its page scrolling\n.*guide page damage scrolled to [1-9][0-9]* of [1-9][0-9]*\n.*guide page damage scrolled to .*guide page damage scrolled to .*guide, row 3 .Damage.\n.*guide, row 4 .Elements.\n.*closed\n"
+        "guide, row 3 .Damage.\n.*guide page damage scrolled to ([1-9][0-9]*) of [1-9][0-9]*\n.*guide page damage scrolled to .*guide, row 4 .Elements.\n.*guide, row 3 .Damage.\n.*closed\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|\\[menu\\] [a-z_]+ = ")
     # the sliders and the mouse: a press on a bar sets it, a drag follows the pointer anywhere, the release saves once
     # (tools/kbm/player_menu_slider.txt, cmake/player_menu_slider_check.cmake)

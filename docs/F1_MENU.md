@@ -238,10 +238,10 @@ A reference page, not settings: what the item stats show and how the game works 
   Size with the reading text (em units), so 100% to 200% keep their proportions. The attribute, element and damage
   kind names come off the disc (the elements and kinds in Title Case); keys are the key and button pictures of the
   binds in use (the controller's after a controller press), so they follow Key Bindings.
-- **Moving**: Up and Down move through the topics, the page following at once (the pointer too). On a page longer
-  than its column, Confirm (or Right) gives the page the keys: its edge turns orange, the prompts say Scroll / Back,
-  Up and Down scroll it three lines at a time; Back, Left or Confirm gives the keys back. The mouse wheel over the
-  page and the controller's right stick scroll it at any time. Z / C and LB / RB change section as anywhere.
+- **Moving**: Up and Down (the d-pad, the left stick) go down the focused topic's page, three lines at a time, and past
+  its end on to the next topic; up it, and past its top to the topic before. A page that fits its column has nothing to
+  scroll, so they go straight on. The page follows the topic at once (the pointer too). The mouse wheel over the page
+  scrolls it at any time. Z / C and LB / RB change section as anywhere.
 - **The words** follow the UI copy rules (short sentences, standard terms, no colon-then-list). The markup each topic
   is written in (summary, subheading, bullet, table row, `{A0}` names, `{K:stats}` keys, `*marks*`) is described in
   `port/ui/guide.h`; `st_guide_test` checks every topic against it.
@@ -416,7 +416,7 @@ switch`, `[automap] prompts: xbox`).
 
 | Input | Does |
 | --- | --- |
-| Up / Down, W / S, d-pad, left stick | the row before / after (headings and notes are skipped, as are dimmed rows); held: again after 350 ms, then every 85 ms |
+| Up / Down, W / S, d-pad, left stick | the row before / after (headings and notes are skipped, as are dimmed rows); held: again after 350 ms, then every 85 ms. The page scrolls with the focus; the first and the last row bring the page's top and end into view with them. On the Guide they scroll the topic's page first |
 | Left / Right, A / D | a choice's previous / next, On / Off, a number's step, a binding's slot |
 | Enter, keypad Enter, Space, E / A | a choice: opens its list; On / Off: turns it over; an action: does it; a binding: waits for its key |
 | Delete / X, a right click on a slot | empties a binding's slot |
@@ -675,8 +675,8 @@ art), `player_menu_shot_4x3` (Graphics, Key Bindings and the old id `menu` at 96
 `player_menu_bindings` (`tools/kbm/player_menu_bindings.txt`: a key slot takes a key, a controller slot ignores a key
 and takes a button, Delete while waiting empties, F1 gives up and leaves the menu open, Delete empties a slot, a wait
 with no press gives up after its 300 vblanks; nothing saved), `state_player_menu_sounds` (the menu's four sounds between two
-save states change nothing in the game), `player_menu_guide` (`tools/kbm/player_menu_guide.txt`: Down through the topics, Return gives the Damage page the
-keys, Down scrolls it, logged as `[menu] guide page damage scrolled to N of M`, Escape gives them back), `st_guide_test`
+save states change nothing in the game), `player_menu_guide` (`tools/kbm/player_menu_guide.txt`: the d-pad held goes
+down each long page, logged as `[menu] guide page damage scrolled to N of M`, and on to the next topic, and back up), `st_guide_test`
 (`port/ui/tests/test_guide.cpp`: every topic well formed, short Title Case titles, nothing of the markup left on the
 page), `player_menu_input` (`tools/kbm/player_menu_events.txt`: keys and
 the mouse move the focus, change section, open and close a list and close the menu, changing nothing; each press logs

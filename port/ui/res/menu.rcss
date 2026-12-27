@@ -696,8 +696,8 @@ choice.lit.taken {
 /* ---- The Guide (body.guide: port/ui/guide.h) ------------------------------------------------------------------------
    Its topics down a narrow column of rows, the focused topic's page in the help's place, wider: the topic's title, its
    one-line summary, then short parts under subheadings, bullets and small tables. Sizes go with the reading text's
-   (em: Menu Size scales them too). The page scrolls (the wheel over it, the right stick, or Up and Down once Confirm
-   gave it the keys: its rule lit orange). */
+   (em: Menu Size scales them too). The page scrolls (the wheel over it, or Up and Down, which go on to the
+   next topic at its end). */
 
 body.guide #main {
 	width: 106dp;
@@ -730,10 +730,6 @@ body.guide #help {
 	right: 12dp;
 	width: auto;
 	padding-right: 8dp;
-}
-
-body.guide #help.reading {
-	border-color: #e88a28;
 }
 
 gtitle {
