@@ -8,6 +8,7 @@
 #define STICK_DEADZONE 0.15f /* round: the push's length */
 #define WALK_CURVE 1.0f
 #define VIEW_CURVE 1.35f
+#define FLIGHT_CURVE 1.0f
 /* Tank reads each axis of the left stick on its own, so that a thumb a little off straight ahead walks straight and
  * a sideways push turns on the spot */
 #define TANK_DEADZONE 0.3f
@@ -69,6 +70,12 @@ static Push walk_push(const PortSticks *sticks, const PortStickOptions *options)
     return ahead;
 }
 
+/* the turn: + right. Twin-Stick's is the right stick's, Tank's the left's */
+static float turn_push(const PortSticks *sticks, const PortStickOptions *options) {
+    return options->layout == PORT_STICKS_TWIN ? view_push(sticks, options).x
+                                               : shaped_axis(sticks->left_x, TANK_DEADZONE, TANK_TURN_CURVE);
+}
+
 /* the whole units of `wanted`, its fraction kept for the next tick */
 static int take_whole(PortStickAxis *axis, float wanted) {
     float total = wanted + axis->carry;
@@ -114,11 +121,23 @@ float port_stick_position(int sdl_value) {
     return position < -1.0f ? -1.0f : position > 1.0f ? 1.0f : position;
 }
 
-int port_stick_turn(PortStickAxis *axis, const PortSticks *sticks, const PortStickOptions *options, PortViewSpeed now) {
-    float right = options->layout == PORT_STICKS_TWIN ? view_push(sticks, options).x
-                                                      : shaped_axis(sticks->left_x, TANK_DEADZONE, TANK_TURN_CURVE);
+int port_sticks_at_rest(const PortSticks *sticks, const PortStickOptions *options) {
+    Push walk = walk_push(sticks, options);
 
-    return view_speed(axis, -right, options, now);
+    return walk.x == 0.0f && walk.y == 0.0f && view_push(sticks, options).y == 0.0f &&
+           turn_push(sticks, options) == 0.0f;
+}
+
+PortSticks port_sticks_for_flight(const PortSticks *sticks) {
+    Push left = shaped_stick(sticks->left_x, sticks->left_y, FLIGHT_CURVE);
+    Push right = shaped_stick(sticks->right_x, sticks->right_y, FLIGHT_CURVE);
+    PortSticks out = { left.x, left.y, right.x, right.y };
+
+    return out;
+}
+
+int port_stick_turn(PortStickAxis *axis, const PortSticks *sticks, const PortStickOptions *options, PortViewSpeed now) {
+    return view_speed(axis, -turn_push(sticks, options), options, now);
 }
 
 int port_stick_look(PortStickAxis *axis, const PortSticks *sticks, const PortStickOptions *options, PortViewSpeed now) {

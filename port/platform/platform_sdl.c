@@ -416,48 +416,49 @@ static unsigned int left_stick_dpad(int port) {
     return bits;
 }
 
-/* the first controller for the cinematic camera: left x, y and right x, y, -1 .. 1 (the game's own dead zone), and the
- * d-pad (+ right, + down) */
-void platform_fly_sticks(float stick[4], int *dpad_x, int *dpad_y) {
-    static const SDL_GamepadAxis axes[4] = { SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, SDL_GAMEPAD_AXIS_RIGHTX,
-        SDL_GAMEPAD_AXIS_RIGHTY };
-    SDL_Gamepad *g = gamepads[0];
-    int i;
+/* where pad 1's sticks are, their dead zones not yet taken out */
+static PortSticks stick_positions(void) {
+    PortSticks sticks;
 
-    for (i = 0; i < 4; i++) {
-        stick[i] = port_stick_position(pad_axis(0, axes[i]));
-    }
+    sticks.left_x = port_stick_position(pad_axis(0, SDL_GAMEPAD_AXIS_LEFTX));
+    sticks.left_y = port_stick_position(pad_axis(0, SDL_GAMEPAD_AXIS_LEFTY));
+    sticks.right_x = port_stick_position(pad_axis(0, SDL_GAMEPAD_AXIS_RIGHTX));
+    sticks.right_y = port_stick_position(pad_axis(0, SDL_GAMEPAD_AXIS_RIGHTY));
+    return sticks;
+}
+
+/* the first controller for the cinematic camera: its sticks past their dead zone, and the d-pad (+ right, + down) */
+PortSticks platform_fly_sticks(int *dpad_x, int *dpad_y) {
+    PortSticks sticks = stick_positions();
+    SDL_Gamepad *g = gamepads[0];
+
     *dpad_x = *dpad_y = 0;
     if (g != NULL && !headless) {
         *dpad_x = SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) - SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
         *dpad_y = SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_DPAD_DOWN) - SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_DPAD_UP);
     }
+    return port_sticks_for_flight(&sticks);
 }
 
 PortSticks platform_pad_sticks(void) {
     static int wait_release;
-    PortSticks sticks = { 0.0f, 0.0f, 0.0f, 0.0f };
+    static const PortSticks rest;
+    PortSticks sticks;
+    PortStickOptions options;
 
     if (!sdl_up || menu_holds_input() || !port_controls_owns_buttons()) {
-        return sticks;
+        return rest;
     }
-    sticks.left_x = port_stick_position(pad_axis(0, SDL_GAMEPAD_AXIS_LEFTX));
-    sticks.left_y = port_stick_position(pad_axis(0, SDL_GAMEPAD_AXIS_LEFTY));
-    sticks.right_x = port_stick_position(pad_axis(0, SDL_GAMEPAD_AXIS_RIGHTX));
-    sticks.right_y = port_stick_position(pad_axis(0, SDL_GAMEPAD_AXIS_RIGHTY));
+    sticks = stick_positions();
+    options = port_stick_options();
     /* the sticks are the cinematic camera's while it flies, and one still pushed as it lands does not walk the player
      * on until both are let go (the buttons' rule too: port_controls_flight_pad) */
     if (port_cinematic_flying()) {
         wait_release = 1;
-    } else if (sticks.left_x == 0.0f && sticks.left_y == 0.0f && sticks.right_x == 0.0f && sticks.right_y == 0.0f) {
+    } else if (port_sticks_at_rest(&sticks, &options)) {
         wait_release = 0;
     }
-    if (wait_release) {
-        static const PortSticks rest;
-
-        return rest;
-    }
-    return sticks;
+    return wait_release ? rest : sticks;
 }
 
 unsigned int platform_stick_dpad_lately(void) {

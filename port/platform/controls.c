@@ -2204,7 +2204,7 @@ static double axis_sum(double a, double b) {
 }
 
 void port_controls_take_fly(PortFlyInput *in) {
-    float stick[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    PortSticks pushed;
     int dpad_x = 0, dpad_y = 0;
     PortStickOptions sticks;
 
@@ -2225,19 +2225,19 @@ void port_controls_take_fly(PortFlyInput *in) {
     if (blocked || listen_action >= 0) {
         return;
     }
-    platform_fly_sticks(stick, &dpad_x, &dpad_y);
+    pushed = platform_fly_sticks(&dpad_x, &dpad_y);
     sticks = port_stick_options(); /* (the player's inverted axes, as on foot) */
     if (sticks.invert_x && sticks.layout == PORT_STICKS_TWIN) {
-        stick[2] = -stick[2];
+        pushed.right_x = -pushed.right_x;
     }
     if (sticks.invert_y) {
-        stick[3] = -stick[3];
+        pushed.right_y = -pushed.right_y;
     }
-    in->forward = axis_sum(key_axis(PORT_ACT_FORWARD, PORT_ACT_BACK), -stick[1] - dpad_y);
-    in->right = axis_sum(key_axis(PORT_ACT_STRAFE_RIGHT, PORT_ACT_STRAFE_LEFT), stick[0]);
+    in->forward = axis_sum(key_axis(PORT_ACT_FORWARD, PORT_ACT_BACK), -pushed.left_y - dpad_y);
+    in->right = axis_sum(key_axis(PORT_ACT_STRAFE_RIGHT, PORT_ACT_STRAFE_LEFT), pushed.left_x);
     in->up = key_axis(PORT_ACT_FLY_UP, PORT_ACT_FLY_DOWN);
-    in->turn = axis_sum(key_axis(PORT_ACT_TURN_LEFT, PORT_ACT_TURN_RIGHT), -stick[2] - dpad_x);
-    in->tilt = axis_sum(key_axis(PORT_ACT_LOOK_DOWN, PORT_ACT_LOOK_UP), stick[3]);
+    in->turn = axis_sum(key_axis(PORT_ACT_TURN_LEFT, PORT_ACT_TURN_RIGHT), -pushed.right_x - dpad_x);
+    in->tilt = axis_sum(key_axis(PORT_ACT_LOOK_DOWN, PORT_ACT_LOOK_UP), pushed.right_y);
     in->fast = action_held(PORT_ACT_FLY_FAST);
 }
 

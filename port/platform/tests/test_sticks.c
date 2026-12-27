@@ -219,6 +219,30 @@ static void test_walks_ahead(void) {
     CHECK(!port_stick_walks_ahead(&aside, &twin) && !port_stick_walks_ahead(&aside, &tank));
 }
 
+/* let go, a real stick rests a little off its middle; each layout has its own reach before anything answers */
+static void test_at_rest(void) {
+    PortSticks middle = { 0.0f, 0.0f, 0.0f, 0.0f }, worn = { 0.05f, -0.06f, -0.04f, 0.08f };
+    PortSticks walking = left(0, -0.5f), turning = right(0.5f, 0), looking = right(0, 0.5f), aside = left(0.2f, 0);
+
+    CHECK(port_sticks_at_rest(&middle, &twin) && port_sticks_at_rest(&middle, &tank));
+    CHECK(port_sticks_at_rest(&worn, &twin) && port_sticks_at_rest(&worn, &tank));
+    CHECK(!port_sticks_at_rest(&walking, &twin) && !port_sticks_at_rest(&walking, &tank));
+    CHECK(!port_sticks_at_rest(&looking, &twin) && !port_sticks_at_rest(&looking, &tank));
+    CHECK(!port_sticks_at_rest(&turning, &twin) && port_sticks_at_rest(&turning, &tank));
+    CHECK(!port_sticks_at_rest(&aside, &twin) && port_sticks_at_rest(&aside, &tank));
+}
+
+static void test_flight(void) {
+    PortSticks worn = { 0.05f, -0.06f, -0.04f, 0.08f }, full = { 0.0f, -1.0f, 1.0f, 0.0f }, half = left(0.575f, 0);
+    PortSticks got = port_sticks_for_flight(&worn);
+
+    CHECK(got.left_x == 0.0f && got.left_y == 0.0f && got.right_x == 0.0f && got.right_y == 0.0f);
+    got = port_sticks_for_flight(&full);
+    CHECK(got.left_x == 0.0f && got.left_y == -1.0f && got.right_x == 1.0f && got.right_y == 0.0f);
+    got = port_sticks_for_flight(&half); /* half the throw past the deadzone */
+    CHECK(fabsf(got.left_x - 0.5f) < 0.001f);
+}
+
 static void test_no_limit(void) {
     PortStickAxis axis = { 0 };
     PortSticks pushed = right(1, 0);
@@ -238,6 +262,8 @@ int main(void) {
     test_walk_keeps_buttons();
     test_walk_keys();
     test_walks_ahead();
+    test_at_rest();
+    test_flight();
     test_no_limit();
     if (failures == 0) {
         printf("sticks: ok\n");

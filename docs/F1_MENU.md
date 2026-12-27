@@ -314,7 +314,8 @@ the end of Key Bindings that is listed only while the cheat is on: V starts and 
 or share button), the walking keys move where the camera looks, the mouse or the right stick looks, X and Left Ctrl
 (RB and LB; Y and X in the Classic and Twin Stick layouts) rise and sink, Left Shift (A) is four times as fast.
 The controller's sticks are the camera's in flight, in both stick layouts, with the player's inverted axes; a stick still
-pushed as the flight ends walks the player only once it is let go and pushed again (test `cinematic_sticks`).
+pushed as the flight ends walks the player only once it is let go and pushed again. Let go means inside the dead zone, not
+exactly 0, where a real stick hardly ever rests; the camera has a dead zone for the same reason (test `cinematic_sticks`).
 
 **The player stays.** Holyland moves its player along and lets them land where the flight ends. Shadow Tower ties
 floors, falls, warps, scripts and the creatures' spawn zones to where the player stands, so here the player never

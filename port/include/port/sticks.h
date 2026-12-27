@@ -69,6 +69,10 @@ int port_instant_wasd(void);
 
 /* an axis as SDL gives it (-32768 .. 32767) as -1 .. 1 */
 float port_stick_position(int sdl_value);
+/* the sticks let go: nothing in play answers to them where they are. A real stick hardly ever rests at exactly 0 */
+int port_sticks_at_rest(const PortSticks *sticks, const PortStickOptions *options);
+/* the sticks for the cinematic camera: 0 in the round deadzone, then evenly 0 .. 1 over the rest of the throw */
+PortSticks port_sticks_for_flight(const PortSticks *sticks);
 
 /* the turn's speed: + left, as the game's. Twin-Stick's is the stick's at once, and stops when it is let go; Tank's
  * speeds up and slows down by `accel` a tick, as a held d-pad's */
