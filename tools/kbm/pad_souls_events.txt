@@ -1,21 +1,21 @@
-# The Modern controller layout (CMakeLists.txt, pad_modern; docs/CONTROLS.md): from area 0's start (--skip-frontend), a
+# The Souls controller layout (CMakeLists.txt, pad_souls; docs/CONTROLS.md): from area 0's start (--skip-frontend), a
 # LONG SWORD in the right reserve, a SMALL SHIELD in the left hand, a BUCKLER in its reserve, magic in both hands, two
-# quick items (--auto-key-test at 250). The right trigger: under its press (12000) nothing; past it the right hand,
-# held until it is back under 8000 (10000 still holds it, and 11000 presses nothing again)
-300 axis righttrigger 11000
-310 axis righttrigger 20000
-320 axis righttrigger 10000
-325 axis righttrigger 5000
-330 axis righttrigger 11000
-335 axis righttrigger 0
-# the left trigger: the left hand, held
-400 axis lefttrigger 32767
-430 axis lefttrigger 0
-# RB, then LB: each hand's magic, one button
-480 pad down Pad rightshoulder
-500 pad up Pad rightshoulder
-640 pad down Pad leftshoulder
-660 pad up Pad leftshoulder
+# quick items (--auto-key-test at 250). RB: the right hand, held; LB: the left
+310 pad down Pad rightshoulder
+325 pad up Pad rightshoulder
+400 pad down Pad leftshoulder
+430 pad up Pad leftshoulder
+# the right trigger, the right hand's magic: under its press (12000) nothing; past it one cast, held until it is back
+# under 8000 (10000 still holds it, and 11000 presses nothing again)
+470 axis righttrigger 11000
+480 axis righttrigger 20000
+490 axis righttrigger 10000
+500 axis righttrigger 5000
+505 axis righttrigger 11000
+510 axis righttrigger 0
+# the left trigger: the left hand's
+640 axis lefttrigger 32767
+660 axis lefttrigger 0
 # Y, then X: each hand swapped with its reserve
 800 pad down Pad y
 804 pad up Pad y

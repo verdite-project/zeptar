@@ -51,7 +51,7 @@ execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --skip-front
     RESULT_VARIABLE r OUTPUT_FILE ${DIR}/menu_settings_1.log ERROR_FILE ${DIR}/menu_settings_1.log)
 file(READ ${ini} text)
 string(REPLACE "\r" "" text "${text}")
-foreach(want "# the menu's test file" "\nsettings_version = 2\n" "msaa = 8  # a comment after the value" "filter = 3point\n" "renderer = native\n"
+foreach(want "# the menu's test file" "\nsettings_version = 3\n" "msaa = 8  # a comment after the value" "filter = 3point\n" "renderer = native\n"
         "not_a_key = 1" "# a comment menu_pause shared\nshow_fps = 1\n" "not_a_key_either = 2" "draw_distance = 2" "volume = 40\n" "aspect = 16:9\n"
         "\nforward = I, Up\n" "\nmouse_sensitivity = 2.500\n" "\nback = S, Down\n"
         "automap = 1\n" "automap_minimap_corner = 3\n"

@@ -127,8 +127,7 @@ int port_stick_look(PortStickAxis *axis, const PortSticks *sticks, const PortSti
 
 /* The game turns a velocity (r, a) into (r * |r|, a * |a|) / length(r, a). For that to be the push times the limit,
  * each part is the square root of its own share times the sum of both. */
-PortWalk port_stick_walk(const PortSticks *sticks, const PortStickOptions *options, PortWalk now, int limit) {
-    Push push = walk_push(sticks, options);
+static PortWalk walk_by(Push push, PortWalk now, int limit) {
     float across = fabsf(push.x), along = fabsf(push.y), top = (float)limit;
 
     if (push.x != 0.0f) {
@@ -138,6 +137,21 @@ PortWalk port_stick_walk(const PortSticks *sticks, const PortStickOptions *optio
         now.ahead = (int)lroundf(copysignf(top * sqrtf(along * (across + along)), -push.y));
     }
     return now;
+}
+
+PortWalk port_stick_walk(const PortSticks *sticks, const PortStickOptions *options, PortWalk now, int limit) {
+    return walk_by(walk_push(sticks, options), now, limit);
+}
+
+PortWalk port_keys_walk(PortWalkKeys keys, PortWalk now, int limit) {
+    Push push = { (float)keys.right, (float)-keys.ahead };
+    float length = sqrtf(push.x * push.x + push.y * push.y);
+
+    if (length > 1.0f) { /* (a diagonal: a round stick's rim, no faster than straight ahead) */
+        push.x /= length;
+        push.y /= length;
+    }
+    return walk_by(push, now, limit);
 }
 
 int port_stick_walks_ahead(const PortSticks *sticks, const PortStickOptions *options) {

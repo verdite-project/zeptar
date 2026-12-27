@@ -47,6 +47,14 @@ static short ti_s(double v) {
 /* the next records' RFrame.late (render.c's close_hook sets it in the game) */
 static double ti_late;
 
+/* the mouse's turn all told at the next records (RFrame.mouse_yaw, mouse_pitch), in the camera too */
+static int ti_mouse_yaw, ti_mouse_pitch;
+
+static void ti_mouse_hook(RFrame *f) {
+    f->mouse_yaw = ti_mouse_yaw;
+    f->mouse_pitch = ti_mouse_pitch;
+}
+
 /* >= 0: the creature's vertex z in the next records (its vertex animation; else 50 s) */
 static int ti_vertex_z = -1;
 
@@ -311,7 +319,8 @@ static void ti_run(const char *name, const double *times, int n, int even) {
  * comes at vblank floor(k * 300 / percent) and belongs later (RFrame.late). The pictures, at `hz`, must move at one
  * speed: each shows the scene one tick behind its time, none waits for a record that is not there */
 static void ti_speed(int percent, int hz) {
-    const double vb = (double)RENDER_VBLANK_NS / 1e9, tick = 300.0 / percent;
+    const double vb = (double)RENDER_VBLANK_NS / 1e9, rate = port_tick_rate(percent),
+                 tick = PORT_TICK_RATE_VBLANKS / rate;
     const double dt = 1.0 / hz;
     double now, worst = 0.0, last = -1.0;
     int k = 1, pictures = 0, off = 0, bad_records = 0;
@@ -319,7 +328,7 @@ static void ti_speed(int percent, int hz) {
     render_records_reset();
     ti_late = 0.0;
     ti_record(0.0, 0, 1, 1);
-#define TI_ARRIVAL(n) ((double)((n) * 300 / percent))
+#define TI_ARRIVAL(n) ((double)((n) * PORT_TICK_RATE_VBLANKS / port_tick_rate(percent)))
     ti_late = tick - TI_ARRIVAL(1);
     ti_record(tick * vb, 0, 1, (uint64_t)(TI_ARRIVAL(1) * vb * 1e9 + 0.5) + 1);
     for (now = (tick + 1.0) * vb; now < 3.0; now += dt) {
@@ -347,6 +356,65 @@ static void ti_speed(int percent, int hz) {
         "%d%% at %d Hz: %d pictures, %d off, %d held, the worst step %.3f off", percent, hz, pictures, off, bad_records, worst);
 }
 
+/* a tick's record of the camera alone, turned by the mouse from straight ahead: the look over the turn, as the game's */
+static void ti_mouse_record(int yaw, int pitch, uint64_t stamp_ns) {
+    const double unit = 2.0 * TI_PI / 4096.0;
+    double c = cos(pitch * unit), s = sin(pitch * unit), turn[3][3], r[3][3];
+    RWorldView *w;
+    int k, i, j;
+
+    port_hook_frame_begin();
+    w = render_rec_alloc(R_EMIT_WORLD, R_ID(R_KIND_WORLD, 0, 0, 0), sizeof *w);
+    memset(w, 0, sizeof *w);
+    for (k = 0; k < 4; k++) {
+        ti_view(-yaw * unit + k * TI_PI / 2.0, turn);
+        for (j = 0; j < 3; j++) {
+            r[0][j] = turn[0][j];
+            r[1][j] = c * turn[1][j] - s * turn[2][j];
+            r[2][j] = s * turn[1][j] + c * turn[2][j];
+        }
+        for (i = 0; i < 3; i++) {
+            for (j = 0; j < 3; j++) {
+                w->quarter[k][i][j] = ti_s(r[i][j]);
+                if (k == 0) {
+                    w->view_m[i][j] = ti_s(r[i][j]);
+                }
+            }
+        }
+    }
+    w->blocks = w->pvs = w->meshes = w->size = sizeof *w;
+    ti_mouse_yaw = yaw;
+    ti_mouse_pitch = pitch;
+    port_hook_frame_draw();
+    render_records_stamp(stamp_ns);
+}
+
+/* the mouse whipped round: a turn and a look at once, any size in one tick. Every picture is on its way there by the
+ * mouse's own yaw and pitch: no roll, and no cut (a turn past a quarter, which the tick's cameras alone look like) */
+static void ti_whip(int yaw, int pitch_from, int pitch_to) {
+    const double unit = 2.0 * TI_PI / 4096.0;
+    const RFrame *cur, *prev;
+    int step;
+
+    render_frame_close_hook = ti_mouse_hook;
+    render_records_reset();
+    ti_mouse_record(100, pitch_from, 1000);
+    ti_mouse_record(100 + yaw, pitch_to, 50001000);
+    render_records_at(60001000, &cur, &prev);
+    for (step = 0; step < 10; step++) {
+        double t = step / 10.0, turn = (100 + yaw * t) * unit, look = (pitch_from + (pitch_to - pitch_from) * t) * unit;
+        RInterp ip;
+
+        render_interp_setup(&ip, cur, prev, (float)t, (float)t);
+        CHECK(ip.on && !ip.snap, "the mouse's %d units in a tick are no cut", yaw);
+        CHECK(fabs(ip.view.r[0][1]) < 0.002, "%d units, t %.1f: rolled by %.4f", yaw, t, ip.view.r[0][1]);
+        CHECK(fabs(ip.view.r[0][0] - cos(turn)) < 0.003 && fabs(ip.view.r[0][2] - sin(turn)) < 0.003,
+            "%d units, t %.1f: the turn", yaw, t);
+        CHECK(fabs(ip.view.r[2][1] - sin(look)) < 0.003, "%d units, t %.1f: the look", yaw, t);
+    }
+    render_frame_close_hook = NULL;
+}
+
 static void test_interp(void) {
     double t20[40], t30[40], t60[60], uneven[] = { 0.0, 0.050, 0.100, 0.183, 0.233, 0.250, 0.300, 0.383, 0.400,
                                                     0.467, 0.517, 0.600, 0.650 };
@@ -370,11 +438,15 @@ static void test_interp(void) {
     ti_run("20 Hz", t20, 40, 1);
     ti_run("30 Hz", t30, 40, 1);
     ti_run("60 Hz", t60, 60, 1);
-    for (i = 60; i <= 150; i += 1) {
+    for (i = PORT_GAME_SPEED_MIN; i <= PORT_GAME_SPEED_MAX; i += 1) {
         ti_speed(i, 60);
         ti_speed(i, 240);
     }
     ti_run("uneven", uneven, (int)(sizeof uneven / sizeof uneven[0]), 0);
+    ti_whip(300, 0, 0);
+    ti_whip(900, 500, -500);
+    ti_whip(-1500, -700, 700); /* (more than a quarter turn in the tick) */
+    ti_whip(5000, 200, -650);  /* (and more than a whole one) */
 
     /* the weapon (camera space) lerps by slot; the placement drawn twice pairs in order (each its own way) */
     render_records_reset();
@@ -440,9 +512,12 @@ static void test_interp(void) {
     render_records_reset();
     ti_record(0.0, 0, 1, 1000);
     p = ti_picture(25001000);
-    /* a hitch (ticks 300 ms apart): no interpolation */
-    ti_record(0.3, 0, 1, 300001000);
-    p = ti_picture(310001000);
+    /* the slowest tick (16 vblanks, 100% in the slowest slow motion) is none; a hitch (ticks 400 ms apart) is */
+    ti_record(0.267, 0, 1, 267001000);
+    p = ti_picture(300001000);
+    CHECK(p.on, "the slowest tick is interpolated");
+    ti_record(0.667, 0, 1, 667001000);
+    p = ti_picture(700001000);
     CHECK(!p.on, "a hitch longer than the gap: the latest tick");
 
     /* the tick's own picture (t = 1) is bit-identical to one drawn without interpolation */

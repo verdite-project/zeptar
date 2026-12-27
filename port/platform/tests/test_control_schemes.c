@@ -84,12 +84,13 @@ static int same_name(const char *a, const char *b) {
     return *a == *b;
 }
 
-/* the four tables: the two keyboard schemes, the two controller layouts */
-enum { TABLE_KEYBOARD_MOUSE, TABLE_KEYBOARD, TABLE_MODERN, TABLE_CLASSIC, TABLE_COUNT };
-static const char *const table_names[TABLE_COUNT] = { "keyboard_mouse", "keyboard", "modern", "classic" };
+/* the five tables: the two keyboard schemes, the three controller layouts */
+enum { TABLE_KEYBOARD_MOUSE, TABLE_KEYBOARD, TABLE_SOULS, TABLE_CLASSIC, TABLE_TWIN_STICK, TABLE_COUNT };
+static const char *const table_names[TABLE_COUNT] = { "keyboard_mouse", "keyboard", "souls", "classic",
+    "twin_stick" };
 
 static const char *table_binds(int table, int action) {
-    return table >= TABLE_MODERN ? port_layout_binds(table - TABLE_MODERN, action) : port_scheme_binds(table, action);
+    return table >= TABLE_SOULS ? port_layout_binds(table - TABLE_SOULS, action) : port_scheme_binds(table, action);
 }
 
 /* no name on two actions that would both act at one press (port_actions_clash: play, menus and the system apart); each
@@ -101,7 +102,7 @@ static void test_table(int table) {
         char names[8][32];
         int n = split(table_binds(table, a), names);
 
-        if (table >= TABLE_MODERN) {
+        if (table >= TABLE_SOULS) {
             CHECK(n <= PORT_CONTROLS_MAX_BINDS - PORT_CONTROLS_KEY_BINDS);
         } else {
             CHECK(n <= PORT_CONTROLS_KEY_BINDS);
@@ -110,7 +111,7 @@ static void test_table(int table) {
             int pad = strncmp(names[i], "Pad ", 4) == 0;
             int mouse = strncmp(names[i], "Mouse ", 6) == 0 || strncmp(names[i], "Wheel ", 6) == 0;
 
-            CHECK(pad == (table >= TABLE_MODERN));
+            CHECK(pad == (table >= TABLE_SOULS));
             if (table == TABLE_KEYBOARD && mouse) {
                 fprintf(stderr, "keyboard only: %s on %s\n", names[i], action_ids[a]);
                 failures++;
@@ -208,10 +209,12 @@ static void test_choices(void) {
         CHECK(bound(t, PORT_ACT_CAST_RIGHT, "1") && bound(t, PORT_ACT_CAST_LEFT, "2"));
         CHECK(bound(t, PORT_ACT_MENU, "Escape") && bound(t, PORT_ACT_PAUSE, "P"));
     }
-    CHECK(bound(TABLE_MODERN, PORT_ACT_RIGHT_HAND, "Pad righttrigger"));
-    CHECK(bound(TABLE_MODERN, PORT_ACT_PAUSE, "") == 0 && table_binds(TABLE_MODERN, PORT_ACT_PAUSE)[0] == 0);
+    /* (2026-12-26) Souls: the hands on the bumpers, not the triggers */
+    CHECK(bound(TABLE_SOULS, PORT_ACT_RIGHT_HAND, "Pad rightshoulder") && bound(TABLE_SOULS, PORT_ACT_LEFT_HAND, "Pad leftshoulder"));
+    CHECK(bound(TABLE_SOULS, PORT_ACT_CAST_RIGHT, "Pad righttrigger") && bound(TABLE_SOULS, PORT_ACT_CAST_LEFT, "Pad lefttrigger"));
+    CHECK(bound(TABLE_SOULS, PORT_ACT_PAUSE, "") == 0 && table_binds(TABLE_SOULS, PORT_ACT_PAUSE)[0] == 0);
     CHECK(bound(TABLE_CLASSIC, PORT_ACT_QUICK_ITEMS, "Pad b") && table_binds(TABLE_CLASSIC, PORT_ACT_CAST_RIGHT)[0] == 0);
-    for (t = TABLE_MODERN; t <= TABLE_CLASSIC; t++) {
+    for (t = TABLE_SOULS; t <= TABLE_TWIN_STICK; t++) {
         /* the buttons the game's own menus picture */
         CHECK(bound(t, PORT_ACT_CONFIRM, "Pad a") && bound(t, PORT_ACT_CANCEL, "Pad b"));
     }
@@ -224,7 +227,15 @@ static void test_choices(void) {
     for (t = 0; t < PORT_LAYOUT_COUNT; t++) {
         CHECK(port_layout_of(port_layout_id(t)) == t);
     }
-    CHECK(port_layout_of("ps1") == -1);
+    CHECK(port_layout_of("ps1") == -1 && port_layout_of(NULL) == -1);
+    CHECK(port_layout_of("modern") == PORT_LAYOUT_SOULS); /* (its name in older files) */
+    /* Twin Stick is Classic but for the sticks */
+    for (t = 0; t < PORT_ACT_COUNT; t++) {
+        CHECK(strcmp(port_layout_binds(PORT_LAYOUT_CLASSIC, t), port_layout_binds(PORT_LAYOUT_TWIN_STICK, t)) == 0);
+    }
+    CHECK(!port_layout_ps1_buttons(PORT_LAYOUT_SOULS) && port_layout_twin_sticks(PORT_LAYOUT_SOULS));
+    CHECK(port_layout_ps1_buttons(PORT_LAYOUT_CLASSIC) && !port_layout_twin_sticks(PORT_LAYOUT_CLASSIC));
+    CHECK(port_layout_ps1_buttons(PORT_LAYOUT_TWIN_STICK) && port_layout_twin_sticks(PORT_LAYOUT_TWIN_STICK));
 }
 
 /* a table cell as a binding list: "-" none, "`` ` ``" the backtick */
@@ -252,7 +263,7 @@ static void trim(char *s) {
     }
 }
 
-/* docs/CONTROLS.md section 1's tables: | `id` | Keyboard and Mouse | Keyboard Only | Modern | Classic | ... */
+/* docs/CONTROLS.md section 1's tables: | `id` | Keyboard and Mouse | Keyboard Only | Souls | Classic | Twin Stick | ... */
 static void test_doc(const char *path) {
     FILE *f = fopen(path, "r");
     char line[1024];
@@ -264,7 +275,7 @@ static void test_doc(const char *path) {
         return;
     }
     while (fgets(line, sizeof line, f)) {
-        char cells[6][256];
+        char cells[1 + TABLE_COUNT][256];
         int n = 0;
         char *p = line, *bar;
 
@@ -272,7 +283,7 @@ static void test_doc(const char *path) {
             continue;
         }
         p++;
-        while (n < 6 && (bar = strstr(p, " |")) != NULL) {
+        while (n < 1 + TABLE_COUNT && (bar = strstr(p, " |")) != NULL) {
             size_t len = (size_t)(bar - p);
 
             /* a cell may hold "`` ` ``" (with spaces and a bar after a space: none here) */
@@ -285,7 +296,7 @@ static void test_doc(const char *path) {
             n++;
             p = bar + 2;
         }
-        if (n < 5 || cells[0][0] != '`') {
+        if (n < 1 + TABLE_COUNT || cells[0][0] != '`') {
             continue;
         }
         {

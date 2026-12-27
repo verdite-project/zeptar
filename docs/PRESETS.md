@@ -1,8 +1,7 @@
 # The first-start setup and its presets
 
 On the first start Zeptar shows a short setup in the F1 menu's window: pick a preset, tune the lighting over a still
-view of the game, check the controls, the
-buttons, the display and the optional features, and play. The other ports do the same (holyland, citadel and verdite1 all have one; this one copies their
+view of the game, check the controls, the display, the sound and the optional features, and play. The other ports do the same (holyland, citadel and verdite1 all have one; this one copies their
 shape). Code: `port/ui/setup.h` (the pages and their flow), `port/render/presets.c` (the values below).
 
 ## The presets
@@ -34,9 +33,9 @@ sets nothing by itself.
 | --- | --- |
 | Presets | the three presets as cards; **Current Settings** (when there was a settings file); **Skip** (first start) or **Cancel** (run again) |
 | Lighting | Ambient Occlusion, Deeper Shadows, Fog Shape, Smooth Shading, Vignette, Film Grain (the F1 rows themselves), and Compare: a panel at the left, a view of the game beside it (below). Not in the PS1 look, which turns them all off: Original goes on to Controls, and the page stays dim in the sidebar |
-| Controls | Default Bindings: Keyboard and Mouse, Keyboard Only, Controller (Modern) or Controller (Classic) ([CONTROLS.md](CONTROLS.md) section 1). Picking one, the one shown included, puts its default keys (or controller buttons, with the layout's stick controls) into Key Bindings at once, keeping the other kind's, and saves; it starts on the scheme picked last (on Controller when a controller was used). Then the mouse's sensitivity, look and invert (Keyboard and Mouse), a note naming the turn, look and interact keys as bound (Keyboard Only), or Stick Controls, Button Prompts and a note on the two layouts (Controller). Cancel puts the bindings back too |
-| Buttons | The hands (attack and guard, magic, swap), Interact and the quick items: Key Bindings' own rows, set and cleared the same way. It starts on the column of the device picked on Controls. Cancel puts them back. Picking Default Bindings again, or a preset with another controller layout, replaces them |
+| Controls | Default Bindings: Keyboard and Mouse, Keyboard Only, or the controller's Souls, Default (Classic) and Default (Twin Stick) ([CONTROLS.md](CONTROLS.md) section 1). Picking one, the one shown included, puts its default keys (or controller buttons, with the layout's stick controls) into Key Bindings at once, keeping the other kind's, and saves; it starts on the scheme picked last (on Controller when a controller was used). Then the mouse's sensitivity and invert (Keyboard and Mouse), a note naming the turn, look and interact keys as bound (Keyboard Only), or Stick Controls, Button Prompts and a note on the three layouts (Controller). Cancel puts the bindings back too |
 | Display | Fullscreen, PS1 Look, Aspect Ratio, Frame Interpolation, MSAA, Geometry Fixes (the F1 rows themselves) |
+| Audio | Master Volume, Music, Sound Effects, Movies and Voices, Mute Footsteps (the F1 rows themselves). It took the place of a Buttons page on 2026-12-26: single keys are changed in F1 > Key Bindings |
 | Gameplay | Conveniences (Auto Unlock, Skip Blackout, Instant Menus, Potions First), then Changes to the Original: Run Button (with Walk Speed), Seamless Doors, Weapon Elements, Focus and Speed Gauges, Game Speed |
 | Map and HUD | Automap (with Pause While Open, Map Opacity, Trail, Minimap and its position, size, range and opacity), Status Timers, HUD Fade, Item Stats (with Special). An option of a feature shows only while the feature is on, on both pages. Those the PS1 look cannot show are dim there |
 | Finish | Finish |
@@ -65,7 +64,7 @@ Its title is the page's name alone, first start and Run Setup alike.
   shows again next time. Raise `PORT_SETUP_VERSION` (`port/include/port/presets.h`) to show it to everyone again.
 - **Never in tests**: not headless, not under a test's input (`--kbm-events`, `--input`), not with `--ui-shot` or
   `--ui-open`, as the hint. `--first-start` shows it in any run; `--ui-shot setup@V` / `setup-PAGE@V` takes its
-  picture (pages: welcome, lighting, controls, buttons, display, gameplay, interface, ready).
+  picture (pages: welcome, lighting, controls, display, audio, gameplay, interface, ready).
 - **`--preset original|balanced|modern`** applies a preset over the settings file at the start and saves it there, as a
   card does (and marks the setup as done). The command line's own options still win over it.
 
@@ -158,7 +157,7 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `sfx_volume` | Audio > Sound Effects | c | - | - | - | Personal. |
 | `video_volume` | Audio > Movies and Voices | c | - | - | - | Personal. |
 | `mute_footsteps` | Audio > Mute Footsteps | c | - | - | - | Personal. |
-| `game_speed` | Gameplay > Game Speed | c | - | - | - | Borderline: the game's speed. Left alone, as holyland's presets leave game speed alone; the default is 100, the PS1's limit. |
+| `game_speed` | Gameplay > Game Speed | c | - | - | - | Borderline: the game's speed. Left alone, as holyland's presets leave game speed alone; the default is 100, a typical PS1 speed. |
 | `seamless_doors` | Gameplay > Seamless Doors | d | 0 | 0 | 1 | A change to play ([SEAMLESS.md](SEAMLESS.md)). |
 | `run_button` | Gameplay > Run Button | d | 0 | 0 | 0 | A change to play: a button to run, and a slower walk ([GAMEPLAY.md](GAMEPLAY.md)). |
 | `walk_speed` | Gameplay > Walk Speed | c | - | - | - | Personal; only with Run Button. |
@@ -177,7 +176,8 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `fix_weapon_element` | Gameplay > Weapon Elements | d | 0 | 0 | 0 | Changes play: a retail bug fixed. |
 | `fix_focus_speed` | Gameplay > Focus and Speed Gauges | d | 0 | 0 | 0 | Changes play: a retail bug fixed. |
 | `ui_scale` | General > Menu Size | c | - | - | - | Personal. |
-| `controller_layout` | Controls > Controller Layout | b | classic | modern | modern | Classic is the PS1's own buttons; a preset that changes it puts the layout's buttons into Key Bindings. |
+| `controller_layout` | Controls > Controller Layout | b | classic | twin_stick | souls | Classic is the PS1's own buttons, Twin Stick the same with twin sticks, Souls the hands on the bumpers; a preset that changes it puts the layout's buttons into Key Bindings. |
+| `instant_wasd` | Controls > Instant WASD | c | - | - | - | Personal: the walk keys at full speed at once. |
 | `stick_controls` | Controls > Stick Controls | b | tank | twin | twin | Both are analog. Original keeps the PS1's layout; the others take the modern one (the owner's choice, though it changes how a controller plays in Balanced). |
 | `stick_turn_speed` | Controls > Turn Speed | c | - | - | - | Personal. |
 | `stick_invert_x` | Controls > Invert Right Stick X | c | - | - | - | Personal. |
@@ -230,7 +230,9 @@ Not in the list: the developers' menu's own keys (`debug`, `automap_cheat_ids`),
   and the files written are the same with the preview, without it and (from the boot) without the setup, in the
   opening movie and in a new game; Run Setup in play shows the game's view and Cancel puts every setting back;
   Original passes the page.
-- `setup_buttons` (`tools/kbm/setup_buttons.txt`): on the Buttons page a key is bound and another emptied, on Gameplay
+- `setup_defaults_keys` (`cmake/setup_defaults_keys.cmake`): stepping Default Bindings past Keyboard Only to a controller's
+  set leaves the keys as they were.
+- `setup_audio` (`tools/kbm/setup_audio.txt`): on the Audio page the volume is turned down, on Gameplay
   Run Button is turned on and its Walk Speed, which shows only then, is changed.
 - `setup_at_launch` (`tools/kbm/setup_at_launch.txt`): `--first-start` from the boot, no `--skip-frontend`: the
   setup opens at vblank 1 in STR.EXE, its sounds come from the disc's bank, Original and Finish go through before the

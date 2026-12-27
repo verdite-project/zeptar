@@ -1,0 +1,77 @@
+# The mouse whipped round (docs/CONTROLS.md, "Mouse look"; docs/M2_HIGHFPS.md section 6): tools/kbm/mouse_whip.txt at a
+# simulated 240 Hz. A tick there turns the camera past a quarter and up or down at once. No picture may cut to the next
+# tick's (the log's snap), lean to a side (roll, from its quaternion) or repeat the one before: until 2026-12-26 the
+# camera between two ticks went the shortest way round, which rolled it by up to 6 degrees, and a quarter turn counted as
+# a cut, so half the pictures stood still.
+#
+#   cmake -DEXE=zeptar -DDISC=... -DDIR=out -DEVENTS=tools/kbm/mouse_whip.txt [-DEXTRA=--ps1-look] -P mouse_whip_check.cmake
+foreach(v EXE DISC DIR EVENTS)
+    if(NOT DEFINED ${v})
+        message(FATAL_ERROR "mouse_whip_check: ${v} is not set")
+    endif()
+endforeach()
+file(MAKE_DIRECTORY ${DIR})
+execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --render-settings none --skip-frontend
+    --renderer native --display-hz 240 --interpolate 1 --window 320x240 --kbm-events ${EVENTS}
+    --picture-log ${DIR}/pictures.log --max-vblanks 570 ${EXTRA}
+    OUTPUT_FILE ${DIR}/run.log ERROR_FILE ${DIR}/run.log RESULT_VARIABLE r)
+# (--max-vblanks ends the run with 2)
+if(NOT r EQUAL 0 AND NOT r EQUAL 2)
+    message(FATAL_ERROR "the run exited ${r}: ${DIR}/run.log")
+endif()
+
+# a number of the log in ten-thousandths
+function(whole text outvar)
+    if(NOT text MATCHES "^(-?)([0-9]+)\\.([0-9][0-9][0-9][0-9])")
+        message(FATAL_ERROR "mouse_whip_check: not a number of four places: ${text}")
+    endif()
+    # (the 1 before the places: no leading zero)
+    math(EXPR n "${CMAKE_MATCH_2} * 10000 + 1${CMAKE_MATCH_3} - 10000")
+    set(${outvar} "${CMAKE_MATCH_1}${n}" PARENT_SCOPE)
+endfunction()
+
+file(STRINGS ${DIR}/pictures.log lines REGEX "^[0-9]")
+set(count 0)
+set(snaps 0)
+set(same 0)
+set(most 0)
+set(last "")
+foreach(line IN LISTS lines)
+    string(REPLACE " " ";" f "${line}")
+    list(GET f 0 vblank)
+    list(GET f 12 yaw)
+    if(vblank LESS 330 OR vblank GREATER 555 OR yaw STREQUAL "-")
+        continue()
+    endif()
+    math(EXPR count "${count} + 1")
+    list(GET f 8 snap)
+    math(EXPR snaps "${snaps} + ${snap}")
+    list(GET f 19 qw)
+    list(GET f 20 qx)
+    list(GET f 21 qy)
+    list(GET f 22 qz)
+    if("${qw} ${qx} ${qy} ${qz}" STREQUAL last)
+        math(EXPR same "${same} + 1")
+    endif()
+    set(last "${qw} ${qx} ${qy} ${qz}")
+    foreach(q qw qx qy qz)
+        whole(${${q}} ${q})
+    endforeach()
+    # the sine of the roll, in ten-thousandths: 2 (qx qy - qw qz)
+    math(EXPR roll "2 * (${qx} * ${qy} - ${qw} * ${qz}) / 10000")
+    if(roll LESS 0)
+        math(EXPR roll "0 - ${roll}")
+    endif()
+    if(roll GREATER most)
+        set(most ${roll})
+    endif()
+endforeach()
+if(count LESS 800)
+    message(FATAL_ERROR "only ${count} pictures in the whip: ${DIR}/pictures.log")
+endif()
+# (50: 0.3 degrees, the numbers' rounding)
+if(snaps GREATER 0 OR same GREATER 0 OR most GREATER 50)
+    message(FATAL_ERROR "of ${count} pictures ${snaps} cut, ${same} repeat the one before, the sine of the roll to "
+        "${most} ten-thousandths: ${DIR}/pictures.log")
+endif()
+message(STATUS "mouse_whip: ${count} pictures, none cut or repeated, the sine of the roll to ${most} ten-thousandths")

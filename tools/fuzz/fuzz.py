@@ -58,10 +58,10 @@ def start_of(seed):
     args += ['--rand-seed', str(rng.randrange(1, 1 << 31))]
     args += ['--fuzz-requests', str(rng.choice([0, 50, 100, 100, 200, 400]))]
     settings = {}
-    for key, values in (('seamless_doors', '01'), ('automap', '01'), ('fast_menu_loads', '01'), ('run_button', '01'),
+    for key, values in (('seamless_doors', '01'), ('automap', '01'), ('fast_menu_loads', '01'), ('run_button', '01'), ('instant_wasd', '01'),
                         ('stats_overlay', '01'), ('auto_key', '01'), ('geometry_fixes', '01'), ('cheats_shown', '01'),
                         ('interpolate', '01'), ('skip_area_blackout', '01'), ('versus_opponent', '0123'),
-                        ('controller_layout', ('modern', 'classic')), ('game_speed', ('60', '100', '150'))):
+                        ('controller_layout', ('souls', 'classic', 'twin_stick')), ('game_speed', ('80', '133', '200'))):
         if rng.random() < 0.5:
             settings[key] = rng.choice(values)
     return args, settings
@@ -181,7 +181,7 @@ def damage(kind, good, rng):
             key = lines[i].split(' =')[0]
             lines[i] = rng.choice([lines[i], f'{key} = {rng.choice(ODD_NUMBERS)}', f'{key} = {rng.choice(ODD_NUMBERS)}',
                                    f'{key} = {rng.choice(ODD_TEXTS)}', key, rng.choice(ODD_TEXTS)])
-        return 'data/settings.ini', 'settings_version = 2\n'.encode() + '\n'.join(lines).encode('latin-1'), []
+        return 'data/settings.ini', 'settings_version = 3\n'.encode() + '\n'.join(lines).encode('latin-1'), []
     # (a file is refused at its first line that does not read: most of them do, with an odd number in them)
     shapes = ['key down W', 'key up W', 'key down Escape', 'button down Mouse Left', 'pad down Pad a', 'axis leftx N', 'axis lefttrigger N',
               'motion N N', 'move N N', 'wheel up', 'focus lost', 'focus gained', 'do set KEY N', 'do set KEY N', 'do teleport N N',
@@ -200,7 +200,7 @@ def play(run, opts, what):
     shutil.rmtree(run.folder, ignore_errors=True)
     os.makedirs(os.path.join(run.folder, 'data'))
     with open(os.path.join(run.folder, 'data', 'settings.ini'), 'w') as f:
-        f.write('settings_version = 2\n' + ''.join(f'{k} = {v}\n' for k, v in run.settings.items()))
+        f.write('settings_version = 3\n' + ''.join(f'{k} = {v}\n' for k, v in run.settings.items()))
     if run.damaged:
         with open(os.path.join(run.folder, run.damaged[0]), 'wb') as f:
             f.write(run.damaged[1])

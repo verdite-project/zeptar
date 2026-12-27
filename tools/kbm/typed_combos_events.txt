@@ -25,7 +25,7 @@
 549 button up Mouse Left
 600 key down Z
 604 key up Z
-# the controller: A, then Y (Classic: the right hand; Modern: its swap key, which swaps with or without A)
+# the controller: A, then Y (Classic: the right hand; Souls: its swap key, which swaps with or without A)
 700 pad down Pad a
 703 pad up Pad a
 706 pad down Pad y
@@ -35,11 +35,11 @@
 803 pad up Pad a
 806 button down Mouse Left
 809 button up Mouse Left
-# the controller's A, then the right trigger (Modern: the right hand; Classic: look down)
+# the controller's A, then RB (Souls: the right hand; Classic: a step right)
 900 pad down Pad a
 903 pad up Pad a
-906 axis righttrigger 32767
-912 axis righttrigger 0
+906 pad down Pad rightshoulder
+912 pad up Pad rightshoulder
 # the swap key right after E: one swap
 1000 key down E
 1003 key up E

@@ -181,8 +181,8 @@ int stats_item_described(const StatsItem *items, int id);
 /* the weight as the menus show it: weight * 100 / 454 whole, and tenths (menu_equip_draw_item_panel) */
 void stats_weight_shown(unsigned int weight, unsigned int *whole, unsigned int *tenths);
 
-/* ticks (20 a second at full speed: VSync(3)) to seconds */
-#define STATS_TICKS_PER_SECOND 20
+/* ticks to seconds at Game Speed 100% (docs/GAMEPLAY.md) */
+#define STATS_TICKS_PER_SECOND 15
 
 /* repair cost in HP (shop_draw_repair_list) */
 int stats_repair_cost(const StatsItem *item);

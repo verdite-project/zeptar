@@ -3,48 +3,54 @@
 Changes to how the game plays, each with a switch. They are not part of the PS1 look (`ps1_look` only changes
 the picture) and work with either renderer, except the blackout's, which only changes the picture (native, modern). The state
 comparison with PCSX-Redux turns off those that change the game (`tools/state-compare/run_case.sh` passes
-`--auto-key 0 --game-speed 100`), since retail has none of them.
+`--auto-key 0 --game-speed 133`), since retail has none of them.
 
 Fixes that keep the game from getting stuck have no switch: they are always on (the last section, "The Void's
 hall").
 
 ## Game speed
 
-`game_speed` in settings.ini, **F1 > Gameplay > Game Speed**, `--game-speed 60..150`: the game's speed in percent, **100
-by default**. 100 is the PS1's 20 ticks a second, 60 is 12 and 150 is 30; every whole percent works. In the menu Left and
-Right go between the presets 60, 75, 100, 125 and 150, and the mouse sets any percent. (Until 2026-12-19 the setting was
-`tick_rate`, in ticks a second; that key is ignored.)
+`game_speed` in settings.ini, **F1 > Gameplay > Game Speed**, `--game-speed 80..200`: the game's speed in percent, **100
+by default**. 100 is 15 ticks a second, a typical speed on the PS1; 133 is the PS1's limit, 20 (a third more than 100,
+taken as exactly that); 80 is 12 and 200 is 30; every whole percent works. In the menu Left and Right go between the presets
+80, 100, 133, 167 and 200, and the mouse sets any percent.
 
 The game ticks once a main-loop frame, and `gfx_flip` (src/game/gfx/display.c) ends each frame with `VSync(3)`:
 at least 3 vblanks, so at most 20 ticks a second. That is a ceiling, not a rate: on the PS1 a frame that took
 longer than 50 ms to build waited for the next vblank after it, and the game fell to 15 or 12 wherever a scene was
-heavy. The port's frames never miss, so at 100% it always runs at the ceiling. 75% stands for a typical speed on the
-console (not measured). The game counts ticks, not time (`world_state.frame_rate` is measured and never used to scale
-movement), so the ticks a second are the game's speed: at 75% walking, turning, enemies, animation and timers run at three
-quarters of 100%'s speed, in the menus too (whose loops draw every vblank with the menu mouse on, docs/CONTROLS.md
-"Menu frames", their blink still a step a tick). The music, the movies and the sound keep their tempo (they run on the
-vblank).
+heavy. The port's frames never miss, so at the ceiling it always ran faster than the console did. 100% stands for a typical
+speed there (not measured). The game counts ticks, not time (`world_state.frame_rate` is measured and never used to scale
+movement), so the ticks a second are the game's speed: walking, turning, enemies, animation and timers all go by it, in the
+menus too (whose loops draw every vblank with the menu mouse on, docs/CONTROLS.md "Menu frames", their blink still a step a
+tick). The music, the movies and the sound keep their tempo (they run on the vblank).
+
+**Older numbers.** Until 2026-12-26 100 was the PS1's limit and the range 60 to 150, so today's 100 was 75. In a settings
+file older than `settings_version = 3`, 100 (every file's default) stays 100 and so becomes slower, as a new file's; any
+other number was chosen, and becomes the one for the same speed (75 is 100, 125 is 167, 150 is 200). A run without a window
+(the tests, the comparisons) has 133 unless it is told otherwise: the PS1's three vblanks a tick. (Until 2026-12-19 the
+setting was `tick_rate`, in ticks a second; that key is ignored.)
 
 **How.** The port's `VSync` (port/sdk/etc.c) waits the speed's vblanks of the 60 Hz clock where ST.EXE asks for 3. A tick
-is 300 / percent vblanks: 5, 4, 3 and 2 at 60, 75, 100 and 150%, not a whole number elsewhere (2.4 at 125%). Ticks can
+is 1200 / rate vblanks, the rate three times the percent (400 at 133%: `port_tick_rate`, port/include/port/host.h): 5, 4, 3
+and 2 at 80, 100, 133 and 200%, not a whole number elsewhere (2.4 at 167%). Ticks can
 come at a vblank alone, so `port/sdk/tick_clock.c` carries the remainder, in whole numbers: tick k comes at vblank
-floor(k * 300 / percent), 2, 2, 3, 2, 3 vblanks apart at 125%, and the average is exact however long the game runs.
+floor(k * 1200 / rate), 2 or 3 vblanks apart at 167%, and the average is exact however long the game runs.
 Nothing is carried over a program's start, a state load (the remainder is in no save state), a frame of a menu, a wait
 of another kind, a tick that came late, or a change of the speed: the count starts again there. What is carried is also
 how long after its vblank a tick's even time lies, and the pictures between the ticks are placed by the even times, so
 movement is even at every speed ([M2_HIGHFPS.md](M2_HIGHFPS.md) section 11). The cinematic camera moves by the same times.
 
 With Frame Interpolation off a picture can only show a tick when it comes, so at the speeds between the four whole ones the
-movement is uneven: ticks stay on the screen for 2 or 3 vblanks by turns at 125%. At 60, 75, 100 and 150% it is even.
+movement is uneven: ticks stay on the screen for 2 or 3 vblanks by turns at 167%. At 80, 100, 133 and 200% it is even.
 
 Nothing in the decomp changes; the front end, the ending's movie and versus mode keep their own waits. The PS1 look
 does not change the speed: it is gameplay, not the picture.
 
-Tests: `st_tick_clock_test` (`port/sdk/tests/test_tick_clock.c`: every percent exact over a minute and an hour, what drops
+Tests: `st_tick_clock_test` (`port/sdk/tests/test_tick_clock.c`: every rate exact over a minute and an hour, what drops
 the remainder, the blink, `--status-log`'s seconds), `st_render_test` (`ti_speed`: pictures at every percent),
-`game_speed_75` (with the disc: the game's frames in play are 4 vblanks apart), `game_speed_even_100`, `_125`, `_137`
+`game_speed_100` (with the disc: the game's frames in play are 4 vblanks apart), `game_speed_even_133`, `_167`, `_183`
 (with the disc, `cmake/game_speed_check.cmake`: the ticks' vblanks and an even turn at 240 Hz), `game_speed_menu` (the
-presets by the keys, 1% by the mouse), `st_player_menu_test`, `st_menu_rows_test`.
+presets by the keys, 1% by the mouse), `settings_migration` (older files' numbers), `st_player_menu_test`, `st_menu_rows_test`.
 
 ## Run Button
 
@@ -57,12 +63,12 @@ Hold Run (Left Shift, or the left stick's click) while walking or stepping any w
 by the rules of King's Field II and III, whose gauges work as Shadow Tower's do. Code: `game/st_run.c`; the decomp is unedited.
 
 - **Speed**: 1.68 times the walk that Walk Speed gives, reached in 4 ticks. At 80 percent walk and run are 153 and 257 units a
-  tick (the PS1's walk is 192), 3060 and 5140 a second at 20 ticks a second: close to King's Field II and III, whose 200 and 336
-  a tick are 3000 and 5040 a second at the 15 ticks a second Verdite2 and Verdite3 run at.
-- **Gauges**: the weapon and the magic gauge lose a tenth of a full one a tick, so a full one lasts half a second. Running
+  tick (the PS1's walk is 192), 2295 and 3855 a second at Game Speed 100% (15 ticks a second), 3060 and 5140 at 133%: that is
+  close to King's Field II and III, whose 200 and 336 a tick are 3000 and 5040 a second at Verdite2's and Verdite3's 15.
+- **Gauges**: the weapon and the magic gauge lose a tenth of a full one a tick, so a full one lasts 10 ticks (0.7 seconds at 100%). Running
   goes on with both empty.
-- **The wait**: once the weapon gauge is empty it does not fill, and the right hand does not strike, until 40 ticks (2
-  seconds) after the run. The game's own `weapon_gauge_delay` does it, as after a swing.
+- **The wait**: once the weapon gauge is empty it does not fill, and the right hand does not strike, until 40 ticks (2.7
+  seconds at 100%) after the run. The game's own `weapon_gauge_delay` does it, as after a swing.
 - **No attack** starts with the right hand while running. A swing under way goes on.
 - **The PS1's quick items** (the Classic layout's B): the right hand's button still goes to the next one, at a run and in the
   wait.

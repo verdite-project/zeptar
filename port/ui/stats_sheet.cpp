@@ -120,7 +120,8 @@ std::string weight_text(unsigned int w) {
 }
 
 // Regeneration as points a second: the game gives 1 point on each tick the interval divides (player_update), so
-// 20 / interval a second. The interval is 100 / the bonus sum, whole ticks, so past a sum of 50 it stays at 1 tick.
+// 15 / interval a second (Game Speed 100%). The interval is 100 / the bonus sum, whole ticks, so past a sum of 50 it
+// stays at 1 tick.
 std::string regen_rate(int interval) {
     char buf[64];
     double r = (double)STATS_TICKS_PER_SECOND / interval;

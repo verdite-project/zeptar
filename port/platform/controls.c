@@ -64,7 +64,7 @@ enum {
 #define QUICK_MENU_VBLANKS 40 /* the PS1's quick items key: the game may read its press this long after */
 #define PAUSE_VBLANKS 30     /* paused this long with no menu screen drawn: the pause screen */
 #define CONTROLS_VERSION 2   /* [controls]'s `version`: the bindings of an older section are not read */
-#define MAX_PENDING 1000.0   /* movement waiting for the game, at most (units; a quarter turn is 1024) */
+#define PITCH_LIMIT 700.0    /* the look's limit each way (player_update_look's), units */
 /* the mouse in menus */
 #define MENU_VBLANKS 10      /* a menu screen is up while its draw function ran in the last 10 vblanks */
 #define MENU_FREE_VBLANKS 90 /* the pointer stays free this long after it (a screen's CD reads stall its loop) */
@@ -108,7 +108,7 @@ static const struct {
     [PORT_ACT_QUICK_NEXT] = { "quick_next", "Next Quick Item", GAME_NONE, 0 },
     [PORT_ACT_QUICK_PREV] = { "quick_previous", "Previous Quick Item", GAME_NONE, 0 },
     [PORT_ACT_QUICK_USE] = { "quick_use", "Use Quick Item", GAME_NONE, 0 },
-    [PORT_ACT_QUICK_ITEMS] = { "quick_items", "Magic / Quick Items (Classic)", GAME_MAGIC_MENU, 0 },
+    [PORT_ACT_QUICK_ITEMS] = { "quick_items", "Magic / Quick Items (PS1)", GAME_MAGIC_MENU, 0 },
     [PORT_ACT_MENU] = { "menu", "Game Menu", GAME_NONE, PAD_SELECT },
     [PORT_ACT_PAUSE] = { "pause", "Pause", GAME_NONE, PAD_START },
     [PORT_ACT_FAST_FORWARD] = { "fast_forward", "Fast Forward (Hold)", GAME_NONE, 0 },
@@ -168,19 +168,20 @@ static int action_total = PORT_ACT_COUNT;
 static char *others_lines; /* the settings file's lines for mods that are not here now: written again (malloc'd, or NULL) */
 
 #define DEFAULT_SENSITIVITY 1.0
+#define OLD_MOUSE_LOOK_ID "mouse_look" /* a switch until 2026-12-26: the mouse always looks now */
 #define OLD_STATS_ID "stats" /* PORT_ACT_STATS's settings key until 2026-12-25 */
 
 static int binds[MOST_ACTIONS][PORT_CONTROLS_MAX_BINDS];
 static int scheme = PORT_SCHEME_KEYBOARD_MOUSE; /* the scheme picked last (port/include/port/control_schemes.h) */
-static int pad_layout = PORT_LAYOUT_MODERN; /* the controller layout the controller slots were filled for */
+static int pad_layout = PORT_LAYOUT_SOULS; /* the controller layout the controller slots were filled for */
 static int file_version, file_layout = -1;  /* [controls] as read: its `version` (0: none), its `layout` */
+static int file_layout_old;                 /* ... which is Souls from when it was Modern (souls_from_modern) */
 static double sensitivity = DEFAULT_SENSITIVITY;
 static int invert_y;
-static int mouse_look = 1;
 
 /* the command line's mouse settings (over the file's): -1 not given */
 static double cl_sensitivity = -1.0;
-static int cl_invert_y = -1, cl_mouse_look = -1;
+static int cl_invert_y = -1;
 
 static unsigned char held[CODE_COUNT];      /* down, from the events */
 static unsigned char swallowed[CODE_COUNT]; /* down across a change of mode (or a click that took the mouse
@@ -277,9 +278,9 @@ static const struct {
  * combination window to close and the hands to rest, 2 CROSS given, 3 the hand too, 4 done (until let go) */
 static int combo_stage[COMBOS];
 static unsigned int combo_since[COMBOS]; /* the swap's vblank of its press */
-/* the combinations typed by hand are the Classic controller's alone (close_combo_window) */
+/* the combinations typed by hand are the PS1's buttons' alone (close_combo_window) */
 static unsigned int combo_last;          /* the hands', Interact's and the magic button as last given, */
-static int combo_ps1;                    /* the last of them pressed on a Classic controller */
+static int combo_ps1;                    /* the last of them pressed on a controller with them */
 
 /* ---- names ------------------------------------------------------------------------------------- */
 
@@ -538,7 +539,6 @@ void port_controls_apply_scheme(int s) {
         fill_pad_slots(render_settings.controller_layout);
     } else {
         fill_key_slots(s);
-        mouse_look = s == PORT_SCHEME_KEYBOARD_MOUSE; /* (no mouse: a touchpad brushed does not turn the view) */
     }
     scheme = s;
     port_log("[controls] scheme %s\n", port_scheme_id(s));
@@ -574,7 +574,6 @@ void port_controls_reset_defaults(void) {
     scheme = PORT_SCHEME_KEYBOARD_MOUSE;
     sensitivity = DEFAULT_SENSITIVITY;
     invert_y = 0;
-    mouse_look = 1;
 }
 
 double port_controls_mouse_sensitivity(void) {
@@ -597,14 +596,6 @@ int port_controls_name_is_pad(const char *name) {
 
 void port_controls_set_mouse_invert_y(int invert) {
     invert_y = invert != 0;
-}
-
-int port_controls_mouse_look(void) {
-    return mouse_look;
-}
-
-void port_controls_set_mouse_look(int on) {
-    mouse_look = on != 0;
 }
 
 /* the wait for a rebinding's press ends after PORT_CONTROLS_LISTEN_MS (in --kbm-events runs: that many vblanks' worth,
@@ -1131,16 +1122,16 @@ int port_controls_event(const void *sdl_event) {
             }
             return 0;
         }
-        if (mouse_live() && mouse_look && in_play()) {
+        if (mouse_live() && in_play()) {
             double k = UNITS_PER_COUNT * sensitivity;
 
             /* right turns right (the yaw falls: TURN_RIGHT subtracts), down looks down (the pitch rises) */
             pending_yaw -= (double)e->motion.xrel * k;
             pending_pitch += (double)(invert_y ? -e->motion.yrel : e->motion.yrel) * k;
-            pending_yaw = pending_yaw > MAX_PENDING ? MAX_PENDING : pending_yaw < -MAX_PENDING ? -MAX_PENDING : pending_yaw;
-            pending_pitch = pending_pitch > MAX_PENDING ? MAX_PENDING
-                            : pending_pitch < -MAX_PENDING ? -MAX_PENDING
-                                                            : pending_pitch;
+            /* (past the look's limits there is nothing to wait for the game; the turn has no limit) */
+            pending_pitch = view_pitch + pending_pitch > PITCH_LIMIT    ? PITCH_LIMIT - view_pitch
+                            : view_pitch + pending_pitch < -PITCH_LIMIT ? -PITCH_LIMIT - view_pitch
+                                                                        : pending_pitch;
         }
         return 0;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -1193,7 +1184,7 @@ void port_controls_sample_mouse(void) {
     SDL_Event ev[32];
     int n, i;
 
-    if (!mouse_live() || !mouse_look) {
+    if (!mouse_live()) {
         return;
     }
     SDL_PumpEvents();
@@ -1256,7 +1247,7 @@ static unsigned int play_bits(int a) {
 static unsigned int menu_bits(int code) {
     int screen = screen_now(), pause = pause_screen(), flips = pages_screen(), found = 0, a;
     int fixed = controls_fixed_menu_action(code);
-    int ps1 = code >= CODE_PAD && pad_layout == PORT_LAYOUT_CLASSIC; /* (the buttons as they are on the PS1's pad) */
+    int ps1 = code >= CODE_PAD && port_layout_ps1_buttons(pad_layout); /* (the buttons as they are on the PS1's pad) */
     unsigned int bits = 0;
 
     if (code >= CODE_MOUSE + 1 && code <= CODE_MOUSE + 5 && menu_blocked_now) {
@@ -1341,6 +1332,31 @@ int port_controls_fast_forward(void) {
     return port_controls_action_held(PORT_ACT_FAST_FORWARD);
 }
 
+/* the keyboard's or the mouse's inputs of the action alone */
+static int key_held(int action) {
+    int slot;
+
+    for (slot = 0; slot < PORT_CONTROLS_MAX_BINDS; slot++) {
+        int code = binds[action][slot];
+
+        if (code != CODE_NONE && code < CODE_PAD && code_live(code)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+PortWalkKeys port_controls_walk_keys(void) {
+    PortWalkKeys keys = { 0, 0 };
+
+    if (blocked || listen_action >= 0 || port_options.input != NULL) {
+        return keys;
+    }
+    keys.right = key_held(PORT_ACT_STRAFE_RIGHT) - key_held(PORT_ACT_STRAFE_LEFT);
+    keys.ahead = key_held(PORT_ACT_FORWARD) - key_held(PORT_ACT_BACK);
+    return keys;
+}
+
 int port_controls_run_held(void) {
     return !blocked && listen_action < 0 && action_held(PORT_ACT_RUN);
 }
@@ -1420,8 +1436,8 @@ static int combo_under_way(void) {
     return 0;
 }
 
-/* each vblank, before the game reads `bits`: its combination window is closed unless both presses are a Classic
- * controller's (`ps1`: what that gives) or a magic or swap key's. So Interact then a hand examines and attacks */
+/* each vblank, before the game reads `bits`: its combination window is closed unless both presses are a controller's
+ * with the PS1's buttons (`ps1`: what that gives) or a magic or swap key's. So Interact then a hand examines and attacks */
 static void close_combo_window(unsigned int bits, unsigned int ps1) {
     unsigned int mask = st_controls_game_button(GAME_RIGHT_HAND) | st_controls_game_button(GAME_LEFT_HAND) |
                         st_controls_game_button(GAME_EVENT) | st_controls_game_button(GAME_MAGIC_MENU);
@@ -1772,7 +1788,7 @@ static void mode_changed(int play, int paused) {
 }
 
 unsigned int port_controls_stick_bits(unsigned int dpad) {
-    return pages_screen() && pad_layout != PORT_LAYOUT_CLASSIC ? controls_flip_bits(dpad) : dpad;
+    return pages_screen() && !port_layout_ps1_buttons(pad_layout) ? controls_flip_bits(dpad) : dpad;
 }
 
 /* the game's menu is open and has drawn a screen since it opened (not the pause screen, a save point or a shop) */
@@ -1781,8 +1797,8 @@ static int game_menu_open(void) {
            (int)(menu_screen_vblank - paused_vblank) >= 0;
 }
 
-/* a controller's Game Menu button closes the menu too, on Modern (on Classic it is the PS1's SELECT), unless it is bound to
- * something in menus */
+/* a controller's Game Menu button closes the menu too, on Souls (with the PS1's buttons it is SELECT), unless it is
+ * bound to something in menus */
 static int closes_menu(int code) {
     int a;
 
@@ -1791,7 +1807,7 @@ static int closes_menu(int code) {
             return 0;
         }
     }
-    return pad_layout == PORT_LAYOUT_MODERN && code >= CODE_PAD && bound_to(code, PORT_ACT_MENU);
+    return !port_layout_ps1_buttons(pad_layout) && code >= CODE_PAD && bound_to(code, PORT_ACT_MENU);
 }
 
 int port_controls_leave_menu(int button) {
@@ -2059,7 +2075,7 @@ unsigned int port_controls_pad_buttons(void) {
             unsigned int b = code_bits(c, play, 0);
 
             bits |= b;
-            ps1 |= c >= CODE_PAD && pad_layout == PORT_LAYOUT_CLASSIC ? b : 0;
+            ps1 |= c >= CODE_PAD && port_layout_ps1_buttons(pad_layout) ? b : 0;
             leave |= menu_button && closes_menu(c);
         }
     }
@@ -2164,7 +2180,7 @@ void port_controls_take_look(int *yaw, int *pitch) {
         port_input_take_look(port_vblank_count, yaw, pitch); /* a replay: its `look` lines */
         return;
     }
-    if (!mouse_look || blocked) {
+    if (blocked) {
         pending_yaw = pending_pitch = 0.0;
         return;
     }
@@ -2203,8 +2219,8 @@ void port_controls_take_fly(PortFlyInput *in) {
         in->look_pitch = pitch;
         return;
     }
-    in->look_yaw = blocked || !mouse_look ? 0.0 : pending_yaw;
-    in->look_pitch = blocked || !mouse_look ? 0.0 : pending_pitch;
+    in->look_yaw = blocked ? 0.0 : pending_yaw;
+    in->look_pitch = blocked ? 0.0 : pending_pitch;
     pending_yaw = pending_pitch = 0.0;
     if (blocked || listen_action >= 0) {
         return;
@@ -2241,9 +2257,9 @@ void port_controls_applied(int yaw, int pitch, int view_yaw, int vpitch) {
     turned_yaw += yaw;
     turned_pitch += pitch;
     view_pitch = vpitch;
-    if (pitch != 0 || vpitch <= -700 || vpitch >= 700) {
+    if (pitch != 0 || vpitch <= -PITCH_LIMIT || vpitch >= PITCH_LIMIT) {
         /* at a limit the movement past it is gone, not kept for later */
-        if ((vpitch >= 700 && pending_pitch > 0) || (vpitch <= -700 && pending_pitch < 0)) {
+        if ((vpitch >= PITCH_LIMIT && pending_pitch > 0) || (vpitch <= -PITCH_LIMIT && pending_pitch < 0)) {
             pending_pitch = 0.0;
         }
     }
@@ -2263,11 +2279,11 @@ int port_controls_lead(double *yaw, double *pitch) {
     double p;
 
     *yaw = *pitch = 0.0;
-    if (port_cinematic_flying() || !mouse_look || port_options.input != NULL || !mouse_live() || !in_play()) {
+    if (port_cinematic_flying() || port_options.input != NULL || !mouse_live() || !in_play()) {
         return 0;
     }
     p = (double)view_pitch + pending_pitch;
-    p = p > 700.0 ? 700.0 : p < -700.0 ? -700.0 : p;
+    p = p > PITCH_LIMIT ? PITCH_LIMIT : p < -PITCH_LIMIT ? -PITCH_LIMIT : p;
     *yaw = (double)turned_yaw + pending_yaw;
     *pitch = (double)turned_pitch + p - (double)view_pitch;
     return 1;
@@ -2288,7 +2304,7 @@ void port_controls_state_loaded(void) {
     controls_leave_stop();
     menu_button = 0;
     combo_last = 0;
-    combo_ps1 = pad_layout == PORT_LAYOUT_CLASSIC; /* (a window open in the state: whose press it was is not known) */
+    combo_ps1 = port_layout_ps1_buttons(pad_layout); /* (a window open in the state: whose press it was is not known) */
     left_down = 0;
     controls_synth_skip(); /* (--kbm-events: the events before the state's vblank belong to the run that saved it) */
     versus_fight_seen = 0;
@@ -2328,7 +2344,7 @@ static const char *settings_path(void) {
 int port_controls_is_key(const char *key) {
     int a;
 
-    if (strcmp(key, "mouse_sensitivity") == 0 || strcmp(key, "mouse_invert_y") == 0 || strcmp(key, "mouse_look") == 0
+    if (strcmp(key, "mouse_sensitivity") == 0 || strcmp(key, "mouse_invert_y") == 0 || strcmp(key, OLD_MOUSE_LOOK_ID) == 0
         || strcmp(key, "scheme") == 0
         || strcmp(key, "version") == 0 || strcmp(key, "layout") == 0 || strcmp(key, OLD_STATS_ID) == 0) {
         return 1;
@@ -2353,9 +2369,8 @@ static void set_key(const char *path, const char *key, const char *value) {
         invert_y = atoi(value) != 0;
         return;
     }
-    if (strcmp(key, "mouse_look") == 0) {
-        mouse_look = atoi(value) != 0;
-        return;
+    if (strcmp(key, OLD_MOUSE_LOOK_ID) == 0) {
+        return; /* (written no more) */
     }
     if (strcmp(key, "scheme") == 0) {
         int s = port_scheme_of(value);
@@ -2370,6 +2385,7 @@ static void set_key(const char *path, const char *key, const char *value) {
     }
     if (strcmp(key, "layout") == 0) {
         file_layout = port_layout_of(value);
+        file_layout_old = file_layout == PORT_LAYOUT_SOULS && strcmp(value, port_layout_id(file_layout)) != 0;
         return;
     }
     if (strcmp(key, OLD_STATS_ID) == 0) {
@@ -2465,12 +2481,10 @@ void port_controls_write_section(void *file) {
                "# mouse_sensitivity: 1.0 turns 0.15 degrees a mouse count (0.05 .. 20)\n"
                "mouse_sensitivity = %.3f\n"
                "mouse_invert_y = %d\n"
-               "# turn and look with the mouse\n"
-               "mouse_look = %d\n"
                "# the control scheme picked last (keyboard_mouse, keyboard, controller): picking one again in the\n"
                "# setup or Key Bindings puts its default keys or buttons back; the lines below are what is bound now\n"
                "scheme = %s\n",
-        PORT_CONTROLS_MAX_BINDS, CONTROLS_VERSION, port_layout_id(pad_layout), sensitivity, invert_y, mouse_look,
+        PORT_CONTROLS_MAX_BINDS, CONTROLS_VERSION, port_layout_id(pad_layout), sensitivity, invert_y,
         port_scheme_id(scheme));
     for (a = 0; a < action_total; a++) {
         int n = 0;
@@ -2512,8 +2526,6 @@ int port_controls_parse_option(int argc, char **argv, int *i) {
         cl_sensitivity = atof(argv[++*i]);
     } else if (*i + 1 < argc && strcmp(arg, "--mouse-invert-y") == 0) {
         cl_invert_y = atoi(argv[++*i]) != 0;
-    } else if (*i + 1 < argc && strcmp(arg, "--mouse-look") == 0) {
-        cl_mouse_look = atoi(argv[++*i]) != 0;
     } else {
         return 0;
     }
@@ -2523,7 +2535,7 @@ int port_controls_parse_option(int argc, char **argv, int *i) {
 const char *port_controls_usage(void) {
     return "the keyboard and mouse (docs/CONTROLS.md; the settings file's [controls] section):\n"
            "  --mouse-sensitivity S  1.0: 0.15 degrees a mouse count (0.05 .. 20)\n"
-           "  --mouse-invert-y 0|1, --mouse-look 0|1\n"
+           "  --mouse-invert-y 0|1\n"
            "  --kbm-events FILE synthetic keyboard and mouse events at given vblanks, headless too (tests):\n"
            "                    <vblank> key down|up NAME, button down|up Mouse Left, motion DX DY,\n"
            "                    move X Y (the pointer in a menu), wheel up|down, focus lost|gained,\n"
@@ -2531,6 +2543,35 @@ const char *port_controls_usage(void) {
            "                    (-32768 .. 32767; a trigger is a button from 12000)\n"
            "  --kbm-window WxH  the window `move` lines are in, headless (default 1280x720)\n"
            "  --kbm-log         a line per player_update_look: the view, the position, the buttons, the mouse's turn\n";
+}
+
+/* Souls was Modern until 2026-12-26, with the hands on the triggers and magic on the bumpers. A file from then whose four
+ * buttons are still those gets the new ones; buttons the player chose stay */
+static void souls_from_modern(void) {
+    static const struct {
+        int action;
+        const char *was;
+    } moved[] = { { PORT_ACT_RIGHT_HAND, "Pad righttrigger" }, { PORT_ACT_LEFT_HAND, "Pad lefttrigger" },
+        { PORT_ACT_CAST_RIGHT, "Pad rightshoulder" }, { PORT_ACT_CAST_LEFT, "Pad leftshoulder" } };
+    size_t i;
+    int slot;
+
+    for (i = 0; i < sizeof moved / sizeof moved[0]; i++) {
+        const int *own = binds[moved[i].action];
+
+        if (own[PORT_CONTROLS_KEY_BINDS] != controls_code_of(moved[i].was)) {
+            return;
+        }
+        for (slot = PORT_CONTROLS_KEY_BINDS + 1; slot < PORT_CONTROLS_MAX_BINDS; slot++) {
+            if (own[slot] != CODE_NONE) {
+                return;
+            }
+        }
+    }
+    for (i = 0; i < sizeof moved / sizeof moved[0]; i++) {
+        fill_slots(moved[i].action, port_layout_binds(PORT_LAYOUT_SOULS, moved[i].action), 1);
+    }
+    port_log("[controls] the Souls layout: the hands on the bumpers, magic on the triggers\n");
 }
 
 void port_controls_init(void) {
@@ -2553,15 +2594,17 @@ void port_controls_init(void) {
     } else if (has_section && file_layout != pad_layout) {
         /* (the layout was changed on the command line, by a preset, or by hand in the file) */
         fill_pad_slots(render_settings.controller_layout);
+    } else if (has_section && file_layout_old) {
+        souls_from_modern();
+        if (!port_options.headless && render_settings_write_controls() != 0) {
+            port_log("[controls] cannot write %s\n", path);
+        }
     }
     if (cl_sensitivity > 0.0) {
         port_controls_set_mouse_sensitivity(cl_sensitivity);
     }
     if (cl_invert_y >= 0) {
         invert_y = cl_invert_y;
-    }
-    if (cl_mouse_look >= 0) {
-        mouse_look = cl_mouse_look;
     }
     /* a window's settings file (the data folder's, which the renderer writes when missing) gets the section */
     if (path != NULL && !has_section && !port_options.headless && render_settings_write_controls() == 0) {
@@ -2570,6 +2613,6 @@ void port_controls_init(void) {
     if (port_controls_synthetic() && controls_synth_load() != 0) {
         port_exit(1, "--kbm-events");
     }
-    port_log("[controls] mouse: sensitivity %.3f, invert y %d, look %d%s\n", sensitivity, invert_y,
-        mouse_look, port_controls_synthetic() ? "; synthetic events" : "");
+    port_log("[controls] mouse: sensitivity %.3f, invert y %d%s\n", sensitivity, invert_y,
+        port_controls_synthetic() ? "; synthetic events" : "");
 }

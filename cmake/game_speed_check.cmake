@@ -5,7 +5,7 @@
 #   2. the pictures' yaw (the picture log's 13th field) moves by the same step every time: within 2% of the mean.
 #      With the pictures placed by the ticks' arrivals a step was up to 342% off at 125%
 #
-#   cmake -DEXE=zeptar -DDISC=... -DSPEED=125 -DDIR=out -DEVENTS=tools/kbm/game_speed_turn.txt -P game_speed_check.cmake
+#   cmake -DEXE=zeptar -DDISC=... -DSPEED=167 -DDIR=out -DEVENTS=tools/kbm/game_speed_turn.txt -P game_speed_check.cmake
 foreach(v EXE DISC SPEED DIR EVENTS)
     if(NOT DEFINED ${v})
         message(FATAL_ERROR "game_speed_check: ${v} is not set")
@@ -21,8 +21,14 @@ if(NOT r EQUAL 0 AND NOT r EQUAL 2)
     message(FATAL_ERROR "the run exited ${r}: ${DIR}/run.log")
 endif()
 
-math(EXPR low "300 / ${SPEED}")
-math(EXPR high "(300 + ${SPEED} - 1) / ${SPEED}")
+# ticks in 1200 vblanks (port/include/port/host.h, port_tick_rate)
+if(SPEED EQUAL 133)
+    set(rate 400)
+else()
+    math(EXPR rate "${SPEED} * 3")
+endif()
+math(EXPR low "1200 / ${rate}")
+math(EXPR high "(1200 + ${rate} - 1) / ${rate}")
 file(STRINGS ${DIR}/run.log lines REGEX "^\\[kbm\\] vblank [0-9]+ look ")
 set(first "")
 set(ticks 0)
@@ -42,9 +48,9 @@ foreach(line IN LISTS lines)
     endif()
     set(last ${vblank})
 endforeach()
-# the ticks after the first, against the vblanks they took, in 300ths
-math(EXPR off "(${last} - ${first}) * ${SPEED} - ${ticks} * 300")
-if(ticks LESS 70 OR off GREATER 300 OR off LESS -300)
+# the ticks after the first, against the vblanks they took, in 1200ths
+math(EXPR off "(${last} - ${first}) * ${rate} - ${ticks} * 1200")
+if(ticks LESS 70 OR off GREATER 1200 OR off LESS -1200)
     message(FATAL_ERROR "${ticks} ticks from vblank ${first} to ${last}: not ${SPEED}% (${DIR}/run.log)")
 endif()
 

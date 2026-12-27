@@ -2,9 +2,11 @@
 # settings_version 2 wrote renderer = oracle into every new file (their template's default, not a choice), so:
 #   1. a file without settings_version: renderer = oracle reads as the default, native; its other keys as they are
 #   2. a file with settings_version = 2: renderer = oracle is a choice, kept
-#   3. an old file saved by the menu (a key changed): it gains settings_version = 2 (before its first key, before
+#   3. an old file saved by the menu (a key changed): it gains settings_version = 3 (before its first key, before
 #      [controls]) and its renderer line says native; the keys it lacked and that changed are added; read back
 #   4. an old file where the menu chooses the oracle: kept as the oracle once the file is current
+#   5. game_speed, until settings_version 3 in percent of the PS1's limit: 100, every file's default, stays 100 (now three
+#      quarters of that); any other goes on at the speed it was; saved, the file says today's number, once
 #
 #   cmake -DEXE=zeptar -DDIR=out -DDISC=... -P settings_migration.cmake
 foreach(v EXE DIR DISC)
@@ -55,7 +57,7 @@ set(ini ${DIR}/settings_old.ini)
 file(WRITE ${ini} "${old_file}")
 read_back(${ini} out)
 want("${out}" "old file" "[settings] renderer = native\n" "[settings] msaa = 8\n" "[settings] filter = sharp\n"
-    "[settings] ssao = 30\n" "[settings] game_speed = 100\n" "forward = W, Up" "renderer = oracle read as the default")
+    "[settings] ssao = 30\n" "[settings] game_speed = 133\n" "forward = W, Up" "renderer = oracle read as the default")
 file(READ ${ini} text)
 if(NOT text STREQUAL old_file)
     message(FATAL_ERROR "settings_migration: a run that only read the file changed it:\n${text}")
@@ -69,8 +71,8 @@ want("${out}" "old file, native" "[settings] renderer = native\n")
 # 2. a current file: renderer = oracle is a choice
 file(WRITE ${DIR}/settings_v2.ini "settings_version = 2\nrenderer = oracle\nmsaa = 2\n")
 read_back(${DIR}/settings_v2.ini out)
-# (and the defaults of keys it does not have: the game's speed, the sharp filter)
-want("${out}" "current file" "[settings] renderer = oracle\n" "[settings] msaa = 2\n" "[settings] game_speed = 100\n"
+# (and the defaults of keys it does not have: the game's speed, the PS1's in a run without a window, the sharp filter)
+want("${out}" "current file" "[settings] renderer = oracle\n" "[settings] msaa = 2\n" "[settings] game_speed = 133\n"
     "[settings] filter = sharp\n")
 
 # 3. the old file saved by the menu: the keys the owner's sparse file of 2026-12-06 lacked, changed
@@ -82,7 +84,7 @@ execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --skip-front
     RESULT_VARIABLE r OUTPUT_FILE ${DIR}/settings_migration_3.log ERROR_FILE ${DIR}/settings_migration_3.log)
 file(READ ${ini} text)
 string(REPLACE "\r" "" text "${text}")
-want("${text}" "saved" "\nsettings_version = 2\n" "\nrenderer = native\n" "\nmsaa = 8\n" "\nssao = 40\n"
+want("${text}" "saved" "\nsettings_version = 3\n" "\nrenderer = native\n" "\nmsaa = 8\n" "\nssao = 40\n"
     "\nsmooth_shading = 0\n" "\ntexture_deband = 0\n" "\ntexture_aa = 8\n"
     "\nauto_key = 0\n" "\nfov = 70\n" "\nforward = W, Up\n" "# Shadow Tower PC: the renderer's settings")
 string(FIND "${text}" "settings_version" version_at)
@@ -107,7 +109,29 @@ execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --skip-front
     RESULT_VARIABLE r OUTPUT_FILE ${DIR}/settings_migration_4.log ERROR_FILE ${DIR}/settings_migration_4.log)
 file(READ ${ini} text)
 string(REPLACE "\r" "" text "${text}")
-want("${text}" "oracle chosen" "\nsettings_version = 2\n" "\nrenderer = oracle\n")
+want("${text}" "oracle chosen" "\nsettings_version = 3\n" "\nrenderer = oracle\n")
 read_back(${ini} out)
 want("${out}" "oracle chosen, read back" "[settings] renderer = oracle\n")
 message("${text}")
+
+# 5. the game's speed
+foreach(pair 100:100 75:100 60:80 125:167 150:200 90:120)
+    string(REPLACE ":" ";" pair ${pair})
+    list(GET pair 0 old)
+    list(GET pair 1 new)
+    file(WRITE ${DIR}/settings_speed.ini "settings_version = 2\ngame_speed = ${old}\n")
+    read_back(${DIR}/settings_speed.ini out)
+    want("${out}" "game_speed ${old} of version 2" "[settings] game_speed = ${new}\n")
+endforeach()
+file(WRITE ${DIR}/settings_speed.ini "settings_version = 3\ngame_speed = 125\n")
+read_back(${DIR}/settings_speed.ini out)
+want("${out}" "game_speed of version 3" "[settings] game_speed = 125\n")
+file(WRITE ${ini} "settings_version = 2\nmsaa = 2\ngame_speed = 125\n")
+execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --skip-frontend --max-vblanks 200
+        --render-settings ${ini} --ui-set 100:msaa=4
+    RESULT_VARIABLE r OUTPUT_FILE ${DIR}/settings_migration_5.log ERROR_FILE ${DIR}/settings_migration_5.log)
+file(READ ${ini} text)
+string(REPLACE "\r" "" text "${text}")
+want("${text}" "game_speed saved" "settings_version = 3\n" "\nmsaa = 4\n" "\ngame_speed = 167\n")
+read_back(${ini} out)
+want("${out}" "game_speed saved, read back" "[settings] game_speed = 167\n")

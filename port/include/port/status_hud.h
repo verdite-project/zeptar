@@ -29,6 +29,8 @@
 #ifndef PORT_STATUS_HUD_H
 #define PORT_STATUS_HUD_H
 
+#include "port/host.h" /* port_tick_rate */
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -94,9 +96,11 @@ typedef struct {
 #define PORT_STATUS_GAP 4.0f         /* kept between the minimap and an icon or the gauges */
 #define PORT_STATUS_TOP 42.0f        /* the gauges' frames' bottom (records 23, 24: y 32, 10 high) */
 
-/* a timer's game ticks as seconds, rounded up, at a game speed in percent (100: 20 ticks a second) */
+/* a timer's game ticks as seconds, rounded up, at a game speed in percent (100: 15 ticks a second) */
 static inline int port_status_seconds(int ticks, int speed) {
-    return (ticks * 5 + speed - 1) / speed;
+    int rate = port_tick_rate(speed); /* in 20 seconds */
+
+    return (ticks * 20 + rate - 1) / rate;
 }
 
 extern PortStatusHud port_status_hud;     /* the last poll's */

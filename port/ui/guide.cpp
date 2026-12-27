@@ -13,7 +13,7 @@ namespace {
 
 // ---- The topics ---------------------------------------------------------------------------------------------------
 // How the game runs, from the decomp (docs/STATS.md, "The game's formulas"; player_damage.c, player_hands.c,
-// player_equipment.c). Our words. Ticks are the game's, 20 a second. The panels' own facts: docs/STATS.md.
+// player_equipment.c). Our words. Ticks are the game's, 15 a second at Game Speed 100%. The panels' own facts: docs/STATS.md.
 struct Topic {
     const char *id, *title;
     const char *const *lines;
@@ -131,7 +131,7 @@ const char *const gear_effects[] = {
     "| Ailment shortening | Shorter ailments (Ailments)",
     "# Regeneration",
     "- HP and MP come back on their own only with regeneration gear.",
-    "- The interval rounds down. At a bonus of *50* or more it is every tick, 20 a second.",
+    "- The interval rounds down. At a bonus of *50* or more it is every tick, 15 a second.",
     "- More regeneration than 50 adds nothing.",
     "# Where to See Them",
     "- The Special panel lists an item's bonuses and the total of what you wear.",
