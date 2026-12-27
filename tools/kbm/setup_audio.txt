@@ -1,26 +1,20 @@
-# setup_audio (CMakeLists.txt), on --ui-open setup-audio: Master Volume turned down; C to Gameplay, down to Run Button,
-# turned on, and Walk Speed under it, turned down; C to Map and HUD and to Finish, Enter
+# setup_audio (CMakeLists.txt), on --ui-open setup-audio: Master Volume turned down; C past Gameplay to Map and HUD,
+# Automap turned on, and Map Opacity two under it, turned down; C to Finish, Enter
 420 key down A
 422 key up A
 440 key down C
 442 key up C
-460 key down S
-462 key up S
-470 key down S
-472 key up S
-480 key down S
-482 key up S
-490 key down S
-492 key up S
-500 key down D
-502 key up D
-510 key down S
-512 key up S
-520 key down A
-522 key up A
-530 key down C
-532 key up C
-540 key down C
-542 key up C
-550 key down Return
-552 key up Return
+460 key down C
+462 key up C
+480 key down D
+482 key up D
+500 key down S
+502 key up S
+520 key down S
+522 key up S
+540 key down A
+542 key up A
+560 key down C
+562 key up C
+580 key down Return
+582 key up Return

@@ -17,7 +17,7 @@ on in Modern (the owner's choice, 2026-12-26).
   sticks, which are twin-stick ([CONTROLS.md](CONTROLS.md) section 5).
 - **Modern**: Balanced with widescreen, Seamless Doors and small conveniences: Geometry Fixes, Status Timers, Auto
   Unlock, Potions First.
-- **In none**: the map and minimap, Item Stats, Run Button, the two gameplay changes, versus mode's changes.
+- **In none**: the map and minimap, Item Stats, Run Button (which no page offers), the two bug fixes, versus mode's changes.
   The setup's Gameplay and Map and HUD pages offer them (versus mode's: F1). `st_presets_test` holds the rule.
 
 Until 2026-12-26 they were Classic, Classic + Visuals and Remake (which turned everything on). A settings file that names
@@ -36,7 +36,7 @@ sets nothing by itself.
 | Controls | Default Bindings: Keyboard and Mouse, Keyboard Only, or the controller's Souls, Default (Classic) and Default (Twin Stick) ([CONTROLS.md](CONTROLS.md) section 1). Picking one, the one shown included, puts its default keys (or controller buttons, with the layout's stick controls) into Key Bindings at once, keeping the other kind's, and saves; it starts on the scheme picked last (on Controller when a controller was used). Then the mouse's sensitivity and invert (Keyboard and Mouse), a note naming the turn, look and interact keys as bound (Keyboard Only), or Stick Controls, Button Prompts and a note on the three layouts (Controller). Cancel puts the bindings back too |
 | Display | Fullscreen, PS1 Look, Aspect Ratio, Frame Interpolation, MSAA, Geometry Fixes (the F1 rows themselves) |
 | Audio | Master Volume, Music, Sound Effects, Movies and Voices, Mute Footsteps (the F1 rows themselves). It took the place of a Buttons page on 2026-12-26: single keys are changed in F1 > Key Bindings |
-| Gameplay | Conveniences (Auto Unlock, Skip Blackout, Instant Menus, Potions First), then Changes to the Original: Run Button (with Walk Speed), Seamless Doors, Weapon Elements, Focus and Speed Gauges, Game Speed |
+| Gameplay | Conveniences (Auto Unlock, Skip Blackout, Instant Menus, Potions First), Bug Fixes (Weapon Elements, Focus and Speed Gauges), then Changes to the Original: Seamless Doors, Game Speed |
 | Map and HUD | Automap (with Pause While Open, Map Opacity, Trail, Minimap and its position, size, range and opacity), Status Timers, HUD Fade, Item Stats (with Special). An option of a feature shows only while the feature is on, on both pages. Those the PS1 look cannot show are dim there |
 | Finish | Finish |
 
@@ -159,8 +159,8 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `mute_footsteps` | Audio > Mute Footsteps | c | - | - | - | Personal. |
 | `game_speed` | Gameplay > Game Speed | c | - | - | - | Borderline: the game's speed. Left alone, as holyland's presets leave game speed alone; the default is 100, a typical PS1 speed. |
 | `seamless_doors` | Gameplay > Seamless Doors | d | 0 | 0 | 1 | A change to play ([SEAMLESS.md](SEAMLESS.md)). |
-| `run_button` | Gameplay > Run Button | d | 0 | 0 | 0 | A change to play: a button to run, and a slower walk ([GAMEPLAY.md](GAMEPLAY.md)). |
-| `walk_speed` | Gameplay > Walk Speed | c | - | - | - | Personal; only with Run Button. |
+| `run_button` | Shift+F1 > Gameplay > Run Button | d | 0 | 0 | 0 | A change to play: a button to run, and a slower walk ([GAMEPLAY.md](GAMEPLAY.md)). |
+| `walk_speed` | Shift+F1 > Gameplay > Walk Speed | c | - | - | - | Personal; only with Run Button. |
 | `versus_time` | Gameplay > Round Time | d | 30 | 30 | 30 | Seconds. A change to play, versus mode only: with Balanced Creatures fights last longer ([VERSUS.md](VERSUS.md)). |
 | `versus_2d` | Gameplay > 2D Controls | d | 0 | 0 | 0 | A change to play, versus mode only ([VERSUS.md](VERSUS.md)). |
 | `versus_balance` | Gameplay > Balanced Creatures | d | 0 | 0 | 0 | A change to play, versus mode only ([VERSUS.md](VERSUS.md)). |
@@ -232,8 +232,8 @@ Not in the list: the developers' menu's own keys (`debug`, `automap_cheat_ids`),
   Original passes the page.
 - `setup_defaults_keys` (`cmake/setup_defaults_keys.cmake`): stepping Default Bindings past Keyboard Only to a controller's
   set leaves the keys as they were.
-- `setup_audio` (`tools/kbm/setup_audio.txt`): on the Audio page the volume is turned down, on Gameplay
-  Run Button is turned on and its Walk Speed, which shows only then, is changed.
+- `setup_audio` (`tools/kbm/setup_audio.txt`): on the Audio page the volume is turned down, on Map and HUD
+  Automap is turned on and its Map Opacity, which shows only then, is changed.
 - `setup_at_launch` (`tools/kbm/setup_at_launch.txt`): `--first-start` from the boot, no `--skip-frontend`: the
   setup opens at vblank 1 in STR.EXE, its sounds come from the disc's bank, Original and Finish go through before the
   title.

@@ -145,6 +145,17 @@ static void expect_sub_rows() {
     }
 }
 
+// The Run Button and its Walk Speed are not offered to players: the developers' menu alone has them
+static void expect_run_hidden() {
+    for (const char *key : {"run_button", "walk_speed"}) {
+        const menu::Row *r = row_of(key);
+        if (r == nullptr || !(r->needs & menu::DEV_ONLY)) {
+            std::printf("FAIL: %s is not the developers' menu's alone\n", key);
+            failures++;
+        }
+    }
+}
+
 // an option of another is greyed out with that one off, and usable with it on
 static void expect_parents() {
     static const struct {
@@ -176,6 +187,7 @@ static void expect_parents() {
 int main() {
     expect_sub_rows();
     expect_parents();
+    expect_run_hidden();
     expect_game_speed();
     expect_preview_sliders_live();
     expect_tabs();

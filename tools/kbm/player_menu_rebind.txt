@@ -19,8 +19,6 @@
 448 key up Down
 452 key down Down
 454 key up Down
-458 key down Down
-460 key up Down
 480 key down Return
 482 key up Return
 490 wheel up

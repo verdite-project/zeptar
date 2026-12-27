@@ -22,6 +22,7 @@ extern "C" {
 #include <port/control_schemes.h>
 #include <port/cinematic.h>
 #include <port/controls.h>
+#include <port/gameplay.h>
 #include <port/mods.h>
 #include <port/mod_settings.h>
 #include <port/presets.h>
@@ -86,7 +87,7 @@ const struct {
     const char *heading;
     int first, last;
 } binding_groups[] = {
-    {"Movement", PORT_ACT_FORWARD, PORT_ACT_RUN},
+    {"Movement", PORT_ACT_FORWARD, PORT_ACT_TURN_RIGHT}, // (not PORT_ACT_RUN: the Run Button is not offered to players)
     {"Combat", PORT_ACT_RIGHT_HAND, PORT_ACT_SWAP_LEFT},
     {"Items", PORT_ACT_INTERACT, PORT_ACT_QUICK_ITEMS},
     {"View", PORT_ACT_LOOK_UP, PORT_ACT_MAP},
@@ -526,8 +527,12 @@ std::string cinematic_keys() {
            keys_of(PORT_ACT_PLAY_PATH, " or ") + " flies it. " + keys_of(PORT_ACT_LAND, " or ") + " puts you down here.";
 }
 
-// a key on both actions does two things at one press (port_actions_clash; the camera's only count with its cheat on)
+// a key on both actions does two things at one press (port_actions_clash; the camera's only count with its cheat on,
+// the run's, which has no row here, only with the Run Button on)
 bool key_clash(int a, int b) {
+    if (!port_run_button() && (a == PORT_ACT_RUN || b == PORT_ACT_RUN)) {
+        return false;
+    }
     if (!cinematic_on() && (port_controls_action_cinematic(a) || port_controls_action_cinematic(b))) {
         return false;
     }

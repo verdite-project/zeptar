@@ -108,13 +108,13 @@ live; none needs a restart.
 | | | Button Prompts (new) | `pad_glyphs` | auto, playstation, xbox, switch | yes: the next picture (see "Controller looks") |
 | | | Stick Controls, Turn Speed, Invert Right Stick X, Invert Right Stick Y | `stick_controls`, `stick_turn_speed`, `stick_invert_x`, `stick_invert_y` | tank, twin; 100..300 %; 0, 1 | yes: the next tick ([CONTROLS.md](CONTROLS.md) section 5) |
 | Gameplay | Speed | Game Speed | `game_speed` | 80..200 %; 100, the default, is a typical PS1 speed, 133 the PS1's limit | yes ([GAMEPLAY.md](GAMEPLAY.md)) |
-| | | Run Button | `run_button` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
-| | | Walk Speed | `walk_speed` (new) | 50..100 % | yes, with Run Button |
+| | | Run Button (the developers' menu alone) | `run_button` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
+| | | Walk Speed (the developers' menu alone) | `walk_speed` (new) | 50..100 % | yes, with Run Button |
 | | Doors and Loading | Seamless Doors | `seamless_doors` (new) | 0, 1 | yes (native, modern; [SEAMLESS.md](SEAMLESS.md)) |
 | | | Auto Unlock | `auto_key` | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Skip Blackout | `skip_area_blackout` (new) | 0, 1 | yes (native, modern; display only; [GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Instant Menus | `fast_menu_loads` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md) "No loading screens in the pause menu") |
-| | Gameplay Changes | Weapon Elements, Focus and Speed Gauges | `fix_weapon_element`, `fix_focus_speed` | 0, 1 | yes ([STATS.md](STATS.md)) |
+| | Bug Fixes | Weapon Elements, Focus and Speed Gauges | `fix_weapon_element`, `fix_focus_speed` | 0, 1 | yes ([STATS.md](STATS.md)) |
 | | Versus Mode | Round Time | `versus_time` (new) | 30 s (the PS1's), 45, 60, 75, 99, no limit | from the next round |
 | | | Player 1 Damage, Player 2 Damage | `versus_damage_1p`, `versus_damage_2p` (new) | 10..400 % | yes |
 | | | Balanced Creatures | `versus_balance` (new) | 0, 1 | from the next round |
@@ -177,7 +177,7 @@ settings are the same tables as the developers' menu's (`port/ui/menu_tables.cpp
 | Audio | Volume |
 | Controls | Mouse; Controller (its layout, prompts and sticks); Menu Keys (the keys in the game's menus, named from the bindings as they are now) |
 | Key Bindings | Defaults; the actions in groups, under the columns Keyboard and Mouse, and Controller ("Key Bindings" below) |
-| Gameplay | Speed (Game Speed, Run Button); Doors and Loading; Gameplay Changes; Versus Mode |
+| Gameplay | Speed (Game Speed); Doors and Loading; Bug Fixes; Versus Mode |
 | Interface | HUD (Status Timers, HUD Fade); Map; Minimap; Item Screens (Potions First, Item Stats) |
 | General | Save Slot; Menu (Menu Size); Updates; Setup (Run Setup, [PRESETS.md](PRESETS.md)): "General", below |
 | Guide | how the game works, with the true numbers (`port/ui/guide.h`, "The Guide" below) |
