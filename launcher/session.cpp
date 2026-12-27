@@ -118,11 +118,11 @@ std::string command_line(std::span<const std::string> args) {
 
 // The game played once while the update check runs beside it; then, when it stopped by a crash or an error, the
 // stopped page
-int play_once(const DataStatus &status, std::span<const std::string> args) {
+int play_once(const DataStatus &status, std::span<const std::string> args, const std::string &offered_tag) {
     int code;
     {
         const UpdateCheckThread check(status.update_state(), ZEPTAR_VERSION);
-        code = play_game(args, status.log());
+        code = play_game(args, status.log(), offered_tag);
     }
     if (std::optional<GameStopped> stopped = game_stopped(code, utf8(status.log())))
         show_game_stopped(path_of(status.user_folder), {*stopped, command_line(args), ZEPTAR_VERSION}, version_text());
@@ -141,36 +141,43 @@ bool update_then_play(const LaunchOptions &options, const FoundInstallation &fou
     return run_update(*found.installation, tag, options.launcher_args, version_text()) == UpdateEnd::play;
 }
 
-// The game played; when the player chose Update in the game (update-request.json: F1 > General), the
-// update, and the game again if the player plays this version after all
+// The game played; when the player chose Update in the game (update-request.json: the title's offer, F1 > General), the
+// update, and the game again if the player plays this version after all. `offered_tag`: the release the launcher offered
+// already ("" none), which the title does not offer again
 int play(const LaunchOptions &options, const FoundInstallation &found, const DataStatus &status,
-         std::span<const std::string> args) {
+         std::span<const std::string> args, std::string offered_tag) {
     for (;;) {
-        const int code = play_once(status, args);
+        const int code = play_once(status, args, offered_tag);
         const std::optional<std::string> tag =
             status.user_folder.empty() ? std::nullopt : update_request_take(status.update_request());
         if (!tag)
             return code;
         if (!update_then_play(options, found, *tag))
             return 0;
+        offered_tag = *tag;
     }
 }
 
-// A newer release known from an earlier start, offered before the game: true when the game is to be played now
-bool offer_known_release(const LaunchOptions &options, const FoundInstallation &found, const DataStatus &status) {
+struct BeforeGame {
+    bool play = false;       // the game is to be played now
+    std::string offered_tag; // the release offered, "" none
+};
+
+// A newer release known from an earlier start, offered before the game
+BeforeGame offer_known_release(const LaunchOptions &options, const FoundInstallation &found, const DataStatus &status) {
     const std::optional<UpdateRelease> newer = known_newer_release(status.update_state(), ZEPTAR_VERSION);
     if (!newer)
-        return true;
+        return {true, {}};
     switch (offer_update(*newer, status.update_state(), version_text())) {
     case OfferAnswer::update:
-        return update_then_play(options, found, newer->tag);
+        return {update_then_play(options, found, newer->tag), newer->tag};
     case OfferAnswer::skip:
     case OfferAnswer::later:
-        return true;
+        return {true, newer->tag};
     case OfferAnswer::closed:
-        return false;
+        return {};
     }
-    return true;
+    return {true, newer->tag};
 }
 
 // This copy's way of updating itself, its last update's leftovers removed
@@ -201,9 +208,8 @@ int run_session(const LaunchOptions &options) {
     if (status->ready() && !options.disc.empty())
         game_args.insert(game_args.begin(), {"--disc", options.disc});
     if (status->ready() && !options.show_launcher) {
-        if (!offer_known_release(options, updates, *status))
-            return 0;
-        return play(options, updates, *status, game_args);
+        const BeforeGame before = offer_known_release(options, updates, *status);
+        return before.play ? play(options, updates, *status, game_args, before.offered_tag) : 0;
     }
     Closing closing = Closing::play;
     std::optional<std::string> update;
@@ -214,7 +220,7 @@ int run_session(const LaunchOptions &options) {
             std::fprintf(stderr, "[launcher] no window of its own: the game starts as it is\n");
             if (!status->ready() && !options.disc.empty())
                 game_args.insert(game_args.begin(), {"--disc", options.disc});
-            return play(options, updates, *status, game_args);
+            return play(options, updates, *status, game_args, {});
         }
         if (status->ready()) {
             HomeEnd end = run_home(*window, *status);
@@ -231,7 +237,7 @@ int run_session(const LaunchOptions &options) {
     }
     if (closing == Closing::closed)
         return 0;
-    return play(options, updates, *status, game_args);
+    return play(options, updates, *status, game_args, update.value_or(""));
 }
 
 } // namespace launcher

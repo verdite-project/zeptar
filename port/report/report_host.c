@@ -10,6 +10,7 @@
 #include <port/problem_report.h>
 #include <port/savestate.h>
 #include <port/update_notice.h>
+#include <port/update_offer.h>
 
 #include "../render/render.h"
 #include "../render/render_png.h"
@@ -83,12 +84,13 @@ int port_report_headless(void) {
     return port_options.headless;
 }
 
-/* the update notice's line on the screen: once a run, a few seconds into play */
+/* the update notice's line on the screen: once a run, a few seconds into play, unless the title offered the update */
 #define UPDATE_LINE_AFTER_FRAMES 120
 
 void port_update_vblank(void) {
     static int line_shown;
 
+    port_update_offer_vblank();
     if (port_update_quit_wanted()) {
         port_exit(0, "Update was chosen: the launcher updates");
     }
@@ -96,7 +98,7 @@ void port_update_vblank(void) {
         const char *newer = port_update_newer();
 
         line_shown = 1;
-        if (newer[0] != 0) {
+        if (newer[0] != 0 && !port_update_offer_made()) {
             port_state_notify("Zeptar %s is out: F1 > General", newer);
         }
     }

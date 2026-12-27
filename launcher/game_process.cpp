@@ -116,10 +116,11 @@ FinishedCommand run_game_command(std::span<const std::string> args) {
     return {command->report(), command->exit_code()};
 }
 
-int play_game(std::span<const std::string> args, const fs::path &log) {
+int play_game(std::span<const std::string> args, const fs::path &log, const std::string &offered_tag) {
     ProcessSpec spec;
     spec.argv = command_line(args);
     spec.env.emplace_back("ZEPTAR_LAUNCHER", "1");
+    spec.env.emplace_back("ZEPTAR_UPDATE_OFFERED", offered_tag);
     std::error_code error;
     if (!log.empty()) {
         fs::path previous = log;

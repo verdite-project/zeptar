@@ -1,7 +1,8 @@
 // The problem report's parts (port/report/): names taken out of texts, the issue link and its length, a log's start
 // and end, a zip that reads back as it was written, a bundle's redaction (Citadel's tests, from Holyland's); and the
 // update notice's logic (port/report/update_notice.cpp) on made-up update.json files: newer, the same, older, skipped,
-// none, a developer's build, Update with and without the launcher. No network, no browser.
+// none, a developer's build, Update with and without the launcher; the title's offer (port/report/update_offer.cpp), once.
+// No network, no browser.
 //
 //   st_report_test FOLDER   (a scratch folder of its own: the data folder of the update checks)
 #include <cstdio>
@@ -19,7 +20,9 @@
 #include "zip_archive.hpp"
 
 extern "C" {
+#include <port/mod_pages.h>
 #include <port/update_notice.h>
+#include <port/update_offer.h>
 
 void port_log(const char *format, ...) {
     (void)format;
@@ -289,6 +292,45 @@ void update_checks(const fs::path &data, const std::string &page) {
     set_env("ZEPTAR_UPDATE_TEST_WAIT_MS", "");
 }
 
+// The title's offer: made once a run, so the ways it is not made come first
+void offer(const fs::path &data, const std::string &page) {
+    auto at_title = [] {
+        port_update_offer_title();
+        port_update_offer_vblank();
+        return port_mod_pages_first();
+    };
+    set_env("ZEPTAR_LAUNCHER", "1");
+    fs::remove(data / "update.json");
+    port_update_reload();
+    check("no newer release: the title offers nothing", at_title() == 0);
+    write_cache(data, "v0.2.0", page, "v0.2.0");
+    port_update_reload();
+    check("nor a skipped one", at_title() == 0);
+    write_cache(data, "v0.2.0", page, "");
+    port_update_reload();
+    set_env("ZEPTAR_UPDATE_OFFERED", "v0.2.0");
+    check("nor the one the launcher offered", at_title() == 0 && port_update_offer_made() == 0);
+    set_env("ZEPTAR_UPDATE_OFFERED", "v0.1.5");
+    port_update_offer_vblank();
+    check("nothing away from the title", port_mod_pages_first() == 0);
+    const int asked = at_title();
+    check("a newer release is offered at the title", asked != 0 && port_update_offer_made() == 1 &&
+                                                         std::string(port_mod_pages_title()) == "Zeptar v0.2.0 is available");
+    check("Update, Skip This Version, Later", port_mod_pages_choice_count() == 3 &&
+                                                  std::string(port_mod_pages_choice(0)) == "Update" &&
+                                                  std::string(port_mod_pages_choice(1)) == "Skip This Version" &&
+                                                  std::string(port_mod_pages_choice(2)) == "Later");
+    check("nothing is done before the answer",
+          at_title() == asked && port_update_quit_wanted() == 0 && !fs::exists(data / "update-request.json"));
+    port_mod_pages_answer(asked, 0);
+    check("once a run", at_title() == 0);
+    const std::optional<std::string> taken = launcher::update_request_take(data / "update-request.json");
+    check("its Update is the notice's: the launcher's request and the quit",
+          taken && *taken == "v0.2.0" && port_update_quit_wanted() == 1);
+    set_env("ZEPTAR_UPDATE_OFFERED", "");
+    set_env("ZEPTAR_LAUNCHER", "");
+}
+
 void updates(const fs::path &root) {
     const fs::path data = root / "update_data";
     std::error_code error;
@@ -340,6 +382,8 @@ void updates(const fs::path &root) {
     check("Update without the launcher names the page and asks no update",
           std::string(port_update_message()).find(page) != std::string::npos &&
               !fs::exists(data / "update-request.json") && port_update_quit_wanted() == 0);
+
+    offer(data, page);
 
     // Update under the launcher: the request the launcher takes, then the game quits
     set_env("ZEPTAR_LAUNCHER", "1");

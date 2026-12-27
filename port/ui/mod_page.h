@@ -18,6 +18,10 @@ public:
     int number() const {
         return number_;
     }
+    // in a small box over the picture, not the menu's whole window
+    bool is_box() const {
+        return box_;
+    }
     // a choice was taken (or Close): the page is done
     bool done() const {
         return done_;
@@ -72,6 +76,7 @@ public:
 
 private:
     int number_ = 0;
+    bool box_ = false;
     std::string title_;
     std::vector<std::string> words_;   // a paragraph a row
     std::vector<std::string> choices_; // or Close

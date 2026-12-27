@@ -154,6 +154,7 @@ enum class Device { keyboard, pad };
 constexpr int window_dp_w = 576, window_dp_h_most = 432;
 constexpr int prompts_dp_h = 16; // the keys, under the window (inside it on the Lighting page's panel)
 constexpr int panel_dp_w = 256; // the setup's Lighting page: a panel at the left, the game's view beside it
+constexpr int box_dp_w = 336, box_dp_h = 160; // a page in a box (mod_page.h), at Menu Size 100%; it grows with it
 constexpr float fit_dp_w = 600.0f, fit_dp_h = 360.0f;
 // The reading text's size (the rows, their lists and the help) at Menu Size 100%: 30 pixels at 1440 lines (4 a dp),
 // 15 at 720; on a smaller picture at least text_least_px pixels, up to text_most_grow times its size (longer texts then
@@ -1386,6 +1387,7 @@ void write_page() {
         menu.body_page = menu.in_page;
         menu.document->SetClass("no-side", menu.in_page);
         menu.document->SetClass("mod-page", menu.in_page);
+        menu.document->SetClass("box", menu.in_page && menu.page.is_box());
     }
     if (menu.in_setup || std::strcmp(menu.rows->section_id(menu.model->section()), "quit") != 0) {
         quit_let_go();
@@ -1482,13 +1484,17 @@ void scroll_to_focus() {
     }
 }
 
-// The window's size for a view of w x h dp, centred (the Lighting page's panel at the left), and its frame at that size
-void size_window(float w, float h) {
-    bool narrow = on_lighting();
-    int ww = std::clamp(int(w) - 16, 208, narrow ? panel_dp_w : window_dp_w) / 16 * 16;
+// The window's size for a view of w x h dp, centred (the Lighting page's panel at the left), and its frame at that size;
+// text_size is Menu Size's
+void size_window(float w, float h, float text_size) {
+    const bool narrow = on_lighting(), box = menu.in_page && menu.page.is_box();
+    const float grown = std::max(text_size, 1.0f);
+    const int most_w = narrow ? panel_dp_w : box ? std::min(int(box_dp_w * grown), window_dp_w) : window_dp_w;
+    const int most_h = box ? std::min(int(box_dp_h * grown), window_dp_h_most) : window_dp_h_most;
+    int ww = std::clamp(int(w) - 16, 208, most_w) / 16 * 16;
     // (the keys stand under the window, the two together centred; the panel has them inside)
     const int below = narrow ? 0 : prompts_dp_h;
-    int wh = std::clamp(int(h) - 16 - below, 160, window_dp_h_most) / 16 * 16;
+    int wh = std::clamp(int(h) - 16 - below, std::min(160, most_h), most_h) / 16 * 16;
     if (ww == menu.window_w && wh == menu.window_h && narrow == menu.narrow) {
         return;
     }
@@ -2276,8 +2282,9 @@ float fit_context(int w, int h) {
 void size_context(int w, int h, float size) {
     const float ratio = fit_context(w, h);
     const Rml::Vector2i view = menu.context->GetDimensions();
-    size_window(float(view.x) / ratio, float(view.y) / ratio);
-    size_text(size > 0.1f ? size : 1.0f, ratio);
+    const float text_size = size > 0.1f ? size : 1.0f;
+    size_window(float(view.x) / ratio, float(view.y) / ratio, text_size);
+    size_text(text_size, ratio);
 }
 
 void render() {

@@ -67,8 +67,10 @@ struct FinishedCommand {
 [[nodiscard]] FinishedCommand run_game_command(std::span<const std::string> args);
 
 // The game with `args` played to its end; its output on the launcher's and in `log` (the run before kept beside it
-// as zeptar.prev.log). Its exit code (process.h), or 1 when it could not start.
-[[nodiscard]] int play_game(std::span<const std::string> args, const std::filesystem::path &log);
+// as zeptar.prev.log). `offered_tag`: the release the launcher has just offered the player, which the game's title does
+// not offer again ("" none; port/include/port/update_offer.h). Its exit code (process.h), or 1 when it could not start.
+[[nodiscard]] int play_game(std::span<const std::string> args, const std::filesystem::path &log,
+                            const std::string &offered_tag = {});
 
 // What the game says of its data (--data-status)
 struct DataStatus {

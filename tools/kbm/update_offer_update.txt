@@ -1,0 +1,4 @@
+# The update's offer at the title answered with the keyboard (CMakeLists.txt, update_offer_update): Enter on the first
+# choice, Update.
+300 key down Return
+302 key up Return

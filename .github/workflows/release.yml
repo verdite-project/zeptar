@@ -150,6 +150,21 @@ jobs:
           name: zeptar-windows-zip
           path: dist/*.zip
           if-no-files-found: error
+      # the version after this one, never published: what windows-installer's update test updates to
+      - name: Package the next version for the update test
+        run: |
+          next="$(echo "${{ needs.version.outputs.version }}" | awk -F. '{ print $1 "." $2 "." $3 + 1 }')"
+          scripts/package-windows.sh "$next"
+          cmake --build out/windows-package/build --target st_launcher_fake_game
+          mkdir -p update-test
+          mv "dist/Zeptar-$next-win-x64.zip" update-test/
+          cp out/windows-package/build/launcher/st_launcher_fake_game.exe update-test/
+          echo "$next" > update-test/version.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update-test-windows
+          path: update-test
+          if-no-files-found: error
 
   # iscc runs on Windows; the runner image has Inno Setup, and the script installs it if not.
   windows-installer:
@@ -178,6 +193,21 @@ jobs:
           name: zeptar-windows-installer
           path: dist/*setup.exe
           if-no-files-found: error
+      # This version, unpacked and installed, updates itself to the next one (docs/LAUNCHER.md, "Testing")
+      - uses: actions/download-artifact@v4
+        with:
+          name: update-test-windows
+          path: update-test
+      - name: Make the next version's installer
+        shell: pwsh
+        run: |
+          Copy-Item update-test\*.zip dist
+          ./packaging/windows/make-installer.ps1 -Version (Get-Content update-test\version.txt).Trim()
+      - name: Update test
+        shell: bash
+        run: |
+          packaging/windows/update_test.sh dist "${{ needs.version.outputs.version }}" "$(tr -d '\r\n' < update-test/version.txt)" \
+            update-test/st_launcher_fake_game.exe
 
   release:
     needs: [linux, windows, windows-installer]

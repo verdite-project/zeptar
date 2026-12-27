@@ -851,7 +851,8 @@ if(ST_SDL3)
     # The F1 menu's Report a Problem (docs/PROBLEM_REPORTS.md, port/report/: Holyland's parts by way of Citadel's)
     # and Updates (port/include/port/update_notice.h)
     set(ST_REPORT_SOURCES port/report/problem_report.cpp port/report/report_bundle.cpp port/report/report_text.cpp
-        port/report/zip_archive.cpp port/report/pc_facts.cpp port/report/update_notice.cpp)
+        port/report/zip_archive.cpp port/report/pc_facts.cpp port/report/update_notice.cpp
+        port/report/update_offer.cpp)
     target_sources(st_platform PRIVATE ${ST_REPORT_SOURCES} port/report/report_host.c)
     set_source_files_properties(${ST_REPORT_SOURCES} PROPERTIES COMPILE_OPTIONS "-std=c++20;-Wall;-Wextra"
         INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/launcher")
@@ -1320,7 +1321,7 @@ if(ST_SDL3)
     # end, a zip read back, a bundle's redaction; the update notice's logic on made-up update.json files
     add_executable(st_report_test port/report/tests/test_report.cpp port/report/report_text.cpp
         port/report/zip_archive.cpp port/report/report_bundle.cpp port/report/pc_facts.cpp
-        port/report/update_notice.cpp port/platform/data_dir.c)
+        port/report/update_notice.cpp port/report/update_offer.cpp port/mods/mod_pages.cpp port/platform/data_dir.c)
     target_include_directories(st_report_test PRIVATE port/include port/report launcher)
     target_link_libraries(st_report_test PRIVATE st_update_core SDL3::SDL3)
     set_target_properties(st_report_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
@@ -2287,6 +2288,33 @@ if(ST_SDL3)
         --start title --until-program optxt --max-vblanks 1200
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/title_interact_events.txt)
     # VS MODE starts VS.EXE (versus mode)
+    # a newer release offered over the title once (port/include/port/update_offer.h); no menu here, so it is answered Later
+    # and the run goes on to NEW GAME; and not offered when the launcher did before the game
+    foreach(kind made not_again)
+        set(data ${CMAKE_BINARY_DIR}/test_update_offer/${kind})
+        file(WRITE ${data}/update.json
+            "{\"tag\": \"v0.2.0\", \"url\": \"https://github.com/verdite-project/zeptar/releases/tag/v0.2.0\"}")
+        st_disc_test(update_offer_${kind} COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
+            --start title --until-program optxt --max-vblanks 1200
+            --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/title_interact_events.txt)
+    endforeach()
+    if(ST_HAVE_DISC)
+        set_tests_properties(update_offer_made PROPERTIES
+            ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_update_offer/made;ZEPTAR_UPDATE_TEST_VERSION=0.1.0"
+            PASS_REGULAR_EXPRESSION "v0.2.0 offered at the title.*later.*OPTXT.EXE starts: the run ends here"
+            FAIL_REGULAR_EXPRESSION "offered at the title.*offered at the title")
+        set_tests_properties(update_offer_not_again PROPERTIES
+            ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_update_offer/not_again;ZEPTAR_UPDATE_TEST_VERSION=0.1.0;ZEPTAR_UPDATE_OFFERED=v0.2.0"
+            PASS_REGULAR_EXPRESSION "OPTXT.EXE starts: the run ends here" FAIL_REGULAR_EXPRESSION "offered at the title")
+    endif()
+    # ... and answered in the menu's box with the keyboard: Update leaves the launcher's request and ends the game, Skip
+    # keeps the release skipped and the title goes on (cmake/update_offer_check.cmake)
+    foreach(answer update skip)
+        st_disc_test(update_offer_${answer} COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
+            -DDIR=${CMAKE_BINARY_DIR}/test_update_offer/${answer} -DANSWER=${answer}
+            -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/update_offer_${answer}.txt
+            -P ${CMAKE_SOURCE_DIR}/cmake/update_offer_check.cmake)
+    endforeach()
     st_disc_test(frontend_title_versus COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle
         --start title --until-program vs --max-vblanks 1200
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/title_versus_events.txt)

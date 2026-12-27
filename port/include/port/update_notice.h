@@ -1,7 +1,8 @@
 /*
  * The update notice in the game (port/report/update_notice.cpp; docs/LAUNCHER.md, "Updates"), after Verdite1's: when a
  * newer release of verdite-project/zeptar is known, the F1 menu's General > Updates says so (and the sidebar under
- * the version), with Update and Skip This Version; and once a run, when play starts, a line on the screen.
+ * the version), with Update and Skip This Version; and once a run the title offers it (port/include/port/update_offer.h),
+ * or, when it did not, a line on the screen says so when play starts.
  *
  * The game asks no one itself: what it knows is the launcher's release check (update.json in the data folder, written by the
  * launcher at most once an hour while the game runs), read again every few seconds. So a game started without the
@@ -53,7 +54,7 @@ void port_update_skip(void);
 const char *port_update_message(void);
 /* 1 once Update asked the game to quit */
 int port_update_quit_wanted(void);
-/* each vblank (port/platform/platform_sdl.c): the quit Update asked for; the line on the screen once play starts */
+/* each vblank (port/platform/platform_sdl.c): the title's offer; the quit Update asked for; the line on the screen once play starts */
 void port_update_vblank(void);
 
 #ifdef __cplusplus
