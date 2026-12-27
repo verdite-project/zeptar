@@ -83,22 +83,27 @@ if(WIN32)
 else()
     set(ST_LAUNCHER_INSTALLATION installation_linux.cpp mod_links_linux.cpp)
 endif()
+# The windows' icon, apart: SDL's headers want Windows' own process.h, which a C file finds launcher/process.h for with
+# this folder in its path
+add_library(st_window_icon STATIC ${CMAKE_SOURCE_DIR}/port/platform/window_icon.c)
+target_include_directories(st_window_icon PUBLIC ${CMAKE_SOURCE_DIR}/port/platform PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
+target_compile_options(st_window_icon PRIVATE -Wall -Wextra)
+target_link_libraries(st_window_icon PUBLIC SDL3::SDL3)
 add_executable(zeptar_launcher main.cpp session.cpp setup_pages.cpp stopped_page.cpp window.cpp fonts.cpp
     update_page.cpp update_offer.cpp self_update.cpp mod_page.cpp ${ST_LAUNCHER_INSTALLATION} port_log.cpp
     ${CMAKE_BINARY_DIR}/gen/launcher_files.cpp
     # the F1 menu's drawn pictures (the lenses: port/ui/game_art.h), with the disc reader it is built with
-    ${CMAKE_SOURCE_DIR}/port/ui/game_art.cpp ${CMAKE_SOURCE_DIR}/port/platform/disc.c
-    ${CMAKE_SOURCE_DIR}/port/platform/window_icon.c)
+    ${CMAKE_SOURCE_DIR}/port/ui/game_art.cpp ${CMAKE_SOURCE_DIR}/port/platform/disc.c)
 set_target_properties(zeptar_launcher PROPERTIES OUTPUT_NAME zeptar-launcher CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}) # (beside zeptar, which it runs)
 target_include_directories(zeptar_launcher PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/port/ui
-    ${CMAKE_SOURCE_DIR}/port/platform ${CMAKE_SOURCE_DIR}/port/include)
+    ${CMAKE_SOURCE_DIR}/port/include)
 # (fonts.cpp makes RmlUi's FreeType font engine itself, from its source folder, as the F1 menu's menu_fonts.cpp)
 set_property(SOURCE fonts.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/third_party/rmlui/Source/Core")
 target_compile_options(zeptar_launcher PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${ST_LAUNCHER_FLAGS}>)
 target_compile_definitions(zeptar_launcher PRIVATE ZEPTAR_VERSION="${ZEPTAR_VERSION}" ZEPTAR_RELEASE=${ZEPTAR_RELEASE}
     ZEPTAR_RELEASE_KEY_HEX="${ZEPTAR_RELEASE_KEY_HEX}")
-target_link_libraries(zeptar_launcher PRIVATE st_launcher_core st_rmlui st_freetype SDL3::SDL3)
+target_link_libraries(zeptar_launcher PRIVATE st_window_icon st_launcher_core st_rmlui st_freetype SDL3::SDL3)
 if(WIN32)
     # a window program: no console of its own (main.cpp prints into the one it was started from); no llvm-mingw DLLs
     target_link_options(zeptar_launcher PRIVATE -mwindows -static)
