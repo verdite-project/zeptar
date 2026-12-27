@@ -3,8 +3,8 @@
 #   packaging/appimage/update_test.sh OLD.AppImage NEW.AppImage DISC.cue
 # The old AppImage runs the real game on the disc; its launcher finds the made-up release (packaging/test_release.sh), the
 # title offers it, Enter chooses Update, and the launcher checks, installs and starts the new one. Then a release whose
-# file was changed after signing, which must be refused. Needs a desktop (it opens windows for about a minute), FUSE,
-# curl and OpenSSL. Settings and saves are a scratch folder's, never the player's.
+# file was changed after signing, which must be refused. Needs a desktop (the update
+# opens the launcher's window), FUSE, curl and OpenSSL. Settings and saves are a scratch folder's, never the player's.
 set -euo pipefail
 [ $# -eq 3 ] || { echo "usage: $0 OLD.AppImage NEW.AppImage DISC.cue" >&2; exit 2; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -31,9 +31,10 @@ export ZEPTAR_UPDATE_LATEST_URL ZEPTAR_UPDATE_URL ZEPTAR_UPDATE_KEY
 ZEPTAR_UPDATE_LATEST_URL=$(cat "$work/release/url")
 ZEPTAR_UPDATE_URL=$ZEPTAR_UPDATE_LATEST_URL
 ZEPTAR_UPDATE_KEY=$(cat "$work/release/key.pub")
-# (Enter 15 s in, at the offer; the new version, which offers nothing, leaves the title for the opening movie)
+# (Enter at the offer, which holds the game still: scripted keys go on through that only headless; the new version, which
+# offers nothing, leaves the title for the opening movie)
 printf '900 key down Return\n902 key up Return\n' > "$work/enter.txt"
-game=(--no-audio --start title --until-program str --kbm-events "$work/enter.txt")
+game=(--headless --realtime --menu-pause-headless --no-audio --start title --until-program str --kbm-events "$work/enter.txt")
 
 run_old() { # LOG: the old version installed and played until its launcher ends
     cp "$old" "$installed"
