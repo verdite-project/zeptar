@@ -71,8 +71,8 @@ const char *section_now(const char *section_id);
 // the list of the sections' ids, for usage and errors ("display, graphics, ...")
 const char *section_ids();
 
-// The hint of the keys that open the menu (F1, or L3 + R3 as pictures, and "OPTIONS"), in the top right corner while
-// the menu is closed: shown for that many seconds from now (fading in and out), until the player has found a menu
+// The hint of the keys that open the menu (F1, or L3 + R3 as pictures, and "Settings"), on a plate in the top right
+// corner while the menu is closed, as the other ports' (verdite1, holyland): shown for that many seconds from now (fading in and out), until the player has found a menu
 // this run. menu.cpp shows it at the start of play and when a controller is connected.
 void show_hint(int seconds);
 // the input used last, while the menu is closed (menu.cpp, from every key and controller press, and a controller
@@ -90,6 +90,10 @@ PadLook pad_look_now();
 void hint_done();
 // how much of the hint shows now, 0..1 (counted in the game's vblanks, so a picture of it repeats)
 float hint_opacity();
+// true while any of it shows
+bool hint_shows();
+// it, into ImGui's foreground draw list as draw() (nothing while it does not show)
+void draw_hint(int w, int h);
 
 // while it is open, every key, mouse and controller event: 1 when taken (all input but F11 / Alt+Enter)
 bool event(const SDL_Event &event);

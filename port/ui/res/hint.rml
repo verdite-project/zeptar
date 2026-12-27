@@ -1,0 +1,10 @@
+<rml>
+<head>
+	<title>Shadow Tower</title>
+	<link type="text/rcss" href="menu.rcss"/>
+</head>
+<!-- The hint of the keys that open the player menu, over play (port/ui/player_menu.cpp draw_hint fills it) -->
+<body>
+	<div id="hint"></div>
+</body>
+</rml>

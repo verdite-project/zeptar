@@ -64,10 +64,4 @@ void art_at(Canvas &canvas, int x, int y, std::string_view name) {
     }
 }
 
-void lens(Canvas &canvas, int x, int y, int w) {
-    if (const ArtImage *light = art("row-lit")) {
-        canvas.stretched(*light, x, y, w, 10);
-    }
-}
-
 } // namespace hud

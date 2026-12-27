@@ -2,8 +2,7 @@
    colours, laid out as the other ports' player menus are (docs/F1_MENU.md section 2a): the port's name, the sections
    and the version on the left, the rows in the middle, the focused row's help on the right, the keys under the window.
 
-   One font, `text` (Cabin, Regular and Bold: port/ui/menu_fonts.h), for everything written here but the hint over
-   play (#hint: `st`, the game's own, docs/ON_SCREEN.md) and the page's title (the game's title letters, a picture:
+   One font, `text` (Cabin, Regular and Bold: port/ui/menu_fonts.h), for everything written here but the page's title (the game's title letters, a picture:
    game_art.h "carved:"). What matters most is told by size, weight, colour and space:
      name 14dp bold > help title 1.1em bold > rows 7.5dp > group headings 0.94em bold, accent
      labels and help #d8e4de, values #f0f6f3, secondary #b2c2bc, unavailable #8b9892 (each at least 5.5:1 on a panel)
@@ -875,6 +874,38 @@ kc {
 	height: 16dp;
 	margin-right: 3dp;
 	vertical-align: top;
+}
+
+/* The hint over play (hint.rml): the other ports' quiet plate in the top right corner (verdite1's kf1.rcss #hint),
+   low enough for the rows over the game's MP gauge: it ends at 21dp, the gauge's figures start at 24dp or more (row 16
+   of the game's 240, a dp being at most a 360th of the picture's height) */
+#hint {
+	display: block;
+	position: absolute;
+	top: 3dp;
+	right: 9dp;
+	padding: 0 9dp;
+	line-height: 16dp;
+	white-space: nowrap;
+	background-color: rgba(6, 7, 9, 200);
+	border-width: 1dp;
+	border-color: #3c3c4a;
+}
+
+#hint kc {
+	margin-right: 0;
+}
+
+#hint plus {
+	color: #8b9892;
+	margin: 0 2dp;
+}
+
+#hint what {
+	font-size: 8.5dp;
+	letter-spacing: 0.75dp;
+	color: #ffc890;
+	margin-left: 6dp;
 }
 
 slot kc {
