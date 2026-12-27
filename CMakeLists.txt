@@ -1614,7 +1614,7 @@ set_tests_properties(render_native_dump_wide PROPERTIES PASS_REGULAR_EXPRESSION
     "native: modern; msaa 4, supersample 1, aspect auto")
 st_disc_test(render_native_dump_features COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
     --max-vblanks 900 --renderer native --window 640x360 --aspect 21:9 --supersample 2 --render-filter 3point
-    --render-filter-picture sharp --dump-frames ${CMAKE_BINARY_DIR}/test_render/dump_features --dump-every 100)
+    --dump-frames ${CMAKE_BINARY_DIR}/test_render/dump_features --dump-every 100)
 set_tests_properties(render_native_dump_features PROPERTIES PASS_REGULAR_EXPRESSION "vblank limit reached")
 # M2h, the high frame rate (docs/M2_HIGHFPS.md): play at a simulated 240 Hz display, the pictures between the
 # 20 Hz ticks interpolated (the camera walking in; a creature in area 20) and none in the PS1 look (20 fps)
@@ -1622,11 +1622,6 @@ st_disc_test(render_highfps COMMAND zeptar --disc ${ST_TEST_DISC} --headless --n
     --frames 300 --max-vblanks 20000 --renderer native --display-hz 240)
 set_tests_properties(render_highfps PROPERTIES PASS_REGULAR_EXPRESSION
     "pictures: [0-9]+ presented, [1-9][0-9][0-9]+ interpolated, [0-9]+ snapped .interpolate 1.")
-st_disc_test(render_highfps_extrapolate COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
-    --start st --teleport 20 --frames 60 --max-vblanks 20000 --renderer native --display-hz 144
-    --extrapolate-camera 1 --window 1280x720)
-set_tests_properties(render_highfps_extrapolate PROPERTIES PASS_REGULAR_EXPRESSION
-    "pictures: [0-9]+ presented, [1-9][0-9]+ interpolated")
 # the PS1 look keeps the player's frame rate (docs/M2_HIGHFPS.md section 10): in-between pictures, the world and the
 # models replayed through the picture's camera in the PS1's arithmetic; the check (the replay through each tick's own
 # camera gives the record's translations and vertices) finds no difference. Standing (area 0), in a fight (area 20:
@@ -1644,25 +1639,21 @@ st_disc_test(render_highfps_ps1_off COMMAND zeptar --disc ${ST_TEST_DISC} --head
 set_tests_properties(render_highfps_ps1_off PROPERTIES PASS_REGULAR_EXPRESSION
     "pictures: [0-9]+ presented, 0 interpolated, 0 snapped .interpolate 0, the PS1 look.")
 # smooth texture animation (docs/M2_HIGHFPS.md section 9): area 3's lava page placed between the ticks at a
-# simulated 240 Hz display; none with the switch off
+# simulated 240 Hz display
 st_disc_test(render_texanim COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --start st --teleport 3
     --frames 120 --max-vblanks 20000 --renderer native --display-hz 240)
 set_tests_properties(render_texanim PROPERTIES PASS_REGULAR_EXPRESSION
-    "smooth texture animation: [1-9][0-9][0-9]+ pictures .smooth_texture_anim 1.")
-st_disc_test(render_texanim_off COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --start st --teleport 3
-    --frames 120 --max-vblanks 20000 --renderer native --display-hz 240 --smooth-texture-anim 0)
-set_tests_properties(render_texanim_off PROPERTIES PASS_REGULAR_EXPRESSION
-    "smooth texture animation: 0 pictures .smooth_texture_anim 0.")
+    "smooth texture animation: [1-9][0-9][0-9]+ pictures")
 # in the PS1 look the page moves in whole texels (render_texanim_whole): the pictures between the ticks still move it
 st_disc_test(render_texanim_ps1 COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --start st --teleport 3
     --frames 120 --max-vblanks 20000 --renderer native --display-hz 240 --ps1-look)
 set_tests_properties(render_texanim_ps1 PROPERTIES PASS_REGULAR_EXPRESSION
-    "smooth texture animation: [1-9][0-9][0-9]+ pictures .smooth_texture_anim 1.")
+    "smooth texture animation: [1-9][0-9][0-9]+ pictures")
 st_disc_test(render_settings_file COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
     --frames 60 --max-vblanks 20000 --render-settings ${CMAKE_SOURCE_DIR}/tools/state_tests/render_settings.ini
     --msaa 2)
 set_tests_properties(render_settings_file PROPERTIES PASS_REGULAR_EXPRESSION
-    "ignoring not_a_key = 1.*native: modern; msaa 2, supersample 1, aspect 1.778, scale 0, filter 3point / 2d bilinear / picture sharp, sharpness 60, texture aa 8, draw distance 2")
+    "ignoring not_a_key = 1.*native: modern; msaa 2, supersample 1, aspect 1.778, scale 0, filter 3point, texture aa 8, draw distance 2")
 # gpu = vulkan (docs/VULKAN.md "Validation") on the game itself, with the validation layers on (an error fails):
 # play compared with the oracle as render_compare_all; play at 16:9 with 4x MSAA, the lighting features and a 240 Hz
 # display; the oracle shown through the Vulkan window picture; the F1 menu's pictures through Dear ImGui's Vulkan backend
@@ -1924,7 +1915,7 @@ if(ST_SDL3)
         --renderer native --window 1280x720 --render-settings none --first-start
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_at_launch.txt)
     set_tests_properties(setup_at_launch PROPERTIES PASS_REGULAR_EXPRESSION
-        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset classic .52 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset classic\n"
+        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset classic .40 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset classic\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|running TITLE.EXE")
     # the setup's Buttons and Quality of Life pages (tools/kbm/setup_buttons.txt): a hand's key bound, another emptied, a
     # feature turned on
@@ -2030,9 +2021,9 @@ if(ST_SDL3)
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/status_on ${CMAKE_BINARY_DIR}/test_automap/status_off)
     # the area's name over the minimap (docs/AUTOMAP.md "The area's name over the minimap"): the longest name on the
     # disc (area 32) whole in the minimap's bottom right corner (its world in the top left one), in the bottom right
-    # corner, at 1280x720 and at 3840x2160; hidden until the area's title card is gone; none with the switch off
+    # corner, at 1280x720 and at 3840x2160; hidden until the area's title card is gone
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_automap/area_name ${CMAKE_BINARY_DIR}/test_automap/area_name_4k
-        ${CMAKE_BINARY_DIR}/test_automap/area_name_entry ${CMAKE_BINARY_DIR}/test_automap/area_name_off)
+        ${CMAKE_BINARY_DIR}/test_automap/area_name_entry)
     st_disc_test(automap_area_name COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --teleport 32:1 --max-vblanks 1100 --renderer native --window 1280x720 --automap
         --render-settings ${CMAKE_BINARY_DIR}/test_automap/status_hud_settings.ini --status-test 900:all
@@ -2053,11 +2044,6 @@ if(ST_SDL3)
     set_tests_properties(automap_area_name_entry PROPERTIES PASS_REGULAR_EXPRESSION
         "amap_mini_000330.png.*minimap name: .QUAKING CAVERN. for .QUAKING CAVERN. .whole., 0.90 px a texel.*amap_mini_000700.png"
         FAIL_REGULAR_EXPRESSION "minimap name.*amap_mini_000330")
-    st_disc_test(automap_area_name_off COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
-        --teleport 12:1 --max-vblanks 800 --renderer native --window 1280x720 --automap --automap-area-name 0
-        --automap-shot mini@700 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/area_name_off)
-    set_tests_properties(automap_area_name_off PROPERTIES PASS_REGULAR_EXPRESSION "amap_mini_000700.png"
-        FAIL_REGULAR_EXPRESSION "minimap name")
     st_disc_test(automap_shot_oracle COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --teleport 12:1 --max-vblanks 1200 --window 800x600 --automap --automap-level 1
         --automap-shot full@900,mini@1000 --automap-shot-dir ${CMAKE_BINARY_DIR}/test_automap/oracle)
@@ -2251,14 +2237,14 @@ endif()
 # line (sharp, texture AA 4)
 st_disc_test(render_native_dump_texture COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
     --start st --teleport 30:1 --frames 200 --max-vblanks 20000 --renderer native --window 1280x720
-    --render-filter sharp --sharpness 75 --texture-aa 16
+    --render-filter sharp --texture-aa 16
     --dump-frames ${CMAKE_BINARY_DIR}/test_render/dump_texture --dump-every 100)
 set_tests_properties(render_native_dump_texture PROPERTIES PASS_REGULAR_EXPRESSION
-    "filter sharp / 2d nearest / picture sharp, sharpness 75, texture aa 16.*main-loop frames")
+    "filter sharp, texture aa 16.*main-loop frames")
 st_disc_test(render_native_texture_defaults COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
     --skip-frontend --frames 30 --max-vblanks 20000 --renderer native)
 set_tests_properties(render_native_texture_defaults PROPERTIES PASS_REGULAR_EXPRESSION
-    "filter sharp / 2d nearest / picture sharp, sharpness 100, texture aa 4")
+    "filter sharp, texture aa 4")
 # lighting (docs/M2_LIGHTING.md): every lighting feature on in the area 4-like dark cave of area 12 (sharp texels for
 # the deband, 4x MSAA under the look pass and the occlusion), and the defaults' line
 st_disc_test(render_native_dump_lighting COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
@@ -2266,11 +2252,11 @@ st_disc_test(render_native_dump_lighting COMMAND zeptar --disc ${ST_TEST_DISC} -
     --render-filter sharp --ssao 60 --darkness 40 --fog-shape radial --vignette 30 --film-grain 20
     --dump-frames ${CMAKE_BINARY_DIR}/test_render/dump_lighting --dump-every 100)
 set_tests_properties(render_native_dump_lighting PROPERTIES PASS_REGULAR_EXPRESSION
-    "lighting: smooth shading 1, texture deband 1, dither 1, fog radial, darkness 40, ssao 60, vignette 30, film grain 20.*main-loop frames")
+    "lighting: smooth shading 1, texture deband 1, fog radial, darkness 40, ssao 60, vignette 30, film grain 20.*main-loop frames")
 st_disc_test(render_native_lighting_defaults COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio
     --skip-frontend --frames 30 --max-vblanks 20000 --renderer native)
 set_tests_properties(render_native_lighting_defaults PROPERTIES PASS_REGULAR_EXPRESSION
-    "lighting: smooth shading 1, texture deband 1, dither 1, fog planar, darkness 0, ssao 0, vignette 0, film grain 0")
+    "lighting: smooth shading 1, texture deband 1, fog planar, darkness 0, ssao 0, vignette 0, film grain 0")
 # the front-end programs, each on its way to the next: STR's boot movies to TITLE, TITLE's timeout
 # back to STR, the opening text to ST, the ending's two movies to TITLE (docs/FRONTEND_AND_MOVIES.md)
 st_disc_test(frontend_str COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --until-program title --max-vblanks 12000)
@@ -2410,9 +2396,9 @@ st_state_test(area0_wide 1000 2000 "--skip-frontend;--renderer;native;--window;1
 st_state_test(title_wide 300 800 "--start;title;--renderer;native;--window;1280x720;--msaa;8")
 # lighting: the save-state round trip with every lighting feature on (the renderer never changes the game)
 st_state_test(area0_lighting 1000 2000 "--skip-frontend;--renderer;native;--window;1280x720;--ssao;80;--darkness;50;--fog-shape;radial;--vignette;40;--film-grain;30")
-# M2h: the same with in-between pictures at a simulated 240 Hz display (interpolated, and extrapolated)
+# M2h: the same with in-between pictures at a simulated 240 Hz display, and at 144 Hz
 st_state_test(area0_highfps 1000 2000 "--skip-frontend;--renderer;native;--display-hz;240")
-st_state_test(combat_highfps 400 1000 "--skip-frontend;--teleport;20;--renderer;native;--display-hz;240;--extrapolate-camera;1"
+st_state_test(combat_highfps 400 1000 "--skip-frontend;--teleport;20;--renderer;native;--display-hz;144"
     start "--skip-frontend;--renderer;native;--display-hz;240")
 # and in the PS1 look, which keeps the player's frame rate (its in-between pictures are presentation only)
 st_state_test(combat_ps1_highfps 400 1000 "--skip-frontend;--teleport;20;--renderer;native;--ps1-look;--display-hz;240"
@@ -2755,17 +2741,17 @@ if(ST_SDL3)
     set_tests_properties(stats_ring_spells PROPERTIES PASS_REGULAR_EXPRESSION
         "panel equip slots 223: [^|]+ \\| Special .*\\| Magic${spell}${spell}${spell}${spell} \\| Durability.*stats_000840.png.*panel equip 196: .*\\| Magic \\| [^|]+ \\| [A-Z]+, 30 MP, 1 shot, level 69 \\| Durability.*stats_001080.png"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
-    # the optional fixes: a fire sword and a cold spell worn, the element attacks and the stats page's magic attack
-    # as the game has them, then with fix_weapon_element and fix_magic_attack_display on
+    # the optional fixes: a fire sword and a cold spell worn, the element attacks
+    # (the game's own by default, then with fix_weapon_element on) and the stats page's magic attack (always the hit's)
     set(stats_fix_steps 300:give:7,301:equip:3:7,302:give:196,303:equip:0:196,304:equip:6:3,400:report)
     st_disc_test(stats_fix_off COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 420 --stats-test ${stats_fix_steps})
     set_tests_properties(stats_fix_off PROPERTIES PASS_REGULAR_EXPRESSION
-        "element attack 0 0 0 0 0 0 magic attack shown 25 0"
+        "element attack 0 0 0 0 0 0 magic attack shown 120 0"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data")
     st_disc_test(stats_fix_on COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
         --max-vblanks 420 --stats-test ${stats_fix_steps}
-        --ui-set 10:fix_weapon_element=1,10:fix_magic_attack_display=1)
+        --ui-set 10:fix_weapon_element=1)
     set_tests_properties(stats_fix_on PROPERTIES PASS_REGULAR_EXPRESSION
         "element attack 44 0 0 0 0 0 magic attack shown 120 0"
         ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_stats/data_fix")
@@ -2918,16 +2904,12 @@ set_tests_properties(controls_rebound PROPERTIES ENVIRONMENT "ST_DATA_DIR=${CMAK
 # window: hover moves the main menu's cursor (down, then up), a click beside the rows does nothing, a click opens
 # EQUIP, hover and the wheel move and scroll its slot list, right-click goes back, a click on OPTIONS from another
 # row goes there first, hover in the options, EQUIP INFO's 640-wide slot grid in one jump, the area list's
-# arrows (R1, L1) and wheel; play again after Tab. With menu_mouse 0 a click is CROSS wherever it is (retail)
+# arrows (R1, L1) and wheel; play again after Tab.
 st_disc_test(kbm_menu_mouse COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-window 1280x720 --kbm-log --max-vblanks 2700)
 set_tests_properties(kbm_menu_mouse PROPERTIES
     PASS_REGULAR_EXPRESSION "vblank 40[12] screen main cursor 4 scroll 0 target 4 .*screen main cursor 1 scroll 0 target 1 .*screen main cursor 1 scroll 0 target -1 kind 0 at 166 200.*press 4000 confirm.*screen equip cursor 0 .*screen equip cursor 2 scroll 0 target 2 .*screen equip cursor 3 scroll 0 .*screen equip cursor 4 scroll 0 .*screen equip cursor 4 scroll 1 .*pad 2000 menu.*screen main cursor 1 scroll 0 target 5 .*screen main cursor 5 scroll 0 target 5 .*press 4000 confirm.*screen options cursor 2 scroll 0 target 2 .*vblank 180[12] screen equip_info cursor 8 scroll 0 target 8 .*screen area_info cursor 0 .*press 0800 button.*screen area_info cursor 1 scroll 2 .*press 0400 button.*screen area_info cursor 0 scroll 2 .*pad 0000 play"
     FAIL_REGULAR_EXPRESSION "vblank 6[0-5][0-9] press")
-st_disc_test(kbm_menu_mouse_off COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
-    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_mouse_events.txt --kbm-log --menu-mouse 0 --max-vblanks 700)
-set_tests_properties(kbm_menu_mouse_off PROPERTIES PASS_REGULAR_EXPRESSION "vblank 611 pad 4000 menu"
-    FAIL_REGULAR_EXPRESSION "press [0-9a-f]+ (step|confirm|wheel|button)|screen main cursor")
 # the game's speed (docs/GAMEPLAY.md): at 75% the game's frames in play come 4 vblanks apart
 st_disc_test(game_speed_75 COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend --kbm-log
     --game-speed 75 --max-vblanks 260)
@@ -3065,7 +3047,7 @@ if(ST_STATE_COMPARE)
         "FDAT_442\\.BIN \\(area 44\\).*FDAT_052\\.BIN \\(area 5\\).*reached 400 main-loop frames")
     # the message dim (docs/M2_2D.md): an inscription in area 4 examined and closed (the save point warp puts the
     # player in front of it); in modern the native renderer dims the screen behind its text card (about 127 pictures),
-    # with message_dim 0 or the PS1 look it does not (retail)
+    # in the PS1 look it does not (retail)
     set(message_dim_run --disc ${ST_TEST_DISC} --headless --no-audio --start st --renderer native
         --input ${CMAKE_SOURCE_DIR}/tools/state_tests/message_dim.txt --input-sync 1528
         --poke "1700:viewer:0:628:4,1700:viewer:0:629:61,1700:viewer:0:630:63,1700:viewer:0:631:75,1700:viewer:0:632:60,1700:viewer:0:633:3,1700:viewer:0:634:192,1700:viewer:0:635:9,1700:viewer:0:636:60,1700:viewer:0:637:15,1700:viewer:0:638:178,1700:viewer:0:639:3,1701:viewer:0:43:1"
@@ -3073,9 +3055,8 @@ if(ST_STATE_COMPARE)
     st_disc_test(message_dim_modern COMMAND zeptar ${message_dim_run})
     set_tests_properties(message_dim_modern PROPERTIES PASS_REGULAR_EXPRESSION
         "FDAT_042\\.BIN \\(area 4\\).*message dim: 1[0-9][0-9] pictures")
-    st_disc_test(message_dim_retail COMMAND zeptar ${message_dim_run} --message-dim 0)
     st_disc_test(message_dim_ps1_look COMMAND zeptar ${message_dim_run} --ps1-look)
-    set_tests_properties(message_dim_retail message_dim_ps1_look PROPERTIES
+    set_tests_properties(message_dim_ps1_look PROPERTIES
         PASS_REGULAR_EXPRESSION "FDAT_042\\.BIN \\(area 4\\).*pictures: [0-9]+ presented"
         FAIL_REGULAR_EXPRESSION "message dim:")
     # no blackout between areas (docs/GAMEPLAY.md): the walk of s_area over the seamless boundary into area 4; with

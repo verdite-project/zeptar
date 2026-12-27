@@ -39,7 +39,7 @@ extern "C" {
 #define AMAP_FOG_NAMED_VERSION 4u /* 3 and the names of areas after it; written only when there are any */
 #define AMAP_FOG_VERSION 3u /* 3: per floor; 2: the trail after the areas; 1: without it (1 and 2 are still read) */
 
-/* the world units of a step of the fog's reach (automap_fog_reach): a map block, 4096 across and 4096 high (a block
+/* the world units of a step of the fog's reach: a map block, 4096 across and 4096 high (a block
  * record's origin is cell_x << 12, cell_y << 12, cell_z << 12), so the same reach holds across and up or down */
 #define AMAP_FOG_REACH_UNIT 4096.0f
 
@@ -48,7 +48,7 @@ extern "C" {
  * within the last N steps of AMAP_TRAIL_STEP units each: standing still erases nothing. Kept in a ring of
  * AMAP_TRAIL_MAX; the walked bits above stay the full trail */
 #define AMAP_TRAIL_STEP 2048     /* units a step of the Recent trail: half a block (a walk is about 3,800 a second) */
-#define AMAP_TRAIL_STEPS_MAX 400 /* the most steps the Recent trail can be set to (automap_trail_steps) */
+#define AMAP_TRAIL_STEPS_MAX 400 /* the most steps the Recent trail can have */
 #define AMAP_TRAIL_MAX 8192      /* cells the ring keeps (a step is about 8 cells walked straight) */
 #define AMAP_TRAIL_JUMP 1024.0f  /* a move longer than this between two walks is a warp or a load, not walked */
 

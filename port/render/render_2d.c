@@ -20,7 +20,7 @@
  *
  * Drawing (render_2d_draw): each command becomes an RPrim in logical screen space: polygons (flat,
  * Gouraud, textured, semi-transparent), sprites and tiles (their texture page and blend mode from
- * the draw mode), with the 2D filter (nearest by default: RenderSettings.filter_2d). The PS1 look
+ * the draw mode), with nearest sampling. The PS1 look
  * dithers only what the GPU dithered (E1h bit 9; never rectangles).
  *
  * The walk runs on the game's stack (inside DrawOTag) and does the same work whatever renderer is
@@ -565,7 +565,7 @@ static void emit_item(const R2DItem *it, const r_u32 *w, RDrawList *out, int ps1
  * as it goes (CARD_FADE_OUT). While the card itself fades in, shows and fades out it holds the dim at 16, but only
  * for talk_overlay_mode 0 (a spoken line). talk_show_message's cards (mode 2: an inscription, a wall's text) get
  * no hold, so the screen comes back to full brightness behind the text, then drops to 16 at once as it closes (a
- * dark flash) and fades back. In modern, with message_dim on, a mode 2 card gets mode 0's hold: the same packet
+ * dark flash) and fades back. In modern, a mode 2 card gets mode 0's hold: the same packet
  * (ui_fill_rect's POLY_F4 with ui_add_draw_mode's E1h after it in the OT, so drawn before it), in the same place
  * (the head of OT entry 0 after ot2's hands: the first R_LAYER_2D item; the card, the HUD and the rest of entry 0
  * come after it). */
@@ -843,7 +843,7 @@ void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev
     if (ctx->settings->status_display && !ctx->settings->ps1_look) {
         row = status_icons(items, n);
     }
-    dim = ctx->cur != NULL && ctx->cur->message_dim && ctx->settings->message_dim && !ctx->settings->ps1_look &&
+    dim = ctx->cur != NULL && ctx->cur->message_dim && !ctx->settings->ps1_look &&
           chunk->id == R_ID(R_KIND_UI, 0, 0, 0);
     if (ctx->cur != NULL && ctx->cur->entry_fade_dark >= 0 && ctx->settings->skip_area_blackout &&
             !ctx->settings->ps1_look && chunk->id == R_ID(R_KIND_UI, 0, 0, 0)) {

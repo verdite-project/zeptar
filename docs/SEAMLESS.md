@@ -127,8 +127,8 @@ is the game's own, deadly after 3.6 blocks, and the next section is 4 blocks dow
 The game draws a block within a straight-line distance measured to its corner; the fog goes by the depth in the picture.
 At the picture's edges one sees further than at its middle, and the tower's blocks are large: they came into view before
 the fog had covered them. With a seamless door open, and in the shaft, a block is drawn until all of it is past the depth
-the fog covers, at every draw distance, 1 included, whatever the Reduce Pop-In setting (which does the same everywhere:
-[M2_2D.md](M2_2D.md) section 4).
+the fog covers, at every draw distance, 1 included, as everywhere
+([M2_2D.md](M2_2D.md) section 4).
 
 ## Limits
 

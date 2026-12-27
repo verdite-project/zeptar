@@ -580,9 +580,9 @@ void render_build(const RDrawCtx *ctx, RDrawList *list, RDrawOut *out) {
                 !(p->flags & R_PRIM_NO_DITHER)) {
             flags |= RGV_DITHER;
         }
-        /* 2D samples with its own filter (nearest by default: crisp text and icons at any scale) */
+        /* 2D is sampled nearest whatever the 3D filter: crisp text and icons at any scale */
         if (p->flags & R_PRIM_2D) {
-            flags |= ctx->settings->filter_2d == RF_BILINEAR ? RGV_BILINEAR : RGV_NEAREST;
+            flags |= RGV_NEAREST;
         }
         /* M2g: where a screen-space primitive sits in a widescreen picture (R_ANCHOR_*): automatic is
          * centred with the 3D, or across the whole width when it covers the screen's (fades, tints).

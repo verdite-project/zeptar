@@ -110,15 +110,13 @@ are drawn once per tick, not per picture, so an interpolated KEEP record never s
 | `interpolate` / `--interpolate 0\|1` | 1 | in-between pictures (native, also in the PS1 look: section 10; 0: the ticks as they are, 20 fps) |
 | `vsync` / `--vsync 0\|1` | 1 | one picture per display refresh (with a window) |
 | `frame_cap` / `--frame-cap N` | 0 | at most N pictures a second (20..1000; 0: none; with vsync 0 and no cap, uncapped) |
-| `extrapolate_camera` / `--extrapolate-camera 0\|1` | 0 | the camera a tick ahead (`tcam = 1 + t`): no latency on turns, may overshoot when a turn stops. Models stay interpolated |
-| `smooth_texture_anim` / `--smooth-texture-anim 0\|1` | 1 | the game's scrolling texture pages (the lava) placed between the ticks too (section 9); 0: in the game's steps |
 | `--display-hz N` | 0 | headless: a simulated N Hz display, pictures at `k / N` seconds between the vblanks (deterministic: one-picture glitches reproduce) |
 | `--realtime` | off | headless: paced at real time through the display loop (the timing harness); with `--display-hz N` a simulated vsync: each picture's swap waits for the next of N refreshes a second, as a real display's does |
 | `--frame-log FILE` | off | one line per picture of the display loop (a window or `--realtime`): `vblank pic start_ms slice_ms events_ms present_ms finish_ms vsync_ms ahead_ms focus` (pic: the picture's number in its vblank; slice: the game's run before the vblank's first picture; events: the event pump; present: building and submitting the picture; finish: the wait for the GPU and the swap; vsync: the simulated refresh's wait; ahead: the time left until the next vblank at its start; focus: the window has the keyboard, 1/0, -1 headless). `tools/highfps/frame_log.py` sums it up |
 | `--picture-log FILE` | off | one line per picture: `vblank picture_ns wall_ms cost_ms record t tcam on snap eye_x eye_y eye_z yaw_deg tag_slot tag_x tag_y tag_z tag_sx tag_sy qw qx qy qz tex_rows` (the tag: the first creature's root in world space and on screen; q: the view rotation; tex_rows: the first scrolling page's rows, section 9, `-` when none moves) |
 | `--dump-pictures DIR`, `--dump-pictures-at A:B` | off | every picture presented in vblanks A..B as `pic_<vblank>_<us>.png` |
 
-The first four and `smooth_texture_anim` are in `settings.ini` (written with the defaults). Headless without `--display-hz` or
+The first three are in `settings.ini` (written with the defaults). Headless without `--display-hz` or
 `--realtime` there is one picture per frame shown, at the tick: no interpolation, exactly as M2g
 (`--dump-frames`, the comparison, the tests unchanged). The comparison (`--render-compare`) is never
 interpolated; the PS1 look is, with interpolation on (section 10). The exit log says
@@ -127,7 +125,7 @@ window `[platform] display loop: P pictures in V vblanks (R a second), L vblanks
 (mean X ms, max Y)` (B: vblanks whose due time had passed when the picture before it finished). In the PS1
 look with interpolation on a line follows: `[render] PS1 look between the ticks: W worlds and P parts replayed
 through the picture's camera; checked R records (D differ) and Q parts (E differ)` (section 10).
-The native settings line adds `interpolate, vsync, frame cap, extrapolate camera`.
+The native settings line adds `interpolate, vsync, frame cap`.
 
 ## 5. Tests
 
@@ -142,8 +140,7 @@ The native settings line adds `interpolate, vsync, frame cap, extrapolate camera
   lerps, and t = 1, interpolation off and the other HUD records draw the latest tick's.
 - `ti_speed` (`test_interp.inc`): every game speed from 60 to 150% at 60 and 240 Hz, each picture one tick behind its
   time, none held; ctest `game_speed_even_100`, `_125`, `_137` (section 11).
-- ctest `render_highfps` (240 Hz simulated, at least 100 interpolated pictures), `render_highfps_extrapolate`
-  (area 20, 144 Hz, extrapolation), `render_highfps_ps1`, `render_highfps_ps1_combat` (the PS1 look: interpolated, the replay's check 0 differ;
+- ctest `render_highfps` (240 Hz simulated, at least 100 interpolated pictures), `render_highfps_ps1`, `render_highfps_ps1_combat` (the PS1 look: interpolated, the replay's check 0 differ;
 section 10), `render_highfps_ps1_off` (the PS1 look with interpolation off: none), `cap_lead`, `cap_lead_ps1`
   (`cmake/cap_lead_check.cmake`: headless at real time, frame cap 240, vsync off, a steady mouse turn with the
   lead; no picture's yaw steps back).
@@ -220,8 +217,8 @@ Results (RTX 5080, Windows, 2026-12-05):
 ## 9. Smooth texture animation
 
 The lava flows in steps at a high refresh rate: the game scrolls its texture by editing VRAM once a tick, and
-the in-between pictures showed the latest tick's VRAM. `smooth_texture_anim` (default 1, native, modern,
-interpolating; display only) moves it between the ticks with the camera's factor.
+the in-between pictures showed the latest tick's VRAM. Whenever pictures are
+interpolated (native; display only) the port moves it between the ticks with the camera's factor.
 
 **The mechanism** (`src/game/gfx/texanim.c`): `texanim_update`, called by `world_render_frame` every tick before
 `gfx_begin_frame`, runs up to 16 slots (`world_state.texanim`, `StTexAnim`). A slot updates when its countdown is
@@ -290,7 +287,7 @@ alone, a slower slot), ctest `render_texanim` (area 3 at 240 Hz: pictures moved)
 Decision of 12-13 (WRAPUP "PS1 mode: allow an fps unlock"): the PS1 look (`ps1_look`) is the **picture**: 320x240,
 the GTE's whole-pixel vertices (the wobble), affine texturing with retail's subdivision, OT order, 15-bit colour
 and dither, 4:3. The frame rate is the player's: with `interpolate` on, the PS1 look gets in-between pictures, the
-frame cap and vsync, Camera Prediction and Smooth Texture Animation as without it. Until 12-13 the PS1 look forced
+frame cap and vsync and the smooth texture animation as without it. Until 12-13 the PS1 look forced
 20 fps (`high_rate()` in platform_sdl.c, the gate in `draw_record`, and the F1 menu greyed Frame Interpolation and the rows
 under it). Classic (docs/PRESETS.md) sets `interpolate = 0` itself, so a Classic start is still 20 fps; a player who
 turns the PS1 look on later keeps the frame rate they had.

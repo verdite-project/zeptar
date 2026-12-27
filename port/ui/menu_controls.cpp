@@ -49,21 +49,7 @@ void mouse_settings() {
         port_controls_set_mouse_invert_y(invert);
         save();
     }
-    ImGui::SameLine(0.0f, 30.0f);
-    bool lead = port_controls_mouse_lead() != 0;
-    if (ImGui::Checkbox("Mouse lead", &lead)) {
-        port_controls_set_mouse_lead(lead);
-        save();
-    }
-    ImGui::TextColored(colour_dim, "Mouse lead turns the view with the mouse immediately instead of once per game update.");
     ImGui::TextColored(colour_dim, "%s releases the mouse; click the window to capture it again.", port_controls_first_key(PORT_ACT_RELEASE_MOUSE));
-    bool menus = port_controls_menu_mouse() != 0;
-    if (ImGui::Checkbox("Mouse in menus", &menus)) {
-        port_controls_set_menu_mouse(menus);
-        save();
-    }
-    ImGui::TextColored(colour_dim, "Mouse in menus enables the pointer: hovering moves the cursor, a click confirms, the wheel");
-    ImGui::TextColored(colour_dim, "scrolls and a right-click goes back. When off, clicks only confirm or go back.");
 }
 
 // the other actions `name` would also do at the same press (port_actions_clash), comma-separated
@@ -176,10 +162,6 @@ int controls_apply(const char *key, const char *value) {
         port_controls_set_mouse_look(std::atoi(value) != 0);
     } else if (std::strcmp(key, "mouse_invert_y") == 0) {
         port_controls_set_mouse_invert_y(std::atoi(value) != 0);
-    } else if (std::strcmp(key, "mouse_lead") == 0) {
-        port_controls_set_mouse_lead(std::atoi(value) != 0);
-    } else if (std::strcmp(key, "menu_mouse") == 0) {
-        port_controls_set_menu_mouse(std::atoi(value) != 0);
     } else {
         int a = 0;
         while (a < port_controls_action_count() && std::strcmp(port_controls_action_id(a), key) != 0) {

@@ -57,10 +57,13 @@ static int full_open;
 static int tried_area = -1;        /* the plan last built (or tried) */
 static unsigned int tried_layout;
 
+#define FOG_REACH_BLOCKS 3.0f /* how far around the player the fog clears, in map blocks (AMAP_FOG_REACH_UNIT) */
+#define TRAIL_RECENT_STEPS 60 /* the Recent trail's length, in steps of 2048 units */
+
 PortAutomapSettings port_automap = {
-    .minimap = 1, .minimap_corner = 1, .minimap_size = 24, .minimap_zoom = 3, .opacity = 85, .minimap_name = 1, .full_opacity = 92,
+    .minimap = 1, .minimap_corner = 1, .minimap_size = 24, .minimap_zoom = 3, .opacity = 85, .full_opacity = 92,
     .pause = 1,
-    .fog_reach = 3, .trail = PORT_AUTOMAP_TRAIL_FULL, .trail_steps = 60,
+    .trail = PORT_AUTOMAP_TRAIL_FULL,
 };
 
 /* the fog of war (automap_fog.c) and its files */
@@ -227,8 +230,6 @@ const char *port_automap_usage(void) {
            "  --automap         the automap on for this run (the settings file's automap = 1)\n"
            "  --automap-cheats  every cheat on (the settings' automap_cheat_* keys): reveal, items, mechanisms, creatures,\n"
            "                    secrets, hints, ids\n"
-           "  --automap-fog-reach N  blocks (16 m) around you the fog of war clears, 1..6 (default 3)\n"
-           "  --automap-area-name 0|1  the area's name and its world's over the minimap (default 1)\n"
            "  --automap-cheat NAME[,...]  some cheats on: reveal, items, mechanisms, creatures, secrets, hints, ids\n"
            "  --automap-hints FILE  more guide hints from a text file (\"AREA object|item|creature INDEX text\")\n"
            "  --automap-markers-log  every marker's label in the log whenever the markers change (tests)\n"
@@ -256,10 +257,8 @@ static const struct {
     { "automap_minimap_size", &port_automap.minimap_size, 10, 45 },
     { "automap_minimap_zoom", &port_automap.minimap_zoom, 1, 8 },
     { "automap_minimap_opacity", &port_automap.opacity, 20, 100 },
-    { "automap_minimap_area_name", &port_automap.minimap_name, 0, 1 },
     { "automap_full_opacity", &port_automap.full_opacity, 40, 100 },
     { "automap_pause", &port_automap.pause, 0, 1 },
-    { "automap_fog_reach", &port_automap.fog_reach, 1, 6 },
     { "automap_cheat_reveal", &port_automap.reveal, 0, 1 },
     { "automap_cheat_items", &port_automap.items, 0, 1 },
     { "automap_cheat_mechanisms", &port_automap.mechanisms, 0, 1 },
@@ -268,7 +267,6 @@ static const struct {
     { "automap_cheat_hints", &port_automap.hints, 0, 1 },
     { "automap_cheat_ids", &port_automap.ids, 0, 1 },
     { "automap_trail", &port_automap.trail, 0, 2 }, /* (also off, recent, full: port_automap_set_option) */
-    { "automap_trail_steps", &port_automap.trail_steps, 10, AMAP_TRAIL_STEPS_MAX },
 };
 
 int port_automap_set_option(const char *key, const char *value) {
@@ -292,9 +290,6 @@ int port_automap_set_option(const char *key, const char *value) {
 
             if (end == value || *end != 0 || n < keys[k].min || n > keys[k].max) {
                 return -1;
-            }
-            if (keys[k].value == &port_automap.fog_reach && n != port_automap.fog_reach) {
-                reveal_cell = -2; /* (reveal again at the new reach) */
             }
             *keys[k].value = (int)n;
             if (!port_automap.enabled) {
@@ -445,7 +440,7 @@ void port_automap_trail_log(void) {
         }
     }
     port_log("[automap] trail: %s, %d steps: %d recent cells, %d points kept, %d cells walked here, odometer %u\n",
-        trail_names[port_automap.trail], port_automap.trail_steps, recent, amap_fog_trail_count(&fog, player.area),
+        trail_names[port_automap.trail], TRAIL_RECENT_STEPS, recent, amap_fog_trail_count(&fog, player.area),
         amap_fog_count(&fog, player.area, 1), fog.distance);
     if (live_plan.layers != NULL && live_plan.area == player.area) {
         /* the fog's vertical reach (docs/AUTOMAP.md "The fog of war"): how far over and under his feet it shows */
@@ -467,7 +462,7 @@ void port_automap_trail_log(void) {
         }
         port_log("[automap] fog: area %d: %d floors seen, from %d over to %d under his feet (reach %d across and up "
                  "or down)\n",
-            player.area, seen, above, below, (int)((float)port_automap.fog_reach * AMAP_FOG_REACH_UNIT));
+            player.area, seen, above, below, (int)(FOG_REACH_BLOCKS * AMAP_FOG_REACH_UNIT));
     }
 }
 
@@ -1963,8 +1958,8 @@ void port_automap_vblank(void) {
                 reveal_cell = cell;
                 reveal_vblank = port_vblank_count;
                 changed |= amap_fog_reveal(&fog, &live_plan, g.records, player.x, (int)player.y, player.z,
-                    (float)port_automap.fog_reach * AMAP_FOG_REACH_UNIT,
-                    (float)port_automap.fog_reach * AMAP_FOG_REACH_UNIT); /* (as far up and down as across) */
+                    FOG_REACH_BLOCKS * AMAP_FOG_REACH_UNIT,
+                    FOG_REACH_BLOCKS * AMAP_FOG_REACH_UNIT); /* (as far up and down as across) */
             }
             if (changed) {
                 live_dirty = 1;
@@ -1972,7 +1967,7 @@ void port_automap_vblank(void) {
             }
         }
         trail_n = port_automap.trail == PORT_AUTOMAP_TRAIL_RECENT
-                      ? amap_fog_trail_cells(&fog, &live_plan, g.records, port_automap.trail_steps, trail_cells,
+                      ? amap_fog_trail_cells(&fog, &live_plan, g.records, TRAIL_RECENT_STEPS, trail_cells,
                             AMAP_TRAIL_MAX)
                       : 0;
     }

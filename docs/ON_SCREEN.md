@@ -19,8 +19,8 @@ icons at the sides, damage numbers at the lower left, the quick item row at the 
 | Status row | `status_display` | under the HP gauge: the game's own icons, moved by the renderer, darkening clockwise as their time passes | `port/render/render_status_row.c` ([AUTOMAP.md](AUTOMAP.md)) |
 | Minimap | `automap` | a corner; not held to the rule (a map needs finer lines): drawn on the window, after the CRT filter | `port/ui/automap_view.cpp` ([AUTOMAP.md](AUTOMAP.md)) |
 | An item held up | `stats_overlay` | its name under the gauges, what it does in the last lines, both in the middle on a dark band that fades out at its ends | `port/ui/stats_view.cpp` ([STATS.md](STATS.md)) |
-| Two-Handed Note, the shops' EQUIPPED | `two_handed_note`, `stats_overlay` | on the game's own pages, in their font and size | `port/ui/stats_view.cpp` |
-| Versus mode's button prompts and controls window | `versus_prompts` (the prompts) | the bottom of its menus; over them | `port/ui/versus_view.cpp` ([VERSUS.md](VERSUS.md)) |
+| Two-Handed Note, the shops' EQUIPPED | none (always), `stats_overlay` | on the game's own pages, in their font and size | `port/ui/stats_view.cpp` |
+| Versus mode's button prompts and controls window | none (always) | the bottom of its menus; over them | `port/ui/versus_view.cpp` ([VERSUS.md](VERSUS.md)) |
 | Load, Save and New Game screens | - | in the memory card screen's place, alone, over the darkened picture | `port/ui/save_view.cpp` ([SAVE_STATES.md](SAVE_STATES.md)) |
 
 The other item stats are pages on the game's item screens ([STATS.md](STATS.md)).

@@ -20,7 +20,7 @@ menu's Controls tab) list, rebind and save all of it.
 | decomp `src/game/menu/options.c`, `creature_book_draw.c` | `KF_PORT_HOOK(menu_page_flip)`, retail-empty: the two-page screens (decomp branch `acranon/port-hooks-menu-pages`) |
 | `port/include/port/sticks.h`, `port/platform/sticks.c` | A controller's analog sticks (section 5): the deadzones, curves and speeds, arithmetic alone; `st_sticks_test` |
 | decomp `src/game/player/player_motion.c` | `KF_PORT_HOOK(player_turn_speed)`, `(player_look_speed)`, `(player_walk_velocity)`, retail-empty: where the sticks set a speed (`game/st_controls.c`; decomp branch `acranon/port-hooks-sticks`) |
-| `port/ui/menu_controls.cpp` | The F1 menu's Controls tab: rebinding, keys bound to two actions highlighted, the "Mouse in menus" switch |
+| `port/ui/menu_controls.cpp` | The F1 menu's Controls tab: rebinding, keys bound to two actions highlighted |
 | `game/st_menu_mouse.c` | The mouse in menus, game side: each screen's entries, cursor, steps and wheel (section 4) |
 | decomp `src/game/menu/*_draw.c`, `src/game/save/card_screen_draw.c` | `KF_PORT_HOOK(menu_screen, PORT_MENU_*)`, retail-empty: the screen being drawn (decomp PR #36, branch `acranon/port-hooks-menu-mouse`) |
 | `port/render/render_pipeline.c`, `render.c` | `render_map_point`, `render_window_to_screen`: a window point in the menu's screen coordinates |
@@ -367,8 +367,6 @@ write.
 mouse_sensitivity = 1.000   # 1.0 turns 0.15 degrees a mouse count (0.05 .. 20)
 mouse_invert_y = 0
 mouse_look = 1              # turn and look with the mouse
-mouse_lead = 1              # the picture turns with the mouse at once (section 3)
-menu_mouse = 1              # the mouse in the game's menus (section 4)
 version = 2                 # of this section (below)
 layout = modern             # the controller layout the buttons below are for
 scheme = keyboard_mouse     # the scheme picked last: keyboard_mouse, keyboard, controller (section 1)
@@ -393,7 +391,7 @@ right_hand = Mouse Left, Pad righttrigger
 - **`layout`** is the layout the controller's buttons were written for. When it is not `controller_layout`'s (changed by
   hand, or on the command line), the controller slots get the new layout's defaults.
 - **Command line.** The command line wins over the file: `--mouse-sensitivity S`, `--mouse-invert-y 0|1`,
-  `--mouse-look 0|1`, `--mouse-lead 0|1`, `--menu-mouse 0|1`.
+  `--mouse-look 0|1`.
 
 ### The API, for the F1 menu's Controls tab (`port/include/port/controls.h`)
 
@@ -402,7 +400,7 @@ right_hand = Mouse Left, Pad righttrigger
 | `port_controls_action_count()`, `_action_id(a)`, `_action_label(a)` | The actions (`PORT_ACT_*`), their settings keys and labels |
 | `port_controls_binding(a, slot)`, `_set_binding(a, slot, name)` | Get or set a slot (0..3) by name. `""` or NULL clears it. Returns -1 for an unknown name |
 | `port_controls_listen(a, slot)`, `_listen_kind(a, slot, kind)`, `_listening()`, `_listen_left_ms()` | Rebind: the next key, mouse button, wheel notch or controller button goes into the slot (`_listen_kind`: only keys and the mouse, `PORT_LISTEN_KEYS`, or only controller buttons, `PORT_LISTEN_PAD`; the other kind does nothing). Escape or F1 gives up, Delete empties the slot, and the wait ends by itself after 5 s (`PORT_CONTROLS_LISTEN_MS`; 300 vblanks with `--kbm-events`). The game sees nothing of that press |
-| `port_controls_mouse_sensitivity()` / `_set_...`, `_mouse_invert_y`, `_mouse_look`, `_mouse_lead`, `_menu_mouse` | The mouse settings |
+| `port_controls_mouse_sensitivity()` / `_set_...`, `_mouse_invert_y`, `_mouse_look` | The mouse settings |
 | `port_controls_reset_defaults()` | Section 1's defaults: Keyboard and Mouse's keys, the controller layout's buttons, the mouse settings |
 | `port_controls_scheme()`, `_apply_scheme(s)` | The scheme picked last; picking one (its own slots rewritten, mouse look on for Keyboard and Mouse, off for Keyboard Only) |
 | `port_controls_event_is(e, a)`, `_key_is`, `_button_is` | Whether an event, a key or a controller button is bound to the action (the port's own screens) |
@@ -442,7 +440,7 @@ states all have it, just as they would have a pad's turn. With no input the hook
 - Mouse motion only counts in play, while the mouse is held (or the events are synthetic), the window is focused
   and the F1 menu is closed.
 
-**The mouse lead (`mouse_lead`, on by default).** M2h draws pictures between the ticks one tick behind the game.
+**The mouse lead (always on with mouse look).** M2h draws pictures between the ticks one tick behind the game.
 Without the lead, a mouse turn appears only after the game's next tick takes it, and then it is interpolated over
 one more tick. That is roughly 50 to 100 ms, and it feels heavy on a mouse. With the lead, each picture swaps the
 mouse's part of the interpolated camera for the mouse's whole turn so far. That whole turn is what the game has
@@ -465,9 +463,6 @@ The trade-off:
   pop.
 - **The eye still lags.** The eye's position lags a tick while the rotation leads. Walking and turning at once is
   slightly inconsistent, and it cannot be seen.
-- **Turning it off.** `mouse_lead = 0` gives M2h's pure interpolation (everything one tick behind, in step). With
-  `extrapolate_camera = 1` the mouse's part is still taken from the lead (no overshoot from the mouse), and the
-  keyboard's turns are extrapolated.
 - **At the tick itself.** A picture at t = 1 (the next record is late: a hitch, or before 12-13 a frame cap's
   slot that overran the vblank) keeps the lead too (`render_interp_lead`): the latest tick's camera turned by it,
   drawn through the turned view. Until 12-13 the lead was dropped there, and that one picture showed the game's
@@ -483,16 +478,14 @@ The trade-off:
   closed (`port_controls_set_blocked`).
 - Losing focus lets the mouse go and drops everything held. Gaining focus takes it back.
 - After F8, a click in the window takes the mouse back, and that click does nothing else.
-- In the game's own menus the pointer is free and shown (section 4), and held again in play. With `menu_mouse = 0`
-  it is held in the menus too, and its buttons confirm and go back there.
+- In the game's own menus the pointer is free and shown (section 4), and held again in play.
 
 ## 4. Mouse in menus
 
 (The Load and Save screens, which take the memory card screen's place, are the port's own: their keys and
 mouse are in [SAVE_STATES.md](SAVE_STATES.md), "Save screens".)
 
-On by default (`menu_mouse = 1` in `[controls]`, the F1 menu's Controls tab "Mouse in menus", `--menu-mouse 0|1`).
-In the game's own menus the pointer is free and shown, and:
+Always on (there is no setting: the pointer acts only when the mouse moves). In the game's own menus the pointer is free and shown, and:
 
 - **Hover** puts the game's cursor on the entry under the pointer at once (by the menu's next frame), however far
   it is, with the game's cursor sound.
@@ -766,8 +759,7 @@ The controls' host state (what is held, the movement waiting) is not in a save s
   entries (rows 3, 4, then scroll 1); right-click goes back; a click on OPTIONS from row 1 goes there and
   confirms; hover in the options; EQUIP INFO (640 wide) and hover over the helmet: the cursor goes 0 to 8 in one
   jump, by vblank 1802; the area list's arrows (R1, L1) and two wheel notches (scroll 2); play again after Tab.
-  The hover to row 4 is drawn by vblank 402. `kbm_menu_mouse_off`: the same with `--menu-mouse 0`, where
-  the click beside the rows is CROSS as before. `state_kbm_menu_mouse`: a save state round trip saved during the
+  The hover to row 4 is drawn by vblank 402. `state_kbm_menu_mouse`: a save state round trip saved during the
   hover.
 - `kbm_menu_mouse_fast` (`tools/kbm/menu_mouse_fast_events.txt`): the speed. Each hover's cursor is drawn on its
   row the vblank after the move, with no row between: the main menu's top row to its bottom row (by vblank 452)
@@ -805,7 +797,7 @@ choose in the pause menu.
 Details on the setup page and in the pause menu, Tidy List in creature select: a window with these controls and the
 creatures' moves ([VERSUS.md](VERSUS.md), "The controls window").
 
-**The mouse in its menus** (`game/units/vs/vs_mouse.c`, with Mouse in Menus on), as in the game's own menus (section
+**The mouse in its menus** (`game/units/vs/vs_mouse.c`), as in the game's own menus (section
 4): the pointer puts the cursor on what is under it, a click confirms, the right button or a click clear of everything
 goes back, the wheel scrolls. It is free in the menus and the pause menu, and held again in the fight.
 

@@ -86,7 +86,7 @@ typedef struct {
     float map_x, map_y;   /* its top-left corner's edge distance and y (the edge distance of its outer side) */
     float shift;          /* how far it moved inward out of the icons' way (in map_x already) */
     float drop;           /* how far it moved down out of the status row's way (top left only; in map_y already) */
-    int name;             /* the area's name is drawn over the minimap (automap_minimap_area_name) */
+    int name;             /* the area's name is drawn over the minimap */
 } PortStatusLayout;
 
 /* layout sizes (logical pixels) */

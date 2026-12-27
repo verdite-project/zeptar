@@ -11,25 +11,19 @@ static const struct {
     const char *value[PORT_PRESET_COUNT]; /* classic, visuals, remake */
 } values[] = {
     /* the picture: every upgrade in Classic + Visuals and Remake; Classic is the PS1's (the PS1 look, and the rows
-     * under it at the PS1's values, so turning the PS1 look off later still looks like the PS1) */
+     * under it at the PS1's values, so turning the PS1 look off later changes little) */
     { "renderer", { "native", "native", "native" } },
     { "ps1_look", { "1", "0", "0" } },
     { "aspect", { "4:3", "auto", "auto" } },
     { "scale", { "1", "0", "0" } },
     { "msaa", { "0", "4", "4" } },
     { "filter", { "nearest", "sharp", "sharp" } },
-    { "sharpness", { "100", "100", "100" } },
     { "texture_aa", { "1", "4", "4" } },
-    { "filter_2d", { "nearest", "nearest", "nearest" } },
-    { "filter_picture", { "nearest", "sharp", "sharp" } },
     { "smooth_shading", { "0", "1", "1" } },
     { "texture_deband", { "0", "1", "1" } },
-    { "dither", { "0", "1", "1" } },
-    { "message_dim", { "0", "1", "1" } },
     { "interpolate", { "0", "1", "1" } },
-    { "smooth_texture_anim", { "0", "1", "1" } },
     /* kept at the PS1's in every preset (docs/PRESETS.md, "Borderline"): the retail fog and range, the PS1's field
-     * of view, the stylistic effects, the shield, the camera's lead */
+     * of view, the stylistic effects, the shield */
     { "draw_distance", { "1", "1", "1" } },
     { "fov", { "56", "56", "56" } },
     { "ssao", { "0", "0", "0" } },
@@ -40,7 +34,6 @@ static const struct {
     { "crt", { "off", "off", "off" } }, /* (the CRT filter: a style; its custom values are the player's) */
     { "shield_size", { "100", "100", "100" } },
     { "shield_ghost", { "0", "0", "0" } },
-    { "extrapolate_camera", { "0", "0", "0" } },
     /* a controller: the PS1's buttons and sticks (analog), or a modern layout */
     { "controller_layout", { "classic", "modern", "modern" } },
     { "stick_controls", { "tank", "twin", "twin" } },
@@ -48,24 +41,19 @@ static const struct {
     { "status_display", { "0", "0", "1" } },
     { "hud_fade", { "off", "off", "off" } }, /* (a taste, and the PS1 always shows it) */
     { "seamless_doors", { "0", "0", "1" } },
-    { "draw_to_fog", { "0", "0", "1" } },
     { "geometry_fixes", { "0", "0", "1" } },
     { "run_button", { "0", "0", "1" } },
     { "versus_time", { "30", "30", "60" } }, /* (Balanced Creatures' fights take longer) */
     { "versus_2d", { "0", "0", "1" } },
-    { "versus_prompts", { "0", "0", "1" } },
     { "versus_balance", { "0", "0", "1" } },
     { "skip_area_blackout", { "0", "0", "1" } },
     { "auto_key", { "0", "0", "1" } },
     { "potions_first", { "0", "0", "1" } },
-    { "two_handed_note", { "0", "0", "1" } },
     { "fast_menu_loads", { "0", "0", "1" } },
     { "stats_overlay", { "0", "0", "1" } },
-    { "stats_compare", { "1", "1", "1" } }, /* (what the panels show once they are on) */
-    { "stats_special", { "1", "1", "1" } },
+    { "stats_special", { "1", "1", "1" } }, /* (what the pages show once they are on) */
     { "fix_weapon_element", { "0", "0", "1" } },
     { "fix_focus_speed", { "0", "0", "1" } },
-    { "fix_magic_attack_display", { "0", "0", "1" } },
     { "automap", { "0", "0", "1" } },
     { "automap_minimap", { "1", "1", "1" } }, /* (shown once the automap is on) */
 };

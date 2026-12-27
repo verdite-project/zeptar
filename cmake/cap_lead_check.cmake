@@ -17,7 +17,7 @@ foreach(v EXE DISC DIR EVENTS)
 endforeach()
 file(MAKE_DIRECTORY ${DIR})
 execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --render-settings none --skip-frontend
-    --renderer native --realtime --vsync 0 --frame-cap 240 --interpolate 1 --mouse-lead 1 --window 640x360
+    --renderer native --realtime --vsync 0 --frame-cap 240 --interpolate 1 --window 640x360
     --kbm-events ${EVENTS} --picture-log ${DIR}/cap_lead_pictures.log --max-vblanks 680 ${EXTRA}
     OUTPUT_FILE ${DIR}/cap_lead.log ERROR_FILE ${DIR}/cap_lead.log RESULT_VARIABLE r)
 # (--max-vblanks ends the run with 2)

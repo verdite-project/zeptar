@@ -26,7 +26,7 @@ hooks (`acranon/port-hooks-models` 35e9bce2).
 | `port/render/render_frame.c` | The front end's records (section 2): `fe_*`, `render_rec_draw_prim`, `render_note_vram_done`; a ring of four records; the whole-buffer `ClearImage` of a tick (section 4) |
 | `port/render/render_2d.c` | `render_2d_rec_prim`: one `DrawPrim` packet as an `R_EMIT_2D` chunk (path `R_PATH_FRONTEND`), through the same decoder (`emit_item`) as the OT walk's |
 | `port/render/render_gl.c`, `render_backend.h` | `vram_rect` with flags: `R_VRAM_RECT_24` (a 24-bit display: 3 bytes a pixel from the rectangle's byte offset) and `R_VRAM_RECT_BILINEAR` (filtered in the shader, clamped to the rectangle) |
-| `port/render/render.c` | `--render-filter-picture`; a record's VRAM base drawn 24-bit and filtered; the saved screen's fallback after a state load; the comparison counts the front end with the rest |
+| `port/render/render.c` | a record's VRAM base drawn 24-bit and filtered; the saved screen's fallback after a state load; the comparison counts the front end with the rest |
 | `port/sdk/gpu.c` | `DrawPrim` records before the oracle draws; `PutDrawEnv` notes before its clear lands in VRAM; the transfers report when they are done (`render_note_vram_done`); `ClearImage` passes its colour |
 | `port/gpu/gp0.c`, `gpu.h` | `gpu_census_prim`: the draw census counts a `DrawPrim` the oracle does not draw (`--renderer native`) |
 | `tools/draw-census/census.py` | `front end` (and the empty `VRAM trick`) are native classes now |
@@ -74,10 +74,10 @@ blend mode, set by a DR_MODE packet before them) and DR_MODE. They are `R_LAYER_
 - **Filtered** (`R_VRAM_RECT_BILINEAR`): bilinear in the shader (four fetches, clamped to the
   rectangle, so nothing from beside it bleeds in), in either depth. The PS1 look is always nearest.
 
-`--render-filter-picture nearest|bilinear|sharp` (settings `filter_picture`, default sharp since 2026-12-19) selects it
+Sharp bilinear (always, since 2026-12-26) is used
 for every picture shown from VRAM: the movies, the title and the logo, OPTXT's picture, the staff
-roll's movie and ST.EXE's loading picture. The words drawn over them (`DrawPrim`) keep the 2D filter
-(nearest by default), so the title's menu and the staff roll stay crisp over a smooth picture. The
+roll's movie and ST.EXE's loading picture. The words drawn over them (`DrawPrim`) are sampled
+nearest, so the title's menu and the staff roll stay crisp over a smooth picture. The
 picture fills the 4:3 output (widescreen is M2g's: the pictures are 4:3 and stay pillarboxed).
 
 ## 4. ST.EXE: the window after a game over, the saved screen after a load
@@ -102,7 +102,6 @@ in a native session shows a black backdrop in both renderers; one saved with the
 
 | Option | Settings key | Default | |
 | --- | --- | --- | --- |
-| `--render-filter-picture nearest\|bilinear\|sharp` | `filter_picture` | sharp | movies and pictures shown from VRAM, scaled to the output (the PS1 look: nearest) |
 
 ## 6. Comparison (PS1 look 1x, all paths)
 
@@ -200,14 +199,14 @@ copies nothing.
   4:3 images: with widescreen, show them pillarboxed (black or a blurred extension) and keep the
   front end's `DrawPrim` items in the same 4:3 box (they are positioned over the picture). Only
   ST.EXE's in-game 3D and HUD widen (the HUD anchors of the plan, section 2.7).
-- **Filters.** Three filters exist now: `filter_3d`, `filter_2d` and `filter_picture` (section 5).
+- **Filters.** Only the 3D's is a setting (`filter`); the 2D is nearest and the pictures sharp bilinear (section 5).
   The plan's 3-point filter for the 3D goes in the scene shader; a sharper upscaler for the
   pictures (e.g. a Lanczos or a sharp-bilinear) goes in `vram_fs` (`render_gl.c`), which already
   reads both depths and clamps to the rectangle. Keep the PS1 look nearest.
 - **Supersampling / MSAA.** `vram_rect` and `blit` draw full-target quads: with MSAA targets they
   need no change, but the read-back for the comparison and the dumps (`read_rgba`) must resolve
   first. The comparison always draws at 1x in the PS1 look: keep that path without MSAA.
-- **Settings plumbing.** `--render-settings` takes `filter_picture` already; the config file of M2g
+- **Settings plumbing.** The config file of M2g
   should carry every key of `set_option` (`render.c`).
 - **Do not touch the front end's bracketing** (section 2) for picture features: every rule there is
   matched by the comparison (`render_compare_fe_*`, s_main, s_soak, s_end), and a change shows up as

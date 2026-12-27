@@ -7,7 +7,7 @@ the world emitter [M2_WORLD.md](M2_WORLD.md).
 
 **Status:** presentation only, like every M2g feature. The PS1 look is pixel for pixel the build before (with
 every lighting option turned up: 0 pixels differ in areas 0, 3 and 12). Modern with `smooth_shading = 0`,
-`texture_deband = 0`, `dither = 0` (and the other options at 0) is pixel for pixel the build before (2560x1440 /
+`texture_deband = 0` and no dither (and the other options at 0) is pixel for pixel the build before (2560x1440 /
 1920x1080, filter sharp: 0 pixels differ). The state comparison matches with the options on. No decomp change.
 
 ## 1. Where the shadows and the darkness come from
@@ -61,8 +61,8 @@ Debug views (`debug`): `lighting`, `albedo`, `occlusion` (with `ssao` > 0).
 
 ### The look pass
 
-`render_draw_out_ms` (render_pipeline.c): when any of `dither`, `darkness`, `ssao`, `vignette`, `film_grain` is
-on, on a record with the world that is not drawn over the last picture (`R_BASE_KEEP`), the 3D goes through
+`render_draw_out_ms` (render_pipeline.c): in modern (the dither is always on; `darkness`, `ssao`, `vignette` and
+`film_grain` go in the same pass), on a record with the world that is not drawn over the last picture (`R_BASE_KEEP`), the 3D goes through
 `look_begin` (the 10-bit target, from the picture's base), the scene layer's opaque faces but the ground items',
 `look_scene` (ambient occlusion), the ground items, the scene's semi-transparent faces, the 2D under the hands and
 the hands, then `look_resolve` (resolve, and one full-screen pass into the picture:
@@ -99,7 +99,6 @@ The F1 menu has them under Graphics: "Filtering" (Texture Debanding), "Lighting"
 | --- | --- | --- | --- | --- |
 | `smooth_shading` | `--smooth-shading` | 0, 1 (or off, on) | 1 | toggle "Smooth Shading" |
 | `texture_deband` | `--texture-deband` | 0, 1 | 1 | toggle "Texture Debanding" |
-| `dither` | `--dither` | 0, 1 | 1 | toggle "Dithering" |
 | `ssao` | `--ssao` | 0 .. 100 (or off) | 0 | slider "Ambient Occlusion" |
 | `darkness` | `--darkness` | 0 .. 100 | 0 | slider "Deeper Shadows" |
 | `fog_shape` | `--fog-shape` | planar, radial | planar | choice "Fog Shape" |

@@ -477,7 +477,6 @@ The owner's request (12-07): the area's name above the minimap, in the game's ow
   `area_state.loading` or `area_state.entry_fade_start` set, from the load through the blackout and the game's own
   title card, `src/game/gfx/fade.c`), then faded in over a fifth of a second. It follows the minimap in the PS1 look
   and the oracle too. Display only: it reads the game's memory and writes nothing.
-- **The switch:** `automap_minimap_area_name` (default 1), the Area Name row (F1 > Interface > Minimap), `--automap-area-name 0|1`.
 - **The log:** `[automap] minimap name: "SHOWN" for "TITLE" (whole|short|cut), T px a texel, W of B px wide (B: the
   frame's inside), at X,Y in WxH; world "WORLD" at X,Y` (the world's line, "" none) whenever any of it changes (the tests read it).
 
@@ -547,11 +546,8 @@ command line wins over the file.
 | `automap_minimap_size` | 10..45 | 24 | its side, in percent of the picture's height |
 | `automap_minimap_zoom` | 1..8 | 3 | blocks from its centre to its edge |
 | `automap_minimap_opacity` | 20..100 | 85 | the minimap's opacity |
-| `automap_minimap_area_name` | 0, 1 | 1 | the area's name and its world's over the minimap, in the game's font ("The area's name over the minimap"); `--automap-area-name 0\|1` |
 | `status_display` | 0, 1 | 1 | the status icons in a row under the HP gauge darkening clockwise as the time passes, in place of the game's places (native, modern; display only; `--status-display 0\|1`) |
-| `automap_fog_reach` | 1..6 | 3 | how far around the player the fog clears, in blocks (4096 units, 16 m), across and as far up or down ("The fog of war"); `--automap-fog-reach N` |
 | `automap_trail` | `off`, `recent`, `full` (or 0, 1, 2) | `full` | the trail the player's walking leaves ("The trail"); `--automap-trail MODE` |
-| `automap_trail_steps` | 10..400 | 60 | the Recent trail's length in steps of 2048 units (about 2 a second of walking); `--automap-trail-steps N` |
 | `automap_cheat_reveal` | 0, 1 | 0 | the cheats ("The cheats"): the whole map |
 | `automap_cheat_items` | 0, 1 | 0 | items on the ground, hidden items, what an item gate hides, what creatures may drop |
 | `automap_cheat_mechanisms` | 0, 1 | 0 | mechanisms, switches and key slots |
@@ -1005,8 +1001,8 @@ The map shows only what the player has seen (`port/automap/automap_fog.c`, after
 
 - **Revealing.** At each poll in play, when the player is in another cell than at the last reveal, or 20 vblanks
   after it:
-  - 720 rays go out from his cell along the floor, out to `automap_fog_reach` blocks (3 by default: 12,288 units).
-  - **The vertical reach** is the same: a floor more than `automap_fog_reach` blocks over or under the floor he
+  - 720 rays go out from his cell along the floor, out to `FOG_REACH_BLOCKS` blocks (3: 12,288 units).
+  - **The vertical reach** is the same: a floor more than `FOG_REACH_BLOCKS` blocks over or under the floor he
     stands on is not seen (3 by default: 12,288 up or down). A map block is 4096 across and 4096 high (its record's
     origin is `cell_x << 12`, `cell_y << 12`, `cell_z << 12`), so "N blocks" is one length every way, and one
     setting holds for both.
@@ -1057,7 +1053,7 @@ The walked floor ("Walked" above) is the trail the player leaves. The owner's ca
 | Mode | Shows |
 |---|---|
 | Full (the default) | every floor ever walked: the walked bits, as before the option |
-| Recent | only the last `automap_trail_steps` steps (60 by default), fading to the plain floor toward the trail's end |
+| Recent | only the last 60 steps (`TRAIL_RECENT_STEPS`), fading to the plain floor toward the trail's end |
 | Off | no trail |
 
 - **Only the drawing changes.** Every mode records the same: the walked bits (the full trail) and the trail's points.
@@ -1117,10 +1113,7 @@ The walked floor ("Walked" above) is the trail the player leaves. The owner's ca
 | `--automap-hints FILE` | more of the guide's hints, from a text file ("The guide: hints") |
 | `--automap-markers-log` | every marker and its label in the log whenever the area's markers change ("Markers") |
 | `--automap-hover X,Z\|KIND[:N]` | the full map's mouse on a world point, or on the N-th marker of KIND (`door`, `locked`, `exit`, `save`, `healing`, `message`, `item`, `person`, `creature`, `secret`; gates count as doors): its label is drawn and logged (`[automap] hover: ...`, lines split by `\|`) |
-| `--automap-fog-reach N` | the `automap_fog_reach` key: blocks around the player the fog clears (1..6) |
-| `--automap-area-name 0\|1` | the `automap_minimap_area_name` key: the area's name and its world's over the minimap |
 | `--automap-trail MODE` | the `automap_trail` key: `off`, `recent` or `full` ("The trail") |
-| `--automap-trail-steps N` | the `automap_trail_steps` key: the Recent trail's steps (10..400) |
 | `--automap-shot full@VBLANK\|mini@VBLANK\|tower@VBLANK[,...]` | the full map opened (or the minimap waited for, or the full map opened on the Tower view) once in play from that vblank; the window's picture written 4 pictures later as `DIR/amap_KIND_VBLANK.png`. Headless too; needs `--automap` |
 | `--automap-browse STEPS[,...]` | for each full map or Tower picture in turn, its steps, `/` between them: an area's number clicks the way into it on the map shown (in the Tower view, its row), `back` and `home` the buttons, `tower` shows the Tower view, `point:N` puts the Tower view's mouse on area N's row (its line at the bottom logged: `[automap] tower: ...`), `self` builds the player's own area as a browsed one and compares it with the live plan (`[automap] browse self: ...`). Each browse is logged: `[automap] browse: area N (TITLE): plan W x H cells ...` |
 | `--automap-shot-dir DIR` | where (the same as `--ui-shot-dir`) |
@@ -1296,7 +1289,6 @@ higher, coloured as follows:
   LABYRINTH AREA shows as WATERY LABYRINTH at 1.76 pixels a texel, 169 of the minimap's 173 pixels, under the status
   timers. `automap_area_name_4k`: the same at 3840x2160, 5 pixels a texel. `automap_area_name_entry`: no name in
   area 12 at vblank 330 (the title card shows), QUAKING CAVERN at 2 pixels a texel by vblank 700.
-  `automap_area_name_off`: `--automap-area-name 0` draws none.
 - `automap_keys` (events in `tools/kbm/automap_events.txt`, settings in `tools/kbm/automap_settings.ini`):
   - M opens the full map, and W held while it is open does not move the player;
   - PgDn and Escape go to the map: Escape closes it;
@@ -1305,8 +1297,8 @@ higher, coloured as follows:
 - `state_automap` and `state_automap_keys`: save state round trips. The first run has the map open (its pictures,
   every cheat, the key events); the second loads its first state without the map and reaches the same second
   state. The map and its keys change nothing in the game.
-- `menu_settings` also writes `automap`, `automap_minimap_corner`, `automap_fog_reach`, `automap_cheat_ids`,
-  `automap_cheat_secrets`, `automap_trail` and `automap_trail_steps` as the F1 menu does.
+- `menu_settings` also writes `automap`, `automap_minimap_corner`, `automap_cheat_ids`,
+  `automap_cheat_secrets` and `automap_trail` as the F1 menu does.
 - `state_automap` and the other state round trips compare states with `st_state_tool same`, which leaves out the
   `amap` section (a run with the map and one without hold the same game).
 - The state comparison with PCSX-Redux (`tools/state-compare`, every schedule, `--port-only`) runs with

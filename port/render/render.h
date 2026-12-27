@@ -40,9 +40,7 @@ typedef struct {
     int scale;            /* internal resolution: 0 the output's size, N: N x 240 (4:3) */
     int ps1_look;         /* the PS1-look switch (docs/M2_RENDERER_PLAN.md 3): 1x, snapped, affine, OT order,
                              15-bit with dither, nearest */
-    int filter_3d, filter_2d; /* RF_*: sharp and nearest by default */
-    int filter_picture;   /* M2f, RF_*: pictures shown from VRAM (movies, the front end's pictures, the loading
-                             picture) scaled to the output; sharp by default (the PS1 look: nearest) */
+    int filter_3d;        /* RF_*: sharp by default */
     int debug;            /* RENDER_DEBUG_* */
     unsigned int draw_only; /* R_PATH_BIT mask of the paths drawn (both renderers in compare mode) */
     const char *compare_dir; /* --render-compare: oracle vs native at 1x PS1 look, per picture */
@@ -63,7 +61,6 @@ typedef struct {
                              tick shown as it is (0) */
     int vsync;            /* with a window: wait for the display's refresh at each picture (1, default) */
     int frame_cap;        /* pictures a second at most (0: none: the display's rate with vsync, else uncapped) */
-    int extrapolate_camera; /* the camera is extrapolated one tick ahead (no latency on turns; 0, default) */
     int display_hz;       /* headless (tests): pictures at this fixed simulated display rate (0: one per frame
                              shown, as before) */
     int slow_picture_ms;  /* tests (--slow-picture): every picture takes this much longer, as on a slow GPU */
@@ -77,7 +74,6 @@ typedef struct {
     int video_volume;     /* Applied in the mix, so --dump-audio has them (docs/AUDIO.md "Volume") */
     int mute_footsteps;   /* the player's own footsteps are not heard (0, default; game/st_footsteps.c; the SPU runs
                              them as ever, left out of the output only) */
-    int menu_pause;       /* the game holds still while the F1 menu is open (1, default) */
     int show_fps;         /* a pictures-a-second counter in the window's top right corner (0, default) */
     int ui_scale;         /* the F1 menu's size in percent, over the display's scaling (100, default) */
     /* texture sharpness (docs/M2_TEXTURES.md); the PS1 look turns it off */
@@ -85,13 +81,11 @@ typedef struct {
                              covers more than a texel (distant and oblique faces; 1: off) */
     int shield_size;      /* the shield in the first-person view, in percent of its size (100: the PS1's; native, modern) */
     int shield_ghost;     /* the first-person shield drawn see-through, 65% opaque and unlit (0, default; native, modern) */
-    int sharpness;        /* filter sharp: 100 texels blend across one pixel (crispest) .. 0 (bilinear) */
     /* lighting (docs/M2_LIGHTING.md); the PS1 look turns every one of them off */
     int smooth_shading;   /* the world's flat-lit faces lit per corner from their neighbours' normals where the
                              surface is curved (faceted pillars, caves); creases over 50 degrees stay sharp */
     int texture_deband;   /* filters sharp and nearest: dark, low-contrast texel steps (the shadows painted into
                              the 15-bit textures) blended smoothly; detail and edges stay crisp */
-    int dither;           /* the 3D drawn at 10 bits a channel and dithered to the 8-bit picture (no banding) */
     int fog_radial;       /* the depth cue by the distance from the eye (a sphere of light) instead of camera z */
     int darkness;         /* 0..100: deeper shadows (a toe curve: black stays black, mids and highlights kept) */
     int ssao;             /* 0..100: ambient occlusion on the world (corners, pillar bases); 0: off */
@@ -99,9 +93,6 @@ typedef struct {
     int film_grain;       /* 0..100: animated grain */
     int fov;              /* horizontal field of view in degrees, measured at 4:3 (FOV_MIN..FOV_MAX);
                              FOV_DEFAULT keeps the original projection exactly */
-    /* retail quirks (docs/M2_2D.md); the PS1 look restores retail */
-    int message_dim;      /* the screen stays dimmed while an inscription's text shows, as behind a spoken line's
-                             (1, default); 0: retail's (bright behind the text, a dark flash as it closes) */
     /* gameplay (docs/GAMEPLAY.md); not part of the PS1 look */
     int auto_key;         /* examining a door locked with a key in the bag unlocks it as the item menu would (1,
                              default; game/st_auto_key.c); 0: retail's (use the key from the menu) */
@@ -118,11 +109,7 @@ typedef struct {
     int versus_time;      /* versus mode's rounds in seconds (30; 0: no limit) */
     int versus_damage[2]; /* the damage each player's fighter does, percent (100) */
     int versus_2d;        /* 1: a 2D fighting game's controls (game/units/vs/vs_2d.c; 0, default: the game's) */
-    int versus_prompts;   /* 1: what the buttons do along the bottom of versus mode's menus (port/ui/versus_view.cpp; 0, default) */
     int versus_balance;   /* 1: the creatures' hit points and damage evened out (game/units/vs/vs_balance.c; 0, default) */
-    int draw_to_fog;      /* native, modern: the world drawn until the fog covers it, no pop-in through the fog
-                             (docs/M2_2D.md section 4; 0, default: the Remake preset turns it on); 0: retail's range
-                             (but through an open seamless door and down the tower's shaft) */
     int geometry_fixes;   /* native, modern: faces the models lack are added, textures and a stairway mended
                              (docs/GEOMETRY_FIXES.md; 0, default: the Remake preset turns it on) */
     int skip_area_blackout; /* native, modern: the world shows through the 2 seconds of black the area entry fade
@@ -135,12 +122,8 @@ typedef struct {
     int game_speed;       /* the game's speed in percent of the PS1's 20 ticks a second (100, default):
                              PORT_GAME_SPEED_MIN .. MAX */
     int gpu;              /* RENDER_GPU_*: read once, when the window opens */
-    int smooth_texture_anim; /* native, modern, interpolating: the game's scrolling textures (the lava) move between the
-                             ticks (1, default; display only); 0: in the ticks' steps */
     int potions_first;    /* the item use page lists the healing and magic potions first (1, default; gameplay;
                              game/st_use_item.c); 0: retail's item id order */
-    int two_handed_note;  /* the equip screen says when a weapon is two-handed (1, default; gameplay;
-                             port/ui/stats_view.cpp); 0: retail's screen */
     /* the CRT filter (docs/M2_FEATURES.md, "CRT filter"): native, the PS1 look too; the whole game picture (the HUD
      * included) through a tube as it is presented, the F1 menu and the OSD over it untouched */
     int crt;              /* RENDER_CRT_*: off (default), subtle, strong, or custom (the crt_* values below) */

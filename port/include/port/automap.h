@@ -217,16 +217,13 @@ typedef struct {
     int minimap_size;   /* automap_minimap_size: its side, percent of the picture's height (10 to 45) */
     int minimap_zoom;   /* automap_minimap_zoom: blocks (4096 units) from its centre to its edge (1 to 8) */
     int opacity;        /* automap_minimap_opacity: percent (20 to 100) */
-    int minimap_name;   /* automap_minimap_area_name: the area's name and its world's over the minimap (1) */
     int full_opacity;   /* automap_full_opacity: the full map's background, percent (40 to 100) */
     int pause;          /* automap_pause: the game holds still while the full map is open (as the F1 menu) */
-    int fog_reach;      /* automap_fog_reach: blocks (4096 units) around the player the fog clears (1 to 6) */
     /* the cheats (automap_cheat_*, F1 > Cheats, --automap-cheats / --automap-cheat NAME; all off by default): the
      * whole map; items, hidden ones too, and what creatures drop; mechanisms, switches and key slots; creatures (waiting ones too, named); the areas' secrets (what
      * their scripts open, hide and move, lock groups); the guide's hand-written hints; the table entry ids on hover */
     int reveal, items, mechanisms, creatures, secrets, hints, ids;
     int trail;          /* automap_trail: the walked trail drawn (PORT_AUTOMAP_TRAIL_*; full by default) */
-    int trail_steps;    /* automap_trail_steps: the Recent trail's length in steps of 2048 units (10 to 400, 60) */
 } PortAutomapSettings;
 enum { PORT_AUTOMAP_TRAIL_OFF, PORT_AUTOMAP_TRAIL_RECENT, PORT_AUTOMAP_TRAIL_FULL };
 extern PortAutomapSettings port_automap;

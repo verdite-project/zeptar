@@ -16,14 +16,13 @@ Status: work in progress on branch `feat/stats` (one draft pull request, milesto
 | S3 | consumable, spell and key lines; ailment lines; the F1 "Guide" tab | Guide done (ailments are in it); spells and consumables as in S1b |
 | S4 | creature book: weaknesses (Weak / Strong, with their numbers), live vs book HP, hits to kill, drops | done |
 | S5 | pages on the game's own screens in place of side panels, key and controller button | done |
-| fixes | optional gameplay fixes, default off: `fix_weapon_element`, `fix_focus_speed`, `fix_magic_attack_display` | done (below) |
+| fixes | optional gameplay fixes, default off: `fix_weapon_element`, `fix_focus_speed`; the magic attack's figure is always right | done (below) |
 
 ## Settings
 
 | Key (settings.ini) | Default | Meaning |
 | --- | --- | --- |
 | `stats_overlay` | 1 | the pages, and the words and figures of an item held up, at all |
-| `stats_compare` | 1 | the compare figures (the item against what you wear in its slot) |
 | `stats_special` | 1 | the Special lines (hidden effects, durability, repair) |
 | `stats_spoilers` | 1 | 0: the item's own figures and the compare only; 1: + hidden effects and formulas, a ring's magics; 2: + weaknesses of creatures not met yet (S4) |
 
@@ -116,8 +115,7 @@ picture's middle at its full height (`render_map_point`), so the marks follow th
 
 Two-handed weapons: the equip screen's item panel does not say that a weapon (category 9) takes both hands and
 empties the shield's slot. "TWO-HANDED / NO SHIELD" is written in the panel's empty lower right part, over the button's
-prompt, in the game's font (`two_handed_note`). Its own setting gates it (`two_handed_note`, `--two-handed-note`, Gameplay,
-"Two-Handed Note", on by default), not `stats_overlay`.
+prompt, in the game's font. It always shows, whatever `stats_overlay`.
 
 Copies: the equipment slots hold item ids and the inventory holds a count per id (`inventory.counts[id]`, the worn
 ones included: equipping changes no count), and the durability lives in the item's record (`vis_table_c.types[id]`).
@@ -207,7 +205,7 @@ The minimap and the full map use the same font and tiles through ImGui (`port/ui
 The pages do not talk about retail bugs. Where a retail bug leaves an effect doing nothing, they describe what it
 is meant to do, with the numbers the matching optional fix produces, whether that switch is on or not (the owner's
 call): a weapon's element (`fix_weapon_element`), FOCUS's part of the recast (`fix_focus_speed`), the magic attack
-(the level the damage code uses, as `fix_magic_attack_display` shows it). A ring's or the amulet's element shows the
+(the level the damage code uses, as the stats page shows it). A ring's or the amulet's element shows the
 attack bonus the game works out for it (`accessory_element_bonus`, amount / 5), which no code reads; no fix makes
 it count. The Guide alone describes the game as it runs.
 
@@ -274,17 +272,16 @@ retail, so ST.EXE stays byte-identical) whose port function (game/st_stats.c) do
 | --- | --- | --- |
 | `fix_weapon_element` | each weapon element into its own slot of `weapon_element_attack`: a fire sword hits as fire (the game's loop never advances, so only a dark weapon's element counts, as fire). Changes damage | `fix_weapon_element`, end of the weapon element loop in `player_compute_derived_stats` |
 | `fix_focus_speed` | FOCUS's part of the magic gauge refill (FOC x 36 / (FOC + 1000), doubled) and SPEED's part of the weapon gauge's idle refill (SPD x 96 / (SPD + 1000)), which the integer division leaves at 0. Small at low values (FOC 50: 74 a run against 72), up to about +50% near 999. Changes timing | `fix_focus_speed_magic` (`player_update_cast`), `fix_focus_speed_weapon(&inc)` (`player_update_hand_action`) |
-| `fix_magic_attack_display` | the stats page's magic attacks show the level a spell hits with (its own attribute, SPELL / 6, x3). Only the stats page reads these figures | `fix_magic_attack_display`, after the two figures in `player_compute_derived_stats` |
+| (always on; not in an `--input` replay) | the stats page's magic attacks show the level a spell hits with (its own attribute, SPELL / 6, x3). Only the stats page reads these figures | `fix_magic_attack_display`, after the two figures in `player_compute_derived_stats` |
 
 The figures follow the switches (element attacks, the recast time). Tests: `stats_fix_off` and `stats_fix_on` (a fire
-sword and a cold spell worn: element attacks 0 0 0 0 0 0 and magic attack 25 as the game has them; 44 in the fire
-slot and 120 with the two switches on).
+sword and a cold spell worn: element attacks 0 0 0 0 0 0 as the game has them, 44 in the fire slot with the switch
+on; magic attack 120 in both, where the game shows 25).
 
 State comparison: with the switches off (the default) every schedule matches. The comparison's port reads the
 settings file like any run (`%APPDATA%\zeptar` or `ST_DATA_DIR`), so keep the switches off there or point
-`ST_DATA_DIR` at a clean folder. With one on, expect these differences against retail: `fix_magic_attack_display`
-the viewer's two magic attack figures (`compare.py --ignore viewer`); `fix_weapon_element` those plus the element
-attacks, and creature HP after any hit with an elemental weapon (`--ignore viewer creature`), and from there on
+`ST_DATA_DIR` at a clean folder. With one on, expect these differences against retail: `fix_weapon_element`
+the element attacks, and creature HP after any hit with an elemental weapon (`--ignore viewer creature`), and from there on
 whatever that changes; `fix_focus_speed` the gauges, and with them the timing of every swing and cast after the
 first, so a schedule with combat or casting stops matching at its first refill.
 

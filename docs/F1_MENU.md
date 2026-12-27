@@ -30,17 +30,38 @@ the game's again only once let go), fast forward does nothing, and the F2..F10 k
 them). The help of the row under the mouse or the keyboard / controller focus is shown under the tabs; a row that
 cannot apply now is greyed with the reason in its help.
 
+### Settings that went
+
+A row is a choice reasonable players make differently. A setting nobody gains from turning off is no row, and no
+preset sets a value the menu does not show. On 2026-12-26 these went; an older file's lines for them are read without a
+word and left out when it is next written (`render.c`, `retired_keys`):
+
+| Setting | What happens instead |
+| --- | --- |
+| Mouse in Menus, Low-Latency Mouse | always on ([CONTROLS.md](CONTROLS.md) sections 3 and 4) |
+| Camera Prediction | gone: it could overshoot |
+| Smooth Texture Animation | on with Frame Interpolation |
+| Reduce Pop-In, Dithering, Inscription Dimming | on, but in the PS1 look |
+| Movie Filter | sharp bilinear; nearest in the PS1 look |
+| Sharpness, 2D Filter | the crispest; nearest |
+| Magic Attack Display, Two-Handed Note, versus mode's Button Prompts | always on |
+| Reveal Radius, Trail Length, Area Name | 3 blocks; 60 steps; shown |
+| Item Stats: Compare | on with Item Stats |
+| Pause While Open (this menu's) | always, but for the developers' Run While Open |
+
+Versus mode's Opponent is chosen on its setup page only (`versus_opponent` stays in the file).
+
 ### Pausing
 
-By default the game **holds still while the menu is open** (`menu_pause = 1`, General > Menu > Pause While Open).
-KF4's menu has the same switch, off by default there; here it is on, because the game is hard and the menu takes its
-input away (a creature would hit a player who cannot move). The pause is outside the game: `platform_vblank` (on the
+The game **holds still while the menu is open**, because it is hard and the menu takes its input away (a creature
+would hit a player who cannot move). The developers' menu alone can let it run on (Tools > Run While Open, for the
+session, never saved). The pause is outside the game: `platform_vblank` (on the
 host's stack, at the end of a vblank) loops presenting pictures with the menu until it closes, then starts the
 real-time pacing over. The game's vblank is simply not counted meanwhile, so its 20 Hz ticks, its timing and its state
 never see the pause; the sound device is paused with it (`audio_device_pause`, the queue kept). A save state, quick save
 or teleport asked for in the menu ends the pause until it is taken (the game must reach its safe point or its frame
-hook). Headless runs never pause (the screenshots, the tests). With the pause off the game runs on under the menu
-without input.
+hook). Headless runs never pause (the screenshots, the tests). With Run While Open the game runs
+on under the menu without input.
 
 ## 2. Tabs and settings
 
@@ -54,8 +75,6 @@ live; none needs a restart.
 | | | Aspect Ratio | `aspect` | auto, 4:3, 16:10, 16:9, 21:9, 32:9 | yes (native, modern) |
 | | Frame Rate | Frame Interpolation | `interpolate` | 0, 1 | yes (native; also in the PS1 look) |
 | | | Frame Cap | `frame_cap` | none, 20 .. 360 | yes (native, interpolating) |
-| | | Smooth Texture Animation | `smooth_texture_anim` (new) | 0, 1 | yes (native, interpolating; display only; [M2_HIGHFPS.md](M2_HIGHFPS.md) section 9) |
-| | | Camera Prediction | `extrapolate_camera` | 0, 1 | yes (native, interpolating) |
 | | | V-Sync | `vsync` | 0, 1 | yes (window) |
 | | | FPS Counter | `show_fps` (new) | 0, 1 | yes: over the MP gauge, also with the menu closed ([ON_SCREEN.md](ON_SCREEN.md)) |
 | | Retro Effects | PS1 Look | `ps1_look` | 0, 1 | yes (native; the picture only: the rows under Frame Rate stay usable, [M2_HIGHFPS.md](M2_HIGHFPS.md) section 10) |
@@ -68,22 +87,17 @@ live; none needs a restart.
 | | | MSAA | `msaa` | off, 2x, 4x, 8x | yes (native, modern) |
 | | | Supersampling | `supersample` | off, 2x, 3x, 4x | yes (native, modern) |
 | | Filtering | Texture Filter | `filter` | nearest, bilinear, 3point, sharp, bicubic | yes (native, modern) |
-| | | Sharpness | `sharpness` | 0..100 | yes: while dragging (Texture Filter Sharp; [M2_TEXTURES.md](M2_TEXTURES.md)) |
 | | | Texture Debanding | `texture_deband` | 0, 1 | yes (Texture Filter Sharp or Nearest; [M2_LIGHTING.md](M2_LIGHTING.md)) |
 | | | Anisotropic Filtering | `texture_aa` | 1 (off), 2, 4, 8, 16 | yes (native, modern) |
-| | | 2D Filter | `filter_2d` | nearest, bilinear | yes (native, modern) |
-| | | Movie Filter | `filter_picture` | nearest, bilinear, sharp | yes (native, modern) |
 | | View | Field of View | `fov` (new) | 40 .. 110 degrees, measured at 4:3; 56 is the PS1's | yes: while dragging (native, modern) |
 | | | Draw Distance | `draw_distance` | 1x .. 16x (the fog moves out with it) | yes (native, modern) |
-| | | Reduce Pop-In | `draw_to_fog` (new) | 0, 1 | yes (native, modern; the world drawn until the fog hides it: [M2_2D.md](M2_2D.md) section 4) |
 | | | Shield Size | `shield_size` (new) | 60..100 % | yes: while dragging (native, modern; display only; [M2_FEATURES.md](M2_FEATURES.md)) |
 | | | Transparent Shield | `shield_ghost` (new) | 0, 1 | yes (native, modern; display only) |
 | | Lighting | Ambient Occlusion, Deeper Shadows | `ssao`, `darkness` | 0..100 | yes: while dragging (native, modern; [M2_LIGHTING.md](M2_LIGHTING.md)) |
-| | | Smooth Shading, Dithering | `smooth_shading`, `dither` | 0, 1 | yes (native, modern) |
+| | | Smooth Shading | `smooth_shading` | 0, 1 | yes (native, modern) |
 | | | Fog Shape | `fog_shape` | planar, radial | yes (native, modern) |
 | | Post-Processing | Vignette, Film Grain | `vignette`, `film_grain` | 0..100 | yes: while dragging (native, modern) |
 | | Visual Fixes | Geometry Fixes | `geometry_fixes` (new) | 0, 1 | yes (native, modern; the picture, and a stair it evens out; [GEOMETRY_FIXES.md](GEOMETRY_FIXES.md)) |
-| | | Inscription Dimming | `message_dim` | 0, 1 | yes (native, modern; [M2_2D.md](M2_2D.md) section 4a) |
 | Audio | Volume | Master Volume | `volume` (new) | 0..100 % | yes: heard while dragging (on the device's samples; `--dump-audio` keeps the full level) |
 | | | Music | `music_volume` (new) | 0..100 % | yes: heard while dragging (in the mix: [AUDIO.md](AUDIO.md) "Volume") |
 | | | Sound Effects | `sfx_volume` (new) | 0..100 % | yes: heard while dragging (in the mix) |
@@ -99,24 +113,19 @@ live; none needs a restart.
 | | | Auto Unlock | `auto_key` | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Skip Blackout | `skip_area_blackout` (new) | 0, 1 | yes (native, modern; display only; [GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Instant Menus | `fast_menu_loads` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md) "No loading screens in the pause menu") |
-| | Gameplay Fixes | Weapon Elements, Focus and Speed Gauges, Magic Attack Display | `fix_weapon_element`, `fix_focus_speed`, `fix_magic_attack_display` | 0, 1 | yes ([STATS.md](STATS.md)) |
-| | Versus Mode | Opponent | `versus_opponent` (new) | a second player, or the computer at three levels | yes: in a fight too, where the second controller or the computer takes over ([VERSUS.md](VERSUS.md)) |
-| | | Round Time | `versus_time` (new) | 30 s (the PS1's), 45, 60, 75, 99, no limit | from the next round |
+| | Gameplay Fixes | Weapon Elements, Focus and Speed Gauges | `fix_weapon_element`, `fix_focus_speed` | 0, 1 | yes ([STATS.md](STATS.md)) |
+| | Versus Mode | Round Time | `versus_time` (new) | 30 s (the PS1's), 45, 60, 75, 99, no limit | from the next round |
 | | | Player 1 Damage, Player 2 Damage | `versus_damage_1p`, `versus_damage_2p` (new) | 10..400 % | yes |
 | | | Balanced Creatures | `versus_balance` (new) | 0, 1 | from the next round |
 | | | 2D Controls | `versus_2d` (new) | 0, 1 | yes |
-| | | Button Prompts | `versus_prompts` (new) | 0, 1 | yes |
 | Interface | HUD | Status Timers | `status_display` (new) | 0, 1 | yes (native, modern; display only; [AUTOMAP.md](AUTOMAP.md) "The minimap and the status icons") |
 | | | HUD Fade | `hud_fade` (new) | off, dim, hide | yes (native, modern; display only; [ON_SCREEN.md](ON_SCREEN.md)) |
-| | Map and Minimap | Automap, Pause While Open, Map Opacity, Reveal Radius, Trail, Trail Length, Minimap, Position, Size, Range, Opacity, Area Name | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
+| | Map and Minimap | Automap, Pause While Open, Map Opacity, Trail, Minimap, Position, Size, Range, Opacity | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
 | | Item Screens | Potions First | `potions_first` | 0, 1 | yes, either renderer, not part of the PS1 look |
-| | | Two-Handed Note | `two_handed_note` | 0, 1 | yes, either renderer, not part of the PS1 look ([STATS.md](STATS.md)) |
 | | | Item Stats | `stats_overlay` (new) | 0, 1 | yes, native renderer ([STATS.md](STATS.md)) |
-| | | Compare | `stats_compare` (new) | 0, 1 | yes |
 | | | Special | `stats_special` (new) | 0, 1 | yes |
 | | | Spoilers | `stats_spoilers` (new) | 0, 1, 2 | yes |
 | General | Menu | Menu Size | `ui_scale` (new) | 50..200 % (the developers' menu: over the display's scaling; the player menu: its rows' and help's text) | yes |
-| | | Pause While Open | `menu_pause` (new) | 0, 1 | yes |
 | Tools | | Save / Load (F2 / F4) | | the save slot's number and its newest quick save's time | the keys' own functions (`port_quick_request_save` / `_load`) |
 | | | Teleport: Area, Place, Teleport (F9 / F10) | | every area's arrival points | `port_teleport_select` + `port_teleport_go` |
 | | | Copy Position, Paste Position | | where you stand, to and from the clipboard (one line: `area 0 pos 250160 263616 258048 heading 3072  # SHADOW TOWER (load: Shift+F1 > Tools > Paste Position)`) | `port_teleport_exact` |
@@ -168,8 +177,8 @@ settings are the same tables as the developers' menu's (`port/ui/menu_tables.cpp
 | Controls | Mouse; Controller (its layout, prompts and sticks); Menu Keys (the keys in the game's menus, named from the bindings as they are now) |
 | Key Bindings | Defaults; the actions in groups, under the columns Keyboard and Mouse, and Controller ("Key Bindings" below) |
 | Gameplay | Speed (Game Speed, Run Button); Doors and Loading; Gameplay Fixes; Versus Mode |
-| Interface | HUD (Status Timers, HUD Fade); Map; Minimap; Item Screens (Potions First, Two-Handed Note, Item Stats) |
-| General | Save Slot; Menu (Menu Size, Pause While Open); Updates; Setup (Run Setup, [PRESETS.md](PRESETS.md)): "General", below |
+| Interface | HUD (Status Timers, HUD Fade); Map; Minimap; Item Screens (Potions First, Item Stats) |
+| General | Save Slot; Menu (Menu Size); Updates; Setup (Run Setup, [PRESETS.md](PRESETS.md)): "General", below |
 | Guide | how the game works, with the true numbers (`port/ui/guide.h`, "The Guide" below) |
 | Mods | the mods found, each on or off, their settings, and the mods folder ([MODS.md](MODS.md)) |
 | Report a Problem | Create Report and Include Quick Save ([PROBLEM_REPORTS.md](PROBLEM_REPORTS.md)) |
@@ -431,8 +440,8 @@ Every number row's bar takes the mouse (`MenuModel::press_number`, `drag_number`
 `PlayerRows::drag`, `drag_end`): a press on the bar gives the row the focus and sets the value under the pointer (one
 cursor sound when it changed); while the button is held the value follows the pointer's x wherever it goes, off the
 bar and over other rows (the focus stays, the bar's ends hold beyond them); the release, anywhere, keeps it. A live
-row (the volumes, Game Speed, and every slider the picture shows, `PREVIEW`: the CRT filter's, Sharpness, Field of View, Ambient
-Occlusion, Deeper Shadows, Vignette, Film Grain, Shield Size, Trail Length and the minimap's Size, Range and
+row (the volumes, Game Speed, and every slider the picture shows, `PREVIEW`: the CRT filter's, Field of View, Ambient
+Occlusion, Deeper Shadows, Vignette, Film Grain, Shield Size and the minimap's Size, Range and
 Opacity; st_menu_rows_test holds every `PREVIEW` slider to it) applies at each move without saving (`render_set_option`);
 every row is applied and saved once, on the release (`menu_apply`), and a drag that ends where it started saves
 nothing. The player menu's own Mouse Sensitivity is shown while held and set on the release. A click on a row's name
@@ -444,15 +453,13 @@ The mouse's steps (`number_at`): whole units on a range of 100 or less, else hun
 | Rows | Range | Mouse step | Keys' step |
 | --- | --- | --- | --- |
 | the four volumes, Ambient Occlusion, Deeper Shadows, Vignette, Film Grain | 0..100 | 1 (1%) | 5 |
-| Sharpness | 0..100 | 1 | 1 |
 | Field of View | 40..110 degrees | 1 degree (coarser than 1% of 70 by nature) | 1 |
 | Shield Size | 60..100% | 1 | 5 |
 | Game Speed | 60..150% | 1 | between its presets 60, 75, 100, 125, 150 (a row's `stops`) |
 | Map: Map Opacity, Opacity (minimap) | 40..100, 20..100% | 1 | 5 |
 | Map: Size (minimap) | 10..45% | 1 | 1 |
-| Map: Reveal Radius, Range (minimap) | 1..6, 1..8 blocks | 1 block | 1 |
+| Map: Range (minimap) | 1..8 blocks | 1 block | 1 |
 | Panel Text Size, Menu Size | 50..200% | 1.5, rounded (hundredths of 150) | 10 |
-| Map: Trail Length | 10..400 steps | 3.9, rounded | 10 |
 | Mouse Sensitivity (Controls) | 0.05..5.00 | 0.05 (hundredths of 4.95, rounded) | 0.05 |
 
 The number rows' arrows keep their place without the focus (drawn hidden), so the bar does not move when its row
@@ -467,8 +474,8 @@ once a controller was used, its buttons.
 ### Previewing a change
 
 A row marked `PREVIEW` in the shared tables (`menu_rows.h`) is a setting the picture behind the menu shows: every
-Display row, the Graphics rows but Inscription Dimming, the FPS Counter, Shield Size and Transparent Shield, and the
-Interface section's Automap, Trail, Trail Length and Minimap rows. When an input changes one of them (a key, a button, a
+Display row, the Graphics rows, the FPS Counter, Shield Size and Transparent Shield, and the
+Interface section's Automap, Trail and Minimap rows. When an input changes one of them (a key, a button, a
 click on its arrow or list, a press or drag on its bar), the menu and the shade behind it fade out (150 ms, to
 `preview_opacity`, 0), so the change can be seen, all but the row being changed: its whole row, label and value,
 stays, its outline giving way to the spot (`#spot`, `place_spot`): a backing as dark as the panel was,
@@ -617,7 +624,7 @@ controls, so a key let go in a menu is not left held for the game.
 | `third_party/freetype`, `third_party/cabin` | FreeType 2.14.3 for RmlUi's font engine; the Cabin TTF and its licence (`OFL.txt`) |
 | `port/ui/menu_controls.cpp` | The Controls tab (a place for the keyboard and mouse controls' bindings and mouse settings) |
 | `port/include/port/menu.h` | The platform's side: `menu_init`, `menu_event`, `menu_pad_filter`, `menu_paused`, `menu_draw`, ... |
-| `port/render/render.c` | `render_set_option`, `render_get_option`, `render_settings_save`; the new keys `volume`, `music_volume`, `sfx_volume`, `video_volume`, `mute_footsteps`, `menu_pause`, `show_fps`, `ui_scale` |
+| `port/render/render.c` | `render_set_option`, `render_get_option`, `render_settings_save`; the new keys `volume`, `music_volume`, `sfx_volume`, `video_volume`, `mute_footsteps`, `show_fps`, `ui_scale` |
 | `port/platform/platform_sdl.c` | `menu_event` first in the event loop, `menu_pad_filter` on the pad, `menu_draw` before each swap, `menu_pause_loop`, `platform_apply_settings` (window, fullscreen, vsync, title) |
 | `port/audio/audio.c` | `audio_set_volume`, `audio_set_channel_volume`, `audio_device_pause` |
 | `port/platform/quicksave.c`, `savestate.c` | `port_teleport_select`, `port_teleport_describe`, `port_quick_newest`, `port_state_pending`, `port_state_slot_file` |

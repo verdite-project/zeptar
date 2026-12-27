@@ -338,6 +338,7 @@ static void model_input_from_viewer(StatsInput *in) {
 }
 
 static unsigned int rng_state = 1;
+static int comparing_retail; /* equivalence() runs: the viewer keeps the game's own figures */
 
 static unsigned int rnd(unsigned int n) {
     rng_state ^= rng_state << 13;
@@ -467,6 +468,7 @@ static void equivalence(int sets, unsigned int seed) {
     unsigned int fields_slow = 0, fields_cursed = 0, two_handed = 0, elemental = 0;
 
     rng_state = seed ? seed : 1;
+    comparing_retail = 1;
     model_items_from_game();
     for (set = 0; set < sets; set++) {
         StatsInput in;
@@ -504,6 +506,7 @@ static void equivalence(int sets, unsigned int seed) {
     port_log("[stats] equiv: %d sets (seed %u; %u slowed, %u cursed, %u two-handed, %u elemental weapons): %d "
              "differ\n",
         sets, seed, fields_slow, fields_cursed, two_handed, elemental, bad);
+    comparing_retail = 0;
 }
 
 static void report(void) {
@@ -627,8 +630,8 @@ static u16 true_magic_attack(int spell) {
 }
 
 void port_hook_fix_magic_attack_display(void) {
-    if (!port_stats_option("fix_magic_attack_display")) {
-        return;
+    if (port_options.input != NULL || comparing_retail) {
+        return; /* (an --input replay is compared with retail's memory, equivalence() with its formula) */
     }
     viewer.magic_attack_right = true_magic_attack(viewer.equipment[6]);
     viewer.magic_attack_left = true_magic_attack(viewer.equipment[12]);

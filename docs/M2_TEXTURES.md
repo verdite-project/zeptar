@@ -45,9 +45,8 @@ any discard (uniform control flow).
 | `bicubic` (new, the default until 2026-12-19) | Catmull-Rom on the indexed data: steeper gradients across a magnified texel than bilinear, no visible texel squares; transparent texels weighed out, the result clamped (no ringing below 0 / above 1), the taps inside the face's texel rectangle | 16 |
 | `sharp` (new, **the default** since 2026-12-19) | sharp bilinear (texel-edge antialiasing): each texel a flat square, blended with its neighbour only across the last pixel of its edge (the bilinear weights steepened by the pixels a texel covers, per axis, from the derivatives); plain bilinear where a texel is a pixel or less. `sharpness` widens the blend | 4 |
 
-`sharpness` (0..100, default 100) applies to `sharp` only: the blend between two texels is the larger
-of one pixel and (100 - sharpness)% of a texel. 100 is the crispest (pixel-art look with antialiased
-edges), 50 gives soft-edged squares, 0 is exactly bilinear (checked in `st_render_test`).
+`sharp` blends two texels across one pixel, the crispest it can (`RUniforms.soft` 0; the setting `sharpness` went on
+2026-12-26; `soft` 1 is exactly bilinear, checked in `st_render_test`).
 
 `texture_aa` (1, 2, 4, 8, 16; default 4): where the pixel's footprint on the texture (the
 parallelogram of `dFdx(uv)`, `dFdy(uv)`) is longer than a texel, up to N bilinear samples are spread
@@ -109,12 +108,11 @@ What they show:
 
 ## 4. The default, and why
 
-**`filter = bicubic`, `texture_aa = 4`, `sharpness = 100` (for when sharp is chosen).**
+**`filter = bicubic`, `texture_aa = 4`.**
 
 - The request was sharp textures *without losing the modern look*. Bicubic is the only option that is
   sharper everywhere and keeps the smooth, filtered style; sharp is crisper but changes the style to
-  pixel art, which some players want and some do not: it is one setting away, and the F1 menu can show
-  `sharpness` as a slider.
+  pixel art, which some players want and some do not: it is one setting away.
 - Texture AA 4 fixes the grain on grazing and distant faces for nearly nothing (it only runs where a
   pixel covers more than a texel); 8 and 16 differ little at 1440p and up.
 - The owner decided on 2026-12-19: `filter = sharp` is the default, and the presets' value. The old look is `filter = bilinear`, `texture_aa = 1`.
@@ -127,14 +125,13 @@ M2g's ([M2_FEATURES.md](M2_FEATURES.md) section 6):
 | Key | Option | Values | Default | Menu hint |
 | --- | --- | --- | --- | --- |
 | `filter` | `--render-filter` | `nearest`, `bilinear`, `3point`, `sharp` (alias `sharp-bilinear`), `bicubic` (alias `cubic`) | `sharp` | a list; "sharp: crisp texels with smooth edges; bicubic: sharper than bilinear, smooth" |
-| `sharpness` | `--sharpness` | 0 .. 100 | 100 | a slider, shown (or enabled) when `filter = sharp`; 0 = as bilinear |
 | `texture_aa` | `--texture-aa` | 1 (or `off`), 2, 4, 8, 16 | 4 | a list: off, 2, 4, 8, 16 |
 
-- The PS1 look ignores all three (nearest, no AA).
+- The PS1 look ignores both (nearest, no AA).
 - The settings file written for a new player has both new keys, commented by the template; an old file
   without them gets the defaults.
-- The native settings line at start now reads `... filter bicubic / 2d nearest / picture bilinear,
-  sharpness 100, texture aa 4, draw distance 1; ...`.
+- The native settings line at start now reads `... filter sharp,
+  texture aa 4, draw distance 1; ...`.
 - Changing them at run time: they are read per picture (`draw_prims` -> `RUniforms.filter / aniso /
   soft`), so a menu can call `set_option` and the next picture uses them; nothing is cached.
 
@@ -146,9 +143,9 @@ See the PR for the numbers of the run that went with it. Summary of what is chec
   bilinear 24, sharp 6 (its edges a pixel wide), bicubic steeper than bilinear; sharp with the softest
   blend is bilinear byte for byte. Minified 8x: the brightness variance falls from 12,243 to 2,627 with
   texture AA 16.
-- ctest `render_native_dump_texture` (sharp, sharpness 75, texture AA 16 in area 30) and
-  `render_native_texture_defaults` (the defaults' line); `render_settings_file` reads `texture_aa` and
-  `sharpness` from the file.
+- ctest `render_native_dump_texture` (sharp, texture AA 16 in area 30) and
+  `render_native_texture_defaults` (the defaults' line); `render_settings_file` reads `texture_aa`
+  from the file.
 - ctest on every preset; the state comparison with both renderers (the renderer never changes the game);
   the native-vs-oracle comparison in the PS1 look (0 over, as before: the PS1 look's code path is the
   same values); the PS1 look's picture identical to the build before.

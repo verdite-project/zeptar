@@ -177,12 +177,10 @@ static int file_version, file_layout = -1;  /* [controls] as read: its `version`
 static double sensitivity = DEFAULT_SENSITIVITY;
 static int invert_y;
 static int mouse_look = 1;
-static int mouse_lead = 1;
-static int menu_mouse = 1;
 
 /* the command line's mouse settings (over the file's): -1 not given */
 static double cl_sensitivity = -1.0;
-static int cl_invert_y = -1, cl_mouse_look = -1, cl_mouse_lead = -1, cl_menu_mouse = -1;
+static int cl_invert_y = -1, cl_mouse_look = -1;
 
 static unsigned char held[CODE_COUNT];      /* down, from the events */
 static unsigned char swallowed[CODE_COUNT]; /* down across a change of mode (or a click that took the mouse
@@ -577,8 +575,6 @@ void port_controls_reset_defaults(void) {
     sensitivity = DEFAULT_SENSITIVITY;
     invert_y = 0;
     mouse_look = 1;
-    mouse_lead = 1;
-    menu_mouse = 1;
 }
 
 double port_controls_mouse_sensitivity(void) {
@@ -609,22 +605,6 @@ int port_controls_mouse_look(void) {
 
 void port_controls_set_mouse_look(int on) {
     mouse_look = on != 0;
-}
-
-int port_controls_mouse_lead(void) {
-    return mouse_lead;
-}
-
-void port_controls_set_mouse_lead(int on) {
-    mouse_lead = on != 0;
-}
-
-int port_controls_menu_mouse(void) {
-    return menu_mouse;
-}
-
-void port_controls_set_menu_mouse(int on) {
-    menu_mouse = on != 0;
 }
 
 /* the wait for a rebinding's press ends after PORT_CONTROLS_LISTEN_MS (in --kbm-events runs: that many vblanks' worth,
@@ -677,7 +657,7 @@ static int in_play(void);
 
 /* a menu screen with the mouse's entries is up (KF_PORT_HOOK(menu_screen) in the last MENU_VBLANKS) */
 static int menu_screen_up(unsigned int vblanks) {
-    return menu_mouse && menu_screen_seen && port_program_current == 3 &&
+    return menu_screen_seen && port_program_current == 3 &&
            port_vblank_count - menu_screen_vblank <= vblanks && !in_play();
 }
 
@@ -691,7 +671,7 @@ static unsigned int versus_menu_vblank;
 static PortVersusMouse versus_mouse;
 
 static int versus_menu_up(void) {
-    return menu_mouse && versus_menu && port_program_current == VERSUS_PROGRAM &&
+    return versus_menu && port_program_current == VERSUS_PROGRAM &&
            port_vblank_count - versus_menu_vblank <= VERSUS_FREE_VBLANKS;
 }
 
@@ -700,7 +680,7 @@ static int menu_wants_pointer(void) {
     if (versus_menu_up()) {
         return 1;
     }
-    return menu_mouse && port_program_current == 3 && !in_play() &&
+    return port_program_current == 3 && !in_play() &&
            (menu_screen_up(MENU_FREE_VBLANKS) || st_controls_menu_open());
 }
 
@@ -1213,7 +1193,7 @@ void port_controls_sample_mouse(void) {
     SDL_Event ev[32];
     int n, i;
 
-    if (!mouse_live() || !mouse_look || !mouse_lead) {
+    if (!mouse_live() || !mouse_look) {
         return;
     }
     SDL_PumpEvents();
@@ -1569,7 +1549,7 @@ int port_versus_menu(int width, PortVersusMouse *mouse) {
 
     versus_menu = 1;
     versus_menu_vblank = port_vblank_count;
-    live = menu_mouse && port_options.input == NULL && mouse_live() && ptr_valid;
+    live = port_options.input == NULL && mouse_live() && ptr_valid;
     *mouse = versus_mouse;
     memset(&versus_mouse, 0, sizeof versus_mouse);
     if (!live || !fresh) {
@@ -2157,7 +2137,7 @@ void port_hook_menu_screen(int screen) {
     menu_screen_seen = 1;
     /* a frame a vblank, so the menu follows the pointer (not the memory card screens, whose loops count frames as
      * waits, nor the area list, whose blink is its draw function's own; not in an --input replay: retail's) */
-    if (menu_mouse && screen != PORT_MENU_CARD && screen != PORT_MENU_AREA_INFO && port_options.input == NULL) {
+    if (screen != PORT_MENU_CARD && screen != PORT_MENU_AREA_INFO && port_options.input == NULL) {
         port_menu_frame();
     }
     if (kind == JUMP_NONE) {
@@ -2283,7 +2263,7 @@ int port_controls_lead(double *yaw, double *pitch) {
     double p;
 
     *yaw = *pitch = 0.0;
-    if (port_cinematic_flying() || !mouse_lead || !mouse_look || port_options.input != NULL || !mouse_live() || !in_play()) {
+    if (port_cinematic_flying() || !mouse_look || port_options.input != NULL || !mouse_live() || !in_play()) {
         return 0;
     }
     p = (double)view_pitch + pending_pitch;
@@ -2349,7 +2329,7 @@ int port_controls_is_key(const char *key) {
     int a;
 
     if (strcmp(key, "mouse_sensitivity") == 0 || strcmp(key, "mouse_invert_y") == 0 || strcmp(key, "mouse_look") == 0
-        || strcmp(key, "mouse_lead") == 0 || strcmp(key, "menu_mouse") == 0 || strcmp(key, "scheme") == 0
+        || strcmp(key, "scheme") == 0
         || strcmp(key, "version") == 0 || strcmp(key, "layout") == 0 || strcmp(key, OLD_STATS_ID) == 0) {
         return 1;
     }
@@ -2375,14 +2355,6 @@ static void set_key(const char *path, const char *key, const char *value) {
     }
     if (strcmp(key, "mouse_look") == 0) {
         mouse_look = atoi(value) != 0;
-        return;
-    }
-    if (strcmp(key, "mouse_lead") == 0) {
-        mouse_lead = atoi(value) != 0;
-        return;
-    }
-    if (strcmp(key, "menu_mouse") == 0) {
-        menu_mouse = atoi(value) != 0;
         return;
     }
     if (strcmp(key, "scheme") == 0) {
@@ -2495,16 +2467,11 @@ void port_controls_write_section(void *file) {
                "mouse_invert_y = %d\n"
                "# turn and look with the mouse\n"
                "mouse_look = %d\n"
-               "# the picture turns with the mouse at once, before the game's next 20 Hz tick takes the turn\n"
-               "mouse_lead = %d\n"
-               "# the mouse in the game's menus: the pointer is free, hover moves the cursor, a click confirms,\n"
-               "# a click clear of everything backs out, the wheel scrolls\n"
-               "menu_mouse = %d\n"
                "# the control scheme picked last (keyboard_mouse, keyboard, controller): picking one again in the\n"
                "# setup or Key Bindings puts its default keys or buttons back; the lines below are what is bound now\n"
                "scheme = %s\n",
         PORT_CONTROLS_MAX_BINDS, CONTROLS_VERSION, port_layout_id(pad_layout), sensitivity, invert_y, mouse_look,
-        mouse_lead, menu_mouse, port_scheme_id(scheme));
+        port_scheme_id(scheme));
     for (a = 0; a < action_total; a++) {
         int n = 0;
 
@@ -2541,16 +2508,12 @@ int port_controls_parse_option(int argc, char **argv, int *i) {
         if (sscanf(argv[++*i], "%dx%d", &virt_w, &virt_h) != 2 || virt_w <= 0 || virt_h <= 0) {
             port_exit(1, "--kbm-window WxH");
         }
-    } else if (*i + 1 < argc && strcmp(arg, "--menu-mouse") == 0) {
-        cl_menu_mouse = atoi(argv[++*i]) != 0;
     } else if (*i + 1 < argc && strcmp(arg, "--mouse-sensitivity") == 0) {
         cl_sensitivity = atof(argv[++*i]);
     } else if (*i + 1 < argc && strcmp(arg, "--mouse-invert-y") == 0) {
         cl_invert_y = atoi(argv[++*i]) != 0;
     } else if (*i + 1 < argc && strcmp(arg, "--mouse-look") == 0) {
         cl_mouse_look = atoi(argv[++*i]) != 0;
-    } else if (*i + 1 < argc && strcmp(arg, "--mouse-lead") == 0) {
-        cl_mouse_lead = atoi(argv[++*i]) != 0;
     } else {
         return 0;
     }
@@ -2560,10 +2523,7 @@ int port_controls_parse_option(int argc, char **argv, int *i) {
 const char *port_controls_usage(void) {
     return "the keyboard and mouse (docs/CONTROLS.md; the settings file's [controls] section):\n"
            "  --mouse-sensitivity S  1.0: 0.15 degrees a mouse count (0.05 .. 20)\n"
-           "  --mouse-invert-y 0|1, --mouse-look 0|1, --mouse-lead 0|1  (the picture turns with the mouse before\n"
-           "                    the game's next tick takes the turn)\n"
-           "  --menu-mouse 0|1  the mouse in the game's menus: hover moves the cursor, a click confirms, a click\n"
-           "                    clear of everything backs out, the wheel scrolls (default 1)\n"
+           "  --mouse-invert-y 0|1, --mouse-look 0|1\n"
            "  --kbm-events FILE synthetic keyboard and mouse events at given vblanks, headless too (tests):\n"
            "                    <vblank> key down|up NAME, button down|up Mouse Left, motion DX DY,\n"
            "                    move X Y (the pointer in a menu), wheel up|down, focus lost|gained,\n"
@@ -2603,12 +2563,6 @@ void port_controls_init(void) {
     if (cl_mouse_look >= 0) {
         mouse_look = cl_mouse_look;
     }
-    if (cl_mouse_lead >= 0) {
-        mouse_lead = cl_mouse_lead;
-    }
-    if (cl_menu_mouse >= 0) {
-        menu_mouse = cl_menu_mouse;
-    }
     /* a window's settings file (the data folder's, which the renderer writes when missing) gets the section */
     if (path != NULL && !has_section && !port_options.headless && render_settings_write_controls() == 0) {
         port_log("[controls] wrote the default controls to %s\n", path);
@@ -2616,6 +2570,6 @@ void port_controls_init(void) {
     if (port_controls_synthetic() && controls_synth_load() != 0) {
         port_exit(1, "--kbm-events");
     }
-    port_log("[controls] mouse: sensitivity %.3f, invert y %d, look %d, lead %d, menus %d%s\n", sensitivity, invert_y,
-        mouse_look, mouse_lead, menu_mouse, port_controls_synthetic() ? "; synthetic events" : "");
+    port_log("[controls] mouse: sensitivity %.3f, invert y %d, look %d%s\n", sensitivity, invert_y,
+        mouse_look, port_controls_synthetic() ? "; synthetic events" : "");
 }

@@ -106,8 +106,7 @@ banners are pictures of whole words, so it is put together from the letters of C
 Confirm, Back, Details, Tidy List or a click closes it; what is behind it gets no buttons meanwhile. Buttons are
 shown as the input used last has them (the F1 menu's Button Prompts can keep them a controller's), in a match of two players for both.
 
-Button Prompts (Versus Mode; `versus_prompts`, `--versus-prompts`; the Remake preset turns it on) shows what the buttons do
-along the bottom of versus mode's menus.
+What the buttons do always shows along the bottom of versus mode's menus.
 
 ## 2D controls (`game/units/vs/vs_2d.c`)
 
@@ -184,7 +183,7 @@ the PS1 look, nor with a fixed Internal Resolution.
 - **The HUD** (`versus_match`, `port/render/render_2d.c`): in a wide picture each fighter's bars, name and rounds won
   stay at their edge, the clock and banners in the middle. The bars move between the ticks too.
 - **What does not apply**: Field of View (the fight's camera frames both fighters for the original view:
-  `apply_fov`), Draw Distance, Reduce Pop-In, Geometry Fixes and the fog's settings (the arena has no fog and no
+  `apply_fov`), Draw Distance, Geometry Fixes and the fog's settings (the arena has no fog and no
   blocks).
 - Interpolation makes the fight's 30 frames a second as many as the display shows. A cut (the camera going to the winner)
   snaps.

@@ -192,6 +192,5 @@ const char *port_versus_usage(void) {
            "  --versus-idle     the computer's fighters stand still (tests)\n"
            "  --versus-league IN OUT  a match's first round plays the fights listed in IN without a picture\n"
            "                    (tools/versus_balance.py)\n"
-           "  --versus-prompts 0|1  what the buttons do, along the bottom of its menus\n"
            "  --versus-balance 0|1  the creatures' hit points and damage evened out\n";
 }

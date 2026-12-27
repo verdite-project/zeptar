@@ -107,7 +107,7 @@ A suppression is only for proven retail behaviour that stays harmless in the por
 - **U6:** `bounds:menu_attribute_points_run` walks `base[2][7]` and `bonus[2][7]` as `[0][0..13]`, the two columns back
   to back. `bounds:player_compute_derived_stats` reads `attributes_clamped[14..16]` for a magic of the last three
   elements: the first three of `attribute_bonuses_clamped`, the next row of the same struct, as on the PS1 (the figure
-  is retail's; `fix_magic_attack_display` corrects what EQUIP INFO shows).
+  is retail's; `port_hook_fix_magic_attack_display` corrects what EQUIP INFO shows).
 
 These were known before and did not show up here: `KF_NULL_READ`, `KF_PAST_END_ROW` (END.EXE's
 `staff_page_frames`) and the 8 bytes of `vis_table_c.types` that spill into `entries[0]`

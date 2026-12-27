@@ -73,20 +73,17 @@ if(NOT taken EQUAL -5)
 endif()
 
 # the mouse lead: the picture's yaw (the picture log's 13th field) at vblank 400 (the mouse moved, the game has
-# not taken it) is already the turned one, 90 + 170.67 x 360 / 4096 = 105.0 degrees; without the lead it is 90
-foreach(lead 1 0)
-    execute_process(COMMAND ${EXE} ${common} --renderer native --display-hz 240 --mouse-lead ${lead}
-        --picture-log ${DIR}/kbm_pictures_${lead}.log OUTPUT_FILE ${DIR}/kbm_lead_${lead}.log
-        ERROR_FILE ${DIR}/kbm_lead_${lead}.log RESULT_VARIABLE r)
-    if(NOT r EQUAL 0)
-        message(FATAL_ERROR "the lead ${lead} run exited ${r}: ${DIR}/kbm_lead_${lead}.log")
-    endif()
-    file(STRINGS ${DIR}/kbm_pictures_${lead}.log at400 REGEX "^400 ")
-    list(GET at400 -1 last)
-    string(REPLACE " " ";" f "${last}")
-    list(GET f 12 yaw_${lead})
-endforeach()
-if(NOT yaw_1 MATCHES "^10[45]\\.9|^105\\.0" OR NOT yaw_0 MATCHES "^90\\.0")
-    message(FATAL_ERROR "the picture's yaw at vblank 400: ${yaw_1} with the lead (want 105.0), ${yaw_0} without (90.0)")
+# not taken it) is already the turned one, 90 + 170.67 x 360 / 4096 = 105.0 degrees
+execute_process(COMMAND ${EXE} ${common} --renderer native --display-hz 240 --picture-log ${DIR}/kbm_pictures.log
+    OUTPUT_FILE ${DIR}/kbm_lead.log ERROR_FILE ${DIR}/kbm_lead.log RESULT_VARIABLE r)
+if(NOT r EQUAL 0)
+    message(FATAL_ERROR "the lead's run exited ${r}: ${DIR}/kbm_lead.log")
 endif()
-message(STATUS "kbm: ${count} ticks, every expected line; the lead's picture at vblank 400: ${yaw_1} (without: ${yaw_0})")
+file(STRINGS ${DIR}/kbm_pictures.log at400 REGEX "^400 ")
+list(GET at400 -1 last)
+string(REPLACE " " ";" f "${last}")
+list(GET f 12 yaw)
+if(NOT yaw MATCHES "^10[45]\\.9|^105\\.0")
+    message(FATAL_ERROR "the picture's yaw at vblank 400: ${yaw} (want 105.0)")
+endif()
+message(STATUS "kbm: ${count} ticks, every expected line; the lead's picture at vblank 400: ${yaw}")
