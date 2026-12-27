@@ -41,17 +41,20 @@ sign() {
 }
 
 verify() {
-    public="${RELEASE_PUBLIC_KEY:-$(tr -d ' \n' < "$root/deploy/release-key.pub")}"
-    # an Ed25519 SubjectPublicKeyInfo: its fixed 12 bytes, then the key
-    printf '302a300506032b6570032100%s' "$public" | from_hex > "$work/public.der"
+    local public
     tr -d ' \n' < "$1.sig" | from_hex > "$work/signature"
-    if openssl pkeyutl -verify -rawin -pubin -inkey "$work/public.der" -keyform DER -in "$1" \
-        -sigfile "$work/signature" >/dev/null 2>&1; then
-        echo "$1.sig: good"
-    else
-        echo "$1.sig: NOT good for this key" >&2
-        exit 1
-    fi
+    # any one of the keys, as the launcher takes it
+    for public in ${RELEASE_PUBLIC_KEY:-$(cat "$root/deploy/release-key.pub")}; do
+        # an Ed25519 SubjectPublicKeyInfo: its fixed 12 bytes, then the key
+        printf '302a300506032b6570032100%s' "$public" | from_hex > "$work/public.der"
+        if openssl pkeyutl -verify -rawin -pubin -inkey "$work/public.der" -keyform DER -in "$1" \
+            -sigfile "$work/signature" >/dev/null 2>&1; then
+            echo "$1.sig: good (key ${public:0:16}...)"
+            return
+        fi
+    done
+    echo "$1.sig: NOT good for any release key" >&2
+    exit 1
 }
 
 public_key() {
@@ -93,7 +96,7 @@ new-key)
     mkdir -p "$(dirname "$key_file")"
     (umask 077 && openssl genpkey -algorithm ed25519 -out "$key_file")
     echo "Made $key_file. Back it up: without it no release can update a player's launcher again."
-    echo "Its public half, for deploy/release-key.pub:"
+    echo "Its public half, a line of its own in deploy/release-key.pub:"
     public_key "$key_file"
     ;;
 *)

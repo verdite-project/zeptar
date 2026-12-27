@@ -12,6 +12,7 @@
 #endif
 
 #include <array>
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -357,10 +358,9 @@ void test_release_key() {
         std::printf("launcher: no deploy/release-key.pub in this build: release key checks skipped\n");
         return;
     }
-    const auto key = release_key_from_hex(ZEPTAR_RELEASE_KEY_HEX);
-    CHECK(key && *key != ReleaseKey{});
-    if (!key)
-        return;
+    const std::vector<ReleaseKey> keys = release_keys_from_hex(ZEPTAR_RELEASE_KEY_HEX);
+    CHECK(!keys.empty() && std::find(keys.begin(), keys.end(), ReleaseKey{}) == keys.end());
+    CHECK(release_keys_from_hex("").empty() && release_keys_from_hex(ZEPTAR_RELEASE_KEY_HEX ",12").empty());
     const std::string tag = "v9.9.9", name = "Zeptar-9.9.9-win-x64.zip";
     const std::string release = R"({"tag_name": "v9.9.9", "assets": [
         {"name": "Zeptar-9.9.9-win-x64.zip", "browser_download_url": "https://github.com/r/zip", "size": 1},
@@ -369,14 +369,18 @@ void test_release_key() {
     const std::string unsigned_release = R"({"tag_name": "v9.9.9", "assets": [
         {"name": "Zeptar-9.9.9-win-x64.zip", "browser_download_url": "https://github.com/r/zip", "size": 1},
         {"name": "SHA256SUMS", "browser_download_url": "https://github.com/r/sums", "size": 1}]})";
-    const ReleaseSource source{"https://api.github.com/r", "https://github.com/", *key};
-    auto trusted = [&](const std::string &answer, const std::string &sums, const std::string &signature) {
-        return release_trusted_asset(source, tag, name, [&](const std::string &url, std::uint64_t) {
+    const ReleaseSource source{"https://api.github.com/r", "https://github.com/", keys};
+    auto trusted_from = [&](const ReleaseSource &from, const std::string &answer, const std::string &sums,
+                            const std::string &signature) {
+        return release_trusted_asset(from, tag, name, [&](const std::string &url, std::uint64_t) {
                    return std::optional<std::string>(url.ends_with("/sums")  ? sums
                                                      : url.ends_with("/sig") ? signature
                                                                              : answer);
                })
             .trusted.has_value();
+    };
+    auto trusted = [&](const std::string &answer, const std::string &sums, const std::string &signature) {
+        return trusted_from(source, answer, sums, signature);
     };
     const std::string sums = std::string(64, 'a') + "  " + name + "\n";
     std::uint8_t seed[32] = {9, 9, 9}, secret[64], other_public[32], signature[64];
@@ -392,6 +396,12 @@ void test_release_key() {
     CHECK(!trusted(release, sums, ""));                   // (an empty one)
     CHECK(!trusted(release, sums, std::string(128, '0'))); // (all zeros)
     CHECK(!trusted(release, sums, other_hex));            // (another key's)
+    ReleaseSource with_other = source; // (the last of several keys is as good as the first)
+    with_other.keys.emplace_back();
+    std::copy(std::begin(other_public), std::end(other_public), with_other.keys.back().begin());
+    CHECK(trusted_from(with_other, release, sums, other_hex));
+    CHECK(!trusted_from(with_other, release, sums + "x", other_hex));
+    CHECK(!trusted_from({source.release_url, source.url_prefix, {}}, release, sums, other_hex)); // (no keys)
 
     const char *check_file = std::getenv("ZEPTAR_RELEASE_KEY_CHECK");
     if (check_file == nullptr || check_file[0] == 0) {

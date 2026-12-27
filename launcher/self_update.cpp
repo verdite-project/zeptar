@@ -31,14 +31,13 @@ UpdateSource update_source(std::string_view tag) {
     const char *test_url = SDL_getenv("ZEPTAR_UPDATE_URL");
     if (test_url && *test_url) {
         const char *test_key = SDL_getenv("ZEPTAR_UPDATE_KEY");
-        // (no key: nothing is signed by all zeros, so nothing is put in place)
-        const auto key = launcher::release_key_from_hex(test_key ? test_key : "");
-        return {{test_url, "file://", key.value_or(launcher::ReleaseKey{})}, Protocols::https_and_file};
+        // (no key: nothing is trusted, so nothing is put in place)
+        return {{test_url, "file://", launcher::release_keys_from_hex(test_key ? test_key : "")},
+                Protocols::https_and_file};
     }
-    // (a key that does not read is all zeros: nothing is installed)
-    const auto key = launcher::release_key_from_hex(ZEPTAR_RELEASE_KEY_HEX);
+    // (keys that do not read are none: nothing is installed)
     return {{"https://api.github.com/repos/" + std::string(repository) + "/releases/tags/" + std::string(tag),
-             "https://github.com/", key.value_or(launcher::ReleaseKey{})},
+             "https://github.com/", launcher::release_keys_from_hex(ZEPTAR_RELEASE_KEY_HEX)},
             Protocols::https_only};
 }
 

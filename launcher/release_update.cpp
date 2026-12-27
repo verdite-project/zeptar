@@ -157,7 +157,8 @@ TrustedAssetOrWhy release_trusted_asset(const ReleaseSource &source, std::string
     const auto signature = fetch(signature_asset->url, sums_most_bytes);
     if (!sums || !signature)
         return {std::nullopt, "The release's list of checksums could not be downloaded."};
-    if (!release_signed_by(source.key, *sums, *signature))
+    if (std::none_of(source.keys.begin(), source.keys.end(),
+                     [&](const ReleaseKey &key) { return release_signed_by(key, *sums, *signature); }))
         return {std::nullopt, "The release's signature is invalid. Nothing was changed."};
     auto digest = release_sums_digest(*sums, asset->name);
     if (!digest)
@@ -170,6 +171,19 @@ std::optional<ReleaseKey> release_key_from_hex(std::string_view hex) {
     if (!hex_bytes(trimmed(hex), key))
         return std::nullopt;
     return key;
+}
+
+std::vector<ReleaseKey> release_keys_from_hex(std::string_view list) {
+    std::vector<ReleaseKey> keys;
+    while (!list.empty()) {
+        const std::size_t end = std::min(list.find(','), list.size());
+        const std::optional<ReleaseKey> key = release_key_from_hex(list.substr(0, end));
+        if (!key)
+            return {};
+        keys.push_back(*key);
+        list.remove_prefix(std::min(end + 1, list.size()));
+    }
+    return keys;
 }
 
 } // namespace launcher
