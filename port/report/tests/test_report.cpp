@@ -369,6 +369,7 @@ void updates(const fs::path &root) {
     check("Skip This Version: no notice after", newer_now().empty() && port_update_newer()[0] == 0);
     std::ifstream skipped(data / "update.json");
     const std::string kept((std::istreambuf_iterator<char>(skipped)), std::istreambuf_iterator<char>());
+    skipped.close(); // (Windows removes no file that is open)
     check("Skip is kept in update.json, as the launcher keeps it", kept.find("\"skipped\":\t\"v0.2.0\"") !=
                                                                          std::string::npos ||
                                                                      kept.find("\"skipped\": \"v0.2.0\"") !=
