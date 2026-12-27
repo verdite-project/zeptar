@@ -195,18 +195,6 @@ const OwnRow invert_y = {
     [] { return port_controls_mouse_invert_y(); }, [](int v) { port_controls_set_mouse_invert_y(v); saved(); },
     0, 1, 1, nullptr, nullptr, nullptr, mouse_looks, nullptr, nullptr, needs_mouse_look,
 };
-const OwnRow mouse_lead = {
-    "Low-Latency Mouse", "Turns the view with the mouse immediately instead of once per game update.",
-    RowKind::toggle, [] { return port_controls_mouse_lead(); },
-    [](int v) { port_controls_set_mouse_lead(v); saved(); },
-    0, 1, 1, nullptr, nullptr, nullptr, mouse_looks, nullptr, nullptr, needs_mouse_look,
-};
-const OwnRow menu_mouse = {
-    "Mouse in Menus",
-    "Enables the mouse pointer in the game's menus.",
-    RowKind::toggle, [] { return port_controls_menu_mouse(); },
-    [](int v) { port_controls_set_menu_mouse(v); saved(); },
-};
 // the control schemes (port/include/port/control_schemes.h): each puts its default keys or buttons back
 void pick_scheme(int scheme) {
     port_controls_apply_scheme(scheme);
@@ -540,7 +528,7 @@ const OwnRow *const cinematic_rows[] = {&cinematic_camera, &flight_speed, &move_
                                         &camera_sway, &path_time, &remove_mark, &clear_marks};
 
 // the rows of its own that are an option of the row above them, set in under it (the shared tables' own: menu::SUB)
-const OwnRow *const sub_rows[] = {&sensitivity,    &invert_y,       &mouse_lead,       &flight_speed,
+const OwnRow *const sub_rows[] = {&sensitivity,    &invert_y,       &flight_speed,
                                   &move_smoothing, &look_smoothing, &camera_sway,      &path_time,
                                   &remove_mark,    &clear_marks,    &load_earlier_save};
 
@@ -642,7 +630,7 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
             break;
         case Source::controls:
             words(RowKind::heading, "Mouse");
-            for (const OwnRow *row : {&mouse_look, &sensitivity, &invert_y, &mouse_lead, &menu_mouse}) {
+            for (const OwnRow *row : {&mouse_look, &sensitivity, &invert_y}) {
                 own(*row);
             }
             own(release_mouse_note);

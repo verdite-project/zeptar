@@ -139,7 +139,7 @@ Emitters produce `RPrim`s: a triangle or quad (`R_PRIM_QUAD`; vertices 0,1,2 and
   items (call order); `R_PRIM_NO_DEPTH` for scene items that must not test depth;
 - `R_PRIM_FOG` (with `R_SPACE_VIEW`, modern): the colours are the lit ones before the depth cue;
   the fragment shader applies the record's `RFog` per pixel from the camera z, then its tint;
-- `R_PRIM_2D` (M2e): sampled with the 2D filter (`filter_2d`) instead of the 3D one;
+- `R_PRIM_2D` (M2e): sampled nearest instead of with the 3D filter;
   `R_PRIM_NO_DITHER`: not dithered in the PS1 look (what the GPU drew with E1h bit 9 clear, and
   every rectangle).
 
@@ -191,13 +191,11 @@ per-picture work (most 2D).
 | `--render-scale N` | 0 | internal resolution: the output's size, or N x 240 |
 | `--ps1-look` | off | 1x, snapped, affine, OT order, 15-bit with dither, nearest (the one switch of the plan, section 3) |
 | `--render-filter nearest\|bilinear\|3point` | bilinear | 3D texture filtering (3point: M2g) |
-| `--render-filter-2d nearest\|bilinear` | nearest | the 2D's filtering (text, icons, windows, menus; M2e) |
-| `--render-filter-picture nearest\|bilinear\|sharp` | bilinear | movies and pictures shown from VRAM, scaled to the output (M2f; sharp bilinear: M2g) |
 | `--msaa N`, `--supersample N`, `--aspect A`, `--fov N`, `--window WxH`, `--fullscreen` | 4, 1, auto, 56, maximized, off | M2g's picture features: [M2_FEATURES.md](M2_FEATURES.md) |
 | `--render-debug vram\|lighting\|albedo\|occlusion` | off | the VRAM store over the picture; the 3D's light alone, its textures alone, its ambient occlusion alone ([M2_LIGHTING.md](M2_LIGHTING.md)) |
 | `--render-settings FILE\|none` | the data folder's `settings.ini` (with a window) | the settings file: `key = value` lines of every key of `set_option`; written with the defaults when missing; the command line wins ([M2_FEATURES.md](M2_FEATURES.md) section 6) |
 | `--draw-distance N` (settings `draw_distance`) | 1 | 1..16: scales the modern depth-cue far distance and, in modern only, draws world blocks past retail's range (M2e, [M2_2D.md](M2_2D.md) section 4); models stay at retail's set |
-| `--interpolate`, `--vsync`, `--frame-cap N`, `--extrapolate-camera`, `--display-hz N`, `--realtime`, `--picture-log FILE`, `--frame-log FILE`, `--dump-pictures DIR` | 1, 1, 0, 0, 0, off | M2h's high frame rate: [M2_HIGHFPS.md](M2_HIGHFPS.md) section 4 |
+| `--interpolate`, `--vsync`, `--frame-cap N`, `--display-hz N`, `--realtime`, `--picture-log FILE`, `--frame-log FILE`, `--dump-pictures DIR` | 1, 1, 0, 0, off | M2h's high frame rate: [M2_HIGHFPS.md](M2_HIGHFPS.md) section 4 |
 | `--draw-only PATHS` | all | `world,model,effect,2d,frontend,other,all,none` |
 | `--render-compare DIR` | off | see below |
 | `--render-compare-look ps1\|modern`, `--render-compare-scale N`, `--render-compare-all 1`, `--render-compare-from V`, `--render-compare-effects 1` | ps1, 1, 0, 0, 0 | the comparison's native picture in the modern look, drawn at N times 1x and box-filtered down; every picture written (`index.txt`: picture, vblank); nothing before vblank V; the native effect pixels counted (with and without `effect`): [FX_COMPARE.md](FX_COMPARE.md) |
@@ -280,7 +278,7 @@ limit". The census gate (zero oracle draws) is `tools/draw-census` on the compar
   float depth (`ARB_clip_control`) was left out of M2g (no z-fighting seen at 4K; see M2_FEATURES.md).
   M2g added MSAA (resolved before the 2D), supersampling and widescreen (Hor+): [M2_FEATURES.md](M2_FEATURES.md).
 - Filtering: nearest and bilinear on the indexed data (3D, 2D) and on pictures shown from VRAM
-  (M2f, `filter_picture`); M2g added the 3-point filter (3D) and sharp bilinear (pictures).
+  (M2f); M2g added the 3-point filter (3D) and sharp bilinear (pictures).
 - PS1 look: mode 0 blending is done in 8 bits, so it can differ by one 5-bit step from the PS1's
   `(B + F) >> 1` (within tolerance); dithering follows the hardware (PCSX-Redux's `ST_GPU_REDUX`
   quirk does not apply to native).

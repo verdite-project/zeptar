@@ -58,15 +58,11 @@ extern int port_program_current; /* game/st_overlay.c: the running program (3 = 
 #define FILTER_3D_DEFAULT_NAME "sharp"
 #define TEXTURE_AA_DEFAULT 4
 #define TEXTURE_AA_DEFAULT_NAME "4"
-#define SHARPNESS_DEFAULT 100
-#define SHARPNESS_DEFAULT_NAME "100"
 /* lighting (docs/M2_LIGHTING.md): the defaults (the menu's and the settings file's) */
 #define SMOOTH_SHADING_DEFAULT 1
 #define SMOOTH_SHADING_DEFAULT_NAME "1"
 #define TEXTURE_DEBAND_DEFAULT 1
 #define TEXTURE_DEBAND_DEFAULT_NAME "1"
-#define DITHER_DEFAULT 1
-#define DITHER_DEFAULT_NAME "1"
 #define FOG_RADIAL_DEFAULT 0
 #define FOG_RADIAL_DEFAULT_NAME "planar"
 #define DARKNESS_DEFAULT 0
@@ -111,8 +107,6 @@ RenderSettings render_settings = {
     0,             /* scale: the output's size */
     0,             /* ps1_look */
     FILTER_3D_DEFAULT, /* filter_3d */
-    RF_NEAREST,    /* filter_2d */
-    RF_SHARP,      /* filter_picture */
     RENDER_DEBUG_NONE,
     R_PATH_ALL,    /* draw_only */
     NULL, 1, 0.03, /* compare_dir, compare_every, compare_limit */
@@ -126,47 +120,39 @@ RenderSettings render_settings = {
     1,             /* interpolate: in-between pictures (M2h) */
     1,             /* vsync */
     0,             /* frame_cap: none */
-    0,             /* extrapolate_camera: off */
     0,             /* display_hz: headless, one picture per frame shown */
     0,             /* slow_picture_ms: tests */
     0,             /* realtime: headless, simulated time */
     100,           /* volume (Master) */
     100, 100, 100, /* music_volume, sfx_volume, video_volume */
     0,             /* mute_footsteps: heard */
-    1,             /* menu_pause: the game holds still while the F1 menu is open */
     0,             /* show_fps */
     100,           /* ui_scale: percent */
     TEXTURE_AA_DEFAULT, /* texture_aa */
     SHIELD_SIZE_DEFAULT, /* shield_size */
     0,             /* shield_ghost: opaque */
-    SHARPNESS_DEFAULT, /* sharpness */
     SMOOTH_SHADING_DEFAULT, /* smooth_shading */
     TEXTURE_DEBAND_DEFAULT, /* texture_deband */
-    DITHER_DEFAULT, /* dither */
     FOG_RADIAL_DEFAULT, /* fog_radial */
     DARKNESS_DEFAULT, /* darkness */
     SSAO_DEFAULT, /* ssao */
     VIGNETTE_DEFAULT, /* vignette */
     FILM_GRAIN_DEFAULT, /* film_grain */
     FOV_DEFAULT,   /* fov */
-    1,             /* message_dim: modern */
     1,             /* auto_key: on */
     -1,            /* fast_menu_loads: 1 with a window, 0 headless (render_options_done) */
     0,             /* seamless_doors: off (the Remake preset turns it on) */
     0,             /* run_button: off (the Remake preset turns it on) */
     80,            /* walk_speed: with run_button */
     PORT_VERSUS_CPU_NORMAL, /* versus_opponent */
-    PORT_VERSUS_TIME, { 100, 100 }, 0, 0, 0, /* versus_time, versus_damage, versus_2d, versus_prompts, versus_balance: the game's */
-    0,             /* draw_to_fog: off (the Remake preset turns it on) */
+    PORT_VERSUS_TIME, { 100, 100 }, 0, 0, /* versus_time, versus_damage, versus_2d, versus_balance: the game's */
     0,             /* geometry_fixes: off (the Remake preset turns it on) */
     1,             /* skip_area_blackout: on */
     1,             /* status_display: on */
     PORT_HUD_FADE_OFF, /* hud_fade: always shown */
     100,           /* game_speed: the PS1's */
     RENDER_GPU_UNSET, /* gpu: vulkan with a window, gl headless (render_options_done) */
-    1,             /* smooth_texture_anim: on */
     1,             /* potions_first: on */
-    1,             /* two_handed_note: on */
     RENDER_CRT_OFF, /* crt: off */
     CRT_SCANLINES_DEFAULT, /* crt_scanlines */
     CRT_MASK_DEFAULT, /* crt_mask */
@@ -317,27 +303,16 @@ static int set_option(const char *key, const char *value) {
         render_settings.scale = (int)n;
     } else if (strcmp(key, "ps1_look") == 0) {
         render_settings.ps1_look = atoi(value) != 0;
-    } else if (strcmp(key, "filter") == 0 || strcmp(key, "filter_2d") == 0 || strcmp(key, "filter_picture") == 0) {
-        int f = strcmp(value, "bilinear") == 0 ? RF_BILINEAR : strcmp(value, "nearest") == 0 ? RF_NEAREST : -1;
+    } else if (strcmp(key, "filter") == 0) {
+        int f = strcmp(value, "bilinear") == 0 ? RF_BILINEAR : strcmp(value, "nearest") == 0 ? RF_NEAREST
+            : strcmp(value, "3point") == 0 || strcmp(value, "3-point") == 0 ? RF_3POINT
+            : strcmp(value, "bicubic") == 0 || strcmp(value, "cubic") == 0 ? RF_BICUBIC
+            : strcmp(value, "sharp") == 0 || strcmp(value, "sharp-bilinear") == 0 ? RF_SHARP : -1;
 
-        /* M2g: the 3D's three-point filter; sharp bilinear for the pictures and (texture sharpness) the 3D */
-        if (strcmp(key, "filter") == 0 && (strcmp(value, "3point") == 0 || strcmp(value, "3-point") == 0)) {
-            f = RF_3POINT;
-        } else if (strcmp(key, "filter") == 0 && (strcmp(value, "bicubic") == 0 || strcmp(value, "cubic") == 0)) {
-            f = RF_BICUBIC;
-        } else if (strcmp(key, "filter_2d") != 0 && (strcmp(value, "sharp") == 0 || strcmp(value, "sharp-bilinear") == 0)) {
-            f = RF_SHARP;
-        }
         if (f < 0) {
             return -1;
         }
-        if (strcmp(key, "filter_2d") == 0) {
-            render_settings.filter_2d = f;
-        } else if (strcmp(key, "filter_picture") == 0) {
-            render_settings.filter_picture = f;
-        } else {
-            render_settings.filter_3d = f;
-        }
+        render_settings.filter_3d = f;
     } else if (strcmp(key, "draw_distance") == 0) {
         double d = atof(value);
 
@@ -399,8 +374,6 @@ static int set_option(const char *key, const char *value) {
             return -1; /* (0: none, else 20..1000 pictures a second) */
         }
         render_settings.frame_cap = n;
-    } else if (strcmp(key, "extrapolate_camera") == 0) {
-        render_settings.extrapolate_camera = atoi(value) != 0;
     } else if (strcmp(key, "display_hz") == 0) {
         int n = atoi(value);
 
@@ -433,8 +406,6 @@ static int set_option(const char *key, const char *value) {
             render_settings.video_volume = n;
             audio_set_channel_volume(AUDIO_VIDEO, n);
         }
-    } else if (strcmp(key, "menu_pause") == 0) {
-        render_settings.menu_pause = atoi(value) != 0;
     } else if (strcmp(key, "show_fps") == 0) {
         render_settings.show_fps = atoi(value) != 0;
     } else if (strcmp(key, "ui_scale") == 0) {
@@ -461,20 +432,10 @@ static int set_option(const char *key, const char *value) {
             return -1;
         }
         render_settings.shield_size = n < 60 ? 60 : (int)n; /* (60 is the lowest: a value below it is raised to it) */
-    } else if (strcmp(key, "sharpness") == 0) {
-        char *end;
-        long n = strtol(value, &end, 10);
-
-        if (end == value || n < 0 || n > 100) {
-            return -1;
-        }
-        render_settings.sharpness = (int)n;
     } else if (strcmp(key, "smooth_shading") == 0) {
         return on_off(value, &render_settings.smooth_shading);
     } else if (strcmp(key, "texture_deband") == 0) {
         return on_off(value, &render_settings.texture_deband);
-    } else if (strcmp(key, "dither") == 0) {
-        return on_off(value, &render_settings.dither);
     } else if (strcmp(key, "fog_shape") == 0) {
         if (strcmp(value, "planar") == 0) {
             render_settings.fog_radial = 0;
@@ -518,8 +479,6 @@ static int set_option(const char *key, const char *value) {
         render_settings.fov = (int)n;
     } else if (strcmp(key, "seamless_doors") == 0) {
         return on_off(value, &render_settings.seamless_doors);
-    } else if (strcmp(key, "draw_to_fog") == 0) {
-        return on_off(value, &render_settings.draw_to_fog);
     } else if (strcmp(key, "geometry_fixes") == 0) {
         return on_off(value, &render_settings.geometry_fixes);
     } else if (strcmp(key, "run_button") == 0) {
@@ -553,16 +512,12 @@ static int set_option(const char *key, const char *value) {
         }
     } else if (strcmp(key, "versus_2d") == 0) {
         return on_off(value, &render_settings.versus_2d);
-    } else if (strcmp(key, "versus_prompts") == 0) {
-        return on_off(value, &render_settings.versus_prompts);
     } else if (strcmp(key, "versus_balance") == 0) {
         return on_off(value, &render_settings.versus_balance);
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         return on_off(value, &render_settings.skip_area_blackout);
     } else if (strcmp(key, "potions_first") == 0) {
         return on_off(value, &render_settings.potions_first);
-    } else if (strcmp(key, "two_handed_note") == 0) {
-        return on_off(value, &render_settings.two_handed_note);
     } else if (strcmp(key, "pad_glyphs") == 0) {
         /* ("game": an older version's word for the game's own PlayStation buttons) */
         return name_index(strcmp(value, "game") == 0 ? "playstation" : value, pad_glyphs_names,
@@ -593,10 +548,6 @@ static int set_option(const char *key, const char *value) {
         return name_index(value, hud_fade_names, PORT_HUD_FADE_COUNT, &render_settings.hud_fade);
     } else if (strcmp(key, "status_display") == 0) {
         return on_off(value, &render_settings.status_display);
-    } else if (strcmp(key, "smooth_texture_anim") == 0) {
-        return on_off(value, &render_settings.smooth_texture_anim);
-    } else if (strcmp(key, "message_dim") == 0) {
-        return on_off(value, &render_settings.message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         return on_off(value, &render_settings.auto_key);
     } else if (strcmp(key, "mute_footsteps") == 0) {
@@ -657,14 +608,13 @@ static int set_option(const char *key, const char *value) {
 /* the keys set_option knows (the general part of the settings file): settings_write adds a changed key the file
  * lacks, render_get_option formats each */
 static const char *const option_names[] = {
-    "renderer", "ps1_look", "window", "fullscreen", "aspect", "scale", "msaa", "supersample", "filter", "filter_2d",
-    "filter_picture", "draw_distance", "draw_to_fog", "debug", "interpolate", "vsync", "frame_cap", "extrapolate_camera",
-    "display_hz", "volume", "music_volume", "sfx_volume", "video_volume", "mute_footsteps", "menu_pause", "show_fps", "ui_scale", "texture_aa", "shield_size", "shield_ghost", "sharpness",
-    "smooth_shading", "texture_deband", "dither", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
+    "renderer", "ps1_look", "window", "fullscreen", "aspect", "scale", "msaa", "supersample", "filter",
+    "draw_distance", "debug", "interpolate", "vsync", "frame_cap",
+    "display_hz", "volume", "music_volume", "sfx_volume", "video_volume", "mute_footsteps", "show_fps", "ui_scale", "texture_aa", "shield_size", "shield_ghost",
+    "smooth_shading", "texture_deband", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "crt", "crt_scanlines", "crt_mask", "crt_mask_kind", "crt_curvature", "crt_glow",
-    "fov", "message_dim", "auto_key", "fast_menu_loads", "seamless_doors", "geometry_fixes", "run_button", "walk_speed", "skip_area_blackout", "status_display", "hud_fade", "game_speed", "gpu",
-    "smooth_texture_anim", "potions_first",
-    "smooth_texture_anim", "two_handed_note",
+    "fov", "auto_key", "fast_menu_loads", "seamless_doors", "geometry_fixes", "run_button", "walk_speed", "skip_area_blackout", "status_display", "hud_fade", "game_speed", "gpu",
+    "potions_first",
     /* the controller's button pictures (port/ui/pad_glyphs.h) */
     "pad_glyphs",
     /* the controller's layout (port/include/port/control_schemes.h) and its sticks (port/include/port/sticks.h) */
@@ -675,16 +625,14 @@ static const char *const option_names[] = {
     /* versus mode's opponent (its setup page keeps it, port/platform/versus.c; not in the template either) */
     "versus_opponent", "versus_time", "versus_damage_1p", "versus_damage_2p", "versus_2d",
     "versus_balance",
-    "versus_prompts",
     /* the automap's (port/automap/automap.c keeps them) */
     "automap", "automap_minimap", "automap_minimap_corner", "automap_minimap_size", "automap_minimap_zoom",
-    "automap_minimap_opacity", "automap_minimap_area_name", "automap_full_opacity", "automap_pause",
-    "automap_fog_reach",
+    "automap_minimap_opacity", "automap_full_opacity", "automap_pause",
     "automap_cheat_reveal", "automap_cheat_items", "automap_cheat_mechanisms", "automap_cheat_creatures", "automap_cheat_secrets",
-    "automap_cheat_hints", "automap_cheat_ids", "automap_trail", "automap_trail_steps",
+    "automap_cheat_hints", "automap_cheat_ids", "automap_trail",
     /* the extended stats' (port/stats/stats_options.c keeps them) */
-    "stats_overlay", "stats_compare", "stats_special", "stats_spoilers",
-    "fix_weapon_element", "fix_focus_speed", "fix_magic_attack_display",
+    "stats_overlay", "stats_special", "stats_spoilers",
+    "fix_weapon_element", "fix_focus_speed",
     /* the first-start setup's and the player menu's (docs/PRESETS.md) */
     "setup_version", "preset", "cheats_shown",
 };
@@ -766,11 +714,6 @@ int port_hud_fade_mode(void) {
     return render_settings.mode == RENDER_NATIVE && !render_settings.ps1_look ? render_settings.hud_fade : PORT_HUD_FADE_OFF;
 }
 
-/* the equip screen's two-handed note (port/ui/stats_view.cpp) */
-int port_two_handed_note_enabled(void) {
-    return render_settings.two_handed_note;
-}
-
 /* the auto key's switch (game/st_auto_key.c); the PS1 look leaves it alone: it is gameplay, not the picture */
 int port_auto_key_enabled(void) {
     return render_settings.auto_key;
@@ -832,10 +775,6 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->supersample);
     } else if (strcmp(key, "filter") == 0) {
         snprintf(out, (size_t)size, "%s", filter_name(s->filter_3d));
-    } else if (strcmp(key, "filter_2d") == 0) {
-        snprintf(out, (size_t)size, "%s", filter_name(s->filter_2d));
-    } else if (strcmp(key, "filter_picture") == 0) {
-        snprintf(out, (size_t)size, "%s", filter_name(s->filter_picture));
     } else if (strcmp(key, "draw_distance") == 0) {
         snprintf(out, (size_t)size, "%g", (double)s->draw_distance);
     } else if (strcmp(key, "debug") == 0) {
@@ -848,8 +787,6 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->vsync);
     } else if (strcmp(key, "frame_cap") == 0) {
         snprintf(out, (size_t)size, "%d", s->frame_cap);
-    } else if (strcmp(key, "extrapolate_camera") == 0) {
-        snprintf(out, (size_t)size, "%d", s->extrapolate_camera);
     } else if (strcmp(key, "display_hz") == 0) {
         snprintf(out, (size_t)size, "%d", s->display_hz);
     } else if (strcmp(key, "volume") == 0) {
@@ -860,8 +797,6 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->sfx_volume);
     } else if (strcmp(key, "video_volume") == 0) {
         snprintf(out, (size_t)size, "%d", s->video_volume);
-    } else if (strcmp(key, "menu_pause") == 0) {
-        snprintf(out, (size_t)size, "%d", s->menu_pause);
     } else if (strcmp(key, "show_fps") == 0) {
         snprintf(out, (size_t)size, "%d", s->show_fps);
     } else if (strcmp(key, "ui_scale") == 0) {
@@ -872,14 +807,10 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->shield_ghost);
     } else if (strcmp(key, "shield_size") == 0) {
         snprintf(out, (size_t)size, "%d", s->shield_size);
-    } else if (strcmp(key, "sharpness") == 0) {
-        snprintf(out, (size_t)size, "%d", s->sharpness);
     } else if (strcmp(key, "smooth_shading") == 0) {
         snprintf(out, (size_t)size, "%d", s->smooth_shading);
     } else if (strcmp(key, "texture_deband") == 0) {
         snprintf(out, (size_t)size, "%d", s->texture_deband);
-    } else if (strcmp(key, "dither") == 0) {
-        snprintf(out, (size_t)size, "%d", s->dither);
     } else if (strcmp(key, "fog_shape") == 0) {
         snprintf(out, (size_t)size, "%s", s->fog_radial ? "radial" : "planar");
     } else if (strcmp(key, "darkness") == 0) {
@@ -906,8 +837,6 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->fov);
     } else if (strcmp(key, "seamless_doors") == 0) {
         snprintf(out, (size_t)size, "%d", s->seamless_doors);
-    } else if (strcmp(key, "draw_to_fog") == 0) {
-        snprintf(out, (size_t)size, "%d", s->draw_to_fog);
     } else if (strcmp(key, "geometry_fixes") == 0) {
         snprintf(out, (size_t)size, "%d", s->geometry_fixes);
     } else if (strcmp(key, "run_button") == 0) {
@@ -922,16 +851,12 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->versus_damage[key[14] == '2']);
     } else if (strcmp(key, "versus_2d") == 0) {
         snprintf(out, (size_t)size, "%d", s->versus_2d);
-    } else if (strcmp(key, "versus_prompts") == 0) {
-        snprintf(out, (size_t)size, "%d", s->versus_prompts);
     } else if (strcmp(key, "versus_balance") == 0) {
         snprintf(out, (size_t)size, "%d", s->versus_balance);
     } else if (strcmp(key, "skip_area_blackout") == 0) {
         snprintf(out, (size_t)size, "%d", s->skip_area_blackout);
     } else if (strcmp(key, "potions_first") == 0) {
         snprintf(out, (size_t)size, "%d", s->potions_first);
-    } else if (strcmp(key, "two_handed_note") == 0) {
-        snprintf(out, (size_t)size, "%d", s->two_handed_note);
     } else if (strcmp(key, "pad_glyphs") == 0) {
         snprintf(out, (size_t)size, "%s", pad_glyphs_names[s->pad_glyphs]);
     } else if (strcmp(key, "controller_layout") == 0) {
@@ -950,10 +875,6 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->status_display);
     } else if (strcmp(key, "current_slot") == 0) {
         snprintf(out, (size_t)size, "%d", port_save_slot());
-    } else if (strcmp(key, "smooth_texture_anim") == 0) {
-        snprintf(out, (size_t)size, "%d", s->smooth_texture_anim);
-    } else if (strcmp(key, "message_dim") == 0) {
-        snprintf(out, (size_t)size, "%d", s->message_dim);
     } else if (strcmp(key, "auto_key") == 0) {
         snprintf(out, (size_t)size, "%d", s->auto_key);
     } else if (strcmp(key, "mute_footsteps") == 0) {
@@ -1013,33 +934,28 @@ static const struct {
     const char *option, *key;
 } option_keys[] = {
     { "--renderer", "renderer" }, { "--render-scale", "scale" }, { "--render-filter", "filter" },
-    { "--render-filter-2d", "filter_2d" }, { "--render-filter-picture", "filter_picture" },
-    { "--render-debug", "debug" }, { "--draw-distance", "draw_distance" }, { "--draw-to-fog", "draw_to_fog" }, { "--msaa", "msaa" },
+    { "--render-debug", "debug" }, { "--draw-distance", "draw_distance" }, { "--msaa", "msaa" },
     { "--supersample", "supersample" }, { "--aspect", "aspect" }, { "--window", "window" },
     { "--interpolate", "interpolate" }, { "--vsync", "vsync" }, { "--frame-cap", "frame_cap" },
-    { "--extrapolate-camera", "extrapolate_camera" }, { "--display-hz", "display_hz" },
-    { "--smooth-texture-anim", "smooth_texture_anim" },
-    { "--texture-aa", "texture_aa" }, { "--shield-size", "shield_size" }, { "--shield-ghost", "shield_ghost" }, { "--sharpness", "sharpness" },
-    { "--smooth-shading", "smooth_shading" }, { "--texture-deband", "texture_deband" }, { "--dither", "dither" },
+    { "--display-hz", "display_hz" },
+    { "--texture-aa", "texture_aa" }, { "--shield-size", "shield_size" }, { "--shield-ghost", "shield_ghost" },
+    { "--smooth-shading", "smooth_shading" }, { "--texture-deband", "texture_deband" },
     { "--fog-shape", "fog_shape" }, { "--darkness", "darkness" }, { "--ssao", "ssao" }, { "--vignette", "vignette" },
-    { "--film-grain", "film_grain" }, { "--fov", "fov" }, { "--message-dim", "message_dim" },
+    { "--film-grain", "film_grain" }, { "--fov", "fov" },
     { "--crt", "crt" }, { "--crt-scanlines", "crt_scanlines" }, { "--crt-mask", "crt_mask" },
     { "--crt-mask-kind", "crt_mask_kind" }, { "--crt-curvature", "crt_curvature" }, { "--crt-glow", "crt_glow" },
-    { "--automap-fog-reach", "automap_fog_reach" }, { "--automap-trail", "automap_trail" },
-    { "--automap-trail-steps", "automap_trail_steps" },
-    { "--automap-area-name", "automap_minimap_area_name" },
+    { "--automap-trail", "automap_trail" },
     { "--auto-key", "auto_key" }, { "--fast-menu-loads", "fast_menu_loads" },
     { "--skip-area-blackout", "skip_area_blackout" }, { "--seamless-doors", "seamless_doors" },
     { "--geometry-fixes", "geometry_fixes" },
     { "--run-button", "run_button" }, { "--walk-speed", "walk_speed" },
     { "--versus-opponent", "versus_opponent" }, { "--versus-time", "versus_time" },
     { "--versus-damage-1p", "versus_damage_1p" }, { "--versus-damage-2p", "versus_damage_2p" },
-    { "--versus-2d", "versus_2d" }, { "--versus-balance", "versus_balance" }, { "--versus-prompts", "versus_prompts" },
+    { "--versus-2d", "versus_2d" }, { "--versus-balance", "versus_balance" },
     { "--game-speed", "game_speed" },
     { "--status-display", "status_display" },
     { "--hud-fade", "hud_fade" },
     { "--potions-first", "potions_first" },
-    { "--two-handed-note", "two_handed_note" },
     { "--pad-glyphs", "pad_glyphs" },
     { "--controller-layout", "controller_layout" },
     { "--stick-controls", "stick_controls" }, { "--stick-turn-speed", "stick_turn_speed" },
@@ -1200,12 +1116,8 @@ const char *render_usage(void) {
            "                    " FILTER_3D_DEFAULT_NAME "; sharp: crisp texels with smooth edges; bicubic: Catmull-Rom)\n"
            "  --shield-size N   native, modern: the first-person shield's size, 60..100 percent (default " SHIELD_SIZE_DEFAULT_NAME ")\n"
            "  --shield-ghost 0|1  native, modern: the first-person shield see-through, 65% opaque (default 0)\n"
-           "  --sharpness N     native, filter sharp: 100 texels meet across one pixel (crispest) .. 0 (bilinear)\n"
-           "                    (default " SHARPNESS_DEFAULT_NAME ")\n"
            "  --texture-aa N    native: 3D textures averaged over a pixel's footprint where it covers several\n"
            "                    texels (distant, oblique faces): 1 (off), 2, 4, 8, 16 samples (default " TEXTURE_AA_DEFAULT_NAME ")\n"
-           "  --message-dim 0|1  native: the screen stays dimmed behind an inscription's text (default 1;\n"
-           "                    0 or the PS1 look: the PS1's, bright behind the text; docs/M2_2D.md)\n"
            "  --run-button 0|1  a button to run (Left Shift, the left stick's click), as in King's Field II and III: it\n"
            "                    drains the gauges and lowers the defense (default 0; either renderer; docs/GAMEPLAY.md)\n"
            "  --walk-speed 50..100  with --run-button 1: the walk's speed in percent of the game's (default 80); running goes by it\n"
@@ -1220,19 +1132,13 @@ const char *render_usage(void) {
            "                    default 1; display only; 0 or the PS1 look: the PS1's icons; docs/AUTOMAP.md)\n"
            "  --game-speed 60..150  the game's speed in percent: walking, enemies, timers (default 100, the PS1's\n"
            "                    limit; 75 is a typical speed on the console; docs/GAMEPLAY.md)\n"
-           "  --render-filter-2d nearest|bilinear  native: 2D (HUD, text, menus) filtering (default nearest)\n"
-           "  --render-filter-picture nearest|bilinear|sharp  native: movies and pictures shown from VRAM (the title,\n"
-           "                    the logos, the loading picture) scaled to the window (default sharp)\n"
            "  --draw-distance N native, modern: extend the view N times (1..16; default 1: retail's fog and\n"
            "                    the map's range cut; creatures and objects keep retail's)\n"
-           "  --draw-to-fog 0|1 native, modern: the world drawn until the fog hides it, no pop-in through the fog\n"
-           "                    (default 0: retail's range; the Remake preset turns it on)\n"
            "  --render-debug vram|lighting|albedo|occlusion  native: show the VRAM store; or the 3D's light and\n"
            "                    depth cue alone on gray textures (lighting), its textures alone, unlit (albedo), or\n"
            "                    the ambient occlusion alone (occlusion, with --ssao)\n"
            "  --smooth-shading 0|1  native, modern: curved flat-lit world faces lit per corner (default " SMOOTH_SHADING_DEFAULT_NAME ")\n"
            "  --texture-deband 0|1  native, modern, filters sharp/nearest: dark texel steps smoothed (default " TEXTURE_DEBAND_DEFAULT_NAME ")\n"
-           "  --dither 0|1      native, modern: the 3D at 10 bits, dithered to 8 (no banding; default " DITHER_DEFAULT_NAME ")\n"
            "  --fog-shape planar|radial  native, modern: the depth cue by camera z (retail) or by distance\n"
            "                    from the eye (default " FOG_RADIAL_DEFAULT_NAME ")\n"
            "  --darkness N      native, modern: deeper shadows, 0..100 (default " DARKNESS_DEFAULT_NAME ")\n"
@@ -1253,9 +1159,6 @@ const char *render_usage(void) {
            "  --interpolate 0|1 native: in-between pictures over the game's 20 Hz ticks (default 1; the PS1 look: off)\n"
            "  --vsync 0|1       native, with a window: one picture per display refresh (default 1)\n"
            "  --frame-cap N     native: at most N pictures a second (default 0: none; with --vsync 0, uncapped)\n"
-           "  --extrapolate-camera 0|1  native: the camera a tick ahead (no latency on turns; default 0)\n"
-           "  --smooth-texture-anim 0|1  native, interpolating: the scrolling lava moves between the ticks\n"
-           "                    (default 1; display only; 0: in the game's steps; docs/M2_HIGHFPS.md)\n"
            "  --display-hz N    headless: pictures at a simulated N Hz display (tests; default 0: one per frame)\n"
            "  --realtime        headless: paced at real time, pictures capped by --frame-cap (timing harness)\n"
            "  --slow-picture MS  tests: every picture of the display loop takes MS longer, as on a slow GPU\n"
@@ -1308,17 +1211,10 @@ static const char settings_template[] =
     "msaa = 4\n"
     "# draw at N times the window and filter down: 1 (off) .. 4\n"
     "supersample = 1\n"
-    "# texture filtering: 3D nearest|bilinear|3point|sharp|bicubic (sharp: crisp texels, smooth edges);\n"
-    "# 2D (text, HUD, menus) nearest|bilinear;\n"
-    "# pictures shown from VRAM (movies, the title, the loading picture) nearest|bilinear|sharp\n"
+    "# the 3D's texture filtering: nearest|bilinear|3point|sharp|bicubic (sharp: crisp texels, smooth edges)\n"
     "filter = " FILTER_3D_DEFAULT_NAME "\n"
-    "filter_2d = nearest\n"
-    "filter_picture = sharp\n"
     "# 1 (retail's fog and map range) .. 16: the fog and the map's range extend N times\n"
     "draw_distance = 1\n"
-    "# the world drawn until the fog hides it, so walls and rocks do not pop in through the fog (1; the native\n"
-    "# renderer, display only); 0 (default): the map's range cut, as on the PS1. The PS1 look restores the PS1's\n"
-    "draw_to_fog = 0\n"
     "# horizontal field of view in degrees, measured at 4:3 (wider screens see more at the sides),\n"
     "# 40 .. 110; 56 is the PS1's\n"
     "fov = 56\n"
@@ -1329,15 +1225,11 @@ static const char settings_template[] =
     "shield_size = " SHIELD_SIZE_DEFAULT_NAME "\n"
     "# the first-person shield drawn see-through, 65% opaque (modern only): 0, 1\n"
     "shield_ghost = 0\n"
-    "# filter = sharp: 100 texels meet across one pixel (crispest) .. 0 (as bilinear)\n"
-    "sharpness = " SHARPNESS_DEFAULT_NAME "\n"
     "# lighting (docs/M2_LIGHTING.md), modern only:\n"
     "# curved flat-lit world faces (faceted pillars, caves) lit smoothly per corner: 0, 1\n"
     "smooth_shading = " SMOOTH_SHADING_DEFAULT_NAME "\n"
     "# filters sharp and nearest: the dark steps of the shadows painted into the textures smoothed: 0, 1\n"
     "texture_deband = " TEXTURE_DEBAND_DEFAULT_NAME "\n"
-    "# the 3D drawn at 10 bits and dithered to the 8-bit picture (no banding in dark gradients): 0, 1\n"
-    "dither = " DITHER_DEFAULT_NAME "\n"
     "# the darkness around the player by camera depth (planar: the PS1's) or by distance from the eye (radial)\n"
     "fog_shape = " FOG_RADIAL_DEFAULT_NAME "\n"
     "# deeper shadows: 0 (the PS1's) .. 100; black is not crushed, mids and highlights kept\n"
@@ -1365,14 +1257,6 @@ static const char settings_template[] =
     "vsync = 1\n"
     "# at most N pictures a second (0: no cap)\n"
     "frame_cap = 0\n"
-    "# the camera a tick ahead of the interpolated picture: no latency on turns, may overshoot (0: off)\n"
-    "extrapolate_camera = 0\n"
-    "# with interpolate: the scrolling lava moves between the ticks too (1); 0: it steps\n"
-    "# with the game's ticks, as on the PS1 (display only)\n"
-    "smooth_texture_anim = 1\n"
-    "# the screen stays dimmed while an inscription's text shows, as behind a spoken line (1); 0: the PS1's\n"
-    "# (bright behind the text, a dark flash as it closes). The PS1 look restores the PS1's\n"
-    "message_dim = 1\n"
     "# gameplay (docs/GAMEPLAY.md): no black screen for 2 seconds before an area's title, the world shows (1;\n"
     "# the native renderer, display only); 0: the PS1's blackout. The PS1 look restores the PS1's\n"
     "skip_area_blackout = 1\n"
@@ -1399,19 +1283,14 @@ static const char settings_template[] =
     "# gameplay: the item use page lists the healing and magic potions first (1); 0: in the\n"
     "# PS1's order\n"
     "potions_first = 1\n"
-    "# gameplay: the equip screen says when a weapon is two-handed (1); 0: the PS1's screen\n"
-    "two_handed_note = 1\n"
     "# gameplay (docs/GAMEPLAY.md): pause-menu pages (arrange items, creature book, equip info) switch at once:\n"
     "# the load's pictures are hidden and its vblanks not paced (1); 0: the loading picture and the wait, as on the\n"
     "# PS1. The game runs every vblank either way\n"
     "fast_menu_loads = 1\n"
     "# the extended stats (docs/STATS.md): panels beside the item screens with the figures the game keeps from you\n"
-    "# (1; 0: none); the compare against what you wear; the hidden effects box; how much they tell (0: the item's\n"
-    "# own figures and the compare, 1: + hidden effects and formulas, 2: + creatures' weaknesses before you meet\n"
-    "# them); where (auto: the side margins in a wide picture, the Stats key over the page in 4:3; left; right);\n"
-    "# the text size in percent\n"
+    "# (1; 0: none); the hidden effects box; how much they tell (0: the item's own figures and the compare, 1:\n"
+    "# + hidden effects and formulas, 2: + creatures' weaknesses before you meet them)\n"
     "stats_overlay = 1\n"
-    "stats_compare = 1\n"
     "stats_special = 1\n"
     "stats_spoilers = 1\n"
     "# the game's speed in percent (walking, turning, enemies, timers; not the music), 60 to 150. 100 is the PS1's\n"
@@ -1427,9 +1306,7 @@ static const char settings_template[] =
     "video_volume = 100\n"
     "# your own footsteps not heard (1); creatures' steps and every other sound stay. 0: heard, as on the PS1\n"
     "mute_footsteps = 0\n"
-    "# the F1 menu: the game holds still while it is open (1), a pictures-a-second counter (show_fps), its size\n"
-    "# in percent (ui_scale)\n"
-    "menu_pause = 1\n"
+    "# the F1 menu: a pictures-a-second counter (show_fps), its size in percent (ui_scale)\n"
     "show_fps = 0\n"
     "ui_scale = 100\n"
     "# the controller's button pictures in the prompts (the F1 menu, the save screens, the setup, the hint, the\n"
@@ -1449,21 +1326,18 @@ static const char settings_template[] =
     "stick_invert_y = 0\n"
     "# the automap (docs/AUTOMAP.md): on (1) or off; the corner minimap, its corner (0 top right, 1 bottom right,\n"
     "# 2 top left, 3 bottom left), size (percent of the picture's height), zoom (blocks from its centre to its edge)\n"
-    "# and opacity; the area's name above it, in the game's font (1); the full map's opacity; the game holds still\n"
-    "# while the full map is open (1)\n"
+    "# and opacity; the full map's opacity; the game holds still while the full map is open (1)\n"
     "automap = 0\n"
     "automap_minimap = 1\n"
     "automap_minimap_corner = 1\n"
     "automap_minimap_size = 24\n"
     "automap_minimap_zoom = 3\n"
     "automap_minimap_opacity = 85\n"
-    "automap_minimap_area_name = 1\n"
     "automap_full_opacity = 92\n"
     "automap_pause = 1\n"
-    "# the trail your walking leaves on the automap: full (all of it), recent (only the last automap_trail_steps\n"
-    "# steps, half a block each, about 2 a second of walking, fading behind you; 10..400), off\n"
+    "# the trail your walking leaves on the automap: full (all of it), recent (only the last 60 steps,\n"
+    "# half a block each, about 2 a second of walking, fading behind you), off\n"
     "automap_trail = full\n"
-    "automap_trail_steps = 60\n"
     "# the automap's cheats, in place of an online guide (all 0: off): the whole map through the fog; items on\n"
     "# the ground, hidden ones too, and what creatures may drop; mechanisms, switches and key slots; the creatures,\n"
     "# waiting ones too, named; what the areas' scripts change; the\n"
@@ -1592,7 +1466,6 @@ static const struct {
     { "versus_damage_1p", "# versus mode: the damage player 1's fighter does, 10..400 percent\n" },
     { "versus_damage_2p", "# versus mode: the damage player 2's or the computer's fighter does, 10..400 percent\n" },
     { "versus_2d", "# versus mode: 1: a 2D fighting game's controls, 0: the game's\n" },
-    { "versus_prompts", "# versus mode's menus: 1: what the buttons do, along the bottom\n" },
     { "versus_balance", "# versus mode: 1: the creatures' hit points and damage evened out, 0: the game's\n" },
 };
 
@@ -1601,6 +1474,12 @@ static const struct {
 static const char *const retired_keys[] = {
     "save_slot", /* the F6 slot of the quick saves (0..9), until 2026-12-12: the save slots replaced it */
     "stats_side", "stats_scale", /* the stats panels' place and size, until 2026-12-25: they are pages of the screen now */
+    /* until 2026-12-26, one behaviour for everyone now (docs/F1_MENU.md, "Settings that went") */
+    "filter_2d", "filter_picture", "sharpness", "dither", "draw_to_fog", "message_dim", /* the picture */
+    "extrapolate_camera", "smooth_texture_anim",
+    "menu_pause", "two_handed_note", "versus_prompts", "stats_compare", "fix_magic_attack_display",
+    "automap_minimap_area_name", "automap_fog_reach", "automap_trail_steps",
+    "mouse_lead", "menu_mouse", /* ([controls]) */
 };
 
 static int retired_key(const char *key) {
@@ -1723,7 +1602,12 @@ static int settings_write(int with_controls) {
             if (region == 0) {
                 lines_add(&general, line);
             } else if (region == 'c') {
-                if (line_key(line, key) && !port_controls_is_key(key)) {
+                if (line_key(line, key) && retired_key(key)) {
+                    /* (out, with its comment, which would otherwise stay behind in the section) */
+                    while (!with_controls && tail.n > 0 && tail.v[tail.n - 1][0] == '#') {
+                        free(tail.v[--tail.n]);
+                    }
+                } else if (line_key(line, key) && !port_controls_is_key(key)) {
                     lines_add(&moved, line);
                 } else if (!with_controls) {
                     lines_add(&tail, line);
@@ -1793,10 +1677,11 @@ static int settings_write(int with_controls) {
                     continue;
                 }
                 if ((p == 0 || r == 'r') && line_key(parts[p]->v[j], key) && retired_key(key)) {
-                    int c;
+                    int c, shared = strcmp(key, "menu_pause") == 0;
 
-                    /* (out, with its comment: the '#' lines right above it) */
-                    for (c = j - 1; c >= 0 && parts[p]->v[c][0] == '#'; c--) {
+                    /* (out, with its comment: the '#' lines right above it, but menu_pause's, which was show_fps's and
+                     * ui_scale's too) */
+                    for (c = j - 1; !shared && c >= 0 && parts[p]->v[c][0] == '#'; c--) {
                         lines_set(parts[p], c, "\002");
                     }
                     lines_set(parts[p], j, "\002");
@@ -2166,18 +2051,17 @@ int render_init(const RenderBackend *b, int es) {
         } else {
             snprintf(aspect, sizeof aspect, "auto");
         }
-        port_log("[render] native: %s; msaa %d, supersample %d, aspect %s, scale %d, filter %s / 2d %s / picture %s, "
-                 "sharpness %d, texture aa %d, draw distance %g; interpolate %d, vsync %d, frame cap %d, extrapolate camera %d%s\n",
+        port_log("[render] native: %s; msaa %d, supersample %d, aspect %s, scale %d, filter %s, "
+                 "texture aa %d, draw distance %g; interpolate %d, vsync %d, frame cap %d%s\n",
             render_settings.ps1_look ? "PS1 look (the features below off)" : "modern", render_settings.msaa,
             render_settings.supersample, aspect, render_settings.scale, filters[render_settings.filter_3d & 7],
-            filters[render_settings.filter_2d & 3], filters[render_settings.filter_picture & 3],
-            render_settings.sharpness, render_settings.texture_aa, (double)render_settings.draw_distance, render_settings.interpolate,
-            render_settings.vsync, render_settings.frame_cap, render_settings.extrapolate_camera,
+            render_settings.texture_aa, (double)render_settings.draw_distance, render_settings.interpolate,
+            render_settings.vsync, render_settings.frame_cap,
             render_settings.settings_path != NULL ? "" : " (no settings file)");
         if (!render_settings.ps1_look) {
-            port_log("[render] lighting: smooth shading %d, texture deband %d, dither %d, fog %s, darkness %d, ssao %d, "
+            port_log("[render] lighting: smooth shading %d, texture deband %d, fog %s, darkness %d, ssao %d, "
                      "vignette %d, film grain %d\n",
-                render_settings.smooth_shading, render_settings.texture_deband, render_settings.dither,
+                render_settings.smooth_shading, render_settings.texture_deband,
                 render_settings.fog_radial ? "radial" : "planar", render_settings.darkness, render_settings.ssao,
                 render_settings.vignette, render_settings.film_grain);
         }
@@ -2236,7 +2120,7 @@ static int pic_texanim_on;
  * picture, moved between the ticks */
 static void texanim_picture(const RenderSettings *s, const RFrame *cur, const RFrame *prev, uint64_t now_ns) {
     pic_texanim_on = 0;
-    if (!s->smooth_texture_anim || !s->interpolate || cur == NULL ||
+    if (!s->interpolate || cur == NULL ||
             (platform_headless() && s->display_hz <= 0 && !s->realtime)) {
         return;
     }
@@ -2439,16 +2323,10 @@ static void draw_view(const RenderSettings *s, const RFrame *cur, const RFrame *
      * render_model.c: whole pixels, the same wobble as the tick pictures; docs/M2_HIGHFPS.md section 10) */
     if (s->interpolate && cur != NULL && prev != NULL &&
             (!platform_headless() || s->display_hz > 0 || s->realtime)) {
-        float tcam = ctx.t;
-
-        if (s->extrapolate_camera && prev->tick_ns != 0 && cur->tick_ns > prev->tick_ns &&
-                cur->tick_ns - prev->tick_ns <= R_TICK_GAP_NS) {
-            tcam = 1.0f + ctx.t; /* a tick ahead: where the latest tick's motion leads */
-        }
-        render_interp_setup(&pic_interp, cur, prev, ctx.t, tcam);
+        render_interp_setup(&pic_interp, cur, prev, ctx.t, ctx.t);
         if (pic_interp.on || (!pic_interp.snap && pic_interp.view.valid && pic_interp.prev.valid)) {
             /* the PC controls' mouse lead (docs/CONTROLS.md, "Mouse look"): the mouse's turn shows at once. The
-             * interpolated camera holds the mouse's turn of the two records lerped by tcam; it is swapped for the
+             * interpolated camera holds the mouse's turn of the two records lerped by t; it is swapped for the
              * whole turn so far (taken by the game or not). The keyboard's and pad's turns stay interpolated. Also
              * at t = 1 (the next record is late: a frame cap's slot past the vblank, a hitch), where the camera is
              * the latest tick's: dropping the lead there drew one picture turned back by the mouse's waiting
@@ -2456,7 +2334,7 @@ static void draw_view(const RenderSettings *s, const RFrame *cur, const RFrame *
             double yaw, pitch;
 
             if (port_controls_lead(&yaw, &pitch)) {
-                double t = (double)tcam;
+                double t = (double)ctx.t;
 
                 yaw -= prev->mouse_yaw + t * (double)(cur->mouse_yaw - prev->mouse_yaw);
                 pitch -= prev->mouse_pitch + t * (double)(cur->mouse_pitch - prev->mouse_pitch);
@@ -2512,7 +2390,7 @@ static void draw_view(const RenderSettings *s, const RFrame *cur, const RFrame *
     u.ps1_look = s->ps1_look;
     u.filter = s->ps1_look ? RF_NEAREST : s->filter_3d;
     u.aniso = s->ps1_look ? 1 : s->texture_aa;
-    u.soft = 1.0f - (float)s->sharpness / 100.0f;
+    u.soft = 0.0f; /* (texels blend across one pixel: the crispest) */
     u.near_z = 16.0f;
     u.far_z = 1048576.0f;
     u.wide = wide;
@@ -2525,14 +2403,13 @@ static void draw_view(const RenderSettings *s, const RFrame *cur, const RFrame *
 
         u.deband = s->texture_deband;
         u.fog_radial = s->fog_radial;
-        u.look.dither = s->dither;
+        u.look.dither = 1;
         u.look.darkness = (float)s->darkness / 100.0f;
         u.look.ssao = (float)s->ssao / 100.0f;
         u.look.vignette = (float)s->vignette / 100.0f;
         u.look.grain = (float)s->film_grain / 100.0f;
         u.look.seed = (unsigned int)pictures_presented;
-        u.look.on = (u.look.dither || s->darkness > 0 || s->ssao > 0 || s->vignette > 0 || s->film_grain > 0) &&
-            cur != NULL && cur->base != R_BASE_KEEP && render_camera_of(cur, &cam);
+        u.look.on = cur != NULL && cur->base != R_BASE_KEEP && render_camera_of(cur, &cam);
     }
     if (cur != NULL && cur->fog.on) {
         u.fog = cur->fog;
@@ -2625,12 +2502,9 @@ static void draw_prims(const RenderSettings *s, const RFrame *cur, const RFrame 
     stgte_h_scale = fov;
 }
 
-/* the filter flags of a picture shown from VRAM (the PS1 look: nearest) */
+/* the filter flags of a picture shown from VRAM (sharp bilinear; the PS1 look: nearest) */
 static int picture_flags(const RenderSettings *s) {
-    if (s->ps1_look) {
-        return 0;
-    }
-    return s->filter_picture == RF_BILINEAR ? R_VRAM_RECT_BILINEAR : s->filter_picture == RF_SHARP ? R_VRAM_RECT_SHARP : 0;
+    return s->ps1_look ? 0 : R_VRAM_RECT_SHARP;
 }
 
 /* record `cur` into `target` at w x h, from its frame operation's base: cleared, over the last
@@ -3466,9 +3340,8 @@ static void pictures_report(void) {
         if (render_2d_message_dims() > 0) {
             port_log("[render] message dim: %lu pictures\n", render_2d_message_dims());
         }
-        if (pictures_texanim > 0 || !render_settings.smooth_texture_anim) {
-            port_log("[render] smooth texture animation: %lu pictures (smooth_texture_anim %d)\n", pictures_texanim,
-                render_settings.smooth_texture_anim);
+        if (pictures_texanim > 0) {
+            port_log("[render] smooth texture animation: %lu pictures\n", pictures_texanim);
         }
         {
             unsigned long unmatched, skipped = render_2d_blackout_skips(&unmatched);

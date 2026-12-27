@@ -94,13 +94,11 @@ constexpr SetupRowRef qol_rows[] = {
     heading("Menus and HUD"),
     setting("gameplay", "Instant Menus"),
     setting("interface", "Potions First"),
-    setting("interface", "Two-Handed Note"),
     setting("interface", "Item Stats"),
     setting("interface", "Status Timers"),
     heading("Gameplay Fixes"),
     setting("gameplay", "Weapon Elements"),
     setting("gameplay", "Focus and Speed Gauges"),
-    setting("gameplay", "Magic Attack Display"),
     own(SetupOwn::next),
 };
 

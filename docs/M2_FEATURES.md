@@ -158,8 +158,7 @@ picture is N x 240 lines at that shape.
 | Setting | Values | Default | |
 | --- | --- | --- | --- |
 | `filter` (3D) | nearest, bilinear, 3point, sharp, bicubic | sharp (was bicubic, bilinear before that; [M2_TEXTURES.md](M2_TEXTURES.md)) | sharp, bicubic and `texture_aa`: [M2_TEXTURES.md](M2_TEXTURES.md). 3point: the N64's three-tap filter (the triangle of the texel square the sample falls in; three CLUT lookups; transparent texels weighed out and the taps kept inside the face's texel rectangle, as bilinear does) |
-| `filter_2d` | nearest, bilinear | nearest | unchanged (M2e) |
-| `filter_picture` | nearest, bilinear, sharp | sharp (was bilinear) | sharp: sharp bilinear in `vram_fs`: each texel an integer-scaled block, blended only across the last output pixel of its edge (no blur, no uneven pixels at non-integer scales); for the movies, the title, the loading picture, the saved screen's fallback |
+| movies and pictures (no setting since 2026-12-26) | sharp | sharp | sharp bilinear in `vram_fs`: each texel an integer-scaled block, blended only across the last output pixel of its edge (no blur, no uneven pixels at non-integer scales); for the movies, the title, the loading picture, the saved screen's fallback |
 
 The PS1 look is nearest everywhere, as before.
 
@@ -181,19 +180,15 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
 | `filter` | `--render-filter` | nearest, bilinear, 3point, sharp, bicubic | sharp ([M2_TEXTURES.md](M2_TEXTURES.md)) |
 | `shield_size` | `--shield-size` | 60 .. 100 | 100 | the first-person shield's size in percent (modern): scaled about its grip so a raised shield covers less of the screen; 100 is the PS1's |
 | `shield_ghost` | `--shield-ghost` | 0, 1 | 0 | the first-person shield drawn 65% opaque (modern), whatever its texels' STP bits, and unlit (no lighting highlights) |
-| `sharpness` | `--sharpness` | 0 .. 100 (filter sharp: 100 crispest, 0 bilinear) | 100 |
 | `texture_aa` | `--texture-aa` | 1 (off), 2, 4, 8, 16 | 4 |
-| `filter_2d` | `--render-filter-2d` | nearest, bilinear | nearest |
-| `filter_picture` | `--render-filter-picture` | nearest, bilinear, sharp | sharp |
 | `draw_distance` | `--draw-distance` | 1 .. 16 | 1 (retail's fog and range) |
-| `smooth_shading`, `texture_deband`, `dither`, `ssao`, `darkness`, `fog_shape`, `vignette`, `film_grain` | `--smooth-shading` ... | see [M2_LIGHTING.md](M2_LIGHTING.md) | 1, 1, 1, 0, 0, planar, 0, 0 |
+| `smooth_shading`, `texture_deband`, `ssao`, `darkness`, `fog_shape`, `vignette`, `film_grain` | `--smooth-shading` ... | see [M2_LIGHTING.md](M2_LIGHTING.md) | 1, 1, 0, 0, planar, 0, 0 |
 | `crt` | `--crt` | off, subtle, strong, custom (section 12) | off |
 | `crt_scanlines`, `crt_mask`, `crt_curvature`, `crt_glow` | `--crt-scanlines` ... | 0 .. 100 (with `crt = custom`) | 60, 30, 25, 20 |
 | `crt_mask_kind` | `--crt-mask-kind` | aperture, slot, shadow (with `crt = custom`) | aperture |
 | `debug` | `--render-debug` | none, vram, lighting, albedo, occlusion ([M2_LIGHTING.md](M2_LIGHTING.md)) | none |
-| `message_dim` | `--message-dim` | 0, 1 | 1 (the screen stays dimmed behind an inscription's text; 0: retail's, [M2_2D.md](M2_2D.md) section 4a) |
 | `volume` | (the F1 menu) | 0..100 | 100 |
-| `menu_pause`, `show_fps`, `ui_scale` | (the F1 menu) | 0/1, 0/1, 50..300 | 1, 0, 100 |
+| `show_fps`, `ui_scale` | (the F1 menu) | 0/1, 50..300 | 0, 100 |
 
 - **The file:** `settings.ini` in the port's data folder (the save states' folder): Windows
   `%APPDATA%\zeptar\settings.ini`, Linux `$XDG_DATA_HOME/zeptar/settings.ini` (else
@@ -220,8 +215,8 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
   all: it is in the file only while it differs from its default (slot 1), with its own comment; back at slot 1, the
   line and that comment leave the file again (docs/SAVE_STATES.md). Versus mode's keys
   (`versus_*`, docs/VERSUS.md) are not in the template either: they join the file once they are changed. Keys an earlier build wrote that mean nothing now
-  (`save_slot`, F6's quick-save slot until 2026-12-12) are read without a word and left out, with the comment right
-  above them, the next time the file is written (`render.c`, `retired_keys`).
+  (`save_slot`, F6's quick-save slot until 2026-12-12; the settings that went on 2026-12-26, [F1_MENU.md](F1_MENU.md)) are read without a word and left out, with the comment right
+  above them (but `menu_pause`'s, which was `show_fps`'s and `ui_scale`'s too), the next time the file is written (`render.c`, `retired_keys`).
 - **The format's version** (`settings_version`, the first key; `render.c`, `SETTINGS_VERSION`): 2 since the native
   renderer became the default (2026-12-06). Files written before have no such key: their template wrote
   `renderer = oracle` into every new file while the oracle was the default, so a player who always ran
@@ -238,11 +233,11 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
   with a window too.
 - **The command line wins** over the file (it is applied after it).
 - At start the native renderer logs what it runs with: `[render] native: modern; msaa 4, supersample
-  1, aspect auto, scale 0, filter bilinear / 2d nearest / picture bilinear, draw distance 1`.
+  1, aspect auto, scale 0, filter sharp, texture aa 4, draw distance 1`.
 - The in-game settings menu is the F1 menu ([F1_MENU.md](F1_MENU.md)): every key below live, written into
-  this file at once; it adds `volume`, `menu_pause`, `show_fps` and `ui_scale`.
+  this file at once; it adds `volume`, `show_fps` and `ui_scale`.
   1, aspect auto, scale 0, filter bilinear / 2d nearest / picture bilinear, draw distance 1` (since the texture-sharpness change:
-  `filter bicubic / 2d nearest / picture bilinear, sharpness 100, texture aa 4, draw distance 1`).
+  `filter sharp, texture aa 4, draw distance 1`).
 - The in-game settings menu is out of M2's scope (QoL, later); it would call `set_option` and write
   the file.
 

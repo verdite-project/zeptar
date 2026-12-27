@@ -168,20 +168,13 @@ const char *port_controls_first_key(int action);
 /* the same, or a controller button when it has only those ("Pad y") */
 const char *port_controls_first_bound(int action);
 
-/* the mouse: sensitivity (1.0 = 0.15 degrees a count, 0.05 .. 20), invert Y, mouse look on, the rendered
- * camera leading with the mouse's movement the game has not taken yet (docs/CONTROLS.md, "Mouse look") */
+/* the mouse: sensitivity (1.0 = 0.15 degrees a count, 0.05 .. 20), invert Y, mouse look on */
 double port_controls_mouse_sensitivity(void);
 void port_controls_set_mouse_sensitivity(double sensitivity);
 int port_controls_mouse_invert_y(void);
 void port_controls_set_mouse_invert_y(int invert);
 int port_controls_mouse_look(void);
 void port_controls_set_mouse_look(int on);
-int port_controls_mouse_lead(void);
-void port_controls_set_mouse_lead(int on);
-/* the mouse in the game's own menus (docs/CONTROLS.md, "Mouse in menus"; on by default): the pointer is free there,
- * hovering moves the game's cursor to the entry under it, a click confirms it, the wheel scrolls */
-int port_controls_menu_mouse(void);
-void port_controls_set_menu_mouse(int on);
 
 /* writes the [controls] section of the settings file afresh (the rest of the file is kept, in its layout:
  * port/render/render.c, settings_write); 0, or -1 */
@@ -281,7 +274,7 @@ void port_controls_state_loaded(void);
 /* --kbm-events' `axis` lines: the controller axis' position (SDL_GamepadAxis; -32768 .. 32767), 0 without one */
 int port_controls_synthetic_axis(int axis);
 /* options: --kbm-events FILE, --kbm-log, --kbm-window WxH, --mouse-sensitivity S, --mouse-invert-y 0|1,
- * --mouse-look 0|1, --mouse-lead 0|1, --menu-mouse 0|1; 1 when taken */
+ * --mouse-look 0|1; 1 when taken */
 int port_controls_parse_option(int argc, char **argv, int *i);
 const char *port_controls_usage(void);
 

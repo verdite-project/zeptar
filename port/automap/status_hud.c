@@ -4,7 +4,7 @@
  * place clear of the game's icons and gauges, --status-test.
  *
  * The layout rule (in edge coordinates, so the same at every aspect ratio):
- * - the minimap sits in its corner; the area's name (automap_minimap_area_name) is drawn over it, inside its frame: it
+ * - the minimap sits in its corner; the area's name is drawn over it, inside its frame: it
  *   takes no room;
  * - the top corners start under the HP and MP gauges (PORT_STATUS_TOP); the top left one under the status row too,
  *   while it shows;
@@ -129,7 +129,7 @@ static void layout_step(const PortStatusHud *h, int on) {
     L->minimap = port_automap.enabled && port_automap.minimap && player.in_play && player.has_map &&
                  !port_automap_full_open() && port_automap_plan() != NULL;
     L->side = (float)PORT_STATUS_SCREEN_H * (float)port_automap.minimap_size / 100.0f;
-    L->name = L->minimap && port_automap.minimap_name;
+    L->name = L->minimap;
     L->drop = dodge_step(&down, L->drop, row_drop(h, L, on));
     L->map_y = L->bottom ? PORT_STATUS_SCREEN_H - PORT_STATUS_MARGIN - L->side
                          : PORT_STATUS_TOP + PORT_STATUS_GAP + L->drop;

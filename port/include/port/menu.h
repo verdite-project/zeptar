@@ -37,7 +37,7 @@ unsigned int menu_pad_filter(unsigned int held);
 int menu_open_controller_bindings(void);
 /* 1 while the menu is open (the game gets no input; no fast forward) */
 int menu_holds_input(void);
-/* 1 while the game is to be held still: the menu is open, the menu_pause setting is on, it is not a headless
+/* 1 while the game is to be held still: the menu is open (the developers' with its Run While Open off), it is not a headless
  * screenshot run, and no save state, quick save or teleport request waits for the game */
 int menu_paused(void);
 /* each vblank (host): the --ui-open, --ui-shot and --ui-set due */

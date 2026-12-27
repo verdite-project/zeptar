@@ -1,8 +1,9 @@
 # The automap's trail modes (docs/AUTOMAP.md "The trail"): the fog test's walk in area 3 (tools/kbm/automap_walk.txt),
-# the full map and the minimap taken with automap_trail off, recent (10 steps) and full. Each run's log line
+# the full map and the minimap taken with automap_trail off, recent (60 steps) and full. Each run's log line
 # "[automap] trail: ..." (written as a picture is taken) must show:
 #   - every mode: the same cells walked and the same odometer (the trail is recorded the same in every mode);
-#   - off and full: no Recent cells; recent: some, fewer than were walked (the walk is longer than 10 steps);
+#   - off and full: no Recent cells; recent: some, no more than were walked (the walk is shorter than 60 steps; the
+#     trail's end is st_automap_test's);
 #   - the pictures: off and full differ (the trail is drawn), recent differs from both.
 # ST_DATA_DIR is a folder of the test's own.
 #
@@ -19,12 +20,12 @@ set(ENV{ST_DATA_DIR} ${DIR}/data)
 foreach(mode off recent full)
     file(MAKE_DIRECTORY ${DIR}/${mode})
     execute_process(COMMAND ${EXE} --disc ${DISC} --headless --no-audio --render-settings none --skip-frontend
-            --renderer native --window 1280x720 --automap --automap-trail ${mode} --automap-trail-steps 10
+            --renderer native --window 1280x720 --automap --automap-trail ${mode}
             --teleport 3:2 --kbm-events ${KBM}/automap_walk.txt --automap-shot full@1040,mini@1100
             --automap-shot-dir ${DIR}/${mode} --max-vblanks 1200
         RESULT_VARIABLE r OUTPUT_FILE ${DIR}/${mode}.log ERROR_FILE ${DIR}/${mode}.log)
     file(READ ${DIR}/${mode}.log text)
-    string(REGEX MATCH "trail: ${mode}, 10 steps: ([0-9]+) recent cells, [0-9]+ points kept, ([0-9]+) cells walked here, odometer ([0-9]+)"
+    string(REGEX MATCH "trail: ${mode}, 60 steps: ([0-9]+) recent cells, [0-9]+ points kept, ([0-9]+) cells walked here, odometer ([0-9]+)"
         m "${text}")
     if(NOT m)
         message(FATAL_ERROR "automap_trail: ${mode}: no trail line in the log (${DIR}/${mode}.log)")
@@ -45,7 +46,7 @@ if(walked_off LESS 50 OR NOT walked_off EQUAL walked_recent OR NOT walked_off EQ
         NOT odometer_off EQUAL odometer_recent OR NOT odometer_off EQUAL odometer_full)
     message(FATAL_ERROR "automap_trail: the modes recorded different trails (${walked_off}/${walked_recent}/${walked_full} cells)")
 endif()
-if(NOT recent_off EQUAL 0 OR NOT recent_full EQUAL 0 OR recent_recent LESS 10 OR NOT recent_recent LESS walked_recent)
+if(NOT recent_off EQUAL 0 OR NOT recent_full EQUAL 0 OR recent_recent LESS 10 OR recent_recent GREATER walked_recent)
     message(FATAL_ERROR "automap_trail: recent cells ${recent_off}/${recent_recent}/${recent_full} (off/recent/full)")
 endif()
 foreach(kind full_001040 mini_001100)

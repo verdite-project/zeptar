@@ -12,8 +12,8 @@
 // F1, or a controller's L3 + R3, opens and closes it; Escape, Start, or B with nothing open in the menu close it.
 // While it is open the game sees no input, the mouse cursor is shown, and the keyboard and the controller move
 // through it (Dear ImGui's navigation: arrows / d-pad, Enter / A, Escape / B; Ctrl+Tab or L1 / R1 change tabs).
-// By default the game holds still while it is open (menu_pause): platform_vblank keeps presenting pictures, with
-// the menu, until it closes, so the game's 20 Hz ticks and its state never see the menu. A save state, quick
+// The game holds still while it is open (unless Tools > Run While Open is ticked): platform_vblank keeps presenting
+// pictures, with the menu, until it closes, so the game's 20 Hz ticks and its state never see the menu. A save state, quick
 // save or teleport asked for in the menu lets the game run until it is taken.
 #include <SDL3/SDL.h>
 
@@ -83,6 +83,7 @@ bool ready;
 bool headless;
 bool pause_headless; // --menu-pause-headless: the menus hold the game headless too (tests of the pause)
 bool is_open;
+bool run_while_open; // Tools > Run While Open: the game plays on under this menu, for this session only
 int tab_now;            // the tab shown
 int tab_request = -1;   // a tab to select at the next frame (--ui-open, L1 / R1, Ctrl+Tab)
 bool focus_request;     // the window takes the keyboard and controller focus at the next frame
@@ -848,6 +849,8 @@ void tools_tab() {
     int option_count = 0;
     const Row *option_rows = menu_option_rows(&option_count);
     menu_draw_rows(option_rows, option_count);
+    ImGui::Checkbox("Run While Open", &run_while_open);
+    ImGui::TextColored(colour_dim, "The game plays on under this menu. Off again at the next start.");
     const char *message = port_state_message();
     if (message != nullptr && message[0] != 0) {
         ImGui::Spacing();
@@ -1413,7 +1416,7 @@ extern "C" int menu_paused(void) {
     // card_screen_run's take-over, and closes them; held on, nothing would ever take it, the owner's freeze 12-12)
     bool held = player_menu::in_saves()
                     ? port_saves_waiting() != 0
-                    : ((is_open || player_menu::is_open()) && (int_of("menu_pause") != 0 || player_menu::in_setup() || player_menu::in_mod_page())) ||
+                    : (is_open && !run_while_open) || player_menu::is_open() ||
                           (port_automap_full_open() && port_automap.pause);
     return held && (!headless || pause_headless) && shot_count == 0 && !port_state_pending() &&
            port_quick_wanted() == PORT_QUICK_NONE;

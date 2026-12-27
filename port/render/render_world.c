@@ -488,16 +488,6 @@ static int block_seen(const RWorldBlock *b) {
     return (seen[b->id >> 3] >> (b->id & 7)) & 1;
 }
 
-/* the Shadow Tower's shaft with seamless doors: the record has blocks of its other sections (game/st_shaft.c) */
-static int in_shaft(const World *o) {
-    int i = o->w->n_blocks, end = i + o->w->n_extra;
-
-    while (i < end && o->blocks[i].id < 512) {
-        i++;
-    }
-    return i < end;
-}
-
 /* the blocks modern draws: retail's (the latest tick's); with the extended draw distance or a wider view
  * the PVS blocks it did not draw that are in range and view; M2h, when the camera interpolates: those seen
  * from the picture's camera, and the previous tick's blocks the latest did not draw (they are static: one
@@ -505,8 +495,7 @@ static int in_shaft(const World *o) {
  * Seen as far as the fog (docs/M2_2D.md section 4): `fog_far` > 0, at any draw distance. Retail's range is measured to a
  * block's corner, in a straight line, and the fog by the depth in the picture: a long hall's walls at the picture's edges,
  * a cave's rocks and the tower's large blocks come into view before the fog has covered them, popping in. A block is drawn
- * until all of it is past that depth: with Reduce Pop-In (draw_to_fog), and always with a seamless door open or down the
- * Shadow Tower's shaft (`fog_far` 0: retail's range, scaled by the draw distance) */
+ * until all of it is past that depth (`fog_far` 0, a scene with no fog: retail's range, scaled by the draw distance) */
 static int select_blocks(const World *o, const World *po, const RCamera *cam, int moved, float draw_distance,
     float wide, double fog_far) {
     const RWorldView *w = o->w;
@@ -1067,7 +1056,7 @@ void render_world_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *p
     const RInterp *ip = ctx->ip;
     RCamera cam;
     int moved;
-    double fog_far = 0.0;
+    double fog_far;
 
     if (!world_open(chunk, &o)) {
         return;
@@ -1086,12 +1075,9 @@ void render_world_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *p
     } else if (!render_camera_of(ctx->cur, &cam)) {
         return;
     }
-    /* drawn until the fog covers them (select_blocks): with Reduce Pop-In, and always through an open seamless door and
-     * down the tower's shaft, whose large blocks would pop in at the doorway (the depth the fog covers all from:
+    /* drawn until the fog covers them (select_blocks), so that nothing pops in (the depth the fog covers all from:
      * render.c, RUniforms.fog) */
-    if (ctx->settings->draw_to_fog > 0 || ctx->seam_cut != NULL || in_shaft(&o)) {
-        fog_far = o.w->depth_cue_near + (double)(o.w->depth_cue_far - o.w->depth_cue_near) * ctx->settings->draw_distance;
-    }
+    fog_far = o.w->depth_cue_near + (double)(o.w->depth_cue_far - o.w->depth_cue_near) * ctx->settings->draw_distance;
     /* (a flight's tick gives the drawers only the nearest blocks: the rest are the record's extra ones) */
     modern_world(&o, moved && prev != NULL && world_open(prev, &po) ? &po : NULL, &cam,
         moved || (ctx->cur != NULL && ctx->cur->flight.flight != 0), out,

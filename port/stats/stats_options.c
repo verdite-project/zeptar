@@ -20,13 +20,11 @@ typedef struct {
  * weaknesses of creatures you have not met yet) */
 static Option options[] = {
     {"stats_overlay", 1, 0, 1},
-    {"stats_compare", 1, 0, 1},
     {"stats_special", 1, 0, 1},
     {"stats_spoilers", 1, 0, 2},
     /* the optional gameplay fixes: off (retail's play) unless chosen */
     {"fix_weapon_element", 0, 0, 1},
     {"fix_focus_speed", 0, 0, 1},
-    {"fix_magic_attack_display", 0, 0, 1},
 };
 #define OPTIONS ((int)(sizeof options / sizeof options[0]))
 

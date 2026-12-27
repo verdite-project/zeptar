@@ -1,6 +1,6 @@
 // The settings rows' gates (port/ui/menu_tables.cpp row_blocked, docs/F1_MENU.md): which rows a setting greys out.
 // The PS1 look is the picture only (docs/M2_HIGHFPS.md section 10): with it on, Frame Interpolation and the rows that need
-// the high frame rate (Frame Cap, Camera Prediction, Smooth Texture Animation) stay usable; the picture features
+// the high frame rate (Frame Cap) stay usable; the picture features
 // (NEEDS_MODERN) are off. Frame Interpolation off still greys the high-rate rows. The settings are a stub here.
 #include <cstdio>
 #include <cstring>
@@ -75,15 +75,15 @@ static void expect_preview_sliders_live() {
     }
 }
 
-// Each key once, in its tab (docs/F1_MENU.md's table): what a page holds, and none of the 98 settings left out
+// Each key once, in its tab (docs/F1_MENU.md's table): what a page holds, and none of the 81 settings left out
 static void expect_tabs() {
     static const struct {
         const char *key, *tab;
     } places[] = {{"interpolate", "display"},  {"show_fps", "display"},         {"game_speed", "gameplay"},
                   {"scale", "graphics"},       {"status_display", "interface"}, {"automap", "interface"},
                   {"hud_fade", "interface"},   {"shield_size", "graphics"},     {"fast_menu_loads", "gameplay"},
-                  {"ui_scale", "menu"},        {"menu_pause", "menu"},          {"versus_time", "gameplay"},
-                  {"stats_overlay", "interface"}, {"potions_first", "interface"}, {"message_dim", "graphics"}};
+                  {"ui_scale", "menu"},        {"versus_time", "gameplay"},
+                  {"stats_overlay", "interface"}, {"potions_first", "interface"}, {"texture_deband", "graphics"}};
     std::map<std::string, std::string> tab_of;
     auto add = [&tab_of](const menu::Row *rows, int count, const char *tab) {
         for (int k = 0; k < count; k++) {
@@ -100,7 +100,7 @@ static void expect_tabs() {
     }
     const menu::Row *own = menu::menu_option_rows(&options); // (General's Menu; the developers' Tools)
     add(own, options, "menu");
-    constexpr size_t settings_in_all = 98; // (a new setting: one more)
+    constexpr size_t settings_in_all = 81; // (a new setting: one more)
     if (tab_of.size() != settings_in_all) {
         std::printf("FAIL: %zu settings in the tables, not %zu\n", tab_of.size(), settings_in_all);
         failures++;
@@ -128,9 +128,9 @@ static void expect_game_speed() {
 // An option of another (menu::SUB) stands under it: never first in its group, and it needs something the row above it
 // does not make up for (a setting it is off with)
 static void expect_sub_rows() {
-    const unsigned gates = menu::NEEDS_HIGH_RATE | menu::NEEDS_CRT_CUSTOM | menu::NEEDS_TWIN_STICK | menu::NEEDS_SHARP |
+    const unsigned gates = menu::NEEDS_HIGH_RATE | menu::NEEDS_CRT_CUSTOM | menu::NEEDS_TWIN_STICK |
                            menu::NEEDS_TEXELS | menu::NEEDS_RUN | menu::NEEDS_MAP | menu::NEEDS_MINIMAP |
-                           menu::NEEDS_TRAIL | menu::NEEDS_STATS;
+                           menu::NEEDS_STATS;
     int tabs = 0;
     const menu::Tab *t = menu::settings_tabs(&tabs);
     for (int i = 0; i < tabs; i++) {
@@ -149,16 +149,14 @@ static void expect_sub_rows() {
 static void expect_parents() {
     static const struct {
         const char *key, *parent, *off, *on;
-    } options[] = {{"sharpness", "filter", "bicubic", "sharp"},
-                   {"texture_deband", "filter", "bilinear", "nearest"},
+    } options[] = {{"texture_deband", "filter", "bilinear", "nearest"},
                    {"walk_speed", "run_button", "0", "1"},
                    {"automap_pause", "automap", "0", "1"},
                    {"automap_minimap", "automap", "0", "1"},
                    {"automap_cheat_reveal", "automap", "0", "1"},
                    {"automap_minimap_size", "automap", "0", "1"},
                    {"automap_minimap_size", "automap_minimap", "0", "1"},
-                   {"automap_trail_steps", "automap_trail", "full", "recent"},
-                   {"stats_compare", "stats_overlay", "0", "1"},
+                   {"stats_special", "stats_overlay", "0", "1"},
                    {"stats_spoilers", "stats_overlay", "0", "1"},
                    {"crt_glow", "crt", "strong", "custom"},
                    {"stick_turn_speed", "stick_controls", "tank", "twin"}};
@@ -181,7 +179,7 @@ int main() {
     expect_game_speed();
     expect_preview_sliders_live();
     expect_tabs();
-    static const char *high_rate[] = {"frame_cap", "extrapolate_camera", "smooth_texture_anim"};
+    static const char *high_rate[] = {"frame_cap"};
 
     settings = {{"renderer", "native"}, {"ps1_look", "1"}, {"interpolate", "1"}};
 #ifdef ST_HAVE_VULKAN

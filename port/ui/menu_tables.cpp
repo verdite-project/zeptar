@@ -39,8 +39,6 @@ const Choice filters_3d[] = {{"Bicubic", "bicubic"}, {"Sharp", "sharp"}, {"Bilin
                              {"3-Point (N64)", "3point"}, {"Nearest", "nearest"}};
 const Choice texture_aas[] = {{"Off", "1"}, {"2x", "2"}, {"4x", "4"}, {"8x", "8"}, {"16x", "16"}};
 const Choice fog_shapes[] = {{"Planar (PS1)", "planar"}, {"Radial", "radial"}};
-const Choice filters_2d[] = {{"Nearest", "nearest"}, {"Bilinear", "bilinear"}};
-const Choice filters_picture[] = {{"Nearest", "nearest"}, {"Bilinear", "bilinear"}, {"Sharp Bilinear", "sharp"}};
 const Choice distances[] = {{"1x (PS1)", "1"}, {"1.5x", "1.5"}, {"2x", "2"}, {"3x", "3"},
                             {"4x", "4"},  {"6x", "6"},  {"8x", "8"}, {"12x", "12"}, {"16x", "16"}};
 const Choice crts[] = {{"Off", "off"}, {"Subtle", "subtle"}, {"Strong", "strong"}, {"Custom", "custom"}};
@@ -65,12 +63,6 @@ const Row display_rows[] = {
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE},
     {"frame_cap", "Frame Cap", "Maximum FPS. With V-Sync on, only caps below the refresh rate apply.",
      RowKind::choice, frame_caps, COUNT(frame_caps), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_HIGH_RATE | SUB},
-    {"smooth_texture_anim", "Smooth Texture Animation",
-     "Interpolates animated textures such as flowing lava. Visual only.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_HIGH_RATE | SUB},
-    {"extrapolate_camera", "Camera Prediction",
-     "Predicts the camera one update ahead to remove turning latency. May overshoot slightly when a turn stops.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_HIGH_RATE | SUB},
     {"vsync", "V-Sync", "Syncs frames to the display's refresh rate to prevent tearing.",
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_WINDOW},
     {"show_fps", "FPS Counter", "Shows FPS and frame time in the top-right corner.",
@@ -121,19 +113,12 @@ const Row graphics_rows[] = {
      "Filtering for 3D textures. Bicubic is smooth and detailed, Sharp keeps square texels with soft edges, Bilinear "
      "is the softest.",
      RowKind::choice, filters_3d, COUNT(filters_3d), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
-    {"sharpness", "Sharpness", "Strength of the Sharp filter. 0 matches Bilinear.", RowKind::slider, nullptr, 0, 0, 100,
-     1, "%d", NEEDS_NATIVE | NEEDS_MODERN | NEEDS_SHARP | PREVIEW | SUB, true},
     {"texture_deband", "Texture Debanding",
      "Smooths banding in shading painted into textures. Texels stay crisp.",
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | NEEDS_TEXELS | PREVIEW | SUB},
     {"texture_aa", "Anisotropic Filtering",
      "Keeps distant and angled textures sharp without shimmer. Higher values cost more GPU time.",
      RowKind::choice, texture_aas, COUNT(texture_aas), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
-    {"filter_2d", "2D Filter", "Filtering for text, HUD and menus. Nearest keeps pixel art sharp.",
-     RowKind::choice, filters_2d, COUNT(filters_2d), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
-    {"filter_picture", "Movie Filter",
-     "Filtering for movies, the title screen and loading screens. Sharp Bilinear keeps pixels even without blur.",
-     RowKind::choice, filters_picture, COUNT(filters_picture), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
     {nullptr, "View", "", RowKind::heading},
     {"fov", "Field of View",
      "FOV in degrees, measured at 4:3. The PS1 default is 56. Does not affect versus mode.",
@@ -142,9 +127,6 @@ const Row graphics_rows[] = {
     {"draw_distance", "Draw Distance",
      "Distance at which the world is drawn. Fog moves out with it; creatures and objects keep their original range.",
      RowKind::choice, distances, COUNT(distances), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
-    {"draw_to_fog", "Reduce Pop-In",
-     "Draws walls and terrain until fog hides them. Fog distance does not change.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
     {"shield_size", "Shield Size",
      "Size of the raised shield on screen, relative to the original.",
      RowKind::slider, nullptr, 0, 60, 100, 5, "%d%%", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW, true},
@@ -165,8 +147,6 @@ const Row graphics_rows[] = {
      "How darkness builds with distance. Planar uses depth, as on PS1. Radial uses true distance and is darker at the "
      "screen edges.",
      RowKind::choice, fog_shapes, COUNT(fog_shapes), 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
-    {"dither", "Dithering", "Renders the 3D scene at 10 bits and dithers it to remove banding in dark gradients and fog.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
     {nullptr, "Post-Processing", "", RowKind::heading},
     {"vignette", "Vignette", "Darkens the screen corners. 0 is off.", RowKind::slider, nullptr, 0, 0, 100, 5, "%d",
      NEEDS_NATIVE | NEEDS_MODERN | PREVIEW, true},
@@ -176,9 +156,6 @@ const Row graphics_rows[] = {
     {"geometry_fixes", "Geometry Fixes",
      "Fills missing surfaces, straightens stretched textures and evens out one stairway, including its collision.",
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN | PREVIEW},
-    {"message_dim", "Inscription Dimming",
-     "Keeps the screen dimmed while reading wall inscriptions, as with dialogue. Fixes the dark flash when one closes.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
 };
 
 const Row audio_rows[] = {
@@ -201,8 +178,6 @@ const Choice stats_spoilers[] = {{"Figures Only", "0"}, {"Hidden Effects", "1"},
 const int game_speeds[] = {60, 75, 100, 125, 150}; // (port/host.h: PORT_GAME_SPEED_MIN, MAX)
 
 const int walk_speeds[] = {50, 60, 70, 75, 80, 85, 90, 95, 100};
-const Choice versus_opponents[] = {{"Player 2", "0"}, {"Computer (Easy)", "1"}, {"Computer (Normal)", "2"},
-    {"Computer (Hard)", "3"}};
 const Choice versus_times[] = {{"30 s (PS1)", "30"}, {"45 s", "45"}, {"60 s", "60"}, {"75 s", "75"},
     {"99 s", "99"}, {"No Limit", "0"}};
 const int versus_damages[] = {10, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400};
@@ -237,11 +212,7 @@ const Row gameplay_rows[] = {
      "elemental damage, and it counts as Fire.", RowKind::toggle},
     {"fix_focus_speed", "Focus and Speed Gauges", "FOCUS refills the magic gauge faster and SPEED refills the weapon gauge "
      "faster. In the original, neither affects refill speed.", RowKind::toggle},
-    {"fix_magic_attack_display", "Magic Attack Display", "EQUIP INFO shows the magic attack that spells hit with. Display "
-     "only.", RowKind::toggle},
     {nullptr, "Versus Mode", "", RowKind::heading},
-    {"versus_opponent", "Opponent", "Player 1's opponent. Also in the versus mode menu.", RowKind::choice, versus_opponents,
-     COUNT(versus_opponents)},
     {"versus_time", "Round Time", "Length of a round. Applies from the next round.", RowKind::choice, versus_times,
      COUNT(versus_times)},
     {"versus_damage_1p", "Player 1 Damage", "Damage dealt by player 1's creature.", RowKind::slider, nullptr, 0, 10,
@@ -252,8 +223,6 @@ const Row gameplay_rows[] = {
      "defeats a creature in one hit. Applies from the next round.", RowKind::toggle},
     {"versus_2d", "2D Controls", "Left and right move toward or away from the opponent; up and down circle around it. "
      "Creatures always face each other.", RowKind::toggle},
-    {"versus_prompts", "Button Prompts", "Shows button prompts at the bottom of versus mode's menus.",
-     RowKind::toggle},
 };
 
 const Row menu_rows[] = {
@@ -261,7 +230,6 @@ const Row menu_rows[] = {
     {"ui_scale", "Menu Size",
      "Text size in this menu.",
      RowKind::slider, nullptr, 0, 50, 200, 10, "%d%%"},
-    {"menu_pause", "Pause While Open", "Pauses the game while this menu is open.", RowKind::toggle},
 };
 
 // the automap (port/automap/automap.c's keys, docs/AUTOMAP.md)
@@ -287,15 +255,9 @@ const Row interface_rows[] = {
      nullptr, 0, 0, 0, 1, "%d", NEEDS_MAP | SUB},
     {"automap_full_opacity", "Map Opacity", "Opacity of the full map. 100% is solid.",
      RowKind::slider, nullptr, 0, 40, 100, 5, "%d%%", NEEDS_MAP | SUB},
-    {"automap_fog_reach", "Reveal Radius",
-     "How far the map is revealed around you, in blocks of 16 m. Walls block it.",
-     RowKind::slider, nullptr, 0, 1, 6, 1, "%d", NEEDS_MAP | SUB},
     {"automap_trail", "Trail",
      "Shows where you have walked as a lighter floor. Recent shows only your latest steps.",
      RowKind::choice, map_trails, COUNT(map_trails), 0, 0, 1, "%d", NEEDS_MAP | PREVIEW | SUB},
-    {"automap_trail_steps", "Trail Length",
-     "Steps shown by the Recent trail, at about two per second of walking.",
-     RowKind::slider, nullptr, 0, 10, 400, 10, "%d", NEEDS_MAP | NEEDS_TRAIL | PREVIEW | SUB, true},
     {nullptr, "Minimap", "", RowKind::heading},
     {"automap_minimap", "Minimap", "Shows the map around you in a corner of the screen.",
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_MAP | PREVIEW},
@@ -307,21 +269,13 @@ const Row interface_rows[] = {
      RowKind::slider, nullptr, 0, 1, 8, 1, "%d", NEEDS_MAP | NEEDS_MINIMAP | PREVIEW | SUB, true},
     {"automap_minimap_opacity", "Opacity", "Opacity of the minimap. 100% is solid.",
      RowKind::slider, nullptr, 0, 20, 100, 5, "%d%%", NEEDS_MAP | NEEDS_MINIMAP | PREVIEW | SUB, true},
-    {"automap_minimap_area_name", "Area Name",
-     "Shows the world and area name on the minimap's edges. Hidden while the area title shows.",
-     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_MAP | NEEDS_MINIMAP | PREVIEW | SUB},
     {nullptr, "Item Screens", "", RowKind::heading},
     {"potions_first", "Potions First",
      "Lists potions first in the item use menu.",
      RowKind::toggle},
-    {"two_handed_note", "Two-Handed Note",
-     "Marks two-handed weapons on the equip screen. They cannot be used with a shield.",
-     RowKind::toggle},
     {"stats_overlay", "Item Stats",
      "Adds pages of hidden stats to item screens, opened with the Item Stats button, and names and stats on picked-up items.",
      RowKind::toggle},
-    {"stats_compare", "Compare", "Compares the item with your equipped gear: max HP/MP, attack, defense, "
-     "weight and attributes.", RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_STATS | SUB},
     {"stats_special", "Special", "Shows hidden effects such as regeneration, drain or element, plus durability "
      "and repair price.", RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_STATS | SUB},
     {"stats_spoilers", "Spoilers", "How much the pages reveal. Everything includes the weaknesses of creatures you "
@@ -436,9 +390,6 @@ const char *row_blocked(const Row &row, bool headless) {
     if ((row.needs & NEEDS_TWIN_STICK) && !is("stick_controls", "twin")) {
         return "Requires Stick Controls set to Twin-Stick.";
     }
-    if ((row.needs & NEEDS_SHARP) && !is("filter", "sharp")) {
-        return "Requires Texture Filter set to Sharp.";
-    }
     if ((row.needs & NEEDS_TEXELS) && !is("filter", "sharp") && !is("filter", "nearest")) {
         return "Requires Texture Filter set to Sharp or Nearest.";
     }
@@ -450,9 +401,6 @@ const char *row_blocked(const Row &row, bool headless) {
     }
     if ((row.needs & NEEDS_MINIMAP) && is("automap_minimap", "0")) {
         return "Requires Minimap.";
-    }
-    if ((row.needs & NEEDS_TRAIL) && !is("automap_trail", "recent")) {
-        return "Requires Trail set to Recent.";
     }
     if ((row.needs & NEEDS_STATS) && is("stats_overlay", "0")) {
         return "Requires Item Stats.";

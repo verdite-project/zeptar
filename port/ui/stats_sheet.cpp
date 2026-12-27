@@ -24,7 +24,6 @@ extern "C" {
 #include <port/stats.h>
 #include "../stats/stats_model.h"
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
-int port_two_handed_note_enabled(void);
 }
 
 namespace {
@@ -1030,12 +1029,11 @@ void write_item(Writer &w, const Focus &f, const ItemFigures &figures) {
         write_consumable(w, f.item, f.shop, special);
         return;
     }
-    const bool compare = f.compare && port_stats_option("stats_compare") != 0;
-    if (compare) {
+    if (f.compare) {
         write_compare(w, f, figures.now, figures.with);
     }
     if (f.item >= 0 && special) {
-        if (!compare) { // (nothing named it)
+        if (!f.compare) { // (nothing named it)
             w.title(item_name(f.item));
             if (f.own) {
                 write_worn(w, f);
@@ -1115,7 +1113,7 @@ StatsSheet stats_sheet_now() {
 }
 
 bool stats_two_handed_shown() {
-    return port_two_handed_note_enabled() && read_game() && game.screen == PORT_FOCUS_EQUIP_ITEM && game.id >= 0 &&
+    return read_game() && game.screen == PORT_FOCUS_EQUIP_ITEM && game.id >= 0 &&
            game.id < STATS_ITEMS && items[game.id].category == STATS_CAT_TWO_HANDED;
 }
 

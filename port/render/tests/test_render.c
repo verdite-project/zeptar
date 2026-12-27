@@ -246,8 +246,8 @@ static void test_record_shape(void) {
 }
 
 /* the message dim (docs/M2_2D.md): a record of an inscription's card (render_rec_message_dim) gets talk_draw_overlay's
- * hold, a subtractive 16 over the screen, as the first of its R_LAYER_2D items, in modern with message_dim on only */
-static int message_dim_case(int flag, int option, int ps1_look, RDrawList *l) {
+ * hold, a subtractive 16 over the screen, as the first of its R_LAYER_2D items, in modern only */
+static int message_dim_case(int flag, int ps1_look, RDrawList *l) {
     /* a scene item (a flat quad at OT entry 5), then two 2D items (flat quads: the card, the HUD) */
     static const r_u32 quad[5] = { 0x28404040u, 0x00100010u, 0x00100020u, 0x00200010u, 0x00200020u };
     static const r_u8 layers[3] = { R_LAYER_SCENE, R_LAYER_2D, R_LAYER_2D };
@@ -285,7 +285,6 @@ static int message_dim_case(int flag, int option, int ps1_look, RDrawList *l) {
         return -1;
     }
     memset(&s, 0, sizeof s);
-    s.message_dim = option;
     s.ps1_look = ps1_look;
     memset(&ctx, 0, sizeof ctx);
     ctx.cur = f;
@@ -318,7 +317,7 @@ static void test_message_dim(void) {
     unsigned long before = render_2d_message_dims();
     int n, k;
 
-    n = message_dim_case(1, 1, 0, &l);
+    n = message_dim_case(1, 0, &l);
     CHECK(n == 4, "modern, an inscription's card: the dim added (%d primitives)", n);
     if (n == 4) {
         p = &l.prims[0];
@@ -338,15 +337,11 @@ static void test_message_dim(void) {
     CHECK(render_2d_message_dims() == before + 1, "counted once");
     free(l.prims);
     free(l.seq);
-    n = message_dim_case(1, 0, 0, &l);
-    CHECK(n == 3, "message_dim 0: the PS1's (no dim, %d primitives)", n);
-    free(l.prims);
-    free(l.seq);
-    n = message_dim_case(1, 1, 1, &l);
+    n = message_dim_case(1, 1, &l);
     CHECK(n == 3, "the PS1 look: the PS1's (no dim, %d primitives)", n);
     free(l.prims);
     free(l.seq);
-    n = message_dim_case(0, 1, 0, &l);
+    n = message_dim_case(0, 0, &l);
     CHECK(n == 3, "no inscription: no dim (%d primitives)", n);
     free(l.prims);
     free(l.seq);
@@ -1492,7 +1487,6 @@ static int draw_modern_at(const RPrim *prims, int n, int w, int h, float wide, i
     memset(&s, 0, sizeof s);
     s.draw_only = R_PATH_ALL;
     s.filter_3d = feat_filter;
-    s.filter_2d = RF_NEAREST;
     ctx.cur = render_latest();
     ctx.prev = NULL;
     ctx.t = 1.0f;
@@ -1999,7 +1993,6 @@ static int decal_scene(int object, int flat, int behind, int ot_base) {
     s.mode = RENDER_NATIVE;
     s.draw_only = R_PATH_ALL;
     s.filter_3d = RF_NEAREST;
-    s.filter_2d = RF_NEAREST;
     s.draw_distance = 1.0f;
     memset(&ctx, 0, sizeof ctx);
     ctx.cur = render_latest();
@@ -2323,7 +2316,6 @@ static int ground_scene_post(int kind, int sunk, int floor_far, int ot_base, int
     s.mode = RENDER_NATIVE;
     s.draw_only = R_PATH_ALL;
     s.filter_3d = RF_NEAREST;
-    s.filter_2d = RF_NEAREST;
     s.draw_distance = 1.0f;
     memset(&ctx, 0, sizeof ctx);
     ctx.cur = render_latest();

@@ -298,7 +298,7 @@ bool versus_view_wanted() {
     const PortVersusMoves *moves = nullptr;
     const int screen = port_versus_screen_now(&page, &moves, &count);
 
-    return screen != PORT_VERSUS_SCREEN_NONE && (page != 0 || render_settings.versus_prompts);
+    return screen != PORT_VERSUS_SCREEN_NONE;
 }
 
 void versus_view_draw(Canvas &canvas) {
@@ -308,7 +308,7 @@ void versus_view_draw(Canvas &canvas) {
 
     if (page != 0) {
         draw_window(canvas, page, std::span<const PortVersusMoves>(moves, size_t(count)));
-    } else if (render_settings.versus_prompts) {
+    } else {
         draw_prompts(canvas, screen_prompts(screen));
     }
 }

@@ -123,7 +123,7 @@ enum {
     R_PRIM_FOG = 1 << 7,        /* (R_SPACE_VIEW, modern) the record's depth cue (RFog) per pixel from the
                                    camera z, then its tint: the colours are the lit ones, before the cue */
     R_PRIM_NO_DITHER = 1 << 8,  /* the PS1 look does not dither it (E1h's dither bit off, or a rectangle) */
-    R_PRIM_2D = 1 << 9,         /* sampled with the 2D filter (RenderSettings.filter_2d), not the 3D one */
+    R_PRIM_2D = 1 << 9,         /* sampled nearest, not with the 3D filter */
     R_PRIM_GHOST = 1 << 10,     /* (modern) semi-transparent whatever the texel's STP bit, unlit (the first-person shield) */
     R_PRIM_WHOLE = 1 << 12,     /* (modern) a seamless door's plane does not cut it (its leaf) */
     R_PRIM_NO_AO = 1 << 11,     /* (modern, scene layer) drawn after the ambient occlusion: neither casts nor takes it
@@ -219,8 +219,8 @@ void render_rec_vs_begin(void);
 void render_rec_vs_end(const void *ot);
 /* The message dim (docs/M2_2D.md "The message dim"): the tick shows an inscription's text (talk_show_message:
  * talk_overlay_mode 2, the card fading in, shown or fading out). Retail keeps the screen dimmed behind a spoken
- * line's card (mode 0) but not behind an inscription's; the native renderer adds the same dim in modern when
- * render_settings.message_dim is on. Called by the world hook every tick (0 at frame_begin). */
+ * line's card (mode 0) but not behind an inscription's; the native renderer adds the same dim in
+ * modern. Called by the world hook every tick (0 at frame_begin). */
 void render_rec_message_dim(int on);
 /* The area entry's blackout (docs/GAMEPLAY.md "No blackout between areas"): the level (0..238) of the black quad
  * area_draw_entry_fade drew this tick, -1 for none. The native renderer leaves that quad out when
