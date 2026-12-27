@@ -1505,7 +1505,8 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     last_draw_ns = now;
     bool map = automap_view_visible();
     bool player = player_menu::is_open();
-    if (!is_open && !player && !map && !shot_opened && stats_view_shot_due() == nullptr) {
+    const bool hint = player_menu::hint_shows() && !port_automap_full_open(); // (the full map has that corner)
+    if (!is_open && !player && !map && !hint && !shot_opened && stats_view_shot_due() == nullptr) {
         return;
     }
     float scale = wanted_scale(h);
@@ -1530,6 +1531,9 @@ extern "C" void menu_draw(unsigned int fbo, int w, int h) {
     if (player) {
         player_menu::draw(w, h, (float)int_of("ui_scale") / 100.0f); // (over everything)
         sync_input(); // (an action may have closed it)
+    }
+    if (hint) {
+        player_menu::draw_hint(w, h);
     }
     if (help_text != nullptr || !is_open) {
         help_shown = help_text;

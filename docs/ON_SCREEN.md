@@ -14,8 +14,8 @@ icons at the sides, damage numbers at the lower left, the quick item row at the 
 | --- | --- | --- | --- |
 | Messages ("Saved", "Unlocked with BRASS KEY") | - | one line, centred over the gauges, 3 seconds; one too long for that in up to 4 lines under them | `port/platform/osd.c` |
 | Mods' texts and pictures | the mod's | where the mod puts them ([MODS.md](MODS.md)) | `port/platform/osd.c` |
-| FPS counter ("60 FPS") | `show_fps` | over the MP gauge, ending where it ends | `port/ui/hud_view.cpp` |
-| Hint ("F1 OPTIONS") | - | under the MP gauge, ending where it ends, 8 seconds at the start of play | `port/ui/hud_view.cpp` ([F1_MENU.md](F1_MENU.md)) |
+| FPS counter ("60 FPS") | `show_fps` | over the MP gauge, ending where it ends (under it while the hint shows) | `port/ui/hud_view.cpp` |
+| Hint ("F1 Settings") | - | the top right corner, over the MP gauge, 8 seconds at the start of play; not held to the rule (the other ports' plate, in the menu's font): drawn on the window, after the CRT filter | `port/ui/player_menu.cpp` ([F1_MENU.md](F1_MENU.md)) |
 | Status row | `status_display` | under the HP gauge: the game's own icons, moved by the renderer, darkening clockwise as their time passes | `port/render/render_status_row.c` ([AUTOMAP.md](AUTOMAP.md)) |
 | Minimap | `automap` | a corner; not held to the rule (a map needs finer lines): drawn on the window, after the CRT filter | `port/ui/automap_view.cpp` ([AUTOMAP.md](AUTOMAP.md)) |
 | An item held up | `stats_overlay` | its name under the gauges, what it does in the last lines, both in the middle on a dark band that fades out at its ends | `port/ui/stats_view.cpp` ([STATS.md](STATS.md)) |

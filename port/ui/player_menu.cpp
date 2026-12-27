@@ -245,6 +245,8 @@ struct Menu {
     int stick_direction = -1;
     // the hint (show_hint), in the game's vblanks: shown from `from` (fading in) until `until` (fading out)
     bool hint_done = false;
+    Rml::ElementDocument *hint_document = nullptr; // (the context's; null: did not load)
+    std::string hint_rml;                          // what it says now
     unsigned int hint_from = 0, hint_until = 0;
     // the preview (PreviewWatch): faded out; how much of the menu shows now (0..1), as last given to the page, and
     // when it last moved (0: from the next picture on); the presses so far (press), so a watch sees one
@@ -1789,6 +1791,10 @@ bool start(bool headless) {
         menu.context = nullptr;
         return false;
     }
+    menu.hint_document = menu.context->LoadDocument("hint.rml");
+    if (menu.hint_document == nullptr) {
+        port_log("[menu] the hint's document did not load: no hint\n");
+    }
     menu.document->AddEventListener(Rml::EventId::Mousedown, &menu.pointer);
     menu.rows = std::make_unique<PlayerRows>(headless);
     menu.model = std::make_unique<MenuModel>(*menu.rows);
@@ -1810,6 +1816,7 @@ void stop() {
     Rml::Shutdown();
     menu.context = nullptr;
     menu.document = nullptr;
+    menu.hint_document = nullptr;
     menu.setup.reset();
     menu.saves.reset();
     menu.model.reset();
@@ -2016,7 +2023,7 @@ void close() {
 }
 
 void show_hint(int seconds) {
-    if (!menu.started || menu.hint_done || menu.open || seconds <= 0) {
+    if (!menu.started || menu.hint_document == nullptr || menu.hint_done || menu.open || seconds <= 0) {
         return;
     }
     if (hint_opacity() <= 0.0f) {
@@ -2081,6 +2088,9 @@ PadLook pad_look_now() {
 void hint_done() {
     menu.hint_done = true;
     menu.hint_until = 0;
+    if (menu.hint_document != nullptr) {
+        menu.hint_document->Hide(); // (the context is the menu's too)
+    }
 }
 
 float hint_opacity() {
@@ -2324,8 +2334,8 @@ void size_text(float size, float ratio) {
 }
 
 // The context sized for the picture: ImGui's own units (the window's points: HiDPI's framebuffer is larger), as the
-// pointer's events give them; a dp of one game pixel at the menu's size
-void size_context(int w, int h, float size) {
+// pointer's events give them; a dp of one game pixel at the menu's size. Pixels a dp
+float fit_context(int w, int h) {
     ImVec2 view = ImGui::GetIO().DisplaySize;
     if (view.x <= 0.0f || view.y <= 0.0f) {
         view = ImVec2(float(w), float(h));
@@ -2333,7 +2343,14 @@ void size_context(int w, int h, float size) {
     float ratio = std::max(1.0f, std::min(view.x / fit_dp_w, view.y / fit_dp_h));
     menu.context->SetDimensions(Rml::Vector2i(int(view.x), int(view.y)));
     menu.context->SetDensityIndependentPixelRatio(ratio);
-    size_window(view.x / ratio, view.y / ratio);
+    return ratio;
+}
+
+// ... and the menu's window and text in it
+void size_context(int w, int h, float size) {
+    const float ratio = fit_context(w, h);
+    const Rml::Vector2i view = menu.context->GetDimensions();
+    size_window(float(view.x) / ratio, float(view.y) / ratio);
     size_text(size > 0.1f ? size : 1.0f, ratio);
 }
 
@@ -2377,6 +2394,35 @@ void draw(int w, int h, float size) {
     fade_preview(); // (after the layout: the spot goes where the focused row is now)
     menu.context->Update();
     scroll_to_focus();
+    render();
+}
+
+bool hint_shows() {
+    return menu.started && !menu.open && hint_opacity() > 0.0f;
+}
+
+void draw_hint(int w, int h) {
+    if (!hint_shows() || w <= 0 || h <= 0) {
+        return;
+    }
+    Rml::Element *plate = menu.hint_document->GetElementById("hint");
+    if (plate == nullptr) {
+        return;
+    }
+    pad_look_now(); // (the controller's pictures in the setting's look, before they are written)
+    const std::string keys =
+        prompts_on_pad() ? key_rml("Pad leftstick") + "<plus>+</plus>" + key_rml("Pad rightstick") : key_rml("F1");
+    log_prompts("hint", prompts_kind(keys));
+    if (std::string rml = keys + "<what>Settings</what>"; rml != menu.hint_rml) {
+        plate->SetInnerRML(rml);
+        menu.hint_rml = std::move(rml);
+    }
+    char opacity[16];
+    std::snprintf(opacity, sizeof opacity, "%.3f", double(hint_opacity()));
+    plate->SetProperty("opacity", opacity);
+    menu.hint_document->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
+    fit_context(w, h);
+    menu.context->Update();
     render();
 }
 

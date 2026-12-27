@@ -518,7 +518,7 @@ BUTTON option is taken over: it opens Key Bindings here, on the first action's f
 | Numbers | the option page's sound bar and knob |
 | Controller buttons | the BUTTON configuration's pad buttons (each with its CLUT); L3 / R3, the d-pad, Start and Select drawn |
 | Keys, mouse and controller buttons | drawn on blanks made from the disc's buttons (`port/ui/button_art.h`): see "Button pictures" |
-| All text, but the hint's (the game's font, below) | Cabin Regular and Bold (`third_party/cabin`, SIL Open Font License, the face verdite1's menus use), in mixed case (`font-family: text`; `faces` in `port/ui/menu_fonts.cpp`) |
+| All text | Cabin Regular and Bold (`third_party/cabin`, SIL Open Font License, the face verdite1's menus use), in mixed case (`font-family: text`; `faces` in `port/ui/menu_fonts.cpp`) |
 | Sizes | the name 14dp bold, rows and help 7.5dp, the help's title a tenth larger and bold, group headings a little smaller and bold |
 | Colours | the open section `#ffa648`, the focus `#e88a28`, group headings `#eeaa62`, labels and help `#d8e4de`, values `#f0f6f3`, notes and Off `#b2c2bc`, dimmed `#8b9892`: each at least 5.5:1 against the lightest of the stone under a panel |
 
@@ -570,8 +570,9 @@ state comes out the same.
 
 ### The hint
 
-Until the player opens a menu, a small plate under the game's MP gauge, at the HUD's own pixel size, names the keys:
-F1 and "OPTIONS", or L3 + R3 as pictures once a controller is in use (connected at the start, or its button pressed
+Until the player opens a menu, a small plate in the top right corner, as verdite1's and holyland's, names the keys. It is
+a document of its own (`port/ui/res/hint.rml`, `#hint` in `menu.rcss`, `player_menu::draw_hint`) in the menu's font, low
+enough to stay over the game's MP gauge, and Menu Size leaves it alone. It says F1 and "Settings", or L3 + R3 as pictures once a controller is in use (connected at the start, or its button pressed
 last: `player_menu::note_device`). It fades in two seconds into play (the area's frame hook running) for 8 seconds,
 and again for 5 when a controller is connected; once any menu has been opened it is not shown again that run. Counted
 in the game's vblanks. Never shown headless or with `--kbm-events` (the tests' pictures stay as they were), except as
