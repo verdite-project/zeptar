@@ -25,6 +25,7 @@
 
 #include "../gpu/gpu.h"
 #include "display.h"
+#include "window_icon.h"
 #include "saves.h"
 #include "../render/render.h"
 #include "../sdk/menu_load.h"
@@ -176,6 +177,9 @@ static int open_display(int hidden, int maximized) {
         want.title = window_title();
         window = d->open(&want);
         if (window != NULL) {
+            if (!hidden && port_window_icon_set(window) != 0) {
+                port_log("[platform] the window has no icon of its own\n");
+            }
             return 0;
         }
         port_log("[platform] the window on %s did not open (%s)%s\n", d->name, SDL_GetError(),
@@ -189,6 +193,7 @@ int platform_init(int flags) {
     headless = (flags & PLATFORM_HEADLESS) != 0;
     SDL_SetMainReady();
     SDL_SetHint(SDL_HINT_APP_NAME, "Shadow Tower");
+    SDL_SetHint(SDL_HINT_APP_ID, "zeptar"); /* (as the launcher's: a desktop finds the entry and its icon by it) */
     if (headless) {
         /* no display needed: the system's video driver when there is one (a hidden window),
          * else SDL's offscreen driver; no audio, no gamepads */

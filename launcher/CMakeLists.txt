@@ -30,17 +30,29 @@ add_library(st_monocypher STATIC ${CMAKE_SOURCE_DIR}/third_party/monocypher/mono
 target_include_directories(st_monocypher SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/third_party/monocypher)
 target_compile_options(st_monocypher PRIVATE -w -O2)
 
+if(WIN32)
+    set(ST_LAUNCHER_DESKTOP desktop_icon_windows.cpp)
+else()
+    set(ST_LAUNCHER_DESKTOP desktop_icon_linux.cpp desktop_places_linux.cpp)
+endif()
+
 # The launcher's parts without a window (no SDL): tested on their own (tests/launcher_test.cpp)
 add_library(st_launcher_core STATIC
     process.cpp game_process.cpp game_stopped.cpp report_lines.cpp setup_flow.cpp sha256.cpp release_update.cpp
-    curl_download.cpp update_check_thread.cpp mod_list.cpp mod_fetch.cpp
+    curl_download.cpp update_check_thread.cpp mod_list.cpp mod_fetch.cpp file_text.cpp
+    # the icon (docs/LAUNCHER.md, "The icon"), read with the game's own reader
+    icon_files.cpp ${ST_LAUNCHER_DESKTOP} ${CMAKE_SOURCE_DIR}/port/platform/card_icon.c
     # the crash report, with the parts the game's report is made of (docs/PROBLEM_REPORTS.md)
     crash_report.cpp ${CMAKE_SOURCE_DIR}/port/report/pc_facts.cpp ${CMAKE_SOURCE_DIR}/port/report/report_bundle.cpp
     ${CMAKE_SOURCE_DIR}/port/report/report_text.cpp ${CMAKE_SOURCE_DIR}/port/report/zip_archive.cpp)
-target_include_directories(st_launcher_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/port/report)
-target_compile_options(st_launcher_core PRIVATE ${ST_LAUNCHER_FLAGS})
+target_include_directories(st_launcher_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/port/report
+    ${CMAKE_SOURCE_DIR}/port/include)
+target_compile_options(st_launcher_core PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${ST_LAUNCHER_FLAGS}> $<$<COMPILE_LANGUAGE:C>:-Wall -Wextra>)
 target_compile_definitions(st_launcher_core PRIVATE ZEPTAR_VERSION="${ZEPTAR_VERSION}")
 target_link_libraries(st_launcher_core PUBLIC st_update_core st_cjson st_monocypher)
+if(WIN32)
+    target_link_libraries(st_launcher_core PUBLIC ole32 shell32 uuid) # (desktop_icon_windows.cpp)
+endif()
 set_target_properties(st_launcher_core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 
 # The pages, their style sheet and Cabin, carried inside the launcher (launcher_files.h)
@@ -75,11 +87,12 @@ add_executable(zeptar_launcher main.cpp session.cpp setup_pages.cpp stopped_page
     update_page.cpp update_offer.cpp self_update.cpp mod_page.cpp ${ST_LAUNCHER_INSTALLATION} port_log.cpp
     ${CMAKE_BINARY_DIR}/gen/launcher_files.cpp
     # the F1 menu's drawn pictures (the lenses: port/ui/game_art.h), with the disc reader it is built with
-    ${CMAKE_SOURCE_DIR}/port/ui/game_art.cpp ${CMAKE_SOURCE_DIR}/port/platform/disc.c)
+    ${CMAKE_SOURCE_DIR}/port/ui/game_art.cpp ${CMAKE_SOURCE_DIR}/port/platform/disc.c
+    ${CMAKE_SOURCE_DIR}/port/platform/window_icon.c)
 set_target_properties(zeptar_launcher PROPERTIES OUTPUT_NAME zeptar-launcher CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}) # (beside zeptar, which it runs)
 target_include_directories(zeptar_launcher PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/port/ui
-    ${CMAKE_SOURCE_DIR}/port/include)
+    ${CMAKE_SOURCE_DIR}/port/platform ${CMAKE_SOURCE_DIR}/port/include)
 # (fonts.cpp makes RmlUi's FreeType font engine itself, from its source folder, as the F1 menu's menu_fonts.cpp)
 set_property(SOURCE fonts.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/third_party/rmlui/Source/Core")
 target_compile_options(zeptar_launcher PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${ST_LAUNCHER_FLAGS}>)
@@ -97,11 +110,11 @@ add_dependencies(zeptar_launcher zeptar) # (it runs the game beside it)
 add_executable(st_launcher_fake_game tests/fake_game.cpp)
 target_compile_options(st_launcher_fake_game PRIVATE ${ST_LAUNCHER_FLAGS})
 set_target_properties(st_launcher_fake_game PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
-add_executable(st_launcher_test tests/launcher_test.cpp)
+add_executable(st_launcher_test tests/launcher_test.cpp ${CMAKE_SOURCE_DIR}/port/platform/disc.c port_log.cpp)
 target_link_libraries(st_launcher_test PRIVATE st_launcher_core)
 # (the release key as the launcher carries it: test_release_key checks what it refuses)
 target_compile_definitions(st_launcher_test PRIVATE ZEPTAR_RELEASE_KEY_HEX="${ZEPTAR_RELEASE_KEY_HEX}")
-target_compile_options(st_launcher_test PRIVATE ${ST_LAUNCHER_FLAGS})
+target_compile_options(st_launcher_test PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${ST_LAUNCHER_FLAGS}>)
 set_target_properties(st_launcher_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 if(WIN32)
     target_link_options(st_launcher_test PRIVATE -static)

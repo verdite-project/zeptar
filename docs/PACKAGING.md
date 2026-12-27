@@ -17,7 +17,8 @@ so the launcher knows its version (its updates; `zeptar-launcher --version` says
 package scripts check it). The scripts check that the programs need nothing the package does not carry. The
 licences (`packaging/licenses.sh`): Zeptar's (MIT), the decomp's (MIT), SDL3, RmlUi, FreeType (FTL), Dear ImGui, Cabin (OFL), cJSON,
 Monocypher. `docs/release/README.txt` is the player's README. The
-icon (`packaging/appimage/zeptar.svg`) is our own drawing in the F1 menu's colours.
+icon (`packaging/appimage/zeptar.svg`) is our own drawing in the F1 menu's colours; once the player's disc is known,
+the game's own save icon takes its place ([LAUNCHER.md](LAUNCHER.md), "The icon").
 
 The installer's `AppId` (`zeptar.iss`) is Zeptar's alone: never change it, and never give another port this one.
 

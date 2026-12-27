@@ -24,8 +24,11 @@
 #include <thread>
 
 #include "crash_report.h"
+#include "desktop_icon.h"
+#include "file_text.h"
 #include "game_process.h"
 #include "game_stopped.h"
+#include "icon_files.h"
 #include "mod_fetch.h"
 #include "mod_list.h"
 #include "mod_list_key.h"
@@ -627,6 +630,82 @@ void test_mod_fetch(const fs::path &scratch) {
     CHECK(mod_list_source().site == "https://verdite.org/mods/zeptar/");
 }
 
+// A made-up save picture: red at the top left, see-through but for that
+PortCardIcon made_up_icon() {
+    PortCardIcon icon{};
+    icon.rgba[0] = 255;
+    icon.rgba[3] = 255;
+    return icon;
+}
+
+std::uint32_t little32(const std::string &bytes, std::size_t at) {
+    std::uint32_t value = 0;
+    for (std::size_t i = 4; i-- > 0;)
+        value = value << 8 | static_cast<unsigned char>(bytes.at(at + i));
+    return value;
+}
+
+void test_icon_files() {
+    const std::string png = icon_png(made_up_icon(), 2);
+    CHECK(png.starts_with("\x89PNG\r\n\x1a\n") && png.substr(12, 4) == "IHDR" && png.at(19) == 32 && png.at(23) == 32);
+    // (the last chunk's name and CRC, known for every PNG)
+    CHECK(png.ends_with(std::string("IEND\xae\x42\x60\x82")));
+    CHECK(icon_png(made_up_icon(), 16).size() > 256 * 256 * 4); // (several stored blocks)
+
+    const std::string ico = icon_ico(made_up_icon());
+    CHECK(ico.substr(0, 6) == std::string("\0\0\1\0\6\0", 6));
+    std::size_t end = 6 + 6 * 16;
+    for (std::size_t i = 0; i < 6; ++i) { // the pictures one after another, to the file's end
+        const std::size_t entry = 6 + i * 16;
+        CHECK(little32(ico, entry + 12) == end);
+        end += little32(ico, entry + 8);
+    }
+    CHECK(end == ico.size());
+    CHECK(static_cast<unsigned char>(ico.at(6 + 5 * 16)) == 0); // (256)
+    const std::size_t first = little32(ico, 6 + 12);
+    CHECK(little32(ico, first + 4) == 16 && little32(ico, first + 8) == 32);
+    CHECK(ico.substr(first + 40 + 15 * 16 * 4, 4) == std::string("\0\0\xff\xff", 4)); // the top row is the last
+}
+
+#ifndef _WIN32
+// The icon theme and the menu entry, in a data folder of the test's own
+void test_desktop_icon(const fs::path &scratch) {
+    const fs::path data = scratch / "desktop";
+    const fs::path entry = data / "applications/zeptar.desktop";
+    const fs::path png = data / "icons/hicolor/48x48/apps/zeptar.png";
+    set_env("XDG_DATA_HOME", data.string());
+    set_env("XDG_DATA_DIRS", (scratch / "system").string());
+    set_env("APPIMAGE", "");
+    put_icon_on_desktop(made_up_icon(), scratch);
+    CHECK(!fs::exists(data)); // (not an AppImage: nothing)
+
+    set_env("APPIMAGE", "/games/My Zeptar.AppImage");
+    set_env("ZEPTAR_ICON_INSTALL", "0");
+    put_icon_on_desktop(made_up_icon(), scratch);
+    CHECK(!fs::exists(data));
+
+    set_env("ZEPTAR_ICON_INSTALL", "");
+    put_icon_on_desktop(made_up_icon(), scratch);
+    CHECK(read_whole(png) == icon_png(made_up_icon(), 3));
+    CHECK(read_whole(entry).find("Exec=\"/games/My Zeptar.AppImage\"\n") != std::string::npos);
+    const fs::file_time_type written = fs::last_write_time(png);
+    set_env("APPIMAGE", "/games/Zeptar.AppImage"); // (moved: our entry follows)
+    put_icon_on_desktop(made_up_icon(), scratch);
+    CHECK(read_whole(entry).find("Exec=/games/Zeptar.AppImage\n") != std::string::npos);
+    CHECK(fs::last_write_time(png) == written);
+
+    write_text(entry, "[Desktop Entry]\nName=The player's own\n");
+    put_icon_on_desktop(made_up_icon(), scratch);
+    CHECK(read_whole(entry) == "[Desktop Entry]\nName=The player's own\n");
+    fs::remove(entry);
+    write_text(scratch / "system/applications/zeptar.desktop", "[Desktop Entry]\n");
+    put_icon_on_desktop(made_up_icon(), scratch);
+    CHECK(!fs::exists(entry)); // (a package's is enough)
+    for (const char *name : {"XDG_DATA_HOME", "XDG_DATA_DIRS", "APPIMAGE", "ZEPTAR_ICON_INSTALL"})
+        set_env(name, "");
+}
+#endif
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -652,6 +731,10 @@ int main(int argc, char **argv) {
     test_mod_entries();
     test_mod_fetch(scratch);
     test_mod_fetch_closed(scratch);
+    test_icon_files();
+#ifndef _WIN32
+    test_desktop_icon(scratch);
+#endif
     test_commands(scratch); // (last: it points the launcher at a game that is not there)
     fs::remove_all(scratch, error);
     if (failures != 0) {
