@@ -182,7 +182,7 @@ settings are the same tables as the developers' menu's (`port/ui/menu_tables.cpp
 | General | Save Slot; Menu (Menu Size); Updates; Setup (Run Setup, [PRESETS.md](PRESETS.md)): "General", below |
 | Guide | how the game works, with the true numbers (`port/ui/guide.h`, "The Guide" below) |
 | Mods | the mods found, each on or off, their settings, and the mods folder ([MODS.md](MODS.md)) |
-| Report a Problem | Create Report and Include Quick Save ([PROBLEM_REPORTS.md](PROBLEM_REPORTS.md)) |
+| Report a Problem | Create Report ([PROBLEM_REPORTS.md](PROBLEM_REPORTS.md)) |
 | Quit | Quit to Desktop, below |
 
 While a newer release is known the sidebar's foot says "Update: v0.2.0" under the build.

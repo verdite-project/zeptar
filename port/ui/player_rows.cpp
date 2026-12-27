@@ -247,16 +247,15 @@ const OwnRow run_setup = {
 // ---- Report a Problem (port/include/port/problem_report.h) ----
 const OwnRow make_report = {
     "Create Report",
-    "Saves a report (.zip), then opens its folder and the GitHub issue form. Attach the file to the form.\n"
-    "The report contains the log, PC details and settings, without user and computer names. Nothing is sent "
-    "automatically.",
-    RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { port_report_start(); },
-};
-const OwnRow include_quick = {
-    "Include Quick Save",
-    "Adds the current slot's latest quick save to the report. It becomes public with the issue. Turns off at the next "
-    "start.",
-    RowKind::toggle, [] { return port_report_include_quick(); }, [](int v) { port_report_set_include_quick(v); },
+    "Closes the menu, saves a report (.zip), then opens its folder and the GitHub issue form. Attach the file to the "
+    "form.\n"
+    "The report contains the log, PC details, settings, a screenshot and your saves, without user and computer names. "
+    "Nothing is sent automatically.",
+    RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr,
+    [] {
+        port_report_start();
+        request_close(); // (the quick save is taken in play)
+    },
 };
 
 // ---- Mods ---------------------------------------------------------------------------------------------------------
@@ -680,7 +679,6 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
         case Source::report:
             words(RowKind::note, "Creates a file to attach to a bug report on GitHub.");
             own(make_report);
-            own(include_quick);
             words(RowKind::note, "Reports are saved in the reports folder of Zeptar's data folder.");
             break;
         case Source::guide:

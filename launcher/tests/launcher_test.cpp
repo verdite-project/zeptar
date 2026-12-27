@@ -18,9 +18,11 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 #include <thread>
 
+#include "crash_report.h"
 #include "game_process.h"
 #include "game_stopped.h"
 #include "mod_fetch.h"
@@ -33,6 +35,8 @@
 #include "sha256.h"
 #include "update_check.h"
 #include "update_check_thread.h"
+#include "report_bundle.hpp"
+#include "zip_archive.hpp"
 
 using namespace launcher;
 namespace fs = std::filesystem;
@@ -141,6 +145,62 @@ void test_play(const fs::path &scratch) {
     CHECK(last_lines("a\nb\nc\n", 2) == "b\nc");
     CHECK(last_lines("a\nb", 5) == "a\nb");
     CHECK(last_lines("", 3).empty());
+}
+
+void write_file(const fs::path &path, const std::string &text) {
+    fs::create_directories(path.parent_path());
+    std::ofstream(path, std::ios::binary) << text;
+}
+
+// The zip's files by name (empty: it does not read)
+std::map<std::string, std::string> zip_files(const fs::path &zip) {
+    const std::string body = report::read_text(zip).value_or("");
+    std::map<std::string, std::string> files;
+    if (const auto entries = report::zip_entries({body.begin(), body.end()})) {
+        for (const report::ZipEntry &entry : *entries)
+            files[entry.name] = std::string(entry.data.begin(), entry.data.end());
+    }
+    return files;
+}
+
+void test_crash_report(const fs::path &scratch) {
+    const fs::path data = scratch / "crash";
+#ifdef _WIN32
+    const char *home = std::getenv("USERPROFILE");
+#else
+    const char *home = std::getenv("HOME");
+#endif
+    const std::string disc = std::string(home ? home : "/home/x") + "/st.cue";
+    write_file(data / "zeptar.log", "[gpu] Vulkan\n[disc] " + disc + "\n[port] crashed: signal 11\n");
+    write_file(data / "zeptar.prev.log", "[port] the run before\n");
+    write_file(data / "settings.ini", "settings_version = 3\ncurrent_slot = 2\n");
+    write_file(data / "saves/slot01/quick/q0.stquick", "another playthrough");
+    write_file(data / "saves/slot02/quick/q1.stquick", "quick");
+    write_file(data / "saves/slot02/quick/q1.ststate", "exact state");
+    write_file(data / "saves/slot02/saves/s0001.stsave", "manual");
+    const GameStopped stopped{StopKind::crash, "signal 11 (SIGSEGV)", utf8(data / "zeptar.log")};
+
+    const std::optional<CrashReport> made = make_crash_report(data, {stopped, "zeptar --disc " + disc, "0.2.0"});
+    CHECK(made.has_value());
+    if (!made)
+        return;
+    std::map<std::string, std::string> files = zip_files(made->zip);
+    CHECK(files.count("README.txt") && files.count("system.txt") && files.count("environment.txt"));
+    CHECK(files["crash.txt"].find("signal 11 (SIGSEGV)") != std::string::npos);
+    CHECK(files["settings.ini"].find("current_slot = 2") != std::string::npos);
+    CHECK(files["logs/previous.log"] == "[port] the run before\n");
+    CHECK(files["saves/quick/q1.stquick"] == "quick" && files["saves/manual/s0001.stsave"] == "manual");
+    CHECK(!files.count("saves/quick/q0.stquick") && !files.count("saves/quick/q1.ststate"));
+    CHECK(home == nullptr || (files["logs/game.log"].find("~/st.cue") != std::string::npos &&
+                              files["crash.txt"].find(disc) == std::string::npos));
+    CHECK(made->url.find("title=The%20game%20stopped%3A%20signal%2011") != std::string::npos);
+    CHECK(made->url.find("crashed%3A%20signal%2011") != std::string::npos); // (the log's end)
+
+    // nothing kept but the log's name: still a report, from slot 1
+    fs::remove(data / "settings.ini");
+    fs::remove(data / "zeptar.log");
+    const std::optional<CrashReport> bare = make_crash_report(data, {stopped, "zeptar", ""});
+    CHECK(bare && zip_files(bare->zip).count("saves/quick/q0.stquick") == 1);
 }
 
 class Asking final : public SetupPage {
@@ -559,13 +619,16 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "usage: st_launcher_test FAKE_GAME\n");
         return 2;
     }
-    const fs::path scratch = fs::temp_directory_path() / "zeptar-launcher-test";
+    // (a folder a build: two builds' tests may run at once)
+    const std::string build = std::to_string(std::hash<std::string>{}(argv[1]));
+    const fs::path scratch = fs::temp_directory_path() / ("zeptar-launcher-test-" + build);
     std::error_code error;
     fs::remove_all(scratch, error);
     fs::create_directories(scratch);
     set_env("ZEPTAR_LAUNCHER_GAME", argv[1]);
     test_report_lines();
     test_play(scratch);
+    test_crash_report(scratch);
     test_setup_flow();
     test_updates(scratch);
     test_update_thread(scratch);

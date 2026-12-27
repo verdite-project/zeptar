@@ -2998,8 +2998,8 @@ st_disc_test(quick_image
 st_disc_test(save_slots
     COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDIR=${CMAKE_BINARY_DIR}/test_save_slots
         -DDISC=${ST_TEST_DISC} -P ${CMAKE_SOURCE_DIR}/cmake/save_slots.cmake)
-# the F1 menu's Report a Problem (cmake/report_check.cmake, docs/PROBLEM_REPORTS.md): the zip's files, the quick save
-# on request, the log from memory, from the output's file and from the launcher's zeptar.log, the issue link, and no
+# the F1 menu's Report a Problem (cmake/report_check.cmake, docs/PROBLEM_REPORTS.md): the zip's files, the picture,
+# the quick save taken for it and the slot's saves, the log from memory, from the output's file and from the launcher's zeptar.log, the issue link, and no
 # user name or home folder anywhere in them
 if(ST_SDL3)
     st_disc_test(report_zip

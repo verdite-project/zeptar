@@ -108,6 +108,14 @@ HomeEnd run_home(Window &window, DataStatus &status) {
     }
 }
 
+// The game's command line, for a crash report
+std::string command_line(std::span<const std::string> args) {
+    std::string line = utf8(game_program());
+    for (const std::string &arg : args)
+        line += " " + arg;
+    return line;
+}
+
 // The game played once while the update check runs beside it; then, when it stopped by a crash or an error, the
 // stopped page
 int play_once(const DataStatus &status, std::span<const std::string> args) {
@@ -117,7 +125,7 @@ int play_once(const DataStatus &status, std::span<const std::string> args) {
         code = play_game(args, status.log());
     }
     if (std::optional<GameStopped> stopped = game_stopped(code, utf8(status.log())))
-        show_game_stopped(*stopped, version_text());
+        show_game_stopped(path_of(status.user_folder), {*stopped, command_line(args), ZEPTAR_VERSION}, version_text());
     return code;
 }
 

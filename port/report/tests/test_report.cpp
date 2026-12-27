@@ -173,6 +173,11 @@ void bundles(const fs::path &root) {
     fs::create_directories(folder / "saves");
     std::ofstream(folder / "saves" / "q0.stquick", std::ios::binary) << "save a";
     std::ofstream(folder / "saves" / "q0.ststate", std::ios::binary) << "exact state";
+    std::ofstream(folder / "saves" / "q0.stthumb", std::ios::binary) << "thumbnail";
+    fs::create_directories(folder / "slot01" / "quick");
+    fs::create_directories(folder / "slot01" / "saves");
+    std::ofstream(folder / "slot01" / "quick" / "q2.stquick", std::ios::binary) << "quick";
+    std::ofstream(folder / "slot01" / "saves" / "s0001.stsave", std::ios::binary) << "manual";
     std::ofstream(folder / "saves" / "big.stquick", std::ios::binary) << std::string(9u << 20, 'x');
     std::ofstream(folder / "log.txt", std::ios::binary) << "line from /home/ann\n";
     report::ReportBundle bundle({{"/home/ann", "~", false}});
@@ -180,6 +185,8 @@ void bundles(const fs::path &root) {
     check("a log is read", bundle.add_log("logs/log.txt", folder / "log.txt", 10, 100));
     check("a missing log says so", !bundle.add_log("logs/none.txt", folder / "none.txt", 10, 100));
     bundle.add_save_folder("saves/", folder / "saves");
+    bundle.add_save_slot(folder / "slot01");
+    bundle.add_save_slot(folder / "no such slot");
     const auto zip = bundle.write(folder / "out", "r");
     check("the bundle is written", zip.has_value() && fs::exists(*zip) && !fs::exists(folder / "out" / "r.zip.tmp"));
     if (!zip)
@@ -187,17 +194,20 @@ void bundles(const fs::path &root) {
     std::ifstream in(*zip, std::ios::binary);
     const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     const auto entries = report::zip_entries(bytes);
-    bool text = false, log = false, save = false, big = false, state = false;
+    bool text = false, log = false, save = false, big = false, state = false, quick = false, manual = false;
     for (const report::ZipEntry &e : entries.value_or(std::vector<report::ZipEntry>{})) {
         const std::string body(e.data.begin(), e.data.end());
         text = text || (e.name == "t.txt" && body == "at ~/x");
         log = log || (e.name == "logs/log.txt" && body == "line from ~\n");
         save = save || (e.name == "saves/q0.stquick" && body == "save a");
         big = big || e.name == "saves/big.stquick";
-        state = state || e.name == "saves/q0.ststate";
+        state = state || e.name == "saves/q0.ststate" || e.name == "saves/q0.stthumb";
+        quick = quick || (e.name == "saves/quick/q2.stquick" && body == "quick");
+        manual = manual || (e.name == "saves/manual/s0001.stsave" && body == "manual");
     }
     check("texts and logs redacted", text && log);
-    check("a save kept, one past 8 MB left out, no exact state", save && !big && !state);
+    check("a save kept, one past 8 MB left out, no exact state or thumbnail", save && !big && !state);
+    check("a slot's quick and manual saves", quick && manual);
 }
 
 // ---- The update notice ------------------------------------------------------------------------------------------

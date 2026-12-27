@@ -62,6 +62,14 @@ void port_quick_request_load(void);
  * load is done, as on the Save and Load screens */
 void port_quick_request_save_in(int slot);
 void port_quick_request_load_from(int slot, const char *path);
+/* The problem report's (port/report/problem_report.cpp): the quick save where the player is into the file `path`, its map
+ * beside it, with no exact state, no slot touched and nothing said on the screen. Taken as F2's is; given up after as
+ * long as a key's */
+void port_quick_request_report_save(const char *path);
+/* 1 while that request waits for the game */
+int port_quick_report_save_waits(void);
+/* that request dropped, if it still waits */
+void port_quick_report_save_cancel(void);
 /* F9/Shift+F9: the next or previous teleport target (shown on screen); F10: go there */
 void port_teleport_cycle(int step);
 void port_teleport_go(void);

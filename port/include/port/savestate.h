@@ -37,6 +37,8 @@ void port_state_slot_file(int slot, char *out, int size);
 const char *port_state_message(void);
 /* sets the message (a line in the log too) and shows it on the screen for a few seconds */
 void port_state_notify(const char *format, ...) __attribute__((__format__(__printf__, 1, 2)));
+/* the message shown now stays for `seconds` from now (a message alone: 3) */
+void port_state_notify_hold(double seconds);
 /* the message to draw now, or NULL (port/platform/osd.c) */
 const char *port_state_osd_text(void);
 

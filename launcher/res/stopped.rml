@@ -19,9 +19,11 @@
 		<p id="body"></p>
 		<p id="folder" class="dim"></p>
 		<div id="log" class="log"></div>
+		<p id="report-note"></p>
 		<div class="buttons">
-			<span id="open-folder" class="button" data-action="open-folder">Open log folder</span>
+			<span id="open-folder" class="button" data-action="open-folder">Open folder</span>
 			<span id="copy-log" class="button" data-action="copy-log">Copy log</span>
+			<span class="button" data-action="report">Report problem</span>
 			<span class="button main" data-action="close">Close</span>
 		</div>
 	</div>

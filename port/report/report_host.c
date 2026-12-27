@@ -12,6 +12,7 @@
 #include <port/update_notice.h>
 
 #include "../render/render.h"
+#include "../render/render_png.h"
 #ifdef ST_HAVE_VULKAN
 #include "../render/vk/vk_internal.h"
 #endif
@@ -54,6 +55,20 @@ void port_report_gpu(char *out, int size) {
         return;
     }
     snprintf(out, (size_t)size, "none open (no window, or the renderer did not start)");
+}
+
+#define PICTURE_W 960
+#define PICTURE_H 540
+
+int port_report_picture(const char *path) {
+    unsigned char *rgba = malloc((size_t)PICTURE_W * PICTURE_H * 4);
+    int w, h, result = -1;
+
+    if (rgba != NULL && render_thumbnail(rgba, PICTURE_W, PICTURE_H, &w, &h) == 0) {
+        result = render_write_png(path, rgba, w, h);
+    }
+    free(rgba);
+    return result;
 }
 
 const char *port_report_disc(void) {

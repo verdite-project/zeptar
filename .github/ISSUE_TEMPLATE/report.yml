@@ -1,15 +1,15 @@
-# The problem report, as Citadel's and Holyland's (docs/PROBLEM_REPORTS.md). The F1 menu's Report a Problem opens this
-# form with "Where in the game" and "Details" filled in (port/report/report_text.cpp issue_url, by the boxes' ids) and
-# shows the folder that holds the report's .zip. GitHub cannot attach a file from a link, so the zip box
+# The problem report, as Holyland's (docs/PROBLEM_REPORTS.md). The F1 menu's Report a Problem and the launcher's Report
+# problem (when the game stops) open this form with "Where in the game" and "Details" filled in
+# (port/report/report_text.cpp issue_url, by the boxes' ids) and show the folder that holds the report's .zip. GitHub cannot attach a file from a link, so the zip box
 # is required: the issue cannot be sent without something in it. A box's id is the link's name for it: change one only
 # with the code.
 name: Problem report
-description: Something went wrong in the game.
+description: Something went wrong in the game or the launcher.
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. The quickest way is from the game: press **F1** and choose **Create Report** (under **Report a Problem**). It fills in parts of this form and saves a report file (.zip) with the game's log, your PC's details and your settings (and your latest quick save, if **Include Quick Save** is on).
+        Thanks for reporting. The quickest way is from the game: press **F1**, open **Report a Problem** and choose **Create Report**. When the game crashes, the launcher's **Report problem** does the same. Either fills in parts of this form and saves a report file (.zip) with the game's log, your PC's details, your settings and your saves.
 
         One problem per issue, please. Search the [open issues](https://github.com/verdite-project/zeptar/issues) first: if yours is there, add to it instead.
   - type: textarea
@@ -43,6 +43,7 @@ body:
         - Gameplay (something the game does wrong)
         - Saves or quick saves
         - Menus or settings
+        - The launcher or updates
         - Something else
     validations:
       required: true
@@ -74,15 +75,16 @@ body:
     attributes:
       label: Screenshots or video
       description: >-
-        Drag a screenshot or short video of the problem into this box. For flicker or stutter, a video helps most.
+        Drag a screenshot or short video of the problem into this box. A report made in the game has its last picture, but
+        yours shows the problem itself. For flicker or stutter, a video helps most.
       placeholder: Drag pictures or a video here.
   - type: textarea
     id: zip
     attributes:
       label: Report file (.zip)
       description: >-
-        Drag the report's .zip into this box. Reporting from the game opens its folder (the "reports" folder in Zeptar's
-        data folder). It has the logs we need; without it we usually can't find the problem.
+        Drag the report's .zip into this box. Reporting from the game or the launcher opens its folder (the "reports"
+        folder in Zeptar's data folder). It has the logs we need; without it we usually can't find the problem.
       placeholder: Drag the .zip here.
     validations:
       required: true
@@ -90,7 +92,7 @@ body:
     id: details
     attributes:
       label: Details
-      description: Filled in automatically.
+      description: Filled in by the game or the launcher. Leave it as it is.
       render: text
   - type: textarea
     id: more

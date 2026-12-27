@@ -1,10 +1,13 @@
 // A report's files on their way into its zip (report_bundle.hpp)
 #include "report_bundle.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
+#include <functional>
 #include <iterator>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -12,7 +15,7 @@ namespace report {
 namespace {
 
 constexpr std::uintmax_t kSaveFileBytes = 8u << 20; // a save file bigger than this is not a save
-constexpr std::uintmax_t kSavesBytes = 32u << 20;
+constexpr std::uintmax_t kSavesBytes = 16u << 20; // (with the logs and the picture under GitHub's 25 MB)
 
 // A path's name as UTF-8, under C++17 (the launcher) and C++20 (the game, where u8string is std::u8string)
 std::string utf8_name(const fs::path &path) {
@@ -73,12 +76,22 @@ void ReportBundle::add_save(const std::string &name, const fs::path &path) {
 }
 
 void ReportBundle::add_save_folder(const std::string &prefix, const fs::path &folder) {
+    std::vector<std::pair<fs::file_time_type, fs::path>> files;
     std::error_code error;
-    for (const fs::directory_entry &entry : fs::directory_iterator(folder, error)) {
-        // (not a quick save's exact state: megabytes, and it loads only in the build that made it)
-        if (entry.is_regular_file(error) && entry.path().extension() != ".ststate")
-            add_save(prefix + utf8_name(entry.path()), entry.path());
+    for (fs::directory_iterator at(folder, error), end; !error && at != end; at.increment(error)) {
+        const fs::path extension = at->path().extension();
+        std::error_code unreadable;
+        if (at->is_regular_file(unreadable) && extension != ".ststate" && extension != ".stthumb")
+            files.emplace_back(at->last_write_time(unreadable), at->path());
     }
+    std::sort(files.begin(), files.end(), std::greater<>());
+    for (const auto &[written, path] : files)
+        add_save(prefix + utf8_name(path), path);
+}
+
+void ReportBundle::add_save_slot(const fs::path &slot) {
+    add_save_folder("saves/quick/", slot / "quick");
+    add_save_folder("saves/manual/", slot / "saves");
 }
 
 std::optional<fs::path> ReportBundle::write(const fs::path &folder, const std::string &stem) const {
