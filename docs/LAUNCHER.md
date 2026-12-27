@@ -140,9 +140,10 @@ The row is greyed in a developer's build, when the game was started without the 
 **Updating** (`res/updating.rml`):
 1. GitHub's answer about that release (`api.github.com/repos/verdite-project/zeptar/releases/tags/<tag>`): this way of
    installing's file, `SHA256SUMS` and `SHA256SUMS.sig`. A release without the two is not installed from here.
-2. `SHA256SUMS.sig` must be `SHA256SUMS`'s Ed25519 signature by the release key (`deploy/release-key.pub`, read by
-   CMake into `ZEPTAR_RELEASE_KEY_HEX`; checked with Monocypher). The key was made on 2026-12-14 and is kept by the
-   owner; `deploy/release-key.pub` holds its public half. A build without that file has the all-zero key, and no
+2. `SHA256SUMS.sig` must be `SHA256SUMS`'s Ed25519 signature by one of the release keys (`deploy/release-key.pub`, a line a key, read by
+   CMake into `ZEPTAR_RELEASE_KEY_HEX`; checked with Monocypher). The first key was made on 2026-12-14, the
+   second on 2026-12-26; each is kept by the maintainer who made it, and the file holds their public halves. A launcher
+   already out knows only the keys it was built with. A build without that file has the all-zero key, and no
    release installs. The all-zero key is refused outright (`release_signed_by`): it is a point of small order, and
    Monocypher's check alone passes an all-zero signature for it (`tests/launcher_test.cpp` shows it). The test also
    checks that the key the build carries refuses a release that is unsigned, signed by another key or changed after

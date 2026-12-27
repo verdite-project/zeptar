@@ -12,11 +12,12 @@ else()
     set(ZEPTAR_RELEASE 0)
 endif()
 # The release key (docs/LAUNCHER.md, "Updates"): every release's SHA256SUMS is signed with it. Its public half is
-# deploy/release-key.pub (64 hex digits); without one the launcher trusts no release (all zeros signs nothing).
+# deploy/release-key.pub (64 hex digits a line, a line a key: any one of them signs a release); without one the launcher trusts no release (all zeros signs nothing).
 set(ZEPTAR_RELEASE_KEY_HEX "")
 if(EXISTS ${CMAKE_SOURCE_DIR}/deploy/release-key.pub)
     file(READ ${CMAKE_SOURCE_DIR}/deploy/release-key.pub ZEPTAR_RELEASE_KEY_HEX)
     string(STRIP "${ZEPTAR_RELEASE_KEY_HEX}" ZEPTAR_RELEASE_KEY_HEX)
+    string(REGEX REPLACE "[ \t\r\n]+" "," ZEPTAR_RELEASE_KEY_HEX "${ZEPTAR_RELEASE_KEY_HEX}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/deploy/release-key.pub)
 endif()
 

@@ -56,7 +56,8 @@ release as newer.
 
 1. Once: the release key. `scripts/release-sign.sh new-key` makes the private key
    (`~/.config/zeptar-release/release-signing-key.pem`, kept by the owner, never in the repository or on GitHub) and
-   prints its public half for `deploy/release-key.pub`, which is committed. Without it no launcher installs an update;
+   prints its public half for `deploy/release-key.pub`, which is committed: a line for each maintainer who signs, and any
+   one of them signs a release. Without it no launcher installs an update;
    `scripts/release.sh` and `release.yml` refuse to tag or build a release without it. Done 2026-12-14: the owner
    keeps the key (and a backup of it); losing it means no launcher already out can update again.
 2. `scripts/release.sh 0.1.0` tags HEAD `v0.1.0` (above the newest tag; a clean tree). It commits and pushes nothing.

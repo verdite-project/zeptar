@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "update_request.h" // (release_tag_is_plain, update_request_write, update_request_take)
 
@@ -51,7 +52,7 @@ struct ReleaseAsset {
 struct ReleaseSource {
     std::string release_url; // the answer about the one release (GitHub's .../releases/tags/<tag>)
     std::string url_prefix;  // what every file's URL in it must start with ("https://github.com/")
-    ReleaseKey key{};        // what SHA256SUMS must be signed with
+    std::vector<ReleaseKey> keys; // any one of these must have signed SHA256SUMS; none trusts nothing
 };
 
 // A small file at `url`, at most `most_bytes` of it; nothing when it cannot be had. Called on release_trusted_asset's
@@ -69,13 +70,16 @@ struct TrustedAssetOrWhy {
 };
 
 // The release `tag`'s file `name` (as release_asset picks it), with the digest SHA256SUMS gives it, once
-// SHA256SUMS.sig shows SHA256SUMS signed by `source.key`. Fetches the release's answer, SHA256SUMS and its .sig
+// SHA256SUMS.sig shows SHA256SUMS signed by one of `source.keys`. Fetches the release's answer, SHA256SUMS and its .sig
 // through `fetch`; the file itself is the caller's to download and hash.
 [[nodiscard]] TrustedAssetOrWhy release_trusted_asset(const ReleaseSource &source, std::string_view tag,
                                                       std::string_view name, const ReleaseFetch &fetch);
 
 // 64 hex digits as a key (a test's key, given in the environment).
 [[nodiscard]] std::optional<ReleaseKey> release_key_from_hex(std::string_view hex);
+
+// The keys in "<64 hex>,<64 hex>"; none at all when any part of it is not a key.
+[[nodiscard]] std::vector<ReleaseKey> release_keys_from_hex(std::string_view list);
 
 } // namespace launcher
 
