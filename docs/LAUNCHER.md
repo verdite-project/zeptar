@@ -203,6 +203,25 @@ registers nothing.
 `ZEPTAR_MODS_KEY` (the public half of the key they are signed with, 64 hex digits); the downloads are then `file://` too.
 The test `launcher` covers links, entries good and bad, and a whole fetch from such a folder.
 
+## The icon
+
+Zeptar's icon is Rurufon's picture from the memory card, the last of the seven the game gives its saves (the second of her
+two, with the scythe raised). As in Verdite1 to 3 it is read off the player's disc, so no package has the game's art:
+`port/platform/card_icon.c` takes it from ST.EXE (palettes at byte 8828, pictures at 9052: `card_save_game`'s tables) and
+checks a hash of it, so a disc with anything else there gives no icon.
+
+- **The windows**, the game's and the launcher's, have it as they open (`port/platform/window_icon.c`): 192 pixels a side,
+  which shrinks evenly to 16, 32, 48, 64 and 96. The launcher's has none before the first disc is chosen.
+- **Linux**, a release's AppImage (`desktop_icon_linux.cpp`): the icon theme in `~/.local/share/icons/hicolor` (16 to 256
+  pixels), which comes before the AppImage's own drawing, and `~/.local/share/applications/zeptar.desktop` when neither the
+  system nor the player has an entry of that name. Desktops that take no icon from a window find it by the two.
+- **Windows**, a release (`desktop_icon_windows.cpp`): `icon.ico` in the data folder, and the shortcuts to this launcher on
+  the desktop, in the Start menu and pinned to the taskbar are pointed at it. The programs' files keep Windows' plain icon.
+
+It is looked at each start and written only when it differs. `ZEPTAR_ICON_INSTALL=0` leaves the desktop alone; a
+developer's build always does. Tests: `st_card_icon_test`, `st_card_icon_disc`, and `launcher` (the files, and Linux's
+folders in one of its own).
+
 ## Running it here
 
 The launcher is built beside the game (`ST_LAUNCHER`, on with SDL3): `out/<preset>/zeptar-launcher(.exe)`. Point the

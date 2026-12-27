@@ -2,6 +2,7 @@
 // start's pages when it has none, else straight into the game; the stopped page and the update after it.
 #include "session.h"
 
+#include "desktop_icon.h"
 #include "game_process.h"
 #include "game_stopped.h"
 #include "installation.h"
@@ -16,6 +17,9 @@
 #include "update_offer.h"
 #include "update_page.h"
 #include "window.h"
+
+#include <port/card_icon.h>
+#include <port/disc.h>
 
 #include <SDL3/SDL.h>
 
@@ -188,6 +192,16 @@ FoundInstallation prepare_updates() {
     return found;
 }
 
+// The remembered disc opened: the launcher's windows have the game's save icon then (window.cpp), and a release puts it
+// on the desktop. Nothing without a disc; asked again once the first one is chosen
+void show_game_icon(const DataStatus &status) {
+    PortCardIcon icon;
+    if (!status.ready() || port_disc_open(status.disc.c_str()) != 0 || port_card_icon_read(&icon) != 0)
+        return;
+    if (ZEPTAR_VERSION[0] != '\0') // (a developer's build leaves the desktop to the release the player has)
+        put_icon_on_desktop(icon, path_of(status.user_folder));
+}
+
 } // namespace
 
 int run_session(const LaunchOptions &options) {
@@ -200,6 +214,7 @@ int run_session(const LaunchOptions &options) {
                                  "The game could not be started. Reinstall Zeptar.", nullptr);
         return 1;
     }
+    show_game_icon(*status);
     if (!options.mod_link.empty() &&
         run_mod_page(options.mod_link, path_of(status->user_folder) / "mods", version_text()) == ModPageEnd::closed)
         return 0;
@@ -228,6 +243,7 @@ int run_session(const LaunchOptions &options) {
             update = std::move(end.update);
         } else {
             closing = run_setup(*window, first_start_pages(*status, options.disc));
+            show_game_icon(*status);
         }
     }
     if (update) {

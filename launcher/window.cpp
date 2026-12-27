@@ -20,6 +20,7 @@
 #include "game_art.h"
 #include "launcher_files.h"
 #include "rml_text.h"
+#include "window_icon.h"
 
 namespace launcher {
 namespace {
@@ -463,6 +464,7 @@ std::unique_ptr<Window> Window::open(const char *title) {
         std::fprintf(stderr, "[launcher] no window: %s\n", SDL_GetError());
         return nullptr;
     }
+    (void)port_window_icon_set(state->window); // (none before the first disc: the desktop entry's, or none)
     SDL_SetWindowMinimumSize(state->window, 720, 520);
     state->renderer = SDL_CreateRenderer(state->window, nullptr);
     if (!state->renderer)

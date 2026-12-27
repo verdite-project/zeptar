@@ -791,6 +791,7 @@ if(NOT ST_BUILD_ID MATCHES "^[0-9A-Za-z._-]+$")
 endif()
 if(ST_SDL3)
     target_sources(st_platform PRIVATE port/platform/platform_sdl.c port/platform/display_gl.c port/platform/present_gl.c
+        port/platform/card_icon.c port/platform/window_icon.c
         port/platform/controls.c port/platform/controls_menu.c port/platform/controls_synth.c
         port/platform/control_schemes.c port/platform/fuzz.c)
     target_compile_definitions(st_platform PRIVATE ST_HAVE_GL=1)
@@ -1064,6 +1065,11 @@ add_executable(st_names_test port/platform/tests/test_names.c port/platform/name
 target_include_directories(st_names_test PRIVATE port/include)
 target_compile_options(st_names_test PRIVATE -Wall -Wextra)
 add_test(NAME st_names_test COMMAND st_names_test)
+# the save picture that is the program's icon (port/platform/card_icon.c) on a made-up one; st_card_icon_disc below
+add_executable(st_card_icon_test port/platform/tests/test_card_icon.c port/platform/card_icon.c port/platform/disc.c)
+target_include_directories(st_card_icon_test PRIVATE port/include)
+target_compile_options(st_card_icon_test PRIVATE -Wall -Wextra)
+add_test(NAME st_card_icon_test COMMAND st_card_icon_test)
 # the control schemes' defaults (port/include/port/control_schemes.h): as docs/CONTROLS.md's table gives them, no
 # key on two actions inside a scheme, each scheme in its own slots
 add_executable(st_control_schemes_test port/platform/tests/test_control_schemes.c port/platform/control_schemes.c)
@@ -1450,6 +1456,7 @@ if(Python3_FOUND)
     set_tests_properties(mods_scripts PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 st_disc_test(st_names_disc COMMAND st_names_test --disc ${ST_TEST_DISC} --dump ${CMAKE_BINARY_DIR}/test_names/names.txt)
+st_disc_test(st_card_icon_disc COMMAND st_card_icon_test --disc ${ST_TEST_DISC})
 st_disc_test(dump_names COMMAND zeptar --disc ${ST_TEST_DISC} --dump-names ${CMAKE_BINARY_DIR}/test_names/names_cli.txt)
 # the launcher's questions to the game (docs/LAUNCHER.md): the disc check on the retail disc and on a file that is
 # no disc (the build folder's CMakeCache.txt), each in a data folder of its own; the data status after the check
