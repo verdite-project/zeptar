@@ -1824,7 +1824,7 @@ if(ST_SDL3)
         --max-vblanks 640 --renderer native --window 1280x720 --render-settings none --ui-open bindings
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/player_menu_mouse_rest.txt)
     set_tests_properties(player_menu_mouse_rest PROPERTIES PASS_REGULAR_EXPRESSION
-        "row 12 .Turn Left.*row 13 .*row 14 .Run .Hold..*row 16 .*row 23 .*row 26 .Use Quick Item.\n.*bindings, row 20 .Swap Right Hand."
+        "row 12 .Turn Left.*row 13 .Turn Right.*row 15 .Right Hand.*row 22 .*row 28 .Look Up.\n.*bindings, row 22 .Interact."
         FAIL_REGULAR_EXPRESSION "RmlUi:")
     # closed and opened again under a held mouse button, pressed again, the section changed before the release (a
     # sanitizer build sees a freed row used, tools/kbm/player_menu_press_held.txt)
@@ -1923,13 +1923,13 @@ if(ST_SDL3)
     set_tests_properties(setup_at_launch PROPERTIES PASS_REGULAR_EXPRESSION
         "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset original .40 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset original\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|running TITLE.EXE")
-    # the setup's Audio and Gameplay pages (tools/kbm/setup_audio.txt): the volume turned down, a
-    # feature turned on and its own option, which shows only then, changed
+    # the setup's Audio and Gameplay pages (tools/kbm/setup_audio.txt): the volume turned
+    # down; then on Map and HUD a feature turned on and its own option, which shows only then, changed
     st_disc_test(setup_audio COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
-        --max-vblanks 640 --renderer native --window 1280x720 --render-settings none --run-button 0
+        --max-vblanks 640 --renderer native --window 1280x720 --render-settings none
         --ui-open setup-audio --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_audio.txt)
     set_tests_properties(setup_audio PROPERTIES PASS_REGULAR_EXPRESSION
-        "page audio.*[^_]volume = 95\n.*setup: gameplay.*run_button = 1.*walk_speed = [0-9]+.*setup: interface.*setup: ready.*setup done"
+        "page audio.*[^_]volume = 95\n.*setup: gameplay.*setup: interface.*automap = 1.*automap_full_opacity = [0-9]+.*setup: ready.*setup done"
         FAIL_REGULAR_EXPRESSION "RmlUi:")
     # the setup's Default Bindings (tools/kbm/setup_defaults.txt): stepped through its five sets, then the last one
     # loaded again from the list

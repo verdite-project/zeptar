@@ -187,13 +187,14 @@ const Row gameplay_rows[] = {
     {"game_speed", "Game Speed",
      "Speed of movement, enemies and timers. Audio is not affected. 100% is a typical PS1 speed; 133% is the fastest the PS1 ran.",
      RowKind::slider, nullptr, 0, 80, 200, 1, "%d%%", 0, true, game_speeds, COUNT(game_speeds)},
+    // (the run is not offered to players: the developers' menu, settings.ini and the command line have it)
     {"run_button", "Run Button",
      "Hold the Run key to move faster. Running drains the weapon and magic gauges, lowers defense and prevents weapon "
      "attacks.",
-     RowKind::toggle},
+     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", DEV_ONLY},
     {"walk_speed", "Walk Speed",
      "Walking speed while Run Button is on. Running speed scales with it. 100% is the original speed.",
-     RowKind::slider, nullptr, 0, 50, 100, 1, "%d%%", NEEDS_RUN | SUB, true, walk_speeds, COUNT(walk_speeds)},
+     RowKind::slider, nullptr, 0, 50, 100, 1, "%d%%", NEEDS_RUN | SUB | DEV_ONLY, true, walk_speeds, COUNT(walk_speeds)},
     {nullptr, "Doors and Loading", "", RowKind::heading},
     {"seamless_doors", "Seamless Doors",
      "Shows the next area through open doors and removes the loading screen between areas.",
@@ -207,7 +208,7 @@ const Row gameplay_rows[] = {
     {"fast_menu_loads", "Instant Menus",
      "Removes loading screens from ARRANGE ITEMS, CREATURE BOOK, EQUIP INFO and versus mode's menus.",
      RowKind::toggle},
-    {nullptr, "Gameplay Changes", "", RowKind::heading},
+    {nullptr, "Bug Fixes", "", RowKind::heading},
     {"fix_weapon_element", "Weapon Elements", "Makes every weapon's element count. In the original, only Dark weapons add "
      "elemental damage, and it counts as Fire.", RowKind::toggle},
     {"fix_focus_speed", "Focus and Speed Gauges", "FOCUS refills the magic gauge faster and SPEED refills the weapon gauge "

@@ -72,7 +72,7 @@ controller slots and sets the sticks to the layout's (section 5).
 | `strafe_right` | D | D | - | Pad rightshoulder | Pad rightshoulder | step right |
 | `turn_left` | Left | Q, Left | - | Pad dpleft | Pad dpleft | turn left (and the mouse, the right stick with twin sticks, the left in Classic) |
 | `turn_right` | Right | E, Right | - | Pad dpright | Pad dpright | turn right |
-| `run` | Left Shift | Left Shift | Pad leftstick | Pad leftstick | Pad leftstick | held: run, with Run Button on ([GAMEPLAY.md](GAMEPLAY.md)) |
+| `run` | Left Shift | Left Shift | Pad leftstick | Pad leftstick | Pad leftstick | held: run, with Run Button on ([GAMEPLAY.md](GAMEPLAY.md)); no row in Key Bindings, `settings.ini` alone changes it |
 | `right_hand` | Mouse Left | Space | Pad rightshoulder | Pad y | Pad y | the right hand: attack |
 | `left_hand` | Mouse Right | Left Ctrl | Pad leftshoulder | Pad x | Pad x | the left hand: guard, a second weapon |
 | `cast_right` | 1, Mouse X2 | 1 | Pad righttrigger | - | - | the right hand's magic, one press |

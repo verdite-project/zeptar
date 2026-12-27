@@ -85,12 +85,11 @@ constexpr SetupRowRef gameplay_rows[] = {
     setting("gameplay", "Skip Blackout"),
     setting("gameplay", "Instant Menus"),
     setting("interface", "Potions First"),
-    heading("Changes to the Original"),
-    setting("gameplay", "Run Button"),
-    option_of("run_button", "gameplay", "Walk Speed"),
-    setting("gameplay", "Seamless Doors"),
+    heading("Bug Fixes"),
     setting("gameplay", "Weapon Elements"),
     setting("gameplay", "Focus and Speed Gauges"),
+    heading("Changes to the Original"),
+    setting("gameplay", "Seamless Doors"),
     setting("gameplay", "Game Speed"),
     own(SetupOwn::next),
 };
@@ -144,7 +143,7 @@ const Page pages[] = {
      PAGE_ROWS(controls_rows)},
     {"display", "Display", "Changes apply immediately.", PAGE_ROWS(display_rows)},
     {"audio", "Audio", "Changes apply immediately.", PAGE_ROWS(audio_rows)},
-    {"gameplay", "Gameplay", "Changes to the original are off, but for Seamless Doors in Modern.", PAGE_ROWS(gameplay_rows)},
+    {"gameplay", "Gameplay", "Bug fixes and changes to the original are off, but for Seamless Doors in Modern.", PAGE_ROWS(gameplay_rows)},
     {"interface", "Map and HUD", "The map and item stats are off in every preset.", PAGE_ROWS(interface_rows)},
     {"ready", "Finish", "Open this menu at any time with F1 (L3 + R3 on a controller).", PAGE_ROWS(ready_rows)},
 };
@@ -164,7 +163,7 @@ const OwnText own_texts[] = {
      "unchanged."},
     {SetupOwn::card_modern, "Modern", "Balanced with widescreen, seamless doors and conveniences.",
      "Adds widescreen, Seamless Doors, Geometry Fixes, Status Timers, Auto Unlock and Potions First. The map, item stats "
-     "and other gameplay changes stay off until you turn them on."},
+     "bug fixes and other gameplay changes stay off until you turn them on."},
     {SetupOwn::card_keep, "Current Settings", "No changes.",
      "Continues without changing any settings."},
     {SetupOwn::skip, "Skip", "", "Starts the game with your current settings. You can change them later with F1."},

@@ -54,10 +54,13 @@ presets by the keys, 1% by the mouse), `settings_migration` (older files' number
 
 ## Run Button
 
-| settings.ini | Command line | F1 > Gameplay | Default |
+| settings.ini | Command line | Shift+F1 > Gameplay | Default |
 | --- | --- | --- | --- |
 | `run_button` | `--run-button 0\|1` | Run Button | 0, in every preset |
 | `walk_speed` | `--walk-speed 50..100` | Walk Speed | 80 (percent of the game's walk; only with Run Button on) |
+
+Not offered to players since 2026-12-26 (the owner's decision): the setup, the F1 menu and Key Bindings have no row for it.
+settings.ini, the command line and the developers' menu (Shift+F1 > Gameplay) still do, and a file that has it on keeps it on.
 
 Hold Run (Left Shift, or the left stick's click) while walking or stepping any way. Shadow Tower has no run; this one goes
 by the rules of King's Field II and III, whose gauges work as Shadow Tower's do. Code: `game/st_run.c`; the decomp is unedited.
