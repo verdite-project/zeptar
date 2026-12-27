@@ -3,7 +3,8 @@
 #               while the player stands still, the menu opens on the way, the second V ends it and W walks the player
 #               again; without the cheat the same keys fly nothing
 #   sticks      the flight with a controller (cinematic_sticks_events.txt): the sticks move the camera, not the player,
-#               also while still pushed as it ends; let go and pushed again, they walk the player
+#               also while still pushed as it ends; let go and pushed again, they walk the player. At rest a little off
+#               their middle they move neither
 #   wall        in area 6 the camera flown from arrival point 1 to the eyes of point 2, seven cells and many walls
 #               away, draws the same picture, byte for byte, as a flight that starts at point 2: every room is there
 #   quick_save  a quick save made in flight is, byte for byte, the one made without a flight (but the time of day)
@@ -119,6 +120,16 @@ if(WHAT STREQUAL "keys")
 elseif(WHAT STREQUAL "sticks")
     run(sticks text --kbm-events ${EVENTS} --kbm-log --cinematic-camera --cinematic-log --max-vblanks 700)
     want("${text}" sticks "flight from 262144 267712 258048, area 0" "flight ended: the key")
+    file(STRINGS ${DIR}/sticks.log resting REGEX "^\\[cinematic\\] vblank 3[1-5][0-9] eye")
+    list(LENGTH resting count)
+    if(count LESS 10)
+        message(FATAL_ERROR "cinematic_check (sticks): only ${count} ticks before the push: ${DIR}/sticks.log")
+    endif()
+    foreach(line IN LISTS resting)
+        if(NOT line MATCHES "eye 262144.00 267712.00 258048.00 yaw 3072.00 pitch 0.00 ")
+            message(FATAL_ERROR "cinematic_check (sticks): the camera moved with the sticks at rest: ${line}")
+        endif()
+    endforeach()
     file(STRINGS ${DIR}/sticks.log lines REGEX "^\\[cinematic\\] vblank [0-9]+ eye")
     set(far 0)
     foreach(line IN LISTS lines)

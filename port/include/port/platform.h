@@ -43,7 +43,7 @@ PortSticks platform_pad_sticks(void);
 /* the d-pad buttons the left stick gave the game in the last few vblanks (its last out of play: the game may still
  * read them in its first ticks of play) */
 unsigned int platform_stick_dpad_lately(void);
-void platform_fly_sticks(float stick[4], int *dpad_x, int *dpad_y); /* (platform_sdl.c: the cinematic camera) */
+PortSticks platform_fly_sticks(int *dpad_x, int *dpad_y); /* (platform_sdl.c: the cinematic camera) */
 /* whether a controller is present at `port` (port 0 always is: the keyboard) */
 int platform_pad_connected(int port);
 
