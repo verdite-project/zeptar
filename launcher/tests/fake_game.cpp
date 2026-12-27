@@ -7,7 +7,7 @@
 //   --data-status            @user-folder FAKE_GAME_FOLDER, @disc FAKE_GAME_DISC (if set), @disc-ok or
 //                            @disc-error FAKE_GAME_DISC_ERROR, @done
 //   --check-disc PATH        @progress (20 s later when PATH has "slow"), then @disc PATH and @done, or @error "not it" and exit 1 when PATH has "wrong"
-//   --offered                "offered TAG": the release the launcher says it offered already
+//   --offered                "offered [TAG]": the release the launcher says it offered already
 //   --exit N [--lines K] [--sleep-ms M]  after M ms, K lines of output ("line 1" ...), then exit N
 #include <cstdio>
 #include <cstdlib>
@@ -70,7 +70,7 @@ int main(int argc, char **argv) {
         }
         if (std::strcmp(argv[i], "--offered") == 0) {
             const char *tag = std::getenv("ZEPTAR_UPDATE_OFFERED");
-            std::printf("offered %s\n", tag ? tag : "");
+            std::printf("offered [%s]\n", tag ? tag : "");
             return 0;
         }
         if (std::strcmp(argv[i], "--check-disc") == 0 && i + 1 < argc) {

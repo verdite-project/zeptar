@@ -122,8 +122,8 @@ void test_play(const fs::path &scratch) {
     CHECK(!game_stopped(0, utf8(log)));
 
     const std::string offered[] = {"--offered"};
-    CHECK(play_game(offered, log, "v0.2.0") == 0 && read_text(log).find("offered v0.2.0\n") != std::string::npos);
-    CHECK(play_game(offered, log) == 0 && read_text(log).find("offered \n") != std::string::npos);
+    CHECK(play_game(offered, log, "v0.2.0") == 0 && read_text(log).find("offered [v0.2.0]") != std::string::npos);
+    CHECK(play_game(offered, log) == 0 && read_text(log).find("offered []") != std::string::npos);
     CHECK(play_game(quit, log) == 0);
 
     const std::string crash[] = {"--exit", "3", "--lines", "30"};
