@@ -1,12 +1,8 @@
 # The player menu's Key Bindings (player_menu_bindings; --ui-open bindings, nothing saved: --render-settings none).
-# (Down x3 from the first row, Keyboard and Mouse Defaults, past the other two schemes' rows.)
+# (Down from the first row, Reset to Defaults.)
 # Walk Forward's first key slot takes K; its first controller slot ignores a key (J) and takes the pad's A; Delete
 # while waiting empties the slot; F1 while waiting gives up and leaves the menu open; Delete on a slot empties it; a
 # wait with no press gives up after 5 s (300 vblanks with --kbm-events); Escape then closes the menu.
-420 key down Down
-422 key up Down
-426 key down Down
-428 key up Down
 432 key down Down
 434 key up Down
 440 key down Return

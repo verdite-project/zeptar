@@ -38,26 +38,25 @@ API). The Windows programs are not code-signed, so SmartScreen may warn about an
 
    The map, item stats, run button and gameplay changes are off in every preset. Turn on the ones you
    want on the **Gameplay** and **Map and HUD** pages.
-3. On **Controls**, choose the default bindings: **Keyboard and Mouse**, **Keyboard Only**, or a controller's **Souls**,
-   **Default (Classic)** or **Default (Twin Stick)**. Then check **Display** and choose **Finish**.
+3. On **Controls**, set the mouse, or pick **Controller** to choose its button layout. Then check **Display** and choose **Finish**.
 
 Change any setting later in the options menu (**F1**); **F1 > General > Run Setup** runs Setup again. Later starts go straight into
 the game. Preset details: [docs/PRESETS.md](docs/PRESETS.md).
 
 ## Controls
 
-Keyboard, mouse and controller work at the same time. Rebind keys or switch the control scheme in
-**F1 > Key Bindings**. The defaults for **Keyboard and Mouse**:
+Keyboard, mouse and controller work at the same time. Rebind anything, or reset it, in **F1 > Key Bindings**. The
+defaults:
 
-| Action | Keyboard and mouse | Controller (Souls) |
+| Action | Keyboard and mouse | Controller (Modern) |
 | --- | --- | --- |
 | Move, step sideways | W S, A D | Left stick |
 | Turn and look | Mouse (or Left Right, PageUp PageDown) | Right stick |
-| Right hand (attack), left hand | Left, right mouse button | RB, LB |
+| Right hand (attack), left hand | Left, right mouse button (or Space, Left Ctrl) | RB, LB |
 | Magic (right, left hand) | 1, 2 or the side buttons | RT, LT |
 | Swap weapon (right, left hand) | R, T | Y, X |
 | Interact | E or middle mouse button | A |
-| Choose a quick item, use it | Mouse wheel, Q | D-pad left / right, B |
+| Choose a quick item, use it | Mouse wheel (or Z, C), Q | D-pad left / right, B |
 | Map (when on) | M | View (Back) |
 | Level the view | Home | D-pad down |
 | Game menu, pause | Escape or Tab, P | Menu (Start), none |
@@ -70,12 +69,14 @@ Keyboard, mouse and controller work at the same time. Rebind keys or switch the 
 | Item stats (when on) | X | X |
 
 Escape (or B) always gets you out: menus, the pause screen, the map and the movies. Start closes the game menu from any
-page. **F1 > Controls > Controller
-Layout** switches to **Default (Classic)**, the PS1's own buttons and sticks, or **Default (Twin Stick)**, the same buttons
-with the right stick turning and looking.
+page. **F1 > Controls > Controller Layout** has three:
 
-**Keyboard Only** turns with Q / E, looks with R / V and interacts with F. Full list and mouse settings:
-[docs/CONTROLS.md](docs/CONTROLS.md).
+- **Original**: the PS1's own buttons.
+- **Modern** (the default): the buttons above.
+- **Modern (Triggers)**: Modern with the hands on the triggers and magic on the bumpers.
+
+**Twin-Stick Controls**, below it, makes the left stick strafe and the right stick turn. The modern layouts turn it on; turn it
+off with Original for the PS1's stick controls. Full list and mouse settings: [docs/CONTROLS.md](docs/CONTROLS.md).
 
 ## Saves and settings
 

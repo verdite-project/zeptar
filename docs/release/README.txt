@@ -11,17 +11,16 @@ FIRST START
   1. Start zeptar-launcher (Zeptar in the Start menu after the installer; the AppImage runs it directly).
   2. Choose your disc image: drop the .cue on the window, click to browse, or type the path. It is read in place,
      never copied.
-  3. The game opens Setup. Choose a preset (Original, Balanced or Modern) and your default
-     bindings (Keyboard and Mouse, Keyboard Only, or a controller's Souls, Default (Classic) or Default (Twin Stick)),
-     check Display, then choose Finish. Later starts go straight into the game.
+  3. The game opens Setup. Choose a preset (Original, Balanced or Modern), check
+     Controls and Display, then choose Finish. Later starts go straight into the game.
 
-KEYS (Keyboard and Mouse; change the scheme or rebind in F1 > Key Bindings)
+KEYS (rebind or reset them in F1 > Key Bindings)
   F1                 Options (all settings; General > Run Setup runs Setup again)
   W A S D, mouse     Move, turn and look (or the arrow keys, PageUp, PageDown)
-  Mouse buttons      Right hand (attack), left hand
+  Mouse buttons      Right hand (attack), left hand (or Space, Left Ctrl)
   1, 2               Magic, right or left hand
   R, T               Swap weapon, right or left hand
-  Mouse wheel, Q     Choose a quick item, use it
+  Mouse wheel, Q     Choose a quick item (or Z, C), use it
   E                  Interact; confirm in menus (or Enter)
   Escape or Tab      Game menu; go back in menus, skip movies
   P                  Pause
@@ -29,10 +28,9 @@ KEYS (Keyboard and Mouse; change the scheme or rebind in F1 > Key Bindings)
   M, X               Map; item stats on item screens (when turned on in F1)
   `  (hold)          Fast forward
   F11, Alt+Enter     Fullscreen
-  Keyboard Only scheme: Q E turn, R V look up and down, F interacts.
   A controller works too: shoulder buttons for the hands, triggers for magic, the D-pad and B for quick items,
   Start opens and closes the menu, L3 + R3 opens Options. F1 > Controls > Controller Layout has the PS1's own
-  buttons (the two Defaults).
+  buttons (Original), and Modern (Triggers) with the hands on the triggers.
   Full list: https://github.com/verdite-project/zeptar/blob/main/docs/CONTROLS.md
 
 SAVES AND SETTINGS

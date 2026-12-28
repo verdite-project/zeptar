@@ -1,0 +1,16 @@
+# setup_controls (CMakeLists.txt, cmake/setup_controls.cmake), on --ui-open setup-controls: Input Device to Controller,
+# Controller Layout from Modern to Modern (Triggers) and back past it to Original, Twin-Stick Controls off
+420 key down D
+422 key up D
+440 key down S
+442 key up S
+460 key down D
+462 key up D
+480 key down A
+482 key up A
+500 key down A
+502 key up A
+520 key down S
+522 key up S
+540 key down A
+542 key up A

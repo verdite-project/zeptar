@@ -121,20 +121,10 @@ void bindings() {
     }
     ImGui::TextColored(colour_dim, "Click a binding, then press the key, mouse button or controller button within 5 s (Escape or F1 cancels, Delete empties it). Right-click clears.");
     ImGui::TextColored(colour_dim, "A key can have one action in play and another in menus.");
-    ImGui::TextUnformatted("Defaults:");
-    for (int s = 0; s < PORT_SCHEME_COUNT; s++) {
-        ImGui::SameLine();
-        if (ImGui::Button(port_scheme_title(s))) {
-            port_controls_apply_scheme(s); // (its own slots: the keys, or the controller's)
-            save();
-        }
-    }
-    ImGui::SameLine();
     if (ImGui::Button("Reset everything")) {
         port_controls_reset_defaults();
         save();
     }
-    ImGui::TextColored(colour_dim, "Last applied: %s.", port_scheme_title(port_controls_scheme()));
     ImGui::Spacing();
     ImGui::TextColored(colour_dim, "In menus the controller's left stick acts as the D-pad.");
     ImGui::TextColored(colour_dim, "Fast forward runs the game at 5x speed while it is held.");

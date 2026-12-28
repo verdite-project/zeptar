@@ -54,7 +54,7 @@ does not also end OPEN.STR). Replays (`--input`) are not affected.
 ## The title's PRESS START
 
 On the PS1 only START opens the title's menu, which then takes START or CROSS.
-The port lets CROSS open it too (the interact key E, or F in Keyboard Only, a click, a controller's
+The port lets CROSS open it too (the interact key E, a click, a controller's
 bottom button), without changing the decomp (`game/st_title.c`): while the title
 waits, a held CROSS reads as CROSS and START. One press only opens the menu;
 choosing takes another. Replays (`--input`) are not affected.

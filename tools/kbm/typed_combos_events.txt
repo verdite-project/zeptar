@@ -1,5 +1,5 @@
 # The PS1's combinations typed by hand (CMakeLists.txt, typed_combos_*; docs/CONTROLS.md, "The combination window"): the
-# Classic controller's alone. From area 0's start (--skip-frontend), a LONG SWORD in the right reserve, a SMALL SHIELD in
+# Original controller's alone. From area 0's start (--skip-frontend), a LONG SWORD in the right reserve, a SMALL SHIELD in
 # the left hand and a BUCKLER in its reserve, magic in both hands. The same events with each layout.
 # Keyboard and mouse: E, then each hand at once: never a swap
 300 key down E
@@ -25,7 +25,7 @@
 549 button up Mouse Left
 600 key down Z
 604 key up Z
-# the controller: A, then Y (Classic: the right hand; Souls: its swap key, which swaps with or without A)
+# the controller: A, then Y (Original: the right hand; Modern: its swap key, which swaps with or without A)
 700 pad down Pad a
 703 pad up Pad a
 706 pad down Pad y
@@ -35,7 +35,7 @@
 803 pad up Pad a
 806 button down Mouse Left
 809 button up Mouse Left
-# the controller's A, then RB (Souls: the right hand; Classic: a step right)
+# the controller's A, then RB (Modern: the right hand; Original: a step right)
 900 pad down Pad a
 903 pad up Pad a
 906 pad down Pad rightshoulder

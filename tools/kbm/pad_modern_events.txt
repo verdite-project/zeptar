@@ -1,4 +1,4 @@
-# The Souls controller layout (CMakeLists.txt, pad_souls; docs/CONTROLS.md): from area 0's start (--skip-frontend), a
+# The Modern controller layout (CMakeLists.txt, pad_modern; docs/CONTROLS.md): from area 0's start (--skip-frontend), a
 # LONG SWORD in the right reserve, a SMALL SHIELD in the left hand, a BUCKLER in its reserve, magic in both hands, two
 # quick items (--auto-key-test at 250). RB: the right hand, held; LB: the left
 310 pad down Pad rightshoulder

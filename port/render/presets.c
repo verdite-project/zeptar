@@ -34,8 +34,8 @@ static const struct {
     { "crt", { "off", "off", "off" } }, /* (the CRT filter: a style; its custom values are the player's) */
     { "shield_size", { "100", "100", "100" } },
     { "shield_ghost", { "0", "0", "0" } },
-    /* a controller: the PS1's buttons and sticks (analog), Balanced keeps the buttons with twin sticks, Modern has Souls' */
-    { "controller_layout", { "classic", "twin_stick", "souls" } },
+    /* a controller: the PS1's buttons and sticks (analog), Balanced keeps the buttons with twin sticks, Modern has its own */
+    { "controller_layout", { "classic", "classic", "souls" } },
     { "stick_controls", { "tank", "twin", "twin" } },
     /* loading screens and black gone, play the same: Balanced and Modern */
     { "skip_area_blackout", { "0", "1", "1" } },

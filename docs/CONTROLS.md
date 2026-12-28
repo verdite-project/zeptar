@@ -7,7 +7,7 @@ menu's Controls tab) list, rebind and save all of it.
 | File | What |
 | --- | --- |
 | `port/include/port/controls.h` | The API: actions, bindings, mouse settings, save, listen, block; the platform, renderer and game-side entry points |
-| `port/include/port/control_schemes.h`, `port/platform/control_schemes.c` | The schemes' and controller layouts' default bindings, the contexts and which actions clash; `st_control_schemes_test` |
+| `port/include/port/control_schemes.h`, `port/platform/control_schemes.c` | The keys' and controller layouts' default bindings, the contexts and which actions clash; `st_control_schemes_test` |
 | `port/platform/controls.c` | The binding table, `[controls]`, SDL events to pad bits, mouse capture, mouse look's accumulator, the lead (SDL3 builds; stubs in `platform_none.c`) |
 | `port/platform/controls_menu.c` | What a menu action presses on each of the game's screens; the fixed menu keys |
 | `port/platform/controls_synth.c` | `--kbm-events` |
@@ -40,102 +40,106 @@ Quick Item, Back. No PS1 button is named where a player reads; the PS1's buttons
 So one key may do one thing in play and another in menus (E interacts, and confirms), and that is no clash. Two actions of
 one context on a key are one, as is a system action beside any other (`port_actions_clash`); Key Bindings marks those red.
 
-**Schemes and layouts.** The first two of an action's four slots are keys and mouse buttons, the last two controller
-buttons. Two keyboard schemes fill the key slots and the controller layout fills the controller's
-(`port/platform/control_schemes.c`):
+**Keys and layouts** (after Holyland's, since 2026-12-28). The first two of an action's four slots are keys and mouse
+buttons, the last two controller buttons (`port/platform/control_schemes.c`). The keyboard, the mouse and a controller all
+work at once.
 
-- **Keyboard and Mouse** (the default). The mouse turns, looks and has the hands. E interacts, as in the other Verdite
-  ports (team poll, 2026-12-13).
-- **Keyboard Only**, for a player without a mouse: Q and E turn, R and V look, F interacts. No mouse buttons; the mouse,
-  when there is one, still looks.
-- **Souls** (`souls`, the default controller layout; the Modern preset's): the hands on the bumpers, magic on the triggers,
-  quick items on the D-pad, twin sticks. Until 2026-12-26 it was `modern`, with the hands on the triggers and magic on the
-  bumpers; a file with that name gets the new four buttons, unless one of the four was changed by the player, when all stay.
-- **Default (Classic)** (`classic`; the Original preset's): the PS1 pad as it was, its two-press combinations included
-  (below), with the PS1's stick layout.
-- **Default (Twin Stick)** (`twin_stick`; the Balanced preset's): Classic's buttons with twin sticks. L1 and R1 still step
-  sideways and the D-pad still turns.
+- **The keys** are one set. The mouse turns, looks and has the hands; E interacts, as in the other Verdite ports (team
+  poll, 2026-12-13). What the mouse does has a key too, for playing without one: Space and Left Ctrl are the hands, Z and C
+  the quick items, the arrows turn, I and K look.
+- **Controller Layout** (`controller_layout`) picks the controller's buttons:
+  - **Original** (`classic`; the Original and Balanced presets'): the PS1 pad as it was, its two-press combinations included
+    (below).
+  - **Modern** (`souls`, the default; the Modern preset's): the hands on the bumpers, magic on the triggers, quick items on
+    the D-pad.
+  - **Modern (Triggers)** (`souls_triggers`): the hands on the triggers, magic on the bumpers, the rest as Modern.
+- **Twin-Stick Controls** (`stick_controls`, section 5) is a switch of its own. Choosing a modern layout turns it on, as
+  nothing else steps sideways or turns there; choosing Original leaves it as it is.
 
-Picking a scheme (the setup's Controls page, "Default Bindings"; Key Bindings' three "Defaults" rows) rewrites only its
-own slots. The setup lists the three layouts as choices of their own, each setting the layout too; going
-past Keyboard Only to one of them leaves the keys as they were before it. Changing the layout
-(`controller_layout`: F1 > Controls > Controller Layout, the setup, a preset) puts that layout's buttons in the
-controller slots and sets the sticks to the layout's (section 5).
+Changing the layout (F1 > Controls, the setup, a preset) puts that layout's buttons in the controller slots and saves them;
+the keys stay.
+Key Bindings > Reset to Defaults puts back every key, the layout's buttons and the mouse settings.
+
+**Older files.** The settings file's words are older than the menu's names, so that every file still reads. `modern` was
+Modern's word until 2026-12-26, with the hands on the triggers; such a file gets the buttons of now, unless one of the four was
+changed by the player, when all stay. `twin_stick`, until 2026-12-28 a layout of Original's buttons with twin sticks, reads as
+Original with Twin-Stick Controls on. There was a second set of keys too, Keyboard Only (Q and E turned, F interacted):
+a file that has them keeps them, as every binding is in the file.
 
 ### In play
 
-| Action (`[controls]` key) | Keyboard and Mouse | Keyboard Only | Souls | Classic | Twin Stick | Does |
-| --- | --- | --- | --- | --- | --- | --- |
-| `forward` | W, Up | W, Up | - | Pad dpup | Pad dpup | walk forward (and the left stick) |
-| `back` | S, Down | S, Down | - | Pad dpdown | Pad dpdown | walk back |
-| `strafe_left` | A | A | - | Pad leftshoulder | Pad leftshoulder | step left |
-| `strafe_right` | D | D | - | Pad rightshoulder | Pad rightshoulder | step right |
-| `turn_left` | Left | Q, Left | - | Pad dpleft | Pad dpleft | turn left (and the mouse, the right stick with twin sticks, the left in Classic) |
-| `turn_right` | Right | E, Right | - | Pad dpright | Pad dpright | turn right |
-| `run` | Left Shift | Left Shift | Pad leftstick | Pad leftstick | Pad leftstick | held: run, with Run Button on ([GAMEPLAY.md](GAMEPLAY.md)); no row in Key Bindings, `settings.ini` alone changes it |
-| `right_hand` | Mouse Left | Space | Pad rightshoulder | Pad y | Pad y | the right hand: attack |
-| `left_hand` | Mouse Right | Left Ctrl | Pad leftshoulder | Pad x | Pad x | the left hand: guard, a second weapon |
-| `cast_right` | 1, Mouse X2 | 1 | Pad righttrigger | - | - | the right hand's magic, one press |
-| `cast_left` | 2, Mouse X1 | 2 | Pad lefttrigger | - | - | the left hand's magic |
-| `swap_right` | R | G | Pad y | - | - | swap the right hand with its reserve |
-| `swap_left` | T | T | Pad x | - | - | swap the left hand with its reserve |
-| `interact` | E, Mouse Middle | F | Pad a | Pad a | Pad a | examine, take, talk |
-| `quick_next` | Wheel Down | C | Pad dpright | - | - | select the next quick item ("Quick items" below) |
-| `quick_previous` | Wheel Up | Z | Pad dpleft | - | - | select the one before |
-| `quick_use` | Q | X | Pad b | - | - | use the selected quick item |
-| `quick_items` | - | - | - | Pad b | Pad b | the PS1's own button for magic and quick items (Classic, Twin Stick) |
-| `look_up` | PageUp, I | R, PageUp | - | Pad lefttrigger | Pad lefttrigger | look up (and the mouse, the right stick) |
-| `look_down` | PageDown, K | V, PageDown | - | Pad righttrigger | Pad righttrigger | look down |
-| `look_center` | Home | Home | Pad dpdown | - | - | level the view (Classic: both triggers, as the PS1's L2 and R2) |
-| `map` | M | M | Pad back | - | - | the automap's full map, with the automap on ([AUTOMAP.md](AUTOMAP.md)) |
-| `menu` | Escape, Tab | Escape, Tab | Pad start | Pad back | Pad back | the game's menu (Souls: Start closes it too) |
-| `pause` | P | P | - | Pad start | Pad start | the pause screen |
-| `cinematic_camera` | V | B | Pad misc1 | Pad misc1 | Pad misc1 | with the Cinematic Camera cheat on, start and end the flight ([F1_MENU.md](F1_MENU.md)) |
-| `hide_hud` | H | H | - | - | - | with that cheat on, the HUD out of the picture and back |
-| `freeze_world` | N | N | - | - | - | with that cheat on, the world held still and let go |
-| `fly_up` | X | X | Pad rightshoulder | Pad y | Pad y | rise, only while the camera flies |
-| `fly_down` | Left Ctrl | Left Ctrl | Pad leftshoulder | Pad x | Pad x | sink, only while the camera flies |
-| `fly_fast` | Left Shift | Left Shift | Pad a | Pad a | Pad a | four times the speed, only while the camera flies |
-| `zoom_in` | Wheel Up, ] | ] | - | - | - | closer, only while the camera flies |
-| `zoom_out` | Wheel Down, [ | [ | - | - | - | wider, only while the camera flies |
-| `camera_mark` | C | C | - | - | - | a mark of the camera path here, only while the camera flies |
-| `camera_path` | Space | Space | - | - | - | fly the camera path, or stop, only while the camera flies |
-| `land_here` | G | G | - | - | - | put the player down here, only while the camera flies |
+| Action (`[controls]` key) | Keyboard and Mouse | Modern | Modern (Triggers) | Original | Does |
+| --- | --- | --- | --- | --- | --- |
+| `forward` | W, Up | - | - | Pad dpup | walk forward (and the left stick) |
+| `back` | S, Down | - | - | Pad dpdown | walk back |
+| `strafe_left` | A | - | - | Pad leftshoulder | step left |
+| `strafe_right` | D | - | - | Pad rightshoulder | step right |
+| `turn_left` | Left | - | - | Pad dpleft | turn left (and the mouse, the right stick with twin sticks, the left without) |
+| `turn_right` | Right | - | - | Pad dpright | turn right |
+| `run` | Left Shift | Pad leftstick | Pad leftstick | Pad leftstick | held: run, with Run Button on ([GAMEPLAY.md](GAMEPLAY.md)); no row in Key Bindings, `settings.ini` alone changes it |
+| `right_hand` | Mouse Left, Space | Pad rightshoulder | Pad righttrigger | Pad y | the right hand: attack |
+| `left_hand` | Mouse Right, Left Ctrl | Pad leftshoulder | Pad lefttrigger | Pad x | the left hand: guard, a second weapon |
+| `cast_right` | 1, Mouse X2 | Pad righttrigger | Pad rightshoulder | - | the right hand's magic, one press |
+| `cast_left` | 2, Mouse X1 | Pad lefttrigger | Pad leftshoulder | - | the left hand's magic |
+| `swap_right` | R | Pad y | Pad y | - | swap the right hand with its reserve |
+| `swap_left` | T | Pad x | Pad x | - | swap the left hand with its reserve |
+| `interact` | E, Mouse Middle | Pad a | Pad a | Pad a | examine, take, talk |
+| `quick_next` | Wheel Down, C | Pad dpright | Pad dpright | - | select the next quick item ("Quick items" below) |
+| `quick_previous` | Wheel Up, Z | Pad dpleft | Pad dpleft | - | select the one before |
+| `quick_use` | Q | Pad b | Pad b | - | use the selected quick item |
+| `quick_items` | - | - | - | Pad b | the PS1's own button for magic and quick items (Original) |
+| `look_up` | PageUp, I | - | - | Pad lefttrigger | look up (and the mouse, the right stick) |
+| `look_down` | PageDown, K | - | - | Pad righttrigger | look down |
+| `look_center` | Home | Pad dpdown | Pad dpdown | - | level the view (Original: both triggers, as the PS1's L2 and R2) |
+| `map` | M | Pad back | Pad back | - | the automap's full map, with the automap on ([AUTOMAP.md](AUTOMAP.md)) |
+| `menu` | Escape, Tab | Pad start | Pad start | Pad back | the game's menu (the modern layouts: Start closes it too) |
+| `pause` | P | - | - | Pad start | the pause screen |
+| `cinematic_camera` | V | Pad misc1 | Pad misc1 | Pad misc1 | with the Cinematic Camera cheat on, start and end the flight ([F1_MENU.md](F1_MENU.md)) |
+| `hide_hud` | H | - | - | - | with that cheat on, the HUD out of the picture and back |
+| `freeze_world` | N | - | - | - | with that cheat on, the world held still and let go |
+| `fly_up` | X | Pad rightshoulder | Pad rightshoulder | Pad y | rise, only while the camera flies |
+| `fly_down` | Left Ctrl | Pad leftshoulder | Pad leftshoulder | Pad x | sink, only while the camera flies |
+| `fly_fast` | Left Shift | Pad a | Pad a | Pad a | four times the speed, only while the camera flies |
+| `zoom_in` | Wheel Up, ] | - | - | - | closer, only while the camera flies |
+| `zoom_out` | Wheel Down, [ | - | - | - | wider, only while the camera flies |
+| `camera_mark` | C | - | - | - | a mark of the camera path here, only while the camera flies |
+| `camera_path` | Space | - | - | - | fly the camera path, or stop, only while the camera flies |
+| `land_here` | G | - | - | - | put the player down here, only while the camera flies |
 
-X, F, Space, Left Ctrl, C and Z do nothing in play with Keyboard and Mouse (all but F and Z have a use in the flight).
+X and F do nothing in play (X rises in the flight).
 
 ### System, anywhere
 
-| Action (`[controls]` key) | Keyboard and Mouse | Keyboard Only | Souls | Classic | Twin Stick | Does |
-| --- | --- | --- | --- | --- | --- | --- |
-| `fast_forward` | `` ` `` | `` ` `` | Pad rightstick | Pad rightstick | Pad rightstick | the game at 5 times its speed while held |
-| `quick_save` | F2 | F2 | - | - | - | quick save ([SAVE_STATES.md](SAVE_STATES.md)) |
-| `quick_load` | F4 | F4 | - | - | - | load the newest quick save |
-| `teleport_next` | F9 | F9 | - | - | - | the next teleport target (with Shift the one before) |
-| `teleport` | F10 | F10 | - | - | - | go there |
-| `fullscreen` | F11 | F11 | - | - | - | full screen (Alt+Enter always does it too) |
-| `release_mouse` | F8 | F8 | - | - | - | let the mouse go, or take it back |
+| Action (`[controls]` key) | Keyboard and Mouse | Modern | Modern (Triggers) | Original | Does |
+| --- | --- | --- | --- | --- | --- |
+| `fast_forward` | `` ` `` | Pad rightstick | Pad rightstick | Pad rightstick | the game at 5 times its speed while held |
+| `quick_save` | F2 | - | - | - | quick save ([SAVE_STATES.md](SAVE_STATES.md)) |
+| `quick_load` | F4 | - | - | - | load the newest quick save |
+| `teleport_next` | F9 | - | - | - | the next teleport target (with Shift the one before) |
+| `teleport` | F10 | - | - | - | go there |
+| `fullscreen` | F11 | - | - | - | full screen (Alt+Enter always does it too) |
+| `release_mouse` | F8 | - | - | - | let the mouse go, or take it back |
 
 F1 (and L3 with R3 on a controller) opens the options menu. It is fixed.
 
 ### In menus, messages, movies and at the title
 
-| Action (`[controls]` key) | Keyboard and Mouse | Keyboard Only | Souls | Classic | Twin Stick | Does |
-| --- | --- | --- | --- | --- | --- | --- |
-| `menu_up` | W, Up | W, Up | Pad dpup | Pad dpup | Pad dpup | up (and the left stick) |
-| `menu_down` | S, Down | S, Down | Pad dpdown | Pad dpdown | Pad dpdown | down |
-| `menu_left` | A, Left | A, Left | Pad dpleft | Pad dpleft | Pad dpleft | left |
-| `menu_right` | D, Right | D, Right | Pad dpright | Pad dpright | Pad dpright | right |
-| `confirm` | E, Space | F, Space | Pad a | Pad a | Pad a | confirm (and Enter, Mouse Left) |
-| `cancel` | Backspace, Tab | Backspace, Tab | Pad b | Pad b | Pad b | Back (and Escape, Mouse Right) |
-| `page_previous` | Z | Z | Pad leftshoulder | Pad leftshoulder | Pad leftshoulder | the page before; a list by a page |
-| `page_next` | C | C | Pad rightshoulder | Pad rightshoulder | Pad rightshoulder | the next page; a list by a page |
-| `scroll_up` | PageUp | PageUp | Pad lefttrigger | Pad lefttrigger | Pad lefttrigger | a list up by a page |
-| `scroll_down` | PageDown | PageDown | Pad righttrigger | Pad righttrigger | Pad righttrigger | a list down by a page |
-| `details` | F | R | Pad y | Pad y | Pad y | Details / Switch View |
-| `select_range` | Left Shift | Left Shift | Pad x | Pad x | Pad x | select a range in the arrange list |
-| `tidy` | T | T | Pad back | Pad back | Pad back | close the gaps in the arrange list |
-| `item_stats` | X | X | Pad x, Pad leftstick | Pad x, Pad leftstick | Pad x, Pad leftstick | the next page of figures on an item screen ([STATS.md](STATS.md)); on the arrange screens, where Pad x selects a range, Pad leftstick |
+| Action (`[controls]` key) | Keyboard and Mouse | Modern | Modern (Triggers) | Original | Does |
+| --- | --- | --- | --- | --- | --- |
+| `menu_up` | W, Up | Pad dpup | Pad dpup | Pad dpup | up (and the left stick) |
+| `menu_down` | S, Down | Pad dpdown | Pad dpdown | Pad dpdown | down |
+| `menu_left` | A, Left | Pad dpleft | Pad dpleft | Pad dpleft | left |
+| `menu_right` | D, Right | Pad dpright | Pad dpright | Pad dpright | right |
+| `confirm` | E, Space | Pad a | Pad a | Pad a | confirm (and Enter, Mouse Left) |
+| `cancel` | Backspace, Tab | Pad b | Pad b | Pad b | Back (and Escape, Mouse Right) |
+| `page_previous` | Z | Pad leftshoulder | Pad leftshoulder | Pad leftshoulder | the page before; a list by a page |
+| `page_next` | C | Pad rightshoulder | Pad rightshoulder | Pad rightshoulder | the next page; a list by a page |
+| `scroll_up` | PageUp | Pad lefttrigger | Pad lefttrigger | Pad lefttrigger | a list up by a page |
+| `scroll_down` | PageDown | Pad righttrigger | Pad righttrigger | Pad righttrigger | a list down by a page |
+| `details` | F | Pad y | Pad y | Pad y | Details / Switch View |
+| `select_range` | Left Shift | Pad x | Pad x | Pad x | select a range in the arrange list |
+| `tidy` | T | Pad back | Pad back | Pad back | close the gaps in the arrange list |
+| `item_stats` | X | Pad x, Pad leftstick | Pad x, Pad leftstick | Pad x, Pad leftstick | the next page of figures on an item screen ([STATS.md](STATS.md)); on the arrange screens, where Pad x selects a range, Pad leftstick |
 
 `item_stats` was `stats` until 2026-12-25, on F6. A file's own choice for it is kept; the old default F6 is not.
 
@@ -145,32 +149,32 @@ are bound to another menu action. So a player cannot lock themselves out. Escape
 
 ### In versus mode's fights
 
-The same keys with both schemes, the same buttons with both layouts. A controller button of player 2's is the second
+The same buttons with every layout. A controller button of player 2's is the second
 controller's, so it is no clash that both players have the same (`port_actions_two_controllers`). Versus mode's menus take
 the menus' actions above ("Versus mode" below).
 
-| Action (`[controls]` key) | Keyboard and Mouse | Keyboard Only | Souls | Classic | Twin Stick | Does |
-| --- | --- | --- | --- | --- | --- | --- |
-| `versus_1p_up` | W | W | Pad dpup | Pad dpup | Pad dpup | player 1: walk forward (2D Controls: up) |
-| `versus_1p_down` | S | S | Pad dpdown | Pad dpdown | Pad dpdown | player 1: walk back (down) |
-| `versus_1p_left` | A | A | Pad dpleft | Pad dpleft | Pad dpleft | player 1: turn left (left) |
-| `versus_1p_right` | D | D | Pad dpright | Pad dpright | Pad dpright | player 1: turn right (right) |
-| `versus_1p_attack` | F, I | F, I | Pad y | Pad y | Pad y | player 1: attack |
-| `versus_1p_special` | R, U | R, U | Pad x | Pad x | Pad x | player 1: the special, with the gauge full |
-| `versus_1p_guard` | Q, K | Q, K | Pad b | Pad b | Pad b | player 1: held, guard; right after an attack or a special, change it to the second |
-| `versus_1p_switch` | E, J | E, J | Pad a | Pad a | Pad a | player 1: right after an attack or a special, change it to the third |
-| `versus_1p_face` | Space, L | Space, L | Pad rightshoulder | Pad rightshoulder | Pad rightshoulder | player 1: held, turn to the opponent, twice as fast |
-| `versus_1p_pause` | Tab, Escape | Tab, Escape | Pad start | Pad start | Pad start | player 1: the pause menu |
-| `versus_2p_up` | Up | Up | Pad dpup | Pad dpup | Pad dpup | player 2: walk forward (2D Controls: up) |
-| `versus_2p_down` | Down | Down | Pad dpdown | Pad dpdown | Pad dpdown | player 2: walk back (down) |
-| `versus_2p_left` | Left | Left | Pad dpleft | Pad dpleft | Pad dpleft | player 2: turn left (left) |
-| `versus_2p_right` | Right | Right | Pad dpright | Pad dpright | Pad dpright | player 2: turn right (right) |
-| `versus_2p_attack` | Keypad 5, ; | Keypad 5, ; | Pad y | Pad y | Pad y | player 2: attack |
-| `versus_2p_special` | Keypad 4, ' | Keypad 4, ' | Pad x | Pad x | Pad x | player 2: the special, with the gauge full |
-| `versus_2p_guard` | Keypad 2, / | Keypad 2, / | Pad b | Pad b | Pad b | player 2: held, guard; right after an attack or a special, change it to the second |
-| `versus_2p_switch` | Keypad 1, . | Keypad 1, . | Pad a | Pad a | Pad a | player 2: right after an attack or a special, change it to the third |
-| `versus_2p_face` | Keypad 0, Right Shift | Keypad 0, Right Shift | Pad rightshoulder | Pad rightshoulder | Pad rightshoulder | player 2: held, turn to the opponent, twice as fast |
-| `versus_2p_pause` | Keypad Enter, Right Ctrl | Keypad Enter, Right Ctrl | Pad start | Pad start | Pad start | player 2: the pause menu |
+| Action (`[controls]` key) | Keyboard and Mouse | Modern | Modern (Triggers) | Original | Does |
+| --- | --- | --- | --- | --- | --- |
+| `versus_1p_up` | W | Pad dpup | Pad dpup | Pad dpup | player 1: walk forward (2D Controls: up) |
+| `versus_1p_down` | S | Pad dpdown | Pad dpdown | Pad dpdown | player 1: walk back (down) |
+| `versus_1p_left` | A | Pad dpleft | Pad dpleft | Pad dpleft | player 1: turn left (left) |
+| `versus_1p_right` | D | Pad dpright | Pad dpright | Pad dpright | player 1: turn right (right) |
+| `versus_1p_attack` | F, I | Pad y | Pad y | Pad y | player 1: attack |
+| `versus_1p_special` | R, U | Pad x | Pad x | Pad x | player 1: the special, with the gauge full |
+| `versus_1p_guard` | Q, K | Pad b | Pad b | Pad b | player 1: held, guard; right after an attack or a special, change it to the second |
+| `versus_1p_switch` | E, J | Pad a | Pad a | Pad a | player 1: right after an attack or a special, change it to the third |
+| `versus_1p_face` | Space, L | Pad rightshoulder | Pad rightshoulder | Pad rightshoulder | player 1: held, turn to the opponent, twice as fast |
+| `versus_1p_pause` | Tab, Escape | Pad start | Pad start | Pad start | player 1: the pause menu |
+| `versus_2p_up` | Up | Pad dpup | Pad dpup | Pad dpup | player 2: walk forward (2D Controls: up) |
+| `versus_2p_down` | Down | Pad dpdown | Pad dpdown | Pad dpdown | player 2: walk back (down) |
+| `versus_2p_left` | Left | Pad dpleft | Pad dpleft | Pad dpleft | player 2: turn left (left) |
+| `versus_2p_right` | Right | Pad dpright | Pad dpright | Pad dpright | player 2: turn right (right) |
+| `versus_2p_attack` | Keypad 5, ; | Pad y | Pad y | Pad y | player 2: attack |
+| `versus_2p_special` | Keypad 4, ' | Pad x | Pad x | Pad x | player 2: the special, with the gauge full |
+| `versus_2p_guard` | Keypad 2, / | Pad b | Pad b | Pad b | player 2: held, guard; right after an attack or a special, change it to the second |
+| `versus_2p_switch` | Keypad 1, . | Pad a | Pad a | Pad a | player 2: right after an attack or a special, change it to the third |
+| `versus_2p_face` | Keypad 0, Right Shift | Pad rightshoulder | Pad rightshoulder | Pad rightshoulder | player 2: held, turn to the opponent, twice as fast |
+| `versus_2p_pause` | Keypad Enter, Right Ctrl | Pad start | Pad start | Pad start | player 2: the pause menu |
 
 `st_control_schemes_test` reads the tables above: each column is `control_schemes.c`'s, and no key is on two actions
 that work at the same time.
@@ -182,7 +186,7 @@ screen shown (`controls_menu_bits` in `port/platform/controls_menu.c`, which ask
 buttons). Read off the decomp's loops (`src/game/menu`, `src/game/save`, `src/frontend`):
 
 | Screen | Confirm | Back | Page, Scroll Page | Details / Switch View | Select Range | Tidy List |
-| --- | --- | --- | --- | --- | --- | --- |
+| --- | --- | --- | --- | --- | --- |
 | Main menu | CROSS: open the page. With Next Page held on ARRANGE ITEMS (R1 held): the icons instead of the list | CIRCLE: close | L1 / R1 | TRIANGLE: the area list | - | - |
 | Area list | - | CIRCLE | L1 / R1: its two pages (left and right too) | - | - | - |
 | Use item | CROSS: use | CIRCLE | LEFT / RIGHT: 5 rows | - | - | - |
@@ -204,7 +208,7 @@ buttons). Read off the decomp's loops (`src/game/menu`, `src/game/save`, `src/fr
 | Title: the menu | CROSS | nothing | - | - | - | - |
 | Movies, logos, opening text, ending | skips | skips | - | - | - | - |
 
-With Classic a controller's buttons in menus are the PS1's own one by one (`controls_menu_ps1_bits`: the shoulders are L1 /
+With Original a controller's buttons in menus are the PS1's own one by one (`controls_menu_ps1_bits`: the shoulders are L1 /
 R1 and the triggers L2 / R2 everywhere), as a player of the PS1 version has them in the fingers.
 
 ### One press does one thing
@@ -218,12 +222,12 @@ R1 and the triggers L2 / R2 everywhere), as a player of the PS1 version has them
   well.
 - **Skips.** The press that skips a movie is kept from what follows until it is let go (`port/sdk/intro_skip.c`), also
   across a change of program: it does not skip the next movie or choose at the title.
-- **Start closes the menu it opened** (Souls: the controller button of Game Menu, unless it is bound in menus too). From any
+- **Start closes the menu it opened** (the modern layouts: the controller button of Game Menu, unless it is bound in menus too). From any
   page of the game's menu one press goes back to play: `controls_leave_bits` presses Back for the player, on each screen
   once it is drawn and only when the last Back was used, until the game goes on. It confirms and uses nothing. It stops
   where Back does not lead out (the PS1's card screens, a screen still there after four Backs) and as soon as the player
   presses something else. On the port's Load screen it backs out of that first. A save point's Save screen, a shop and the
-  title keep what Start does there. On Classic the menu's button is the PS1's SELECT, which tidies a list.
+  title keep what Start does there. On Original the menu's button is the PS1's SELECT, which tidies a list.
 - **The title.** Confirm or Start opens PRESS START and does not choose NEW GAME with the same press. Back chooses
   nothing there.
 
@@ -247,9 +251,9 @@ the event button as its only press, and puts the state back. The player's own pr
 after it. So a use comes one tick (50 ms) after the press. A use pressed while the player staggers or a door opens waits up to
 half a second, then is dropped. None of it runs in an `--input` replay.
 
-### The Classic layout's combinations
+### The Original layout's combinations
 
-| What | Classic | Elsewhere |
+| What | Original | Elsewhere |
 | --- | --- | --- |
 | Magic | B, then the hand's button | Right-Hand Magic, Left-Hand Magic |
 | Swap a hand with its reserve | A, then the hand's button | Swap Right Hand, Swap Left Hand |
@@ -260,7 +264,7 @@ half a second, then is dropped. None of it runs in an `--input` replay.
 **While the cinematic camera flies** the game gets only the menu and the pause: walking, stepping, turning, looking and
 the mouse move the camera, and every other key waits. So the actions that act only in flight (`fly_up` to `land_here`) may share a key with an action that
 waits then (the hands, magic, the quick items, Interact), and Key Bindings marks such a pair as no clash. With the cheat off
-none of the camera's actions does anything. Keyboard Only has the flight on B, as V looks down there; Classic has rise and sink on Y and
+none of the camera's actions does anything. Original has rise and sink on Y and
 X, as its shoulders step, in the air too.
 
 ### The game's BUTTON page
@@ -306,7 +310,7 @@ change to the decomp:
   something). `swap_right` and `swap_left` press CROSS, add the hand once the game has read CROSS, and let both go
   once it has read the hand (a held hand would raise the shield). One press is one swap, carried through even
   when the key is let go first.
-- **The combination window** (Classic's, and the magic and swap keys'). `pad_read` pairs a press of a hand, CROSS or CIRCLE with the press before it if that
+- **The combination window** (Original's, and the magic and swap keys'). `pad_read` pairs a press of a hand, CROSS or CIRCLE with the press before it if that
   came within `combo_window` (20) vblanks. Pressed inside a window an attack or an examine opened,
   CROSS or CIRCLE would close that window instead of starting a combination, and would examine or open the PS1's quick
   items. So the magic and swap keys wait for the window to close before their first press (a third of a second at
@@ -314,11 +318,11 @@ change to the decomp:
   the hand, giving up after 90 vblanks (1.5 seconds). Press swap during an attack, and the swap comes when the
   swing is over.
 - **Typed by hand, the combinations are those of a controller with the PS1's buttons alone** (`close_combo_window`). Interact and then a hand,
-  however fast, examines and attacks on the keyboard, the mouse and the Souls layout, and never swaps; the same for the
-  PS1's magic button bound to a key. The host knows which input each press came from: unless both are a Classic
+  however fast, examines and attacks on the keyboard, the mouse and the modern layouts, and never swaps; the same for the
+  PS1's magic button bound to a key. The host knows which input each press came from: unless both are an Original
   controller's, or a magic or swap key's own, it closes the game's window (`st_controls_combo_close`) at the vblank after
   the first press, before the game reads the second. So an examine no longer waits a third of a second for a hand that may
-  follow. A keyboard next to a Classic controller changes nothing for either. In an `--input` replay the window is the
+  follow. A keyboard next to an Original controller changes nothing for either. In an `--input` replay the window is the
   game's.
 - **Menus are found from the game's state.** Every screen that is not play gets the menu mapping, with no list of
   screens: a nested menu loop (the main menu and its pages, the pause screen, the memory card screens, game over,
@@ -328,7 +332,7 @@ change to the decomp:
 - **Two-page screens.** The area list and a creature's entry in the creature book have two pages, flipped by L1 and R1, and
   read no LEFT or RIGHT; the arrow they draw points at the other page. There left and right press L1 and R1 instead. The
   screens are marked in the decomp by `KF_PORT_HOOK(menu_page_flip)` where their loop reads L1 and R1 (retail-empty). Not for
-  Classic's controller buttons, which stay the PS1's.
+  Original's controller buttons, which stay the PS1's.
 - **Menu actions in a scene.** With no menu screen up (a message, a door), only the directions, Confirm and Back press
   anything: the other buttons would be read as play goes on (SELECT opens the menu, TRIANGLE attacks).
 - **Controllers.** Every button and both triggers go through the binding table (the PS1 pad's fixed map is gone). A trigger is
@@ -373,7 +377,6 @@ mouse_sensitivity = 1.000   # 1.0 turns 0.15 degrees a mouse count (0.05 .. 20)
 mouse_invert_y = 0
 version = 2                 # of this section (below)
 layout = souls              # the controller layout the buttons below are for
-scheme = keyboard_mouse     # the scheme picked last: keyboard_mouse, keyboard, controller (section 1)
 forward = W, Up             # up to 4 per action, comma-separated
 right_hand = Mouse Left, Pad rightshoulder
 ...
@@ -390,12 +393,13 @@ right_hand = Mouse Left, Pad rightshoulder
 - **Every binding is written**, the defaults too, so a file keeps the keys it had when a later build's defaults
   change.
 - **An older section.** A `[controls]` without `version = 2` is from before the actions were the game's features. Its
-  keys are not converted: every action gets its default (of the file's `scheme`, and of the controller layout), once, and
+  keys are not converted: every action gets its default (the controller layout's for its buttons), once, and
   the file is written again (with a window). The mouse's settings stay.
 - **`layout`** is the layout the controller's buttons were written for. When it is not `controller_layout`'s (changed by
   hand, or on the command line), the controller slots get the new layout's defaults.
 - **Command line.** The command line wins over the file: `--mouse-sensitivity S`, `--mouse-invert-y 0|1`.
-- **`mouse_look`** (until 2026-12-26 a switch for the mouse's turning) is read without a word and written no more.
+- **`mouse_look`** (until 2026-12-26 a switch for the mouse's turning) and **`scheme`** (until 2026-12-28 the set of default
+  keys picked last) are read without a word and written no more.
 
 ### The API, for the F1 menu's Controls tab (`port/include/port/controls.h`)
 
@@ -405,8 +409,7 @@ right_hand = Mouse Left, Pad rightshoulder
 | `port_controls_binding(a, slot)`, `_set_binding(a, slot, name)` | Get or set a slot (0..3) by name. `""` or NULL clears it. Returns -1 for an unknown name |
 | `port_controls_listen(a, slot)`, `_listen_kind(a, slot, kind)`, `_listening()`, `_listen_left_ms()` | Rebind: the next key, mouse button, wheel notch or controller button goes into the slot (`_listen_kind`: only keys and the mouse, `PORT_LISTEN_KEYS`, or only controller buttons, `PORT_LISTEN_PAD`; the other kind does nothing). Escape or F1 gives up, Delete empties the slot, and the wait ends by itself after 5 s (`PORT_CONTROLS_LISTEN_MS`; 300 vblanks with `--kbm-events`). The game sees nothing of that press |
 | `port_controls_mouse_sensitivity()` / `_set_...`, `_mouse_invert_y` | The mouse settings |
-| `port_controls_reset_defaults()` | Section 1's defaults: Keyboard and Mouse's keys, the controller layout's buttons, the mouse settings |
-| `port_controls_scheme()`, `_apply_scheme(s)` | The scheme picked last; picking one (its own slots rewritten) |
+| `port_controls_reset_defaults()` | Section 1's defaults: the keys, the controller layout's buttons, the mouse settings |
 | `port_controls_event_is(e, a)`, `_key_is`, `_button_is` | Whether an event, a key or a controller button is bound to the action (the port's own screens) |
 | `port_controls_first_key(a)` | The first key or mouse button of an action, for the prompts that name it (the automap's close key, the menus' notes) |
 | `port_controls_save()` | Rewrite the file's `[controls]` section and keep the rest of the file, in its layout (`render.c`'s one writer) |
@@ -634,17 +637,17 @@ Where the mouse does nothing new, and why:
 
 ## 5. The sticks
 
-In play a controller's sticks are analog. `controller_layout` (F1 > Controls > Controller Layout; `--controller-layout`) sets
-them with the buttons, and `stick_controls` (Stick Controls, the row below it; `--stick-controls`) changes them alone
-until the layout is changed again:
+In play a controller's sticks are analog. `controller_layout` (F1 > Controls > Controller Layout; `--controller-layout`) is
+their buttons; `stick_controls` (Twin-Stick Controls, the row below it; `--stick-controls`) is the sticks'. Choosing a modern
+layout sets it to `twin`:
 
-| | `twin` (Souls, Twin Stick) | `tank` (Classic) |
+| | `twin` (Twin-Stick Controls on) | `tank` (off: the PS1's) |
 | --- | --- | --- |
 | Left stick | walks and steps sideways | walks and turns |
 | Right stick | turns and looks | looks up and down; sideways does nothing |
 
-The Original preset has Classic, Balanced Twin Stick, Modern Souls. A settings file without `controller_layout` is from
-before the layouts: its `stick_controls` is ignored and it gets Souls.
+The Original preset has it off, Balanced and Modern on. A settings file without `controller_layout` is from
+before the layouts: its `stick_controls` is ignored and it gets Modern.
 
 | Setting | Values | What |
 | --- | --- | --- |
@@ -750,13 +753,13 @@ The controls' host state (what is held, the movement waiting) is not in a save s
 - `quick_items`, `state_quick_items` (`tools/kbm/quick_items_events.txt`): the wheel skips empty slots, three notches in one
   vblank are three steps, the hand attacks and the player walks while the strip shows, Interact uses nothing, the strip goes
   after two seconds, Q uses the selected item with and without it, an emptied slot is refused, nothing in a menu.
-- `pad_souls`, `pad_classic`, `pad_twin_stick` (`tools/kbm/pad_*_events.txt`): each layout's buttons. Souls: the triggers' press and release
-  values, each hand's magic (the magic points are spent) and swap on one button, the D-pad and B, Start's menu. Classic: the
+- `pad_modern`, `pad_original_tank`, `pad_original_twin` (`tools/kbm/pad_*_events.txt`): each layout's buttons. Modern: the triggers' press and release
+  values, each hand's magic (the magic points are spent) and swap on one button, the D-pad and B, Start's menu. Original: the
   PS1's combinations, its quick items, L1 / R1 in the menu, Start in and out of the pause.
-- `controls_modern`, `controls_modern_own`: a file from when Souls was `modern`, its buttons moved, or kept with one of the
+- `controls_modern`, `controls_modern_own`: a file with `modern`, Modern's word before 2026-12-26, its buttons moved, or kept with one of the
   player's own.
-- `typed_combos_souls`, `_classic`, `_twin_stick` (`tools/kbm/typed_combos_events.txt`): E or the PS1's magic button, then a
-  hand, from the keyboard, each controller layout and both at once: only Classic's and Twin Stick's A then Y swaps; R still does.
+- `typed_combos_souls`, `_classic` (`tools/kbm/typed_combos_events.txt`): E or the PS1's magic button, then a
+  hand, from the keyboard, each controller layout and both at once: only Original's A then Y swaps; R still does.
   `interact_then_hand`: the save point answers though a hand follows within the tick.
 - `pad_start_closes` (`tools/kbm/pad_start_closes_events.txt`): Start out of the main menu, EQUIP's item list, USE ITEM, END
   GAME's question and the arrange list. `save_screens_back`: out of the Load screen, not out of a save point's.
@@ -769,9 +772,13 @@ The controls' host state (what is held, the movement waiting) is not in a save s
 - `controls_rebound` (`tools/state_tests/controls_rebound.ini`, `tools/kbm/rebound_events.txt`): a key, a mouse button, the
   wheel, a controller button and a trigger bound in play, in menus and to a system action. `player_menu_rebind`: Key
   Bindings takes each of them.
-- `st_control_schemes_test` (no disc): the defaults of both schemes and both layouts are section 1's tables, no key or button
-  is on two actions that work at the same time, each table fills only its own slots, Keyboard Only has no mouse button, and
-  the owner's choices.
+- `st_control_schemes_test` (no disc): the defaults of the keys and the layouts are section 1's tables, no key or button
+  is on two actions that work at the same time, each table fills only its own slots, every action in play has a
+  key beside the mouse, older files' words read, and the owner's choices.
+- `pad_modern_triggers`: that layout's hands and magic. `keys_alone`: the hands, the quick items, turning and looking without
+  the mouse.
+- `controls_twin_stick`: a file with the retired `twin_stick` layout keeps its buttons and its sticks. `setup_controls`: the
+  setup's Controls page, stepped through the layouts.
 - `cinematic_keys` (`cmake/cinematic_check.cmake`, events in `tools/kbm/cinematic_events.txt`): the flight by its keys
   ([F1_MENU.md](F1_MENU.md), "Cinematic Camera").
 - `controls_old_defaults` / `controls_kept` (`tools/state_tests/controls_old.ini`, `controls_kept.ini`,

@@ -1,5 +1,5 @@
-# The Classic controller layout (CMakeLists.txt, pad_classic; docs/CONTROLS.md): the PS1's own buttons and
-# combinations, from the same start as pad_souls_events.txt.
+# The Original controller layout (CMakeLists.txt, pad_original_*; docs/CONTROLS.md): the PS1's own buttons and
+# combinations, from the same start as pad_modern_events.txt.
 # The D-pad walks, RB and LB step, the triggers look and level the view together
 300 pad down Pad dpup
 320 pad up Pad dpup

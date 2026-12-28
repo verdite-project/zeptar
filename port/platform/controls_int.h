@@ -52,7 +52,7 @@ unsigned int controls_menu_bits(int action, int screen, int pause, int flips);
 unsigned int controls_menu_ps1_bits(int action, int pause);
 unsigned int controls_flip_bits(unsigned int bits);
 
-/* Start on the Souls layout, out of the game's menu from any page: Back is pressed page after page until play goes on.
+/* Start on a modern layout, out of the game's menu from any page: Back is pressed page after page until play goes on.
  * start: begins (`port_screen`: pressed on the port's Load screen, so once that has closed); bits: what it presses this
  * vblank, 0 for nothing. `open`: the game's menu is open; `screen`, `drawn`: the screen on show and the vblank it was drawn
  * last; `other`: the player presses something else, who then goes on by hand */

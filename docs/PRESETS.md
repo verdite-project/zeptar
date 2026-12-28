@@ -33,7 +33,7 @@ sets nothing by itself.
 | --- | --- |
 | Presets | the three presets as cards; **Current Settings** (when there was a settings file); **Skip** (first start) or **Cancel** (run again) |
 | Lighting | Ambient Occlusion, Deeper Shadows, Fog Shape, Smooth Shading, Vignette, Film Grain (the F1 rows themselves), and Compare: a panel at the left, a view of the game beside it (below). Not in the PS1 look, which turns them all off: Original goes on to Controls, and the page stays dim in the sidebar |
-| Controls | Default Bindings: Keyboard and Mouse, Keyboard Only, or the controller's Souls, Default (Classic) and Default (Twin Stick) ([CONTROLS.md](CONTROLS.md) section 1). Picking one, the one shown included, puts its default keys (or controller buttons, with the layout's stick controls) into Key Bindings at once, keeping the other kind's, and saves; it starts on the scheme picked last (on Controller when a controller was used). Then the mouse's sensitivity and invert (Keyboard and Mouse), a note naming the turn, look and interact keys as bound (Keyboard Only), or Stick Controls, Button Prompts and a note on the three layouts (Controller). Cancel puts the bindings back too |
+| Controls | Input Device (Keyboard and Mouse, or Controller; it starts on what was used) only chooses which rows show, as Holyland's: Mouse Sensitivity and Invert Mouse Y, or Controller Layout, Twin-Stick Controls and Button Prompts (the F1 rows themselves; [CONTROLS.md](CONTROLS.md) section 1). Cancel puts the bindings back too |
 | Display | Fullscreen, PS1 Look, Aspect Ratio, Frame Interpolation, MSAA, Geometry Fixes (the F1 rows themselves) |
 | Audio | Master Volume, Music, Sound Effects, Movies and Voices, Mute Footsteps (the F1 rows themselves). It took the place of a Buttons page on 2026-12-26: single keys are changed in F1 > Key Bindings |
 | Gameplay | Conveniences (Auto Unlock, Skip Blackout, Instant Menus, Potions First), Bug Fixes (Weapon Elements, Focus and Speed Gauges), then Changes to the Original: Seamless Doors, Game Speed |
@@ -176,9 +176,9 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `fix_weapon_element` | Gameplay > Weapon Elements | d | 0 | 0 | 0 | Changes play: a retail bug fixed. |
 | `fix_focus_speed` | Gameplay > Focus and Speed Gauges | d | 0 | 0 | 0 | Changes play: a retail bug fixed. |
 | `ui_scale` | General > Menu Size | c | - | - | - | Personal. |
-| `controller_layout` | Controls > Controller Layout | b | classic | twin_stick | souls | Classic is the PS1's own buttons, Twin Stick the same with twin sticks, Souls the hands on the bumpers; a preset that changes it puts the layout's buttons into Key Bindings. |
+| `controller_layout` | Controls > Controller Layout | b | classic | classic | souls | Original is the PS1's own buttons (`classic`), Modern the hands on the bumpers (`souls`); a preset that changes it puts the layout's buttons into Key Bindings. |
 | `instant_wasd` | Controls > Instant WASD | c | - | - | - | Personal: the walk keys at full speed at once. |
-| `stick_controls` | Controls > Stick Controls | b | tank | twin | twin | Both are analog. Original keeps the PS1's layout; the others take the modern one (the owner's choice, though it changes how a controller plays in Balanced). |
+| `stick_controls` | Controls > Twin-Stick Controls | b | tank | twin | twin | Both are analog. Original keeps the PS1's layout; the others take the modern one (the owner's choice, though it changes how a controller plays in Balanced). |
 | `stick_turn_speed` | Controls > Turn Speed | c | - | - | - | Personal. |
 | `stick_invert_x` | Controls > Invert Right Stick X | c | - | - | - | Personal. |
 | `stick_invert_y` | Controls > Invert Right Stick Y | c | - | - | - | Personal. |
@@ -230,8 +230,8 @@ Not in the list: the developers' menu's own keys (`debug`, `automap_cheat_ids`),
   and the files written are the same with the preview, without it and (from the boot) without the setup, in the
   opening movie and in a new game; Run Setup in play shows the game's view and Cancel puts every setting back;
   Original passes the page.
-- `setup_defaults_keys` (`cmake/setup_defaults_keys.cmake`): stepping Default Bindings past Keyboard Only to a controller's
-  set leaves the keys as they were.
+- `setup_controls` (`cmake/setup_controls.cmake`): Input Device, the layouts stepped through and Twin-Stick Controls off; the
+  keys stay as they were.
 - `setup_audio` (`tools/kbm/setup_audio.txt`): on the Audio page the volume is turned down, on Map and HUD
   Automap is turned on and its Map Opacity, which shows only then, is changed.
 - `setup_at_launch` (`tools/kbm/setup_at_launch.txt`): `--first-start` from the boot, no `--skip-frontend`: the

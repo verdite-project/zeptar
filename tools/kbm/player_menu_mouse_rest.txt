@@ -1,6 +1,6 @@
 # Key Bindings with the mouse at rest on a row (player_menu_mouse_rest): Down scrolls the rows under it, and the
 # focus goes on with the key; then the mouse moves, and the row under it has the focus (Down goes on from there).
-400 move 700 500
+400 move 700 450
 420 key down Down
 423 key up Down
 430 key down Down
