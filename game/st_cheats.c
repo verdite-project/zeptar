@@ -48,6 +48,7 @@
 #include <MEMORY.H>
 #include <port/cheats.h>
 #include <port/cinematic.h>
+#include <port/duel_test.h>
 #include <port/gameplay.h>
 #include <port/host.h>
 #include <port/names.h>
@@ -133,6 +134,7 @@ void player_hit(u16 *damage, u16 scale, u16 effect, long *from) {
     if (st_seam_blow(damage, scale, effect, (const VECTOR *)from)) {
         return; /* (through a seamless door: game/st_seam_fight.c) */
     }
+    st_duel_hit(); /* (--duel-test counts it) */
     st_run_guard_open(&guard); /* (a runner's defense: game/st_run.c) */
     if (!port_cheat_invincible() || viewer.state == VIEWER_STATE_DYING) {
         st_player_hit(damage, scale, effect, from);

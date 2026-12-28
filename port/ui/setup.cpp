@@ -141,7 +141,7 @@ const Page pages[] = {
      PAGE_ROWS(controls_rows)},
     {"display", "Display", "Changes apply immediately.", PAGE_ROWS(display_rows)},
     {"audio", "Audio", "Changes apply immediately.", PAGE_ROWS(audio_rows)},
-    {"gameplay", "Gameplay", "Bug fixes and changes to the original are off, but for Seamless Doors in Modern.", PAGE_ROWS(gameplay_rows)},
+    {"gameplay", "Gameplay", "Bug fixes and changes to the original are off, but for Seamless Doors and Enemy Tracking in Modern.", PAGE_ROWS(gameplay_rows)},
     {"interface", "Map and HUD", "The map and item stats are off in every preset.", PAGE_ROWS(interface_rows)},
     {"ready", "Finish", "Open this menu at any time with F1 (L3 + R3 on a controller).", PAGE_ROWS(ready_rows)},
 };
@@ -160,7 +160,7 @@ const OwnText own_texts[] = {
      "High resolution, high FPS, MSAA, twin-stick controls, Instant Menus and Skip Blackout. Gameplay is "
      "unchanged."},
     {SetupOwn::card_modern, "Modern", "Balanced with widescreen, seamless doors and conveniences.",
-     "Adds widescreen, Seamless Doors, Geometry Fixes, Status Timers, Auto Unlock and Potions First. The map, item stats "
+     "Adds widescreen, Seamless Doors, Enemy Tracking, Geometry Fixes, Status Timers, Auto Unlock and Potions First. The map, item stats "
      "bug fixes and other gameplay changes stay off until you turn them on."},
     {SetupOwn::card_keep, "Current Settings", "No changes.",
      "Continues without changing any settings."},

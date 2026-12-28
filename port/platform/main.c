@@ -24,6 +24,7 @@
 #include <port/gameplay.h>
 #include <port/cheats.h>
 #include <port/fuzz.h>
+#include <port/duel_test.h>
 #include <port/fx_test.h>
 #include <port/stats.h>
 #include <port/versus.h>
@@ -118,6 +119,7 @@ static void usage(void) {
     fputs(port_cinematic_usage(), stderr);
     fputs(port_stats_usage(), stderr);
     fputs(port_fx_usage(), stderr);
+    fputs(port_duel_usage(), stderr);
     fputs(port_keys_usage(), stderr);
     fputs(port_controls_usage(), stderr);
     fputs(port_fuzz_usage(), stderr);
@@ -424,6 +426,8 @@ int main(int argc, char **argv) {
             /* port/platform/cheats.c: --invincible, --enemies-ignore, --give, --cheat-test */
         } else if (port_cinematic_parse_option(argc, argv, &i)) {
             /* port/platform/cinematic.c: --cinematic-camera, --cinematic-test */
+        } else if (port_duel_parse_option(argc, argv, &i)) {
+            /* port/platform/duel_test.c: --duel-test */
         } else if (port_fx_parse_option(argc, argv, &i)) {
             /* port/platform/fx_test.c: --fx-test */
         } else if (port_stats_parse_option(argc, argv, &i)) {

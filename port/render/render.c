@@ -31,6 +31,7 @@
 #include <port/savestate.h>
 #include <port/screen_pictures.h>
 #include "../gpu/gpu.h"
+#include <port/enemy_tracking.h>
 #include "render.h"
 #include "../gte/gte.h"
 #include "render_png.h"
@@ -152,6 +153,8 @@ RenderSettings render_settings = {
     1,             /* status_display: on */
     PORT_HUD_FADE_OFF, /* hud_fade: always shown */
     -1,            /* game_speed: 100 with a window, the PS1's limit headless (render_options_done) */
+    0,             /* enemy_tracking: off (the Modern preset turns it on) */
+    0,             /* shot_leading: off (in every preset) */
     0,             /* instant_wasd: off, the game's own walking */
     RENDER_GPU_UNSET, /* gpu: vulkan with a window, gl headless (render_options_done) */
     1,             /* potions_first: on */
@@ -187,6 +190,7 @@ static int name_index(const char *value, const char *const *names, int n, int *o
 
 static const char *const hud_fade_names[PORT_HUD_FADE_COUNT] = { "off", "dim", "hide" };
 static const char *const pad_glyphs_names[] = { "auto", "playstation", "xbox", "switch" };
+static const char *const enemy_tracking_names[] = { "off", "auto" };
 static const char *const stick_controls_names[] = { "tank", "twin" }; /* PORT_STICKS_* */
 
 static const RenderBackend *backend;
@@ -560,6 +564,10 @@ static int set_option(const char *key, const char *value) {
         return on_off(value, &render_settings.mute_footsteps);
     } else if (strcmp(key, "fast_menu_loads") == 0) {
         return on_off(value, &render_settings.fast_menu_loads);
+    } else if (strcmp(key, "enemy_tracking") == 0) {
+        return name_index(value, enemy_tracking_names, 2, &render_settings.enemy_tracking);
+    } else if (strcmp(key, "shot_leading") == 0) {
+        return on_off(value, &render_settings.shot_leading);
     } else if (strcmp(key, "instant_wasd") == 0) {
         return on_off(value, &render_settings.instant_wasd);
     } else if (strcmp(key, "game_speed") == 0) {
@@ -629,6 +637,8 @@ static const char *const option_names[] = {
     "controller_layout", "stick_controls", "stick_turn_speed", "stick_invert_x", "stick_invert_y",
     /* the walk keys (port/include/port/sticks.h, port_keys_walk) */
     "instant_wasd",
+    /* what makes up for a fast turn (port/include/port/enemy_tracking.h) */
+    "enemy_tracking", "shot_leading",
     /* the save slot (port/platform/save_slots.c keeps it; not in the template: written only while it differs from
      * the default, settings_write) */
     "current_slot",
@@ -722,6 +732,15 @@ PortStickOptions port_stick_options(void) {
 /* the walk keys at full speed at once (game/st_controls.c) */
 int port_instant_wasd(void) {
     return render_settings.instant_wasd;
+}
+
+/* Enemy Tracking and Shot Leading (game/st_tracking.c): how the game plays, not the PS1 look's business */
+int port_enemy_tracking(void) {
+    return render_settings.enemy_tracking;
+}
+
+int port_shot_leading(void) {
+    return render_settings.shot_leading;
 }
 
 /* the HUD's fade when idle, where it applies (port/platform/hud_fade.c) */
@@ -898,6 +917,10 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->fast_menu_loads);
     } else if (strcmp(key, "game_speed") == 0) {
         snprintf(out, (size_t)size, "%d", s->game_speed);
+    } else if (strcmp(key, "enemy_tracking") == 0) {
+        snprintf(out, (size_t)size, "%s", enemy_tracking_names[s->enemy_tracking]);
+    } else if (strcmp(key, "shot_leading") == 0) {
+        snprintf(out, (size_t)size, "%d", s->shot_leading);
     } else if (strcmp(key, "instant_wasd") == 0) {
         snprintf(out, (size_t)size, "%d", s->instant_wasd);
     } else if (strcmp(key, "gpu") == 0) {
@@ -971,6 +994,7 @@ static const struct {
     { "--versus-2d", "versus_2d" }, { "--versus-balance", "versus_balance" },
     { "--game-speed", "game_speed" },
     { "--instant-wasd", "instant_wasd" },
+    { "--enemy-tracking", "enemy_tracking" }, { "--shot-leading", "shot_leading" },
     { "--status-display", "status_display" },
     { "--hud-fade", "hud_fade" },
     { "--potions-first", "potions_first" },
@@ -1335,6 +1359,11 @@ static const char settings_template[] =
     "pad_glyphs = auto\n"
     "# the walk keys (W A S D) reach full speed at once (1); 0: they speed up and slow down as the game's walking does\n"
     "instant_wasd = 0\n"
+    "# gameplay (docs/GAMEPLAY.md): enemies keep up with a player who turns faster than the PS1's pad: auto (they follow\n"
+    "# you as they turn, and turn faster, while you turn with a mouse or with a stick over 100) or off\n"
+    "enemy_tracking = off\n"
+    "# gameplay: enemies aim their shots ahead of you as you move (1); 0: at where you stand, as on the PS1\n"
+    "shot_leading = 0\n"
     "# the controller's buttons (docs/CONTROLS.md): souls (the menu's Modern: the hands on the bumpers, magic on the\n"
     "# triggers), souls_triggers (Modern (Triggers): the other way round) or classic (Original: the PS1's own\n"
     "# buttons). A change puts that layout's buttons into [controls]; the first two turn twin sticks on\n"

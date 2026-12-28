@@ -36,6 +36,7 @@
 #include "st_area_light.h"
 #include "st_magic.h"
 #include "st_shots.h"
+#include "st_tracking.h"
 
 unsigned int port_frame_hook_calls;
 unsigned int port_frame_hook_vblank;
@@ -133,8 +134,12 @@ static void cheats_pick_move(void) {
     st_cheats_creature(pick_move_hook);
 }
 
+static void tracked_step_script(void) {
+    st_tracking_step(step_script_hook);
+}
+
 static void cheats_step_script(void) {
-    st_cheats_creature(step_script_hook);
+    st_cheats_creature(tracked_step_script);
 }
 
 void port_overlay_copied(void *dest, unsigned int bytes) {

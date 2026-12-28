@@ -677,8 +677,8 @@ They are general keys of `settings.ini`, not `[controls]`'.
 - **How.** Three hooks run once the game's buttons have moved a speed and before it is used: `player_turn_speed`,
   `player_look_speed` and `player_walk_velocity`. `game/st_controls.c` gives each to `port/platform/sticks.c` and
   writes back what it returns.
-- **Not taken over**: Holyland's Attack Tracking (enemies turn faster to match a raised turn speed), its other button
-  layouts, and Verdite1's look acceleration.
+- **Not taken over**: Holyland's Attack Tracking (Shadow Tower's enemies do not turn as they attack; Enemy Tracking,
+  [GAMEPLAY.md](GAMEPLAY.md), is what it has in its place), its other button layouts, and Verdite1's look acceleration.
 
 ### Instant WASD
 

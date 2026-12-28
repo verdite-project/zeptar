@@ -87,6 +87,48 @@ by the rules of King's Field II and III, whose gauges work as Shadow Tower's do.
 
 Tests: `ctest -R run_` (`run_button`: `cmake/run_button_check.cmake`; `run_quick_items`; with the disc).
 
+## Enemy Tracking
+
+| settings.ini | Command line | F1 > Gameplay | Default |
+| --- | --- | --- | --- |
+| `enemy_tracking` | `--enemy-tracking off\|auto` | Enemy Tracking | off; the Modern preset sets auto |
+| `shot_leading` | `--shot-leading 0\|1` | Shot Leading | 0, in every preset |
+
+After Holyland's Attack Tracking, but another thing. King's Field IV's enemies turn at the player while they wind up an attack, and
+Holyland makes that faster. Shadow Tower's do not turn in an attack at all (commands 32 and 48 of their scripts), so there is nothing
+to make faster there, and nothing here changes an attack: a blow is stepped out of as ever.
+
+Between attacks a Shadow Tower enemy picks the way to the player as a move begins and turns there until the move ends (25 ticks
+mostly, 1.7 seconds at Game Speed 100%, up to 64), wherever he has gone meanwhile. The pad turns 40 units a tick at most (4096 a turn),
+too slow to keep facing an enemy one walks round at a weapon's reach. A mouse is not.
+
+- **Auto**: while the view was last turned with a mouse, or with the right stick at a Turn Speed over 100%, an enemy that turns at the
+  player follows where he is now, and turns up to 1.5 times as fast (a stick at 120%: 1.2 times). With the pad's buttons, or a stick at 100%,
+  nothing changes. Enemies that never turn still do not, one that turns away does as it did, and so does one a mod's script turns.
+- **How**: `game/st_tracking.c` round the area's `creature_step_script` (`game/st_overlay.c`); the sums are
+  `port/platform/enemy_tracking.c`. Most blocks of the map bend an enemy's heading (`heading_bias_x`, `_z`), and the new heading is bent the same way.
+- **Shot Leading**: `creature_aim_shot` aims at the player's place as the shot leaves. With the setting it aims half as far ahead as he
+  will have gone by the time it arrives, 12 ticks' worth at most. Breath and clouds are aimed as ever.
+
+**How fair it is.** `tools/duel/duel.py` has the game's own enemies fight a player made of a few rules, who only moves (`--duel-test`).
+The 73 kinds that can be walked round, 20 seconds each at 100%, two seeds; how a player who circles them fares (2026-12-28):
+
+| | It has its back to him | He can strike it from its side | Its attacks a minute | Hits a minute |
+| --- | --- | --- | --- | --- |
+| Pad | 28% of the time | 55% | 10.6 | 8.3 |
+| Mouse, off | 39% | 50% | 9.2 | 8.4 |
+| Mouse, following alone (1.01x) | 31% | 42% | 13.3 | 10.2 |
+| Mouse, auto (1.5x) | 28% | 41% | 13.9 | 10.1 |
+| Mouse, 2x | 26% | 40% | 13.7 | 10.4 |
+| Mouse, 3x | 27% | 39% | 14.3 | 10.3 |
+
+So 1.5 is the least that takes a mouse's advantage away, and more does nothing. It attacks a third more often than against the pad; the
+hits are not told apart from chance (+-2.6). A player who stands and steps aside is hit as often as before (11.7 and 12.3 a minute, +-1.1), and so is one
+who backs off (23.1 and 23.2). Shot Leading, at 5000 units over all 114 kinds: no difference that can be told from chance (one who circles 10.5 and 9.8,
+one who steps aside 8.3 and 9.0). What the rules do not have is a person's judgement: nobody strikes back, blocks or flees.
+
+Tests: `st_enemy_tracking_test`, `enemy_tracking` (with the disc: the same fight with the pad does not change, with a mouse it does).
+
 ## Unlock with keys you carry
 
 | Setting | Command line | F1 menu | Default |

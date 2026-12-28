@@ -121,6 +121,9 @@ typedef struct {
                              display only); 0 or the PS1 look: always shown */
     int game_speed;       /* the game's speed in percent (100, default: 15 ticks a second; 133: the PS1's 20):
                              PORT_GAME_SPEED_MIN .. MAX */
+    int enemy_tracking;   /* 1: enemies follow and turn faster against a player who turns faster than the pad
+                             (port/enemy_tracking.h; 0, default: the Modern preset turns it on) */
+    int shot_leading;     /* 1: enemies aim shots ahead of a moving player (port/enemy_tracking.h; 0, default) */
     int instant_wasd;     /* the walk keys at full speed at once (port/sticks.h, port_keys_walk) */
     int gpu;              /* RENDER_GPU_*: read once, when the window opens */
     int potions_first;    /* the item use page lists the healing and magic potions first (1, default; gameplay;
