@@ -35,7 +35,7 @@ static const char *value_of(int preset, const char *key) {
 
 int main(void) {
     static const char *const opt_in[] = { "automap",            "stats_overlay", "run_button",    "fix_weapon_element",
-                                          "fix_focus_speed",    "versus_2d",     "versus_balance" };
+                                          "fix_focus_speed",    "versus_2d",     "versus_balance", "shot_leading" };
     static const char *const retired[] = { "classic", "visuals", "remake" };
     int p;
     size_t i;
@@ -54,6 +54,8 @@ int main(void) {
     check(strcmp(value_of(PORT_PRESET_MODERN, "aspect"), "auto") == 0, "Modern is wide");
     check(strcmp(value_of(PORT_PRESET_BALANCED, "seamless_doors"), "0") == 0, "Balanced has the game's doors");
     check(strcmp(value_of(PORT_PRESET_MODERN, "seamless_doors"), "1") == 0, "Modern has Seamless Doors");
+    check(strcmp(value_of(PORT_PRESET_BALANCED, "enemy_tracking"), "off") == 0, "Balanced has the game's enemies");
+    check(strcmp(value_of(PORT_PRESET_MODERN, "enemy_tracking"), "auto") == 0, "Modern has Enemy Tracking");
     printf("test_presets: %d failures\n", failures);
     return failures != 0;
 }

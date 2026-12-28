@@ -182,6 +182,8 @@ const Choice versus_times[] = {{"30 s (PS1)", "30"}, {"45 s", "45"}, {"60 s", "6
     {"99 s", "99"}, {"No Limit", "0"}};
 const int versus_damages[] = {10, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400};
 
+const Choice enemy_trackings[] = {{"Off", "off"}, {"Auto", "auto"}};
+
 const Row gameplay_rows[] = {
     {nullptr, "Speed", "", RowKind::heading},
     {"game_speed", "Game Speed",
@@ -207,6 +209,13 @@ const Row gameplay_rows[] = {
      RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE | NEEDS_MODERN},
     {"fast_menu_loads", "Instant Menus",
      "Removes loading screens from ARRANGE ITEMS, CREATURE BOOK, EQUIP INFO and versus mode's menus.",
+     RowKind::toggle},
+    {nullptr, "Enemies", "", RowKind::heading},
+    {"enemy_tracking", "Enemy Tracking",
+     "Auto: while you turn with a mouse, or a stick faster than 1x, enemies follow you as they turn and turn faster. "
+     "Their attacks are unchanged. Off: they turn as in the original.",
+     RowKind::choice, enemy_trackings, COUNT(enemy_trackings)},
+    {"shot_leading", "Shot Leading", "Enemies aim shots ahead of you while you move, instead of at where you stand.",
      RowKind::toggle},
     {nullptr, "Bug Fixes", "", RowKind::heading},
     {"fix_weapon_element", "Weapon Elements", "Makes every weapon's element count. In the original, only Dark weapons add "

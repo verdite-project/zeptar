@@ -183,6 +183,9 @@ set(ST_SOURCE_PORT_HEADER_src/game/player/player_damage.c game/player/player.h)
 set(ST_SOURCE_PORT_RENAMES_src/game/player/player_damage.c player_hit player_hit_in_radius)
 set(ST_SOURCE_PORT_HEADER_src/game/effect/effect_update.c game/effect/effect.h)
 set(ST_SOURCE_PORT_RENAMES_src/game/effect/effect_update.c effect_update)
+# (Shot Leading, game/st_tracking.c)
+set(ST_SOURCE_PORT_HEADER_src/game/creature/creature.c game/creature/creature.h)
+set(ST_SOURCE_PORT_RENAMES_src/game/creature/creature.c creature_aim_shot)
 
 # - st.player: player_update.c's calls to the hands' and the steps' updates, defined in the unit's sources before it,
 #   go by game/st_seam_fight.c (a seamless door's other side): its header comes before that source, macros and all.
@@ -504,8 +507,10 @@ add_library(st_sdk STATIC
     game/st_scripts.c
     game/st_cheats.c
     game/st_run.c
+    game/st_tracking.c
     game/st_use_item.c
     game/st_fx_test.c
+    game/st_duel_test.c
     game/st_void_hall.c
     game/st_seam.c
     game/st_seam_fight.c
@@ -738,6 +743,7 @@ add_library(st_platform STATIC
     port/platform/areas.c
     port/platform/quicksave.c
     port/platform/sticks.c
+    port/platform/enemy_tracking.c
     port/platform/save_slots.c
     port/platform/save_file.c
     port/platform/mods_part.c
@@ -747,6 +753,7 @@ add_library(st_platform STATIC
     port/platform/cheats.c
     port/platform/cinematic.c
     port/platform/fx_test.c
+    port/platform/duel_test.c
     port/stats/stats_options.c
     port/music/disc_tracks.c
     port/music/versus_music.c
@@ -1258,6 +1265,11 @@ if(NOT WIN32)
     target_link_libraries(st_sticks_test PRIVATE m)
 endif()
 add_test(NAME st_sticks_test COMMAND st_sticks_test)
+# Enemy Tracking's and Shot Leading's sums (docs/GAMEPLAY.md)
+add_executable(st_enemy_tracking_test port/platform/tests/test_enemy_tracking.c port/platform/enemy_tracking.c)
+target_include_directories(st_enemy_tracking_test PRIVATE port/include)
+target_compile_options(st_enemy_tracking_test PRIVATE -Wall -Wextra)
+add_test(NAME st_enemy_tracking_test COMMAND st_enemy_tracking_test)
 # the extended stats' model (port/stats, docs/STATS.md): hand-worked figures for each formula, the slot rules, the
 # retail quirks; the equivalence with the game's own functions is the disc test stats_equiv below
 # The player menu's parts that need no window (port/ui/tests/test_player_menu.cpp): its rows' navigation, the
@@ -1945,7 +1957,7 @@ if(ST_SDL3)
         --renderer native --window 1280x720 --render-settings none --first-start
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_at_launch.txt)
     set_tests_properties(setup_at_launch PROPERTIES PASS_REGULAR_EXPRESSION
-        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset original .40 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset original\n"
+        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset original .42 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset original\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|running TITLE.EXE")
     # the setup's Audio and Gameplay pages (tools/kbm/setup_audio.txt): the volume turned
     # down; then on Map and HUD a feature turned on and its own option, which shows only then, changed
@@ -2602,6 +2614,9 @@ st_disc_test(mouse_whip_ps1 COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar>
     -DDIR=${CMAKE_BINARY_DIR}/test_mouse_whip_ps1 -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/mouse_whip.txt
     -DEXTRA=--ps1-look -P ${CMAKE_SOURCE_DIR}/cmake/mouse_whip_check.cmake)
 # Instant WASD (docs/CONTROLS.md): the walk keys at full speed at once, and the game's own walking without it
+# Enemy Tracking (docs/GAMEPLAY.md): a fight with it and without
+st_disc_test(enemy_tracking COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC} -DAREA=30 -DTYPE=0
+    -P ${CMAKE_SOURCE_DIR}/cmake/enemy_tracking_check.cmake)
 st_disc_test(instant_wasd COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
     -DDIR=${CMAKE_BINARY_DIR}/test_instant_wasd -DEVENTS=${CMAKE_SOURCE_DIR}/tools/kbm/instant_wasd.txt
     -P ${CMAKE_SOURCE_DIR}/cmake/instant_wasd_check.cmake)

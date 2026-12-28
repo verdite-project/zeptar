@@ -7,15 +7,15 @@ shape). Code: `port/ui/setup.h` (the pages and their flow), `port/render/presets
 ## The presets
 
 They follow holyland's (Original, Balanced, Modern; `port/ui/setup_pages.cpp` there) and its rule: what changes how the
-game plays, or tells more than it did, is off in every preset, for the player to turn on. The one exception is Seamless Doors,
-on in Modern (the owner's choice, 2026-12-26).
+game plays, or tells more than it did, is off in every preset, for the player to turn on. The exceptions are Seamless Doors
+(the owner's choice, 2026-12-26) and Enemy Tracking, on in Modern.
 
 - **Original**: Shadow Tower as it was on the PS1. The PS1 look, 4:3, the game's own frame rate, its controller layout.
 - **Balanced**: the same game, sharp and smooth: the native renderer at the window's resolution, still 4:3, the high
   frame rate, no wobble, MSAA, filtered textures, smoother lighting, no loading screens in the menus (Instant Menus) and
   no black on entering an area (Skip Blackout). Nothing that changes play but a controller's
   sticks, which are twin-stick ([CONTROLS.md](CONTROLS.md) section 5).
-- **Modern**: Balanced with widescreen, Seamless Doors and small conveniences: Geometry Fixes, Status Timers, Auto
+- **Modern**: Balanced with widescreen, Seamless Doors, Enemy Tracking and small conveniences: Geometry Fixes, Status Timers, Auto
   Unlock, Potions First.
 - **In none**: the map and minimap, Item Stats, Run Button (which no page offers), the two bug fixes, versus mode's changes.
   The setup's Gameplay and Map and HUD pages offer them (versus mode's: F1). `st_presets_test` holds the rule.
@@ -110,7 +110,7 @@ numbers are in Zeptar; the scene is made from the player's disc each time.
 - **a**: picture only. Original has the PS1's value, Balanced and Modern the upgrade (widescreen: Modern only).
 - **a\***: picture only, but every preset keeps the PS1's value (borderline: see below).
 - **b**: a convenience that leaves the game's balance alone. Modern; Balanced too where it only removes a wait.
-- **d**: a change to how the game plays, or to what it tells. Off in every preset, but Seamless Doors in Modern.
+- **d**: a change to how the game plays, or to what it tells. Off in every preset, but Seamless Doors and Enemy Tracking in Modern.
 - **c**: personal or hardware. No preset touches it.
 - **cheat**: a cheat or a spoiler (hidden in F1 until unlocked). No preset touches it.
 
@@ -159,6 +159,8 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `mute_footsteps` | Audio > Mute Footsteps | c | - | - | - | Personal. |
 | `game_speed` | Gameplay > Game Speed | c | - | - | - | Borderline: the game's speed. Left alone, as holyland's presets leave game speed alone; the default is 100, a typical PS1 speed. |
 | `seamless_doors` | Gameplay > Seamless Doors | d | 0 | 0 | 1 | A change to play ([SEAMLESS.md](SEAMLESS.md)). |
+| `enemy_tracking` | Gameplay > Enemy Tracking | d | off | off | auto | A change to play, against Modern's own fast turning ([GAMEPLAY.md](GAMEPLAY.md)). Off by itself with the pad's buttons. |
+| `shot_leading` | Gameplay > Shot Leading | d | 0 | 0 | 0 | A change to play ([GAMEPLAY.md](GAMEPLAY.md)). |
 | `run_button` | Shift+F1 > Gameplay > Run Button | d | 0 | 0 | 0 | A change to play: a button to run, and a slower walk ([GAMEPLAY.md](GAMEPLAY.md)). |
 | `walk_speed` | Shift+F1 > Gameplay > Walk Speed | c | - | - | - | Personal; only with Run Button. |
 | `versus_time` | Gameplay > Round Time | d | 30 | 30 | 30 | Seconds. A change to play, versus mode only: with Balanced Creatures fights last longer ([VERSUS.md](VERSUS.md)). |

@@ -289,6 +289,10 @@ void port_hook_creature_gone(Creature *e) {
     forget(place_of(e));
 }
 
+int port_scripts_turn_creature(const Creature *e) {
+    return places[place_of(e)].turned;
+}
+
 int port_take_over_creature_choice(int *result, Creature *e) {
     if (e->script_state == SCRIPT_KEPT || e->script_state == SCRIPT_BEGUN) {
         return 0;

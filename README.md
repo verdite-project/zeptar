@@ -33,11 +33,11 @@ API). The Windows programs are not code-signed, so SmartScreen may warn about an
    - **Original**: the PS1 look, 4:3 and frame rate. No gameplay changes.
    - **Balanced**: 4:3 with native resolution, high frame rate, MSAA, texture filtering, twin-stick controller
      controls and no loading screens in menus. No gameplay changes.
-   - **Modern**: Balanced with widescreen, seamless doors between areas and small conveniences such as automatic
-     unlocking.
+   - **Modern**: Balanced with widescreen, seamless doors between areas, enemies that keep up with a mouse's fast
+     turning, and small conveniences such as automatic unlocking.
 
-   The map, item stats, run button and gameplay changes are off in every preset. Turn on the ones you
-   want on the **Gameplay** and **Map and HUD** pages.
+   The map, item stats, run button and other gameplay changes are off in every preset. Turn on the ones you
+   want on the **Gameplay** and **Map and HUD** pages, or in F1.
 3. On **Controls**, set the mouse, or pick **Controller** to choose its button layout. Then check **Display** and choose **Finish**.
 
 Change any setting later in the options menu (**F1**); **F1 > General > Run Setup** runs Setup again. Later starts go straight into

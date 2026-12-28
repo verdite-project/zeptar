@@ -40,8 +40,9 @@ static const struct {
     /* loading screens and black gone, play the same: Balanced and Modern */
     { "skip_area_blackout", { "0", "1", "1" } },
     { "fast_menu_loads", { "0", "1", "1" } },
-    /* conveniences, and the doors without loading screens (the one change to play a preset makes): Modern only */
+    /* conveniences, and the doors without loading screens and Enemy Tracking (the two changes to play a preset makes): Modern only */
     { "seamless_doors", { "0", "0", "1" } },
+    { "enemy_tracking", { "off", "off", "auto" } }, /* (against Modern's own fast turning) */
     { "status_display", { "0", "0", "1" } },
     { "geometry_fixes", { "0", "0", "1" } },
     { "auto_key", { "0", "0", "1" } },
@@ -51,6 +52,7 @@ static const struct {
     { "automap_minimap", { "1", "1", "1" } }, /* (shown once the automap is on) */
     { "stats_overlay", { "0", "0", "0" } },
     { "stats_special", { "1", "1", "1" } }, /* (what the pages show once they are on) */
+    { "shot_leading", { "0", "0", "0" } },
     { "run_button", { "0", "0", "0" } },
     { "fix_weapon_element", { "0", "0", "0" } },
     { "fix_focus_speed", { "0", "0", "0" } },

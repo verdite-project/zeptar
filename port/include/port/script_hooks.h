@@ -16,6 +16,8 @@ void port_hook_player_hurt(int *lost);
 void port_hook_creature_hurt(struct Creature *e, int kind, int *lost);
 void port_hook_creature_spawned(struct Creature *e);
 void port_hook_creature_gone(struct Creature *e);
+/* a script has turned it to a heading of its own, which it keeps until its next action */
+int port_scripts_turn_creature(const struct Creature *e);
 /* KF_PORT_TAKE_OVER(creature_choice, e): 1 when a script started an action, 0: the creature chooses */
 int port_take_over_creature_choice(int *result, struct Creature *e);
 /* KF_PORT_SKIP(creature_examined, e): the player faces it and uses it; 1: a mod talks in the game's place */

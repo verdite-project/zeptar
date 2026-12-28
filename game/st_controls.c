@@ -24,12 +24,24 @@
 #include <game/world/lighting.h>
 #include <port/cinematic.h>
 #include <port/controls.h>
+#include <port/duel_test.h>
 #include <port/gameplay.h>
 #include <port/host.h>
 #include <port/platform.h>
 #include <port/sticks.h>
+#include "st_tracking.h"
 
 int port_controls_log;
+
+static PortViewTurner view_turner;
+
+PortViewTurner st_view_turner(void) {
+    return view_turner;
+}
+
+void st_view_turned(PortViewTurner turner) {
+    view_turner = turner;
+}
 
 /* --kbm-log: the hands and their reserves as last logged */
 static unsigned short logged_hands[4] = { 0xfffe, 0xfffe, 0xfffe, 0xfffe };
@@ -48,6 +60,7 @@ void port_hook_player_update_look(void) {
     }
     if (yaw != 0) {
         viewer.view_rot.vy = (viewer.view_rot.vy + yaw) & 0xfff;
+        view_turner = PORT_VIEW_BY_MOUSE;
     }
     if (pitch != 0) {
         int before = signed_pitch(viewer.view_rot.vx), after = before + pitch;
@@ -63,6 +76,7 @@ void port_hook_player_update_look(void) {
             viewer.view_rot.vx = after & 0xfff;
         }
     }
+    st_duel_look(); /* --duel-test's player (game/st_duel_test.c); none: nothing */
     st_quick_items_tick();
     st_run_tick();
     port_controls_applied(yaw, pitch, viewer.view_rot.vy & 0xfff, signed_pitch(viewer.view_rot.vx));
@@ -124,6 +138,9 @@ void port_hook_player_turn_speed(void) {
         now.limit = now.limit * 4 / 5; /* (player_update: walking turns at 32, standing at 40) */
     }
     viewer.yaw_speed = (s16)port_stick_turn(&stick_turn, &sticks, &options, now);
+    if (viewer.yaw_speed != 0) {
+        view_turner = stick_turn.driven && options.layout == PORT_STICKS_TWIN ? PORT_VIEW_BY_STICK : PORT_VIEW_BY_BUTTONS;
+    }
 }
 
 void port_hook_player_look_speed(void) {
@@ -167,6 +184,7 @@ void port_hook_player_walk_velocity(void) {
     walk = port_keys_walk(instant_walk_keys(), walk, viewer.walk_speed_max);
     viewer.walk_velocity.vx = walk.right;
     viewer.walk_velocity.vz = walk.ahead;
+    st_duel_walk();
 }
 
 unsigned int st_controls_game_button(int pad_action) {
