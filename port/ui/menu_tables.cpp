@@ -313,10 +313,10 @@ const Choice pad_glyph_looks[] = {{"Auto", "auto"},
                                   {"Switch", "switch"}};
 
 // a controller's buttons (port/include/port/control_schemes.h) and sticks (port/include/port/sticks.h)
-const Choice controller_layouts[] = {{"Souls", "souls"},
-                                     {"Default (Classic)", "classic"},
-                                     {"Default (Twin Stick)", "twin_stick"}};
-const Choice stick_layouts[] = {{"Tank (PS1)", "tank"}, {"Twin-Stick", "twin"}};
+const Choice controller_layouts[] = {{"Original", "classic"},
+                                     {"Modern", "souls"},
+                                     {"Modern (Triggers)", "souls_triggers"}};
+const Choice stick_layouts[] = {{"Off", "tank"}, {"On", "twin"}};
 const Choice stick_turn_speeds[] = {
     {"1x (PS1)", "100"}, {"1.5x", "150"}, {"2x", "200"}, {"2.5x", "250"}, {"3x", "300"}};
 
@@ -327,22 +327,23 @@ const Row controls_rows[] = {
      RowKind::toggle},
     {nullptr, "Controller", "", RowKind::heading},
     {"controller_layout", "Controller Layout",
-     "Souls puts the hands on the bumpers, magic on the triggers and quick items on the D-pad. The Defaults have the "
-     "PS1's buttons, with its stick controls or twin sticks. Changing the layout resets controller buttons.",
+     "Original: the PS1's buttons. Modern: RB and LB are the hands, RT and LT their magic, the D-pad and B the quick "
+     "items. Modern (Triggers): hands on the triggers, magic on the bumpers. A modern layout turns on Twin-Stick "
+     "Controls. Changing the layout resets controller buttons.",
      RowKind::choice, controller_layouts, COUNT(controller_layouts)},
-    {"pad_glyphs", "Button Prompts",
-     "Button icons shown in prompts. Auto follows the keyboard or controller in use. The others always show that "
-     "controller's buttons.",
-     RowKind::choice, pad_glyph_looks, COUNT(pad_glyph_looks)},
-    {"stick_controls", "Stick Controls",
-     "Tank uses the left stick to walk and turn and the right stick to look up and down. Twin-Stick uses the left stick "
-     "to walk and strafe and the right stick to turn and look.",
+    {"stick_controls", "Twin-Stick Controls",
+     "Left stick moves and strafes, right stick turns and looks. Off: the PS1's controls, where the left stick moves and "
+     "turns and the right stick looks up and down.",
      RowKind::choice, stick_layouts, COUNT(stick_layouts)},
     {"stick_turn_speed", "Turn Speed", "How fast the right stick turns and looks.", RowKind::choice,
      stick_turn_speeds, COUNT(stick_turn_speeds), 0, 0, 1, "%d", NEEDS_TWIN_STICK | SUB},
     {"stick_invert_x", "Invert Right Stick X", "Pushing the right stick left turns right.", RowKind::toggle, nullptr,
      0, 0, 0, 1, "%d", NEEDS_TWIN_STICK | SUB},
     {"stick_invert_y", "Invert Right Stick Y", "Pushing the right stick up looks down.", RowKind::toggle},
+    {"pad_glyphs", "Button Prompts",
+     "Button icons shown in prompts. Auto follows the keyboard or controller in use. The others always show that "
+     "controller's buttons.",
+     RowKind::choice, pad_glyph_looks, COUNT(pad_glyph_looks)},
 };
 
 const Tab tabs[] = {
@@ -395,7 +396,7 @@ const char *row_blocked(const Row &row, bool headless) {
         return "Requires CRT Filter set to Custom.";
     }
     if ((row.needs & NEEDS_TWIN_STICK) && !is("stick_controls", "twin")) {
-        return "Requires Stick Controls set to Twin-Stick.";
+        return "Requires Twin-Stick Controls.";
     }
     if ((row.needs & NEEDS_TEXELS) && !is("filter", "sharp") && !is("filter", "nearest")) {
         return "Requires Texture Filter set to Sharp or Nearest.";

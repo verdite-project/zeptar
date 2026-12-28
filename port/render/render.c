@@ -162,8 +162,8 @@ RenderSettings render_settings = {
     CRT_CURVATURE_DEFAULT, /* crt_curvature */
     CRT_GLOW_DEFAULT, /* crt_glow */
     PAD_GLYPHS_AUTO, /* pad_glyphs: the controller's own look */
-    PORT_LAYOUT_SOULS, /* controller_layout */
-    PORT_STICKS_TWIN, /* stick_controls: the Souls layout's */
+    PORT_LAYOUT_MODERN, /* controller_layout */
+    PORT_STICKS_TWIN, /* stick_controls: the Modern layout's */
     PORT_STICK_VIEW_SPEED_MIN, /* stick_turn_speed: the game's own */
     0,             /* stick_invert_x: off */
     0,             /* stick_invert_y: off */
@@ -524,14 +524,17 @@ static int set_option(const char *key, const char *value) {
         return name_index(strcmp(value, "game") == 0 ? "playstation" : value, pad_glyphs_names,
                           (int)(sizeof pad_glyphs_names / sizeof pad_glyphs_names[0]), &render_settings.pad_glyphs);
     } else if (strcmp(key, "controller_layout") == 0) {
-        /* (the buttons follow in port/platform/controls.c; the sticks are the layout's until stick_controls is set) */
+        /* (the buttons follow in port/platform/controls.c; a modern layout turns twin sticks on, Original leaves
+         * them as they are) */
         int layout = port_layout_of(value);
 
         if (layout < 0) {
             return -1;
         }
         render_settings.controller_layout = layout;
-        render_settings.stick_controls = port_layout_twin_sticks(layout) ? PORT_STICKS_TWIN : PORT_STICKS_TANK;
+        if (port_layout_word_twin_sticks(value)) {
+            render_settings.stick_controls = PORT_STICKS_TWIN;
+        }
         return 0;
     } else if (strcmp(key, "stick_controls") == 0) {
         return name_index(value, stick_controls_names, 2, &render_settings.stick_controls);
@@ -1332,9 +1335,9 @@ static const char settings_template[] =
     "pad_glyphs = auto\n"
     "# the walk keys (W A S D) reach full speed at once (1); 0: they speed up and slow down as the game's walking does\n"
     "instant_wasd = 0\n"
-    "# the controller's buttons (docs/CONTROLS.md): souls (the hands on the bumpers, magic on the triggers, twin\n"
-    "# sticks), classic (the PS1's own layout) or twin_stick (the PS1's buttons, twin sticks). A change puts that\n"
-    "# layout's buttons into [controls]\n"
+    "# the controller's buttons (docs/CONTROLS.md): souls (the menu's Modern: the hands on the bumpers, magic on the\n"
+    "# triggers), souls_triggers (Modern (Triggers): the other way round) or classic (Original: the PS1's own\n"
+    "# buttons). A change puts that layout's buttons into [controls]; the first two turn twin sticks on\n"
     "controller_layout = souls\n"
     "# a controller's sticks in play (docs/CONTROLS.md), both analog: tank (the left stick walks and turns, the right\n"
     "# looks up and down) or twin (the left walks and steps sideways, the right turns and looks); twin's turn and\n"

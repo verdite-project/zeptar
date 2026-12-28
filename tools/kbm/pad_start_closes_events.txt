@@ -1,4 +1,4 @@
-# Start closes the game's menu on the Souls layout (CMakeLists.txt, pad_start_closes; docs/CONTROLS.md): from area 0's
+# Start closes the game's menu on the Modern layout (CMakeLists.txt, pad_start_closes; docs/CONTROLS.md): from area 0's
 # start (--skip-frontend), a Start held on past the change it makes each time.
 # Open, close: the main menu
 300 pad down Pad start

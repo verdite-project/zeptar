@@ -134,9 +134,9 @@ typedef struct {
     int crt_curvature;    /* custom: 0..100, the tube's curve */
     int crt_glow;         /* custom: 0..100, bright parts bleeding around */
     int pad_glyphs;       /* the controller's button pictures in the prompts (port/ui/pad_glyphs.h): PAD_GLYPHS_* */
-    int controller_layout; /* PORT_LAYOUT_* (port/include/port/control_schemes.h): souls (default), classic or twin_stick */
+    int controller_layout; /* PORT_LAYOUT_* (port/include/port/control_schemes.h): Modern (default), Modern (Triggers) or Original */
     /* the controller's analog sticks in play (port/include/port/sticks.h) */
-    int stick_controls;   /* PORT_STICKS_*: tank or twin (the layout's until it is set) */
+    int stick_controls;   /* PORT_STICKS_*: tank or twin (a modern layout sets twin) */
     int stick_turn_speed; /* twin: the right stick's top speeds, percent of the game's */
     int stick_invert_x;   /* twin: the right stick's left and right swapped */
     int stick_invert_y;   /* the right stick's up and down swapped */

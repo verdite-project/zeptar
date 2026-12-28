@@ -1034,7 +1034,9 @@ int menu_apply(const char *key, const char *value) {
     }
     platform_apply_settings();
     port_log("[menu] %s = %s\n", key, value);
-    if (render_settings_save() == 0) {
+    // (a new controller layout, a preset's too, puts its buttons into [controls]: saved with it)
+    const bool buttons_too = std::strcmp(key, "controller_layout") == 0 || std::strcmp(key, "preset") == 0;
+    if ((buttons_too ? port_controls_save() : render_settings_save()) == 0) {
         std::snprintf(text, sizeof text, "Saved to %s", render_settings_file());
     } else if (render_settings_file() == nullptr) {
         std::snprintf(text, sizeof text, "Applied, not saved (no settings file in this run)");

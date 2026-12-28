@@ -46,15 +46,13 @@ enum class SetupOwn {
     skip,      // the first start: nothing changed, done
     cancel,    // run again: everything put back, done
     compare,   // Lighting: the view with the page's settings off, for as long as it is on
-    defaults,  // Controls: the default bindings to load (a scheme, a controller's layout); picks which rows show
-    pad_note,  // Controls, with a controller: what the controller does
-    keys_note, // Controls, keyboard only: the keys that turn, look and examine
+    input_device, // Controls: what the player plays with, which picks the rows shown and nothing else
     next,      // the end of each page
     finish,    // the last page's
 };
 
-// what the player plays with, by the Default Bindings picked: which of the Controls page's rows show
-enum class SetupDevice { any, keyboard, keys_only, pad };
+// what the player plays with (Input Device): which of the Controls page's rows show
+enum class SetupDevice { any, keyboard, pad };
 
 // what the Lighting page has behind it (player_menu.cpp tells it)
 enum class SetupView { none, loading, shown };
@@ -73,7 +71,7 @@ public:
     }
 
     // opens on the Welcome. had_settings: offer Current Settings; pad: the Controls page starts on the controller
-    // (else on the scheme picked last)
+    // (else on the keyboard and mouse)
     void open(SetupStart start, bool had_settings, bool pad);
     SetupResult press(MenuInput input);
     void point_at_row(int row) {
@@ -155,7 +153,6 @@ private:
     // the next page that way that is of use, or the same page at the end
     int page_beside(int page, int direction) const;
     void apply(int preset);
-    void pick_set(int choice);
     void remember();
     void put_back();
     // the preset whose values the settings hold now, or -1
@@ -174,9 +171,7 @@ private:
     // what the setup can change, as it was when it opened (Cancel): settings keys, and the pages' rows
     std::vector<std::pair<std::string, std::string>> keys_was_;
     std::vector<std::pair<std::pair<int, int>, std::string>> rows_was_;
-    std::vector<std::string> binds_was_; // every action's slots, then the scheme (Cancel)
-    int scheme_was_ = 0;
-    std::vector<std::string> passed_keys_; // the key slots Keyboard Only took over, until a set is stayed on (pick_set)
+    std::vector<std::string> binds_was_; // every action's slots (Cancel)
 };
 
 } // namespace player_menu

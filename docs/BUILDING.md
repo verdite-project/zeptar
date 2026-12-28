@@ -126,8 +126,8 @@ and the state comparison name.
 
 Controls: the keyboard and mouse, and a gamepad in SDL's standard layout as the PS1 pad (left stick as the
 d-pad), all at once. The full table, rebinding (`settings.ini`'s `[controls]` section) and mouse look are in
-[CONTROLS.md](CONTROLS.md), with the Keyboard Only scheme (Q / E turn, F examines) for playing without a mouse. The
-defaults (Keyboard and Mouse, the Verdite ports' standard):
+[CONTROLS.md](CONTROLS.md). The
+defaults (the Verdite ports' standard):
 
 | Does | Keyboard / mouse | Gamepad |
 | --- | --- | --- |

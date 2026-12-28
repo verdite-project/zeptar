@@ -104,9 +104,9 @@ live; none needs a restart.
 | | | Movies and Voices | `video_volume` (new) | 0..100 % | yes: heard while dragging (in the mix) |
 | | | Mute Footsteps | `mute_footsteps` (new) | 0, 1 | yes: the player's own steps from the next one on ([AUDIO.md](AUDIO.md) "Mute Footsteps") |
 | Controls | Keyboard | Instant WASD (new) | `instant_wasd` | 0, 1 | yes: the next tick ([CONTROLS.md](CONTROLS.md) "Instant WASD") |
-| | Controller | Controller Layout | `controller_layout` | souls, classic, twin_stick | yes: the next vblank; the controller slots of Key Bindings and Stick Controls become the layout's ([CONTROLS.md](CONTROLS.md) sections 1 and 5) |
+| | Controller | Controller Layout | `controller_layout` | classic (Original), souls (Modern), souls_triggers (Modern (Triggers)) | yes: the next vblank; the controller slots of Key Bindings become the layout's, and a modern layout turns Twin-Stick Controls on ([CONTROLS.md](CONTROLS.md) sections 1 and 5) |
+| | | Twin-Stick Controls, Turn Speed, Invert Right Stick X, Invert Right Stick Y | `stick_controls`, `stick_turn_speed`, `stick_invert_x`, `stick_invert_y` | tank, twin; 100..300 %; 0, 1 | yes: the next tick ([CONTROLS.md](CONTROLS.md) section 5) |
 | | | Button Prompts (new) | `pad_glyphs` | auto, playstation, xbox, switch | yes: the next picture (see "Controller looks") |
-| | | Stick Controls, Turn Speed, Invert Right Stick X, Invert Right Stick Y | `stick_controls`, `stick_turn_speed`, `stick_invert_x`, `stick_invert_y` | tank, twin; 100..300 %; 0, 1 | yes: the next tick ([CONTROLS.md](CONTROLS.md) section 5) |
 | Gameplay | Speed | Game Speed | `game_speed` | 80..200 %; 100, the default, is a typical PS1 speed, 133 the PS1's limit | yes ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Run Button (the developers' menu alone) | `run_button` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Walk Speed (the developers' menu alone) | `walk_speed` (new) | 50..100 % | yes, with Run Button |
@@ -312,7 +312,7 @@ and never saved, the settings neither:
 The rows under the first are dimmed while the cheat is off (the marks' while the area has none). The keys are bindings ([CONTROLS.md](CONTROLS.md)), in a group at
 the end of Key Bindings that is listed only while the cheat is on: V starts and ends the flight (a controller's mute
 or share button), the walking keys move where the camera looks, the mouse or the right stick looks, X and Left Ctrl
-(RB and LB; Y and X in the Classic and Twin Stick layouts) rise and sink, Left Shift (A) is four times as fast.
+(RB and LB; Y and X in the Original layout) rise and sink, Left Shift (A) is four times as fast.
 The controller's sticks are the camera's in flight, in both stick layouts, with the player's inverted axes; a stick still
 pushed as the flight ends walks the player only once it is let go and pushed again. Let go means inside the dead zone, not
 exactly 0, where a real stick hardly ever rests; the camera has a dead zone for the same reason (test `cinematic_sticks`).
@@ -503,10 +503,7 @@ for the press, the slot counting down (`port_controls_listen_kind`): a key slot 
 wheel, a controller slot a controller button or trigger, and a press of the other kind does nothing (a controller's B
 gives up a key slot's wait). F1 or Escape gives up, Delete empties the slot, and the wait ends by itself after
 5 s (`PORT_CONTROLS_LISTEN_MS`; in `--kbm-events` runs 300 vblanks). Delete (Square) on a slot empties it. Above the
-actions, under Defaults, the three control schemes ([CONTROLS.md](CONTROLS.md) section 1): Keyboard and Mouse Defaults
-and Keyboard Only Defaults put that scheme's keys back (the key slots),
-Controller Defaults the selected Controller Layout's buttons (the controller slots); the other slots are kept, and a note names the
-scheme picked last. The actions are the game's features by name, in groups: Movement, Combat,
+actions, Reset to Defaults puts every key, the selected Controller Layout's buttons and the mouse settings back. The actions are the game's features by name, in groups: Movement, Combat,
 Items, View, System, Menus, Versus Mode: Player 1 and Player 2 (its fights' keys, CONTROLS.md "Versus mode") and, with
 its cheat on, Cinematic Camera. A key may have one action in play and another in
 menus; one whose two actions work at the same time is drawn red, and its row's note says which (`port_actions_clash`). The

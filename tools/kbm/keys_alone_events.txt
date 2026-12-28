@@ -1,0 +1,16 @@
+# Played without a mouse (CMakeLists.txt, keys_alone): from pad_modern_events.txt's start, Space and Left Ctrl are the
+# hands, C and Z step through the quick items, Q uses one, the arrows turn and I looks up
+300 key down Space
+310 key up Space
+400 key down Left Ctrl
+430 key up Left Ctrl
+500 key down C
+504 key up C
+540 key down Z
+544 key up Z
+580 key down Q
+584 key up Q
+700 key down Right
+710 key up Right
+740 key down I
+750 key up I

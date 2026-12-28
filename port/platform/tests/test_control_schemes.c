@@ -1,5 +1,5 @@
-/* The control schemes' and controller layouts' defaults (port/include/port/control_schemes.h): each as docs/CONTROLS.md's
- * tables give it, no key or button on two actions that work at the same time, the slots each fills, the owner's choices.
+/* The keys' and the controller layouts' defaults (port/include/port/control_schemes.h): each as docs/CONTROLS.md's
+ * tables give it, no key or button on two actions that work at the same time, the slots each fills, the choices made.
  *
  *   st_control_schemes_test docs/CONTROLS.md */
 #include <ctype.h>
@@ -84,13 +84,12 @@ static int same_name(const char *a, const char *b) {
     return *a == *b;
 }
 
-/* the five tables: the two keyboard schemes, the three controller layouts */
-enum { TABLE_KEYBOARD_MOUSE, TABLE_KEYBOARD, TABLE_SOULS, TABLE_CLASSIC, TABLE_TWIN_STICK, TABLE_COUNT };
-static const char *const table_names[TABLE_COUNT] = { "keyboard_mouse", "keyboard", "souls", "classic",
-    "twin_stick" };
+/* the four tables: the keys, the three controller layouts */
+enum { TABLE_KEYS, TABLE_MODERN, TABLE_MODERN_TRIGGERS, TABLE_ORIGINAL, TABLE_COUNT };
+static const char *const table_names[TABLE_COUNT] = { "keys", "modern", "modern_triggers", "original" };
 
 static const char *table_binds(int table, int action) {
-    return table >= TABLE_SOULS ? port_layout_binds(table - TABLE_SOULS, action) : port_scheme_binds(table, action);
+    return table >= TABLE_MODERN ? port_layout_binds(table - TABLE_MODERN, action) : port_key_binds(action);
 }
 
 /* no name on two actions that would both act at one press (port_actions_clash: play, menus and the system apart); each
@@ -102,20 +101,15 @@ static void test_table(int table) {
         char names[8][32];
         int n = split(table_binds(table, a), names);
 
-        if (table >= TABLE_SOULS) {
+        if (table >= TABLE_MODERN) {
             CHECK(n <= PORT_CONTROLS_MAX_BINDS - PORT_CONTROLS_KEY_BINDS);
         } else {
             CHECK(n <= PORT_CONTROLS_KEY_BINDS);
         }
         for (i = 0; i < n; i++) {
             int pad = strncmp(names[i], "Pad ", 4) == 0;
-            int mouse = strncmp(names[i], "Mouse ", 6) == 0 || strncmp(names[i], "Wheel ", 6) == 0;
 
-            CHECK(pad == (table >= TABLE_SOULS));
-            if (table == TABLE_KEYBOARD && mouse) {
-                fprintf(stderr, "keyboard only: %s on %s\n", names[i], action_ids[a]);
-                failures++;
-            }
+            CHECK(pad == (table >= TABLE_MODERN));
             for (b = a + 1; b < PORT_ACT_COUNT; b++) {
                 char other[8][32];
                 int m = split(table_binds(table, b), other);
@@ -189,53 +183,67 @@ static void test_contexts(void) {
           !port_actions_two_controllers(PORT_ACT_VERSUS_2P_GUARD, PORT_ACT_SAVE));
 }
 
-/* the owner's choices (2026-12-19) */
-static void test_choices(void) {
-    static const char *const freed[] = { "X", "F", "Space", "Left Ctrl", "C", "Z" };
-    size_t i;
-    int t;
+/* a key of the action that is not the mouse's */
+static int has_key(int action) {
+    char names[8][32];
+    int n = split(port_key_binds(action), names), i;
 
-    CHECK(strcmp(table_binds(TABLE_KEYBOARD_MOUSE, PORT_ACT_RIGHT_HAND), "Mouse Left") == 0);
-    CHECK(strcmp(table_binds(TABLE_KEYBOARD_MOUSE, PORT_ACT_LEFT_HAND), "Mouse Right") == 0);
-    CHECK(strcmp(table_binds(TABLE_KEYBOARD_MOUSE, PORT_ACT_INTERACT), "E, Mouse Middle") == 0);
-    CHECK(bound(TABLE_KEYBOARD_MOUSE, PORT_ACT_QUICK_NEXT, "Wheel Down"));
-    CHECK(bound(TABLE_KEYBOARD_MOUSE, PORT_ACT_QUICK_PREV, "Wheel Up"));
-    CHECK(bound(TABLE_KEYBOARD_MOUSE, PORT_ACT_QUICK_USE, "Q"));
-    for (i = 0; i < sizeof freed / sizeof freed[0]; i++) {
-        CHECK(free_in_play(TABLE_KEYBOARD_MOUSE, freed[i]));
+    for (i = 0; i < n; i++) {
+        if (strncmp(names[i], "Mouse ", 6) != 0 && strncmp(names[i], "Wheel ", 6) != 0) {
+            return 1;
+        }
     }
-    CHECK(bound(TABLE_KEYBOARD, PORT_ACT_TURN_LEFT, "Q") && bound(TABLE_KEYBOARD, PORT_ACT_TURN_RIGHT, "E"));
-    for (t = TABLE_KEYBOARD_MOUSE; t <= TABLE_KEYBOARD; t++) {
-        CHECK(bound(t, PORT_ACT_CAST_RIGHT, "1") && bound(t, PORT_ACT_CAST_LEFT, "2"));
-        CHECK(bound(t, PORT_ACT_MENU, "Escape") && bound(t, PORT_ACT_PAUSE, "P"));
+    return 0;
+}
+
+/* the owner's choices (2026-12-19), and one set of keys and Holyland's layouts (2026-12-28) */
+static void test_choices(void) {
+    int a, t;
+
+    CHECK(bound(TABLE_KEYS, PORT_ACT_RIGHT_HAND, "Mouse Left") && bound(TABLE_KEYS, PORT_ACT_LEFT_HAND, "Mouse Right"));
+    CHECK(strcmp(port_key_binds(PORT_ACT_INTERACT), "E, Mouse Middle") == 0);
+    CHECK(bound(TABLE_KEYS, PORT_ACT_QUICK_NEXT, "Wheel Down") && bound(TABLE_KEYS, PORT_ACT_QUICK_PREV, "Wheel Up"));
+    CHECK(bound(TABLE_KEYS, PORT_ACT_QUICK_USE, "Q"));
+    CHECK(bound(TABLE_KEYS, PORT_ACT_CAST_RIGHT, "1") && bound(TABLE_KEYS, PORT_ACT_CAST_LEFT, "2"));
+    CHECK(bound(TABLE_KEYS, PORT_ACT_MENU, "Escape") && bound(TABLE_KEYS, PORT_ACT_PAUSE, "P"));
+    CHECK(free_in_play(TABLE_KEYS, "X") && free_in_play(TABLE_KEYS, "F"));
+    /* playable without a mouse */
+    for (a = PORT_ACT_FORWARD; a <= PORT_ACT_PAUSE; a++) {
+        CHECK(a == PORT_ACT_QUICK_ITEMS || has_key(a));
     }
-    /* (2026-12-26) Souls: the hands on the bumpers, not the triggers */
-    CHECK(bound(TABLE_SOULS, PORT_ACT_RIGHT_HAND, "Pad rightshoulder") && bound(TABLE_SOULS, PORT_ACT_LEFT_HAND, "Pad leftshoulder"));
-    CHECK(bound(TABLE_SOULS, PORT_ACT_CAST_RIGHT, "Pad righttrigger") && bound(TABLE_SOULS, PORT_ACT_CAST_LEFT, "Pad lefttrigger"));
-    CHECK(bound(TABLE_SOULS, PORT_ACT_PAUSE, "") == 0 && table_binds(TABLE_SOULS, PORT_ACT_PAUSE)[0] == 0);
-    CHECK(bound(TABLE_CLASSIC, PORT_ACT_QUICK_ITEMS, "Pad b") && table_binds(TABLE_CLASSIC, PORT_ACT_CAST_RIGHT)[0] == 0);
-    for (t = TABLE_SOULS; t <= TABLE_TWIN_STICK; t++) {
+    CHECK(bound(TABLE_MODERN, PORT_ACT_RIGHT_HAND, "Pad rightshoulder") && bound(TABLE_MODERN, PORT_ACT_LEFT_HAND, "Pad leftshoulder"));
+    CHECK(bound(TABLE_MODERN, PORT_ACT_CAST_RIGHT, "Pad righttrigger") && bound(TABLE_MODERN, PORT_ACT_CAST_LEFT, "Pad lefttrigger"));
+    CHECK(table_binds(TABLE_MODERN, PORT_ACT_PAUSE)[0] == 0);
+    CHECK(bound(TABLE_ORIGINAL, PORT_ACT_QUICK_ITEMS, "Pad b") && table_binds(TABLE_ORIGINAL, PORT_ACT_CAST_RIGHT)[0] == 0);
+    /* Modern (Triggers) is Modern with each hand and its magic exchanged */
+    for (a = 0; a < PORT_ACT_COUNT; a++) {
+        int as = a == PORT_ACT_RIGHT_HAND  ? PORT_ACT_CAST_RIGHT
+                 : a == PORT_ACT_LEFT_HAND ? PORT_ACT_CAST_LEFT
+                 : a == PORT_ACT_CAST_RIGHT ? PORT_ACT_RIGHT_HAND
+                 : a == PORT_ACT_CAST_LEFT  ? PORT_ACT_LEFT_HAND
+                                            : a;
+
+        CHECK(strcmp(table_binds(TABLE_MODERN_TRIGGERS, a), table_binds(TABLE_MODERN, as)) == 0);
+    }
+    for (t = TABLE_MODERN; t < TABLE_COUNT; t++) {
         /* the buttons the game's own menus picture */
         CHECK(bound(t, PORT_ACT_CONFIRM, "Pad a") && bound(t, PORT_ACT_CANCEL, "Pad b"));
     }
-    /* the words */
-    for (t = 0; t < PORT_SCHEME_COUNT; t++) {
-        CHECK(port_scheme_of(port_scheme_id(t)) == t);
-    }
-    CHECK(port_scheme_of("mouse") == -1 && port_scheme_of(NULL) == -1);
-    CHECK(strcmp(port_scheme_title(PORT_SCHEME_KEYBOARD), "Keyboard Only") == 0);
+}
+
+/* the settings file's words, older files' too */
+static void test_words(void) {
+    int t;
+
     for (t = 0; t < PORT_LAYOUT_COUNT; t++) {
         CHECK(port_layout_of(port_layout_id(t)) == t);
+        CHECK(port_layout_word_twin_sticks(port_layout_id(t)) == (t != PORT_LAYOUT_ORIGINAL));
+        CHECK(port_layout_ps1_buttons(t) == (t == PORT_LAYOUT_ORIGINAL));
     }
     CHECK(port_layout_of("ps1") == -1 && port_layout_of(NULL) == -1);
-    CHECK(port_layout_of("modern") == PORT_LAYOUT_SOULS); /* (its name in older files) */
-    /* Twin Stick is Classic but for the sticks */
-    for (t = 0; t < PORT_ACT_COUNT; t++) {
-        CHECK(strcmp(port_layout_binds(PORT_LAYOUT_CLASSIC, t), port_layout_binds(PORT_LAYOUT_TWIN_STICK, t)) == 0);
-    }
-    CHECK(!port_layout_ps1_buttons(PORT_LAYOUT_SOULS) && port_layout_twin_sticks(PORT_LAYOUT_SOULS));
-    CHECK(port_layout_ps1_buttons(PORT_LAYOUT_CLASSIC) && !port_layout_twin_sticks(PORT_LAYOUT_CLASSIC));
-    CHECK(port_layout_ps1_buttons(PORT_LAYOUT_TWIN_STICK) && port_layout_twin_sticks(PORT_LAYOUT_TWIN_STICK));
+    CHECK(port_layout_word_twin_sticks("ps1") == 0 && port_layout_word_twin_sticks(NULL) == 0);
+    CHECK(port_layout_of("modern") == PORT_LAYOUT_MODERN && port_layout_word_twin_sticks("modern"));
+    CHECK(port_layout_of("twin_stick") == PORT_LAYOUT_ORIGINAL && port_layout_word_twin_sticks("twin_stick"));
 }
 
 /* a table cell as a binding list: "-" none, "`` ` ``" the backtick */
@@ -263,7 +271,7 @@ static void trim(char *s) {
     }
 }
 
-/* docs/CONTROLS.md section 1's tables: | `id` | Keyboard and Mouse | Keyboard Only | Souls | Classic | Twin Stick | ... */
+/* docs/CONTROLS.md section 1's tables: | `id` | Keyboard and Mouse | Modern | Modern (Triggers) | Original | ... */
 static void test_doc(const char *path) {
     FILE *f = fopen(path, "r");
     char line[1024];
@@ -340,6 +348,7 @@ int main(int argc, char **argv) {
     }
     test_contexts();
     test_choices();
+    test_words();
     if (argc > 1) {
         test_doc(argv[1]);
     }

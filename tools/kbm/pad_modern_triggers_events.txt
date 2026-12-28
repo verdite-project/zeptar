@@ -1,0 +1,10 @@
+# The Modern (Triggers) layout (CMakeLists.txt, pad_modern_triggers): from pad_modern_events.txt's start, the triggers
+# strike with the right hand and the left, then the bumpers cast each hand's magic
+300 axis righttrigger 32767
+320 axis righttrigger 0
+400 axis lefttrigger 32767
+430 axis lefttrigger 0
+520 pad down Pad rightshoulder
+524 pad up Pad rightshoulder
+720 pad down Pad leftshoulder
+724 pad up Pad leftshoulder

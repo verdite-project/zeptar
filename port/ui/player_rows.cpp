@@ -183,30 +183,9 @@ const OwnRow invert_y = {
     "Invert Mouse Y", "Moving the mouse forward looks down.", RowKind::toggle,
     [] { return port_controls_mouse_invert_y(); }, [](int v) { port_controls_set_mouse_invert_y(v); saved(); },
 };
-// the control schemes (port/include/port/control_schemes.h): each puts its default keys or buttons back
-void pick_scheme(int scheme) {
-    port_controls_apply_scheme(scheme);
-    saved();
-}
-const OwnRow scheme_keyboard_mouse = {
-    "Keyboard and Mouse Defaults",
-    "Restores the default keys and mouse buttons. Controller buttons are not changed.",
-    RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { pick_scheme(PORT_SCHEME_KEYBOARD_MOUSE); },
-};
-const OwnRow scheme_keyboard = {
-    "Keyboard Only Defaults",
-    "Restores keys for playing without a mouse (Q/E turn, R/V look, F interacts). "
-    "The mouse still looks. Controller buttons are not changed.",
-    RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { pick_scheme(PORT_SCHEME_KEYBOARD); },
-};
-const OwnRow scheme_controller = {
-    "Controller Defaults", "Restores the default buttons of the selected Controller Layout. Keys are not changed.", RowKind::action, nullptr,
-    nullptr, 0, 1, 1, nullptr, [] { pick_scheme(PORT_SCHEME_CONTROLLER); },
-};
-const OwnRow scheme_now = {
-    "", "", RowKind::note, nullptr, nullptr, 0, 1, 1, nullptr, nullptr, [] {
-        return std::string("Last applied: ") + port_scheme_title(port_controls_scheme()) + ".";
-    },
+const OwnRow reset_bindings = {
+    "Reset to Defaults", "Every key and button back to its default, and the mouse settings too.",
+    RowKind::action, nullptr, nullptr, 0, 1, 1, nullptr, [] { port_controls_reset_defaults(); saved(); },
 };
 // the keys the game's menus take, as bound now
 std::string key_or_dash(int action) {
@@ -637,11 +616,7 @@ PlayerRows::PlayerRows(bool headless) : headless_(headless) {
                                  "or Escape cancels.");
             words(RowKind::note, "A key can have one action in play and another in menus. Red keys have two actions at the "
                                  "same time.");
-            words(RowKind::heading, "Defaults");
-            own(scheme_now);
-            for (const OwnRow *row : {&scheme_keyboard_mouse, &scheme_keyboard, &scheme_controller}) {
-                own(*row);
-            }
+            own(reset_bindings);
             auto actions = [&](const char *heading, int first, int last) {
                 if (first <= last) {
                     words(RowKind::heading, heading);

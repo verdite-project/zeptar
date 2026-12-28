@@ -157,14 +157,9 @@ const char *port_controls_binding(int action, int slot);
 /* binds `name` there (NULL or "" clears the slot); a name bound elsewhere stays there too. 0, or -1 for a
  * name no key or button has */
 int port_controls_set_binding(int action, int slot, const char *name);
-/* every binding and the mouse settings back to the defaults (docs/CONTROLS.md): the Keyboard and Mouse scheme's keys
+/* every binding and the mouse settings back to the defaults (docs/CONTROLS.md): the keys
  * and the buttons of the controller layout in force (port/include/port/control_schemes.h) */
 void port_controls_reset_defaults(void);
-/* the control scheme picked last (PORT_SCHEME_*; the settings file's `scheme`), and picking one: its default
- * bindings into its own slots (a keyboard scheme the key slots, the controller's the controller slots; the others
- * kept). Not saved: port_controls_save */
-int port_controls_scheme(void);
-void port_controls_apply_scheme(int scheme);
 /* the first key or mouse button bound to the action, for a prompt ("E"); "" when it has none */
 const char *port_controls_first_key(int action);
 /* the same, or a controller button when it has only those ("Pad y") */

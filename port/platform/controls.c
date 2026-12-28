@@ -169,13 +169,13 @@ static char *others_lines; /* the settings file's lines for mods that are not he
 
 #define DEFAULT_SENSITIVITY 1.0
 #define OLD_MOUSE_LOOK_ID "mouse_look" /* a switch until 2026-12-26: the mouse always looks now */
+#define OLD_SCHEME_ID "scheme" /* until 2026-12-28: the set of default keys picked last */
 #define OLD_STATS_ID "stats" /* PORT_ACT_STATS's settings key until 2026-12-25 */
 
 static int binds[MOST_ACTIONS][PORT_CONTROLS_MAX_BINDS];
-static int scheme = PORT_SCHEME_KEYBOARD_MOUSE; /* the scheme picked last (port/include/port/control_schemes.h) */
-static int pad_layout = PORT_LAYOUT_SOULS; /* the controller layout the controller slots were filled for */
+static int pad_layout = PORT_LAYOUT_MODERN; /* the controller layout the controller slots were filled for */
 static int file_version, file_layout = -1;  /* [controls] as read: its `version` (0: none), its `layout` */
-static int file_layout_old;                 /* ... which is Souls from when it was Modern (souls_from_modern) */
+static int file_layout_old;                 /* ... by its word until 2026-12-26 (modern_from_triggers) */
 static double sensitivity = DEFAULT_SENSITIVITY;
 static int invert_y;
 
@@ -480,7 +480,7 @@ int port_controls_set_binding(int action, int slot, const char *name) {
     return 0;
 }
 
-/* the scheme's own slots of `action` from `text`: the key slots, or the controller's; the others as they were */
+/* the key slots of `action` from `text`, or the controller's (`pad`); the others as they were */
 static void fill_slots(int action, const char *text, int pad) {
     int kept[PORT_CONTROLS_MAX_BINDS], slot;
 
@@ -502,11 +502,11 @@ static void fill_pad_slots(int layout) {
     pad_layout = layout;
 }
 
-static void fill_key_slots(int s) {
+static void fill_key_slots(void) {
     int a;
 
     for (a = 0; a < PORT_ACT_COUNT; a++) {
-        fill_slots(a, port_scheme_binds(s, a), 0);
+        fill_slots(a, port_key_binds(a), 0);
     }
 }
 
@@ -525,23 +525,6 @@ static void follow_layout(void) {
         fill_pad_slots(render_settings.controller_layout);
         port_log("[controls] controller layout %s\n", port_layout_id(pad_layout));
     }
-}
-
-int port_controls_scheme(void) {
-    return scheme;
-}
-
-void port_controls_apply_scheme(int s) {
-    if (s < 0 || s >= PORT_SCHEME_COUNT) {
-        return;
-    }
-    if (s == PORT_SCHEME_CONTROLLER) {
-        fill_pad_slots(render_settings.controller_layout);
-    } else {
-        fill_key_slots(s);
-    }
-    scheme = s;
-    port_log("[controls] scheme %s\n", port_scheme_id(s));
 }
 
 const char *port_controls_first_key(int action) {
@@ -568,10 +551,9 @@ const char *port_controls_first_bound(int action) {
 }
 
 void port_controls_reset_defaults(void) {
-    fill_key_slots(PORT_SCHEME_KEYBOARD_MOUSE);
+    fill_key_slots();
     fill_pad_slots(render_settings.controller_layout);
     fill_added();
-    scheme = PORT_SCHEME_KEYBOARD_MOUSE;
     sensitivity = DEFAULT_SENSITIVITY;
     invert_y = 0;
 }
@@ -1797,7 +1779,7 @@ static int game_menu_open(void) {
            (int)(menu_screen_vblank - paused_vblank) >= 0;
 }
 
-/* a controller's Game Menu button closes the menu too, on Souls (with the PS1's buttons it is SELECT), unless it is
+/* a controller's Game Menu button closes the menu too, on the modern layouts (with the PS1's buttons it is SELECT), unless it is
  * bound to something in menus */
 static int closes_menu(int code) {
     int a;
@@ -2345,7 +2327,7 @@ int port_controls_is_key(const char *key) {
     int a;
 
     if (strcmp(key, "mouse_sensitivity") == 0 || strcmp(key, "mouse_invert_y") == 0 || strcmp(key, OLD_MOUSE_LOOK_ID) == 0
-        || strcmp(key, "scheme") == 0
+        || strcmp(key, OLD_SCHEME_ID) == 0
         || strcmp(key, "version") == 0 || strcmp(key, "layout") == 0 || strcmp(key, OLD_STATS_ID) == 0) {
         return 1;
     }
@@ -2369,15 +2351,8 @@ static void set_key(const char *path, const char *key, const char *value) {
         invert_y = atoi(value) != 0;
         return;
     }
-    if (strcmp(key, OLD_MOUSE_LOOK_ID) == 0) {
+    if (strcmp(key, OLD_MOUSE_LOOK_ID) == 0 || strcmp(key, OLD_SCHEME_ID) == 0) {
         return; /* (written no more) */
-    }
-    if (strcmp(key, "scheme") == 0) {
-        int s = port_scheme_of(value);
-
-        scheme = s >= 0 ? s : PORT_SCHEME_KEYBOARD_MOUSE;
-        fill_key_slots(scheme == PORT_SCHEME_KEYBOARD ? scheme : PORT_SCHEME_KEYBOARD_MOUSE); /* (the lines below win) */
-        return;
     }
     if (strcmp(key, "version") == 0) {
         file_version = atoi(value);
@@ -2385,7 +2360,7 @@ static void set_key(const char *path, const char *key, const char *value) {
     }
     if (strcmp(key, "layout") == 0) {
         file_layout = port_layout_of(value);
-        file_layout_old = file_layout == PORT_LAYOUT_SOULS && strcmp(value, port_layout_id(file_layout)) != 0;
+        file_layout_old = file_layout == PORT_LAYOUT_MODERN && strcmp(value, port_layout_id(file_layout)) != 0;
         return;
     }
     if (strcmp(key, OLD_STATS_ID) == 0) {
@@ -2481,11 +2456,8 @@ void port_controls_write_section(void *file) {
                "# mouse_sensitivity: 1.0 turns 0.15 degrees a mouse count (0.05 .. 20)\n"
                "mouse_sensitivity = %.3f\n"
                "mouse_invert_y = %d\n"
-               "# the control scheme picked last (keyboard_mouse, keyboard, controller): picking one again in the\n"
-               "# setup or Key Bindings puts its default keys or buttons back; the lines below are what is bound now\n"
-               "scheme = %s\n",
-        PORT_CONTROLS_MAX_BINDS, CONTROLS_VERSION, port_layout_id(pad_layout), sensitivity, invert_y,
-        port_scheme_id(scheme));
+               "# what is bound now (F1 > Key Bindings > Reset to Defaults puts the defaults back)\n",
+        PORT_CONTROLS_MAX_BINDS, CONTROLS_VERSION, port_layout_id(pad_layout), sensitivity, invert_y);
     for (a = 0; a < action_total; a++) {
         int n = 0;
 
@@ -2545,9 +2517,9 @@ const char *port_controls_usage(void) {
            "  --kbm-log         a line per player_update_look: the view, the position, the buttons, the mouse's turn\n";
 }
 
-/* Souls was Modern until 2026-12-26, with the hands on the triggers and magic on the bumpers. A file from then whose four
+/* Modern's word was "modern" until 2026-12-26, with the hands on the triggers and magic on the bumpers. A file from then whose four
  * buttons are still those gets the new ones; buttons the player chose stay */
-static void souls_from_modern(void) {
+static void modern_from_triggers(void) {
     static const struct {
         int action;
         const char *was;
@@ -2569,23 +2541,23 @@ static void souls_from_modern(void) {
         }
     }
     for (i = 0; i < sizeof moved / sizeof moved[0]; i++) {
-        fill_slots(moved[i].action, port_layout_binds(PORT_LAYOUT_SOULS, moved[i].action), 1);
+        fill_slots(moved[i].action, port_layout_binds(PORT_LAYOUT_MODERN, moved[i].action), 1);
     }
-    port_log("[controls] the Souls layout: the hands on the bumpers, magic on the triggers\n");
+    port_log("[controls] the Modern layout: the hands on the bumpers, magic on the triggers\n");
 }
 
 void port_controls_init(void) {
     const char *path = settings_path();
     int has_section = 0;
 
-    fill_key_slots(PORT_SCHEME_KEYBOARD_MOUSE);
+    fill_key_slots();
     fill_pad_slots(render_settings.controller_layout);
     fill_added();
     if (path != NULL) {
         has_section = read_settings(path);
     }
     if (has_section && file_version < CONTROLS_VERSION) {
-        /* a section from before the actions were the game's features: its keys are not read, its scheme's defaults stand
+        /* a section from before the actions were the game's features: its keys are not read, the defaults stand
          * (the mouse's settings are kept) */
         port_log("[controls] %s: an older [controls] section: the new default keys and buttons\n", path);
         if (!port_options.headless && render_settings_write_controls() == 0) {
@@ -2595,7 +2567,7 @@ void port_controls_init(void) {
         /* (the layout was changed on the command line, by a preset, or by hand in the file) */
         fill_pad_slots(render_settings.controller_layout);
     } else if (has_section && file_layout_old) {
-        souls_from_modern();
+        modern_from_triggers();
         if (!port_options.headless && render_settings_write_controls() != 0) {
             port_log("[controls] cannot write %s\n", path);
         }

@@ -1,17 +1,18 @@
 /*
- * The control schemes' and the controller layouts' default bindings (port/platform/control_schemes.c; docs/CONTROLS.md
- * section 1), and which actions may share a key.
+ * The default bindings (port/platform/control_schemes.c; docs/CONTROLS.md section 1), and which actions may share a key.
+ * After Holyland's: one set of keys, and a controller layout.
  *
- *   Keyboard and Mouse  W A S D, the mouse turns, looks and has the hands, E interacts, the wheel and Q the quick items
- *   Keyboard Only       for a player without a mouse: Q and E turn, R and V look, F interacts; no mouse buttons
- *   Controller          the controller layout in force:
- *     Souls               the hands on the bumpers, magic on the triggers, the quick items on the d-pad and B; twin sticks
- *     Default (Classic)   the PS1 pad's own layout, its two-press combinations included; the PS1's sticks
- *     Default (Twin Stick)  the same buttons with twin sticks
+ *   The keys             W A S D, the mouse turns, looks and has the hands, E interacts, the wheel and Q the quick items;
+ *                        each has a key as well, for playing without a mouse
+ *   The controller's     the layout in force:
+ *     Original             the PS1 pad's own buttons, its two-press combinations included
+ *     Modern               the hands on the bumpers, magic on the triggers, the quick items on the d-pad and B
+ *     Modern (Triggers)    the same with the hands on the triggers and magic on the bumpers
+ *
+ * The sticks are a setting of their own (stick_controls, port/sticks.h), which a modern layout sets to twin.
  *
  * An action's first PORT_CONTROLS_KEY_BINDS slots hold keys and mouse buttons, the rest controller buttons
- * (port/include/port/controls.h). The two keyboard schemes give the key slots, the controller scheme the controller
- * slots, so picking a scheme rewrites only its own slots. Pure data: no SDL, safe for the unit test.
+ * (port/include/port/controls.h). Pure data: no SDL, safe for the unit test.
  */
 #ifndef PORT_CONTROL_SCHEMES_H
 #define PORT_CONTROL_SCHEMES_H
@@ -20,38 +21,27 @@
 extern "C" {
 #endif
 
+/* the controller layouts. The settings file's words (controller_layout) are older than the menu's names: "souls" is
+ * Modern, "souls_triggers" Modern (Triggers), "classic" Original */
 enum {
-    PORT_SCHEME_KEYBOARD_MOUSE, /* the default */
-    PORT_SCHEME_KEYBOARD,       /* keyboard only */
-    PORT_SCHEME_CONTROLLER,
-    PORT_SCHEME_COUNT
-};
-
-/* the settings file's word ("keyboard_mouse", "keyboard", "controller") and the menus' name ("Keyboard and Mouse",
- * "Keyboard Only", "Controller"); port_scheme_of: the scheme of a word, -1 for none */
-const char *port_scheme_id(int scheme);
-const char *port_scheme_title(int scheme);
-int port_scheme_of(const char *id);
-
-/* the controller layouts (the settings file's controller_layout: "souls", "classic", "twin_stick"; "modern", Souls' name
- * in older files, reads as it) */
-enum {
-    PORT_LAYOUT_SOULS, /* the default */
-    PORT_LAYOUT_CLASSIC,
-    PORT_LAYOUT_TWIN_STICK,
+    PORT_LAYOUT_MODERN, /* the default */
+    PORT_LAYOUT_MODERN_TRIGGERS,
+    PORT_LAYOUT_ORIGINAL,
     PORT_LAYOUT_COUNT
 };
 const char *port_layout_id(int layout);
+/* the layout of a word, -1 for none. Older files' words read too: "modern" as Modern, "twin_stick" as Original
+ * (port_layout_word_twin_sticks) */
 int port_layout_of(const char *id);
+/* 1: choosing the layout by that word turns twin sticks on: the modern ones, whose buttons leave stepping and looking to
+ * the sticks, and the older "twin_stick". 0: the sticks stay as they are */
+int port_layout_word_twin_sticks(const char *id);
 /* 1: its buttons are the PS1 pad's, in play and in menus */
 int port_layout_ps1_buttons(int layout);
-/* 1: its left stick walks and steps sideways and its right one turns (port/sticks.h, twin); 0: the PS1's, tank */
-int port_layout_twin_sticks(int layout);
 
-/* the scheme's default bindings of `action` (a PORT_ACT_*), comma-separated settings names ("E, Mouse Middle"):
- * keys and mouse buttons for the two keyboard schemes, the Souls layout's buttons for the controller's; "" for none */
-const char *port_scheme_binds(int scheme, int action);
-/* the layout's controller buttons of `action` ("Pad righttrigger"); "" for none */
+/* the default bindings of `action` (a PORT_ACT_*), comma-separated settings names ("E, Mouse Middle"), "" for none:
+ * its keys and mouse buttons, and the layout's controller buttons ("Pad righttrigger") */
+const char *port_key_binds(int action);
 const char *port_layout_binds(int layout, int action);
 
 /* where an action works: in play, in menus (and messages, movies, the title), in both, or in versus mode's fights */
