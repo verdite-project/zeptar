@@ -27,37 +27,41 @@ The launcher asks for your disc image on the first start, then the game opens Se
 
 **Graphics**
 - Native renderer: any resolution, widescreen (Hor+), MSAA, supersampling, texture filtering, field of view.
-- High frame rates, interpolated over the game's 20 Hz logic; frame cap and V-Sync.
+- High frame rates, interpolated over the game's own logic; frame cap and V-Sync.
 - Vulkan by default, OpenGL as the fallback.
-- Optional lighting effects, film grain, CRT filter (scanlines, mask, curvature).
+- Optional lighting effects, film grain, CRT filter.
 - PS1 look, with an optional frame rate unlock.
 - Longer draw distance as an option; the original fog is the default.
 
 **Setup and options**
 - Launcher: choose the disc once, then play. Shows the end of the log if the game closes with an error.
-- First-start Setup with three presets: Classic, Classic + Visuals, Remake.
+- First-start Setup with three presets: Original, Balanced, Modern.
 - Options menu (F1) in the game's own style, with sliders, key pictures and help text.
 
 **Controls**
-- Three control schemes: Keyboard and Mouse (mouse look, E to interact), Keyboard Only, Controller; every key can be
-  rebound, and the mouse works in the game's menus.
-- Controllers: the right stick looks up and down; PlayStation, Xbox or Switch button pictures, chosen from the controller in use.
-- Hold to fast-forward (5x).
+- Mouse look and twin-stick controls; keyboard, mouse and controller work at the same time, and every key can be rebound.
+- Three controller layouts: Original, Modern and Modern (Triggers). PlayStation, Xbox or Switch button pictures, chosen
+  from the controller in use.
+- Quick items without opening the menu. Hold to fast-forward (5x).
 
 **Saves**
 - Save slots, one per playthrough, with Load and Save screens and thumbnails.
 - Quick save (F2) and quick load (F4) anywhere.
-- A second memory card slot.
+- New Game Plus from a save of a finished game.
 
-**Quality of life** (on with the Remake preset, each one switchable in F1)
-- Automap and minimap, with the area's name.
-- Stats panels on the item, equip and shop screens; status effect timers.
-- Fixes for the game's stat bugs.
-- Keys used for you, potions listed first, no loading screens in the pause menu.
+**Gameplay options** (each one switchable in F1)
+- Seamless doors between areas, and no loading screens in the menus.
+- Enemy Tracking: enemies follow you as they turn while you turn with a mouse or a fast stick. On with Modern.
+- Automap and minimap, item stats, status effect timers, automatic unlocking.
+- Game speed, a run button, and fixes for two of the game's stat bugs.
+- Versus mode against a computer opponent at three levels, or a second player.
+
+**Mods**
+- Mods can add items, creatures, places, stories and scripts
+  ([how](https://github.com/verdite-project/zeptar/blob/main/docs/MODS.md)).
 
 **Updates and reports**
 - The launcher finds new releases and installs them in one step; only signed releases install.
-- F1 > Updates shows a new release in the game.
 - F1 > Report a Problem saves a zip and opens a GitHub issue form.
 
 ## Known issues
@@ -65,15 +69,12 @@ The launcher asks for your disc image on the first start, then the game opens Se
 - Default graphics settings are not yet tested on many GPUs, including integrated graphics. If the game runs slowly,
   lower MSAA or the resolution in F1, or switch Graphics API to OpenGL.
 - Menu text and the docs are still being revised.
-- The extended stats panels are long.
 - The map shows some debug details (object kinds, ids).
 - Overlays draw at full resolution when the internal resolution is low.
-- Loading a save may reset the per-area kill % on the secret stats page (seen once, not confirmed).
-- A full controller-only run (every menu, F1, the map, the stats panels) has not been done.
-- Versus mode (VS MODE on the title screen) is not available yet.
 - The Windows programs are not code-signed; SmartScreen may warn about an unknown publisher.
 
 ## Thanks
 
-The verdite-project team: Acranon, Fatalis, Voicedrew11. The launcher, problem reports and Setup come from the other
+The verdite-project team: Acranon, Fatalis, Voicedrew11. PerdueEgg, for seamless areas, versus mode, the run button
+and more. The launcher, problem reports and Setup come from the other
 Verdite ports (Verdite1, Holyland, Citadel).
