@@ -53,7 +53,7 @@ The launcher asks for your disc image on the first start, then the game opens Se
 - Seamless doors between areas, and no loading screens in the menus.
 - Enemy Tracking: enemies follow you as they turn while you turn with a mouse or a fast stick. On with Modern.
 - Automap and minimap, item stats, status effect timers, automatic unlocking.
-- Game speed, a run button, and fixes for two of the game's stat bugs.
+- Game speed, and fixes for two of the game's stat bugs.
 - Versus mode against a computer opponent at three levels, or a second player.
 
 **Mods**
@@ -75,6 +75,6 @@ The launcher asks for your disc image on the first start, then the game opens Se
 
 ## Thanks
 
-The verdite-project team: Acranon, Fatalis, Voicedrew11. PerdueEgg, for seamless areas, versus mode, the run button
+The verdite-project team: Acranon, Fatalis, Voicedrew11. PerdueEgg, for seamless areas, versus mode
 and more. The launcher, problem reports and Setup come from the other
 Verdite ports (Verdite1, Holyland, Citadel).
