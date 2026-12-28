@@ -251,12 +251,12 @@ A reference page, not settings: what the item stats show and how the game works 
 
 The cheats and spoilers are hidden from players until they ask for them, as holyland hides its Cheats tab
 (holyland `port/ui/player_ui.cpp` `click_logo`, `LOGO_CLICKS_FOR_CHEATS`; `docs/port/PLAYER_UI.md` "Cheats is
-hidden until the player clicks the Holyland logo five times"). The same rules here, on the Zeptar name at the top of
+hidden until the player clicks the Holyland logo five times"). The same rules here, on the Zeptar logo at the top of
 the sidebar:
 
 - **Five clicks in a row**, each within 1.5 s of the last (a later click starts the count again), show the
   **Cheats** section, before Quit. Five more hide it again.
-- **Feedback**: each click lights the name toward white for 250 ms and makes the menu's cursor sound; the fifth
+- **Feedback**: each click lights the logo toward white for 250 ms and makes the menu's cursor sound; the fifth
   lights it for 700 ms with the confirm sound.
 - **Kept** in settings.ini (`cheats_shown = 1`), so it stays shown at the next start.
 - **The mouse only**: holyland has no key or button for it, nor does this.
@@ -525,7 +525,7 @@ BUTTON option is taken over: it opens Key Bindings here, on the first action's f
 | Controller buttons | the BUTTON configuration's pad buttons (each with its CLUT); L3 / R3, the d-pad, Start and Select drawn |
 | Keys, mouse and controller buttons | drawn on blanks made from the disc's buttons (`port/ui/button_art.h`): see "Button pictures" |
 | All text | Cabin Regular and Bold (`third_party/cabin`, SIL Open Font License, the face verdite1's menus use), in mixed case (`font-family: text`; `faces` in `port/ui/menu_fonts.cpp`) |
-| Sizes | the name 14dp bold, rows and help 7.5dp, the help's title a tenth larger and bold, group headings a little smaller and bold |
+| Sizes | the logo 84dp wide, rows and help 7.5dp, the help's title a tenth larger and bold, group headings a little smaller and bold |
 | Colours | the open section `#ffa648`, the focus `#e88a28`, group headings `#eeaa62`, labels and help `#d8e4de`, values `#f0f6f3`, notes and Off `#b2c2bc`, dimmed `#8b9892`: each at least 5.5:1 against the lightest of the stone under a panel |
 
 The disc's other pieces are FDAT.T member 481, the 4-bit page at VRAM 576,256 (`port/ui/game_art.h`). A dp is one game
@@ -541,6 +541,19 @@ GL, GLES and Vulkan alike. Its textures are ImGui user textures; when the graphi
 made again and `player_menu::context_lost` / `context_ready` move them over (the menu stays open on its row).
 
 When the disc's font cannot be read, the player menu does not start and F1 opens the developers' menu.
+
+### The logo
+
+The sidebar's name is Zeptar's logo (Mason Bold). It is the word alone until Rurufon (the creature book's Auriel) is let
+out of the crystal coffin in the Poisonous Cavern, then the same word with her behind it. That is **story flag 14**
+(`game/st_story.c`, `port/include/port/story.h`): the coffin's scene sets it as she leaves, and it is in the save. So
+the logo goes by the game being played: a load changes it with the save, and the title screen has the word alone. Her
+death later (flag 29) does not take her off it.
+
+The pictures are `port/ui/art/logo.png` and `logo_rurufon.png`, on one canvas so the word does not move when she joins
+it. `tools/ui_logo.py` makes them from the full-size logos and writes the raw copies the program carries
+(`port/ui/res/*.rgba`). `port/ui/logo_art.h` makes them at the width they are drawn at (ImGui's textures have no
+mipmaps). Checked by `st_logo_art_test` and `player_menu_logo`. The launcher keeps its own lettering.
 
 ### Its sounds
 
@@ -614,6 +627,7 @@ controls, so a key let go in a menu is not left held for the game.
 | `port/ui/button_letters.h`, `.cpp` | The pixel letters on the plates |
 | `port/ui/menu_model.h`, `.cpp` | Moving about the rows (focus, lists, slots), without RmlUi or settings (from KF4 holyland) |
 | `port/ui/game_art.h`, `.cpp` | The disc's menu art: the image stream into a VRAM, the pieces cut from it; the stone; the drawn arrows |
+| `port/ui/logo_art.h`, `.cpp` | The sidebar's logo, with or without Rurufon, at the size it is drawn at |
 | `port/ui/menu_fonts.h`, `.cpp` | RmlUi's font engine: Cabin through RmlUi's FreeType engine, any other family the game's font |
 | `port/ui/game_font.h`, `.cpp` | The game's font for RmlUi |
 | `port/ui/rml_imgui.h`, `.cpp` | RmlUi's drawing through a Dear ImGui draw list |

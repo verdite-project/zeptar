@@ -514,6 +514,7 @@ add_library(st_sdk STATIC
     game/st_stats.c
     game/st_menu_sounds.c
     game/st_footsteps.c
+    game/st_story.c
     game/st_title.c
     port/stats/stats_model.c
     game/render/st_render_world.c
@@ -827,6 +828,7 @@ if(ST_SDL3)
     set(ST_PLAYER_MENU_SOURCES port/ui/player_menu.cpp port/ui/player_rows.cpp port/ui/general_rows.cpp port/ui/mod_page.cpp
         port/ui/menu_model.cpp port/ui/save_text.cpp
         port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/key_caps.cpp port/ui/button_art.cpp port/ui/button_letters.cpp port/ui/rml_imgui.cpp
+        port/ui/logo_art.cpp
         port/ui/pad_glyphs.cpp port/ui/map_style.cpp port/ui/setup.cpp port/ui/setup_preview.cpp port/ui/save_screen.cpp port/ui/save_view.cpp
         port/ui/hud_canvas.cpp port/ui/hud_art.cpp port/ui/hud_view.cpp port/ui/stats_sheet.cpp port/ui/stats_names.cpp
         port/ui/stats_view.cpp port/ui/versus_view.cpp
@@ -1279,6 +1281,13 @@ if(ST_SDL3)
     set_target_properties(st_button_art_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_button_art_test PRIVATE -Wall -Wextra)
     add_test(NAME st_button_art_test COMMAND st_button_art_test)
+    # the menu's logo (port/ui/logo_art.h): the carried pictures, cut files, and the picture made smaller
+    add_executable(st_logo_art_test port/ui/tests/test_logo_art.cpp port/ui/logo_art.cpp
+        ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
+    target_include_directories(st_logo_art_test PRIVATE port/include port/ui)
+    set_target_properties(st_logo_art_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_compile_options(st_logo_art_test PRIVATE -Wall -Wextra)
+    add_test(NAME st_logo_art_test COMMAND st_logo_art_test)
     # the settings rows' gates (port/ui/menu_tables.cpp row_blocked): the PS1 look leaves Frame Interpolation and the
     # high frame rate's rows usable (docs/M2_HIGHFPS.md section 10); each option of another row off with it
     add_executable(st_menu_rows_test port/ui/tests/test_menu_rows.cpp port/ui/menu_tables.cpp)
@@ -1901,6 +1910,14 @@ if(ST_SDL3)
     set_tests_properties(player_menu_cheats PROPERTIES PASS_REGULAR_EXPRESSION
         "cheat rows shown: none\n.*name clicked .4 of 5.\n.*name clicked .5 of 5.\n.*cheats_shown = 1\n.*cheat rows shown: Invincible, Enemies Ignore You, Infinite MP, Move Speed, Restore HP and MP, Repair Equipment, All Equipment, All Items, Max Stats, Give Everything, Area, Place, Teleport, Reveal Map, Items, Mechanisms, Creatures, Secrets, Hints, Spoilers, Film Mode, Hide HUD, Hide Hands, Freeze World, Slow Motion, Cinematic Camera, Flight Speed, Move Smoothing, Look Smoothing, Camera Sway, Path Time, Remove Last Mark, Clear Marks\n.*player menu: general, .*player menu: guide, .*player menu: mods, .*player menu: report, .*player menu: cheats, row [0-9]+ .Invincible."
         FAIL_REGULAR_EXPRESSION "RmlUi:|cheat rows shown: [A-Z][^\n]*\n.*name clicked .1 of 5")
+    # the logo (docs/F1_MENU.md "The logo"): Zeptar alone, and with Rurufon from the picture after story flag 14 is set
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_render/logo)
+    st_disc_test(player_menu_logo COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
+        --max-vblanks 560 --renderer native --window 1280x720 --render-settings none --auto-key-test 480:flag:14
+        --ui-shot general@440,general@530 --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/logo)
+    set_tests_properties(player_menu_logo PROPERTIES PASS_REGULAR_EXPRESSION
+        "player menu: logo word, .*ui_general_000440.png.*player menu: logo with Rurufon, .*ui_general_000530.png"
+        FAIL_REGULAR_EXPRESSION "no player menu|RmlUi:|has no image|did not load")
     # the sidebar's hover (cmake/player_menu_hover.cmake)
     st_disc_test(player_menu_hover COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
         -DDIR=${CMAKE_BINARY_DIR}/test_render/player_menu_hover

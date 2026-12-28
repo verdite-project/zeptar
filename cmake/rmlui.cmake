@@ -36,10 +36,11 @@ target_link_libraries(st_rmlui PRIVATE st_freetype)
 target_compile_options(st_rmlui PRIVATE -w -O2)
 set_target_properties(st_rmlui PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON POSITION_INDEPENDENT_CODE ON)
 
-# The menu's documents and style sheets (port/ui/res/) and its TrueType font (third_party/cabin), carried inside the
+# The menu's documents, style sheets and logo (port/ui/res/) and its TrueType font (third_party/cabin), carried inside the
 # program as arrays: ui_files.cpp (port/ui/ui_files.h)
 function(st_ui_files out_cpp)
     file(GLOB files CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/port/ui/res/*.rml ${CMAKE_SOURCE_DIR}/port/ui/res/*.rcss
+        ${CMAKE_SOURCE_DIR}/port/ui/res/*.rgba
         ${CMAKE_SOURCE_DIR}/third_party/cabin/*.ttf)
     list(SORT files)
     set(body "// Written by cmake/rmlui.cmake from port/ui/res/: do not edit\n#include \"ui_files.h\"\n\n")

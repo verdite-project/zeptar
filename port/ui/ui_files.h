@@ -1,4 +1,4 @@
-// The player menu's documents and style sheets (port/ui/res/), carried inside the program: ui_files.cpp is written
+// The player menu's documents, style sheets and logo (port/ui/res/), carried inside the program: ui_files.cpp is written
 // from them by cmake/rmlui.cmake (st_ui_files)
 #ifndef PORT_UI_UI_FILES_H
 #define PORT_UI_UI_FILES_H

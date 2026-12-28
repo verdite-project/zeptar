@@ -24,6 +24,7 @@
 #include "guide.h"
 #include "menu_fonts.h"
 #include "key_caps.h"
+#include "logo_art.h"
 #include "menu_model.h"
 #include "menu_rows.h"
 #include "mod_page.h"
@@ -40,6 +41,7 @@
 #include <port/controls.h>
 #include <port/menu_sounds.h>
 #include <port/presets.h>
+#include <port/story.h>
 #include <port/update_notice.h>
 
 // the build this is (CMakeLists.txt: git describe), for the sidebar's foot
@@ -178,6 +180,7 @@ constexpr float guide_key_lines = 3.0f;
 // lights the name up for a moment, the fifth for longer
 constexpr int logo_clicks_for_cheats = 5;
 constexpr uint64_t logo_click_gap_ms = 1500, logo_flash_ms = 250, logo_flash_done_ms = 700;
+constexpr float logo_dp_w = 84.0f; // (menu.rcss #logo)
 
 struct Menu {
     bool started = false;
@@ -210,6 +213,7 @@ struct Menu {
     // the clicks on the name (logo_clicks_for_cheats): how many in a row, the last's time, its light
     int logo_count = 0;
     uint64_t logo_last_ms = 0, logo_flash_from_ms = 0, logo_flash_for_ms = 0;
+    std::string logo_source; // the picture it shows (show_logo)
     PointerEvents pointer;
     Rml::Context *context = nullptr;
     Rml::ElementDocument *document = nullptr;
@@ -539,16 +543,35 @@ void end_setup() {
     }
 }
 
-// The name's colour: its own cream, lit toward white by a click and fading back (holyland's light_logo)
+// The logo: with Rurufon once the game being played has her free. Made at the size it is drawn at, so the picture
+// changes with the window too
+void show_logo() {
+    Rml::Element *logo = menu.document->GetElementById("logo");
+    if (logo == nullptr) {
+        return;
+    }
+    const float px_per_dp = menu.context->GetDensityIndependentPixelRatio() * ImGui::GetIO().DisplayFramebufferScale.x;
+    const Logo which = st_story_rurufon_freed() ? Logo::with_rurufon : Logo::word;
+    const int width_px = std::max(1, int(std::lround(logo_dp_w * px_per_dp)));
+    std::string source = logo_source(which, width_px);
+    if (source == menu.logo_source) {
+        return;
+    }
+    port_log("[menu] player menu: logo %s, %d px\n", which == Logo::word ? "word" : "with Rurufon", width_px);
+    logo->SetAttribute("src", source);
+    menu.logo_source = std::move(source);
+}
+
+// The logo's colour: its own cream, lit toward white by a click and fading back (holyland's light_logo)
 void light_logo() {
-    Rml::Element *name = menu.document->GetElementById("name");
-    if (menu.logo_flash_for_ms == 0 || name == nullptr) {
+    Rml::Element *logo = menu.document->GetElementById("logo");
+    if (menu.logo_flash_for_ms == 0 || logo == nullptr) {
         return;
     }
     uint64_t since = SDL_GetTicks() - menu.logo_flash_from_ms;
     if (since >= menu.logo_flash_for_ms) {
         menu.logo_flash_for_ms = 0;
-        name->RemoveProperty("color"); // (back to the style sheet's)
+        logo->RemoveProperty("image-color"); // (back to the style sheet's)
         return;
     }
     float light = 1.0f - float(since) / float(menu.logo_flash_for_ms);
@@ -556,7 +579,7 @@ void light_logo() {
     auto channel = [light](int own) { return int(float(own) + float(255 - own) * light + 0.5f); };
     char colour[32];
     std::snprintf(colour, sizeof colour, "rgb(%d,%d,%d)", channel(0xf0), channel(0xf6), channel(0xf3));
-    name->SetProperty("color", colour);
+    logo->SetProperty("image-color", colour);
 }
 
 // the number's bar (a <slider> with data-bar) the element is or is in, or nullptr
@@ -585,7 +608,7 @@ bool find_attribute(Rml::Element *element, const char *name, int &out) {
     return false;
 }
 
-// the element is the sidebar's name, or in it
+// the element is the sidebar's name (the logo), or in it
 bool on_name(Rml::Element *element) {
     for (; element != nullptr; element = element->GetParentNode()) {
         if (element->GetId() == "name") {
@@ -1401,6 +1424,7 @@ void write_page() {
         menu.document->SetClass("view", body == 2);
         menu.body_lighting = body;
     }
+    show_logo();
     light_logo();
     set_part("sections", menu.sections_rml, sections_rml());
     set_part("heading", menu.heading_rml, heading_rml());
