@@ -1,5 +1,5 @@
-# The Cheats section's unlock (player_menu_cheats; --ui-open map: Interface, 1280x720, the Zeptar name at x 66..268, y 64..100):
-# five clicks on the name, each soon after the last, show the Cheats section; then C five times goes General, Guide,
+# The Cheats section's unlock (player_menu_cheats; --ui-open map: Interface, 1280x720, the Zeptar logo at x 66..268, y 66..118):
+# five clicks on the logo, each soon after the last, show the Cheats section; then C five times goes General, Guide,
 # Mods, Report a Problem, Cheats.
 420 move 150 82
 430 button down Mouse Left

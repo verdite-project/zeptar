@@ -146,28 +146,23 @@ body.no-help #main {
 	box-sizing: border-box;
 }
 
+/* the logo's word stands in #name's box; Rurufon, once she is there, rises above it, clear of the panel's edge */
 #name {
 	display: block;
 	position: absolute;
 	left: 0;
 	right: 0;
-	top: 8dp;
-	height: 18dp;
-	padding-left: 9dp;
-	font-size: 14dp;
-	font-weight: bold;
-	line-height: 18dp;
-	white-space: nowrap;
-	color: #f0f6f3;
+	top: 9dp;
+	height: 26dp;
 }
 
-#subtitle {
+#logo {
 	position: absolute;
 	left: 9dp;
-	top: 25dp;
-	font-size: 7.5dp;
-	line-height: 9dp;
-	color: #b2c2bc;
+	top: 0;
+	width: 84dp;
+	height: 26dp;
+	image-color: #f0f6f3;
 }
 
 #sections {
