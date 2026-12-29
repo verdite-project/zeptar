@@ -11,11 +11,16 @@
  * - Where it draws: `dest`, as GL's bound framebuffer: the bound target, the MSAA target or the look target. Each call
  *   first moves the images it reads into the sampled layout, then opens the destination's pass (vk_device.c), then
  *   draws, so no layout change falls inside a pass.
- * - Pipelines are made when first wanted, per program, render pass, blend and depth state.
+ * - Pipelines, one per program, render pass, blend and depth state, are made ahead on threads of their own from the
+ *   start (vk_prepare, docs/VULKAN.md "Pipelines made ahead"): one the driver has not cached takes up to 200 ms.
  */
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#include <SDL3/SDL.h>
+#include <port/host.h>
 
 #include "vk_internal.h"
 
@@ -134,9 +139,26 @@ static struct {
     VkRenderPass pass;
     int samples;
     unsigned char program, blend, test, write;
-    VkPipeline pipeline;
+    VkPipeline pipeline; /* (read by the main thread once the state is PIPE_MADE) */
+    SDL_AtomicInt state; /* PIPE_* */
 } pipes[MAX_PIPELINES];
-static int npipes;
+static int npipes; /* grows on the main thread alone, under maker.lock */
+
+/* the pipelines made ahead: a thread takes the first that is wanted */
+enum { PIPE_WANTED, PIPE_MAKING, PIPE_MADE };
+#define MAKERS_MAX 4
+static struct {
+    SDL_Mutex *lock;
+    SDL_Condition *more, *made; /* wanted ones were added (or quit); one was made */
+    SDL_Thread *threads[MAKERS_MAX];
+    int count, quit, making;
+    int unsaved;            /* made since the cache was written */
+    char cache_file[1100];  /* "" : not kept */
+    int waits;              /* pictures' waits for a pipeline, for the log */
+    double wait_ms, wait_max_ms;
+    int ahead;              /* made by the threads */
+    int unforeseen;         /* asked for by a picture without having been wanted ahead (the tests: 0) */
+} maker;
 
 /* ---- pipelines ------------------------------------------------------------------------------------------------ */
 
@@ -263,35 +285,232 @@ static VkPipeline make_pipeline(int program, VkRenderPass pass, int samples, int
     return p;
 }
 
-/* the pipeline of the program for the open render pass; VK_NULL_HANDLE: none */
-static VkPipeline pipeline(int program, int samples, int blend, int test, int write) {
-    VkRenderPass pass = vkd_pass_open();
+static VkPipeline pipe_make(int i) {
+    return make_pipeline(pipes[i].program, pipes[i].pass, pipes[i].samples, pipes[i].blend, pipes[i].test, pipes[i].write);
+}
+
+/* the place of a pipeline in pipes, added as wanted when it is not there; -1: no room. Main thread */
+static int pipe_find(int program, VkRenderPass pass, int samples, int blend, int test, int write) {
     int i;
 
-    if (pass == VK_NULL_HANDLE) {
-        return VK_NULL_HANDLE;
-    }
     for (i = 0; i < npipes; i++) {
         if (pipes[i].pass == pass && pipes[i].samples == samples && pipes[i].program == program &&
                 pipes[i].blend == blend && pipes[i].test == test && pipes[i].write == write) {
-            return pipes[i].pipeline;
+            return i;
         }
     }
     if (npipes == MAX_PIPELINES) {
         fprintf(stderr, "[vulkan] too many pipelines\n");
+        return -1;
+    }
+    SDL_LockMutex(maker.lock);
+    pipes[i].pass = pass;
+    pipes[i].samples = samples;
+    pipes[i].program = (unsigned char)program;
+    pipes[i].blend = (unsigned char)blend;
+    pipes[i].test = (unsigned char)test;
+    pipes[i].write = (unsigned char)write;
+    pipes[i].pipeline = VK_NULL_HANDLE;
+    SDL_SetAtomicInt(&pipes[i].state, PIPE_WANTED);
+    npipes++;
+    SDL_UnlockMutex(maker.lock);
+    return i;
+}
+
+/* a picture needs pipes[i] now: made here unless a thread has it in hand */
+static void pipe_wait(int i) {
+    Uint64 from = SDL_GetTicksNS();
+    double ms;
+
+    SDL_LockMutex(maker.lock);
+    if (SDL_GetAtomicInt(&pipes[i].state) == PIPE_WANTED) {
+        SDL_SetAtomicInt(&pipes[i].state, PIPE_MAKING);
+        SDL_UnlockMutex(maker.lock);
+        pipes[i].pipeline = pipe_make(i);
+        SDL_LockMutex(maker.lock);
+        SDL_SetAtomicInt(&pipes[i].state, PIPE_MADE);
+        maker.unsaved++;
+    }
+    while (SDL_GetAtomicInt(&pipes[i].state) != PIPE_MADE) {
+        SDL_WaitCondition(maker.made, maker.lock);
+    }
+    SDL_UnlockMutex(maker.lock);
+    ms = (double)(SDL_GetTicksNS() - from) / 1e6;
+    maker.waits++;
+    maker.wait_ms += ms;
+    maker.wait_max_ms = ms > maker.wait_max_ms ? ms : maker.wait_max_ms;
+    if (ms >= 8.0) {
+        fprintf(stderr, "[vulkan] vblank %u: a picture waited %.0f ms for a pipeline (program %d samples %d blend %d "
+                        "depth %d%d)\n", port_vblank_count, ms, pipes[i].program, pipes[i].samples, pipes[i].blend,
+            pipes[i].test, pipes[i].write);
+    }
+}
+
+/* the pipeline of the program for the open render pass; VK_NULL_HANDLE: none */
+static VkPipeline pipeline(int program, int samples, int blend, int test, int write) {
+    VkRenderPass pass = vkd_pass_open();
+    int known = npipes;
+    int i = pass == VK_NULL_HANDLE ? -1 : pipe_find(program, pass, samples, blend, test, write);
+
+    if (npipes > known && maker.count > 0) {
+        maker.unforeseen++;
+        fprintf(stderr, "[vulkan] not foreseen: program %d samples %d blend %d depth %d%d\n", program, samples, blend, test,
+            write);
+    }
+
+    if (i < 0) {
         return VK_NULL_HANDLE;
     }
-    pipes[npipes].pipeline = make_pipeline(program, pass, samples, blend, test, write);
-    if (pipes[npipes].pipeline == VK_NULL_HANDLE) {
-        return VK_NULL_HANDLE;
+    if (SDL_GetAtomicInt(&pipes[i].state) != PIPE_MADE) {
+        pipe_wait(i);
     }
-    pipes[npipes].pass = pass;
-    pipes[npipes].samples = samples;
-    pipes[npipes].program = (unsigned char)program;
-    pipes[npipes].blend = (unsigned char)blend;
-    pipes[npipes].test = (unsigned char)test;
-    pipes[npipes].write = (unsigned char)write;
-    return pipes[npipes++].pipeline;
+    return pipes[i].pipeline;
+}
+
+/* ---- pipelines made ahead ------------------------------------------------------------------------------------- */
+
+static int SDLCALL maker_main(void *arg) {
+    (void)arg;
+    SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_LOW);
+    SDL_LockMutex(maker.lock);
+    while (!maker.quit) {
+        int i;
+
+        for (i = 0; i < npipes && SDL_GetAtomicInt(&pipes[i].state) != PIPE_WANTED; i++) {
+        }
+        if (i < npipes) {
+            VkPipeline p;
+
+            SDL_SetAtomicInt(&pipes[i].state, PIPE_MAKING);
+            maker.making++;
+            SDL_UnlockMutex(maker.lock);
+            p = pipe_make(i);
+            SDL_LockMutex(maker.lock);
+            pipes[i].pipeline = p;
+            SDL_SetAtomicInt(&pipes[i].state, PIPE_MADE);
+            maker.making--;
+            maker.ahead++;
+            maker.unsaved++;
+            SDL_BroadcastCondition(maker.made);
+        } else if (maker.unsaved > 0 && maker.making == 0 && maker.cache_file[0] != 0) {
+            /* all made: kept now, not at the end, which a game that is killed never sees */
+            maker.unsaved = 0;
+            maker.making++; /* (one thread writes at a time) */
+            SDL_UnlockMutex(maker.lock);
+            vkd_cache_save(maker.cache_file);
+            SDL_LockMutex(maker.lock);
+            maker.making--;
+        } else {
+            SDL_WaitCondition(maker.more, maker.lock);
+        }
+    }
+    SDL_UnlockMutex(maker.lock);
+    return 0;
+}
+
+/* everything drawn into a pass with a depth buffer: the pictures, and the scene in every blend and depth state */
+static void want_drawing(VkFormat colour, int samples) {
+    static const unsigned char depth[3][2] = { { 1, 1 }, { 1, 0 }, { 0, 0 } };
+    VkRenderPass pass = vkd_render_pass(colour, vkd.depth_format, samples);
+    int i, blend;
+
+    if (pass == VK_NULL_HANDLE) {
+        return;
+    }
+    samples = samples > 1 ? samples : 1;
+    for (i = 0; i < 3; i++) {
+        for (blend = RB_BLEND_OFF; blend <= RB_BLEND_SUB; blend++) {
+            pipe_find(P_SCENE, pass, samples, blend, depth[i][0], depth[i][1]);
+        }
+    }
+    pipe_find(P_IMAGE, pass, samples, RB_BLEND_OFF, 0, 0);
+    pipe_find(P_IMAGE, pass, samples, BLEND_ALPHA, 0, 0);
+    pipe_find(P_VRAM, pass, samples, RB_BLEND_OFF, 0, 0);
+}
+
+/* the 3D's: into the look pass's target and into the plain multisampled one */
+static void want_3d(int samples) {
+    samples = samples < 2 || vkd.max_samples < 2 ? 1 : samples > vkd.max_samples ? vkd.max_samples : samples;
+    want_drawing(VK_FORMAT_A2B10G10R10_UNORM_PACK32, samples);
+    pipe_find(P_AO_APPLY, vkd_render_pass(VK_FORMAT_A2B10G10R10_UNORM_PACK32, vkd.depth_format, samples), samples,
+        BLEND_MULTIPLY, 0, 0);
+    pipe_find(samples > 1 ? P_DEPTH_COPY_MS : P_DEPTH_COPY,
+        vkd_render_pass(VK_FORMAT_R32_SFLOAT, VK_FORMAT_UNDEFINED, 1), 1, RB_BLEND_OFF, 0, 0);
+    if (samples > 1) {
+        want_drawing(VK_FORMAT_R8G8B8A8_UNORM, samples);
+    }
+}
+
+/* the samples may have changed since (the F1 menu): what the first picture does not make itself, the threads do */
+static void want_3d_again(int samples) {
+    if (maker.count > 0) {
+        want_3d(samples);
+        SDL_BroadcastCondition(maker.more);
+    }
+}
+
+static void vk_prepare(int samples, const char *cache_file) {
+    static const unsigned char small[] = { P_AO_DEPTH, P_AO_DOWN, P_AO, P_AO_BLUR };
+    VkRenderPass target, plain, window = vkw_render_pass();
+    size_t kept = 0;
+    int i, n = SDL_GetNumLogicalCPUCores() - 2;
+
+    if (!ready || maker.count > 0) {
+        return;
+    }
+    snprintf(maker.cache_file, sizeof maker.cache_file, "%s", cache_file != NULL ? cache_file : "");
+    if (maker.cache_file[0] != 0) {
+        kept = vkd_cache_load(maker.cache_file);
+    }
+    /* in the order the game comes to them: the window and the movies, the world, the menus */
+    target = vkd_render_pass(VK_FORMAT_R8G8B8A8_UNORM, vkd.depth_format, 1);
+    plain = vkd_render_pass(VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_UNDEFINED, 1);
+    pipe_find(P_IMAGE, window, 1, RB_BLEND_OFF, 0, 0);
+    pipe_find(P_VRAM, target, 1, RB_BLEND_OFF, 0, 0);
+    pipe_find(P_LOOK, target, 1, RB_BLEND_OFF, 0, 0);
+    want_drawing(VK_FORMAT_R8G8B8A8_UNORM, 1);
+    want_3d(samples);
+    pipe_find(P_CRT, window, 1, RB_BLEND_OFF, 0, 0);
+    for (i = 0; i < (int)sizeof small; i++) {
+        pipe_find(small[i], plain, 1, RB_BLEND_OFF, 0, 0);
+    }
+    n = n < 1 ? 1 : n > MAKERS_MAX ? MAKERS_MAX : n;
+    for (i = 0; i < n; i++) {
+        SDL_Thread *t = SDL_CreateThread(maker_main, "vulkan pipelines", NULL);
+
+        if (t != NULL) {
+            maker.threads[maker.count++] = t;
+        }
+    }
+    fprintf(stderr, "[vulkan] %d pipelines to make ahead on %d threads, %u KB kept from an earlier run\n", npipes,
+        maker.count, (unsigned int)(kept / 1024));
+}
+
+static void makers_stop(void) {
+    int i;
+
+    if (maker.lock == NULL) {
+        return;
+    }
+    SDL_LockMutex(maker.lock);
+    maker.quit = 1;
+    SDL_BroadcastCondition(maker.more);
+    SDL_UnlockMutex(maker.lock);
+    for (i = 0; i < maker.count; i++) {
+        SDL_WaitThread(maker.threads[i], NULL);
+    }
+    if (maker.unsaved > 0 && maker.cache_file[0] != 0) {
+        vkd_cache_save(maker.cache_file);
+    }
+    if (npipes > 0) {
+        fprintf(stderr, "[vulkan] pipelines: %d, %d made ahead, %d not foreseen; pictures waited for %d (%.0f ms in all, %.0f at "
+                        "most)\n",
+            npipes, maker.ahead, maker.unforeseen, maker.waits, maker.wait_ms, maker.wait_max_ms);
+    }
+    SDL_DestroyCondition(maker.more);
+    SDL_DestroyCondition(maker.made);
+    SDL_DestroyMutex(maker.lock);
+    memset(&maker, 0, sizeof maker);
 }
 
 /* ---- drawing helpers ------------------------------------------------------------------------------------------ */
@@ -554,9 +773,22 @@ static int make_modules(void) {
             info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
             info.codeSize = s == 0 ? program_code[p].vs_size : program_code[p].fs_size;
             info.pCode = s == 0 ? program_code[p].vs : program_code[p].fs;
+            uint32_t *cold = NULL;
+
+            if (getenv("ST_VK_COLD") != NULL) {
+                /* (tests, docs/VULKAN.md) modules the driver has not cached, as on a player's first run: the generator
+                 * word and the id bound changed by the number given, 0: another every run */
+                cold = malloc(info.codeSize);
+                memcpy(cold, info.pCode, info.codeSize);
+                cold[2] = (uint32_t)strtoul(getenv("ST_VK_COLD"), NULL, 10);
+                cold[2] = cold[2] != 0 ? cold[2] : (uint32_t)(SDL_GetPerformanceCounter() / 1000);
+                cold[3] += 1 + cold[2] % 997;
+                info.pCode = cold;
+            }
             if (vkd_check(vkCreateShaderModule(vkd.device, &info, NULL, &modules[p][s]), "shader module") != 0) {
                 return -1;
             }
+            free(cold);
         }
     }
     return 0;
@@ -591,7 +823,10 @@ static int vk_init(int es) {
         fprintf(stderr, "[vulkan] the backend starts after render_vk_open\n");
         return -1;
     }
-    if (make_layouts() != 0 || make_modules() != 0 || make_sampler(VK_FILTER_NEAREST, &nearest) != 0 ||
+    maker.lock = SDL_CreateMutex();
+    maker.more = SDL_CreateCondition();
+    maker.made = SDL_CreateCondition();
+    if (maker.lock == NULL || maker.more == NULL || maker.made == NULL || make_layouts() != 0 || make_modules() != 0 || make_sampler(VK_FILTER_NEAREST, &nearest) != 0 ||
             make_sampler(VK_FILTER_LINEAR, &linear) != 0 ||
             vkd_image_create(&vram, VK_FORMAT_R16_UINT, VRAM_STORE_W, rows, 1,
                 VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT) != 0 ||
@@ -665,6 +900,7 @@ static void vk_shutdown(void) {
     if (vkd.device == VK_NULL_HANDLE) {
         return;
     }
+    makers_stop();
     vkd_finish();
     vkDeviceWaitIdle(vkd.device);
     for (i = 0; i < npipes; i++) {
@@ -961,6 +1197,7 @@ static int ms_alloc(int w, int h, int samples) {
         return -1;
     }
     ms.samples = samples;
+    want_3d_again(samples);
     return 0;
 }
 
@@ -1067,6 +1304,7 @@ static int look_alloc(int w, int h, int samples) {
         }
     }
     lk.samples = samples;
+    want_3d_again(samples);
     return 0;
 }
 
@@ -1542,4 +1780,5 @@ const RenderBackend render_backend_vk = {
     vk_present,
     vk_finish,
     vk_scene_vram,
+    vk_prepare,
 };

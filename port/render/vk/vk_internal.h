@@ -88,6 +88,8 @@
     X(vkDestroyPipeline)                                                                           \
     X(vkCreatePipelineCache)                                                                       \
     X(vkDestroyPipelineCache)                                                                      \
+    X(vkMergePipelineCaches)                                                                       \
+    X(vkGetPipelineCacheData)                                                                      \
     X(vkCreateDescriptorSetLayout)                                                                 \
     X(vkDestroyDescriptorSetLayout)                                                                \
     X(vkCreateDescriptorPool)                                                                      \
@@ -183,6 +185,10 @@ VkImageLayout vkd_attachment_layout(const VkdImage *im);
 /* a render pass of one colour attachment and, unless depth_format is VK_FORMAT_UNDEFINED, a depth one, of `samples`
  * samples, loading and storing both in their attachment layouts; made once per shape, destroyed by vkd_close.
  * VK_NULL_HANDLE: not made */
+/* (above vkd_render_pass) the pipeline cache kept on disk (vk_cache.c): the file merged into vkd.pipeline_cache, its
+ * bytes (0: none, or not this GPU's and driver's); the cache written, 0: done */
+size_t vkd_cache_load(const char *path);
+int vkd_cache_save(const char *path);
 VkRenderPass vkd_render_pass(VkFormat color_format, VkFormat depth_format, int samples);
 /* a framebuffer of the colour image and depth image (NULL: none) for the pass; VK_NULL_HANDLE: not made */
 VkFramebuffer vkd_framebuffer(VkRenderPass pass, const VkdImage *color, const VkdImage *depth);

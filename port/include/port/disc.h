@@ -22,6 +22,16 @@ int port_disc_find(const char *path, unsigned int *lba, unsigned int *size);
 /* How many sectors the image has (0: none is open) */
 unsigned int port_disc_sectors(void);
 
+/* the image file that is open ("" : none) and its bytes a sector */
+const char *port_disc_image(unsigned int *sector_bytes);
+
+/* Called round every read of the image file (port/platform/disc_ahead.c: --disc-log, --slow-disc). NULL: nothing */
+typedef struct {
+    void (*starts)(unsigned int lba);
+    void (*done)(void);
+} PortDiscWatch;
+void port_disc_watch(const PortDiscWatch *watch);
+
 /* What is put over the disc (port/mods/disc_files.cpp): asked before the image is. NULL: nothing. */
 typedef struct {
     /* the file at `path` (as port_disc_find has it) is elsewhere: 1 with its first sector and size, 0: the image's */

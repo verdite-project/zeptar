@@ -97,6 +97,23 @@ shader (one sample of each pixel, as GL's depth blit). The occlusion's distances
 `vkd_image_create_levels` gives a `VkdImage` per level (its own view and layout, drawn into and moved alone) and one
 view of every level for the pass that reads them all.
 
+### Pipelines made ahead
+
+A pipeline the driver has not cached takes up to 200 ms to make (RTX 5080), and until 12-29 each was made by the first
+picture that needed it: the pause menu's first opening stopped the game for one, a seamless door for two. Now
+`vk_prepare` lists every one the game can ask for (each destination's scene in all blend and depth states, and the
+passes' own) right after the start, and up to four low-priority threads make them while the movies and the title play.
+A picture that comes to one first makes it itself, or waits for the thread that has it in hand. A change of MSAA lists
+the new ones the same way.
+
+The result is kept in the data folder as `vulkan-pipelines.bin` (`vk_cache.c`), under a header with the GPU, the driver
+and a hash: a damaged file, or another GPU's or driver's, is not given to the driver. It can be deleted at any time.
+Headless runs keep it only with `ST_DATA_DIR` set.
+
+The log's last line counts them. `not foreseen` must be 0: a picture asked for one the list lacks (a new pass or blend:
+add it to `vk_prepare`), and the Vulkan tests fail on it. `ST_VK_COLD=N` changes the shader modules' header words by
+the number N (0: another every run), so that the driver has none of them cached, as on a player's first run.
+
 ## 4. Validation
 
 | Test | What it checks |

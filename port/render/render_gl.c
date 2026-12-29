@@ -1812,4 +1812,5 @@ const RenderBackend render_backend_gl = {
     gl_present,
     gl_finish,
     gl_scene_vram,
+    NULL, /* prepare: GL links its few programs at init */
 };

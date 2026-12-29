@@ -670,7 +670,7 @@ if(ST_VULKAN)
             COMMENT "SPIR-V ${symbol}" VERBATIM)
         list(APPEND ST_VK_SHADER_HEADERS ${ST_VK_SHADER_OUT}/${symbol}.h)
     endforeach()
-    target_sources(st_render PRIVATE port/render/vk/vk_device.c port/render/vk/vk_window.c port/render/vk/vk_backend.c
+    target_sources(st_render PRIVATE port/render/vk/vk_device.c port/render/vk/vk_window.c port/render/vk/vk_cache.c port/render/vk/vk_backend.c
         ${ST_VK_SHADER_HEADERS})
     set_source_files_properties(port/render/vk/vk_backend.c PROPERTIES INCLUDE_DIRECTORIES ${ST_VK_SHADER_OUT})
     target_link_libraries(st_render PUBLIC Vulkan::Headers)
@@ -798,7 +798,7 @@ if(NOT ST_BUILD_ID MATCHES "^[0-9A-Za-z._-]+$")
     set(ST_BUILD_ID unknown)
 endif()
 if(ST_SDL3)
-    target_sources(st_platform PRIVATE port/platform/platform_sdl.c port/platform/display_gl.c port/platform/present_gl.c
+    target_sources(st_platform PRIVATE port/platform/platform_sdl.c port/platform/disc_ahead.c port/platform/display_gl.c port/platform/present_gl.c
         port/platform/card_icon.c port/platform/window_icon.c
         port/platform/controls.c port/platform/controls_menu.c port/platform/controls_synth.c
         port/platform/control_schemes.c port/platform/fuzz.c)
@@ -1707,6 +1707,30 @@ if(ST_VULKAN)
         --max-vblanks 700 --gpu vulkan --renderer native --window 1280x720
         --ui-shot display@500,tools@560,bindings@600,bindings:end@640
         --ui-shot-dir ${CMAKE_BINARY_DIR}/test_render/vulkan)
+    # the pipelines made ahead (docs/VULKAN.md): the cache kept on disk is written by the first run, read by the second,
+    # and a damaged one is left alone; the disc read ahead on its thread, from a hard disk, in the same runs
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_render/vulkan_cache)
+    set(vulkan_cache zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --frames 60 --max-vblanks 20000
+        --gpu vulkan --renderer native --window 640x480 --msaa 4)
+    st_disc_test(vulkan_cache_clean COMMAND ${CMAKE_COMMAND} -E rm -f
+        ${CMAKE_BINARY_DIR}/test_render/vulkan_cache/vulkan-pipelines.bin)
+    st_disc_test(vulkan_cache_first COMMAND ${vulkan_cache} --disc-ahead 1 --slow-disc 1,2000)
+    st_disc_test(vulkan_cache_kept COMMAND ${vulkan_cache})
+    st_disc_test(vulkan_cache_damage COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/LICENSE
+        ${CMAKE_BINARY_DIR}/test_render/vulkan_cache/vulkan-pipelines.bin)
+    st_disc_test(vulkan_cache_damaged COMMAND ${vulkan_cache})
+    if(ST_HAVE_DISC)
+        set_tests_properties(vulkan_cache_first vulkan_cache_kept vulkan_cache_damaged PROPERTIES
+            ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_render/vulkan_cache"
+            FAIL_REGULAR_EXPRESSION "\\[vulkan\\] error|not foreseen: |cannot write|did not start")
+        set_tests_properties(vulkan_cache_first PROPERTIES DEPENDS vulkan_cache_clean PASS_REGULAR_EXPRESSION
+            " 0 KB kept.*pipelines: [0-9]+, [1-9][0-9]* made ahead, 0 not foreseen.*the game waited")
+        set_tests_properties(vulkan_cache_kept PROPERTIES DEPENDS vulkan_cache_first PASS_REGULAR_EXPRESSION
+            " [1-9][0-9]* KB kept")
+        set_tests_properties(vulkan_cache_damage PROPERTIES DEPENDS vulkan_cache_kept)
+        set_tests_properties(vulkan_cache_damaged PROPERTIES DEPENDS vulkan_cache_damage PASS_REGULAR_EXPRESSION
+            " 0 KB kept")
+    endif()
     # the F1 menu's Graphics API switched live (docs/VULKAN.md "Use"): GL -> Vulkan -> GL -> Vulkan with the menu
     # open, and once more while the oracle's picture is shown; each switch reopens the window on the other GPU
     st_disc_test(vulkan_gpu_switch COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend
@@ -1718,7 +1742,7 @@ if(ST_VULKAN)
             "on vulkan .was gl.*ui_display_000400.png.*on gl .was vulkan.*ui_graphics_000480.png.*on vulkan .was gl.*on gl .was vulkan")
         set_tests_properties(vulkan_render_compare_all vulkan_play_features vulkan_oracle vulkan_menu_shot
             vulkan_gpu_switch PROPERTIES
-            ENVIRONMENT "${vk_env}" FAIL_REGULAR_EXPRESSION "\\[vulkan\\] error|Vulkan: VkResult|did not open|did not start")
+            ENVIRONMENT "${vk_env}" FAIL_REGULAR_EXPRESSION "\\[vulkan\\] error|\\[vulkan\\] not foreseen|Vulkan: VkResult|did not open|did not start")
         set_tests_properties(vulkan_render_compare_all PROPERTIES PASS_REGULAR_EXPRESSION
             "compare: [1-9][0-9]* pictures, 0 over the limit")
         set_tests_properties(vulkan_play_features PROPERTIES PASS_REGULAR_EXPRESSION

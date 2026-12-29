@@ -6,6 +6,7 @@
 #include <port/host.h>
 #include <port/platform.h>
 
+#include "disc_ahead.h"
 #include "../gpu/gpu.h"
 
 int platform_init(int flags) {
@@ -245,4 +246,20 @@ void port_versus_menu_done(void) {
 }
 
 void port_controls_versus_fight(void) {
+}
+
+/* port/platform/disc_ahead.c: no threads without SDL */
+int port_disc_ahead_parse_option(int argc, char **argv, int *i) {
+    (void)argc;
+    (void)argv;
+    (void)i;
+    return 0;
+}
+
+const char *port_disc_ahead_usage(void) {
+    return "";
+}
+
+void port_disc_ahead_start(int headless) {
+    (void)headless;
 }
