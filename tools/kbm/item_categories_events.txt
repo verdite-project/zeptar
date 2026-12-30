@@ -1,0 +1,22 @@
+# Item Categories (CMakeLists.txt, item_categories; docs/GAMEPLAY.md): from area 0's start with a torch, two keys, two
+# potions and an EVIL EYE. Escape opens the menu, Enter USE ITEM: the categories; Down to LIGHT AND TRAVEL, Enter: the
+# torch alone; Escape: the categories, the cursor where it was; Up to WARDS AND BOOSTS, Enter, Enter: the EVIL EYE is
+# used and the menu closes
+300 key down Escape
+306 key up Escape
+400 key down Return
+406 key up Return
+450 key down Down
+456 key up Down
+480 key down Down
+486 key up Down
+520 key down Return
+526 key up Return
+600 key down Escape
+606 key up Escape
+660 key down Up
+666 key up Up
+700 key down Return
+706 key up Return
+780 key down Return
+786 key up Return

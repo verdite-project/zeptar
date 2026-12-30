@@ -248,6 +248,9 @@ if(ST_STATE_COMPARE)
 endif()
 # ST's main is called by the program state machine (port/platform/programs.c)
 set_source_files_properties(${ST_TU_DIR}/st_main.c PROPERTIES COMPILE_DEFINITIONS "main=st_main")
+# the item page, which Item Categories opens (game/st_item_categories.c has the function the pause menu calls)
+set_source_files_properties(${ST_TU_DIR}/st_menu.c PROPERTIES
+    COMPILE_DEFINITIONS "menu_use_item_run=menu_use_item_page_run")
 
 # ---- The FDAT overlays --------------------------------------------------------------------------
 # Every overlay defines the same names (maps/common's 21 creature functions, map_restore_progress, ...).
@@ -509,6 +512,8 @@ add_library(st_sdk STATIC
     game/st_run.c
     game/st_tracking.c
     game/st_use_item.c
+    game/st_item_categories.c
+    port/menu/item_categories.c
     game/st_fx_test.c
     game/st_duel_test.c
     game/st_void_hall.c
@@ -1361,6 +1366,11 @@ add_executable(st_stats_test port/stats/tests/test_stats_model.c port/stats/stat
 target_include_directories(st_stats_test PRIVATE port/include port/stats)
 target_compile_options(st_stats_test PRIVATE -Wall -Wextra)
 add_test(NAME st_stats_test COMMAND st_stats_test)
+# Item Categories: what is in which, the cut of a list, the words (port/include/port/item_categories.h)
+add_executable(st_item_categories_test port/menu/tests/test_item_categories.c port/menu/item_categories.c)
+target_include_directories(st_item_categories_test PRIVATE port/include)
+target_compile_options(st_item_categories_test PRIVATE -Wall -Wextra)
+add_test(NAME st_item_categories_test COMMAND st_item_categories_test)
 # the pages of figures over an item screen (port/include/port/stats.h, port_stats_offer): the Stats key and Back
 add_executable(st_stats_pages_test port/stats/tests/test_stats_pages.c port/stats/stats_options.c)
 target_include_directories(st_stats_pages_test PRIVATE port/include)
@@ -1982,7 +1992,7 @@ if(ST_SDL3)
         --renderer native --window 1280x720 --render-settings none --first-start
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_at_launch.txt)
     set_tests_properties(setup_at_launch PROPERTIES PASS_REGULAR_EXPRESSION
-        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset original .42 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset original\n"
+        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset original .43 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset original\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|running TITLE.EXE")
     # the setup's Audio and Gameplay pages (tools/kbm/setup_audio.txt): the volume turned
     # down; then on Map and HUD a feature turned on and its own option, which shows only then, changed
@@ -2999,6 +3009,19 @@ st_disc_test(pad_start_closes COMMAND zeptar --disc ${ST_TEST_DISC} --headless -
 set_tests_properties(pad_start_closes PROPERTIES
     PASS_REGULAR_EXPRESSION "vblank 301 pad 0001 play\n.*vblank 421 pad 2000 menu\n.*vblank 42[0-9] pad 0000 play\n.*vblank 541 pad 0001 play\n.*screen equip cursor -1 .*vblank 821 pad 2000 menu\n.*screen equip cursor 0 .*screen main .*pad 0000 play\n.*vblank 1001 pad 0001 play\n.*screen use_item .*vblank 1181 pad 2000 menu\n.*screen main .*pad 0000 play\n.*vblank 1341 pad 0001 play\n.*screen end_game .*vblank 1521 pad 2000 menu\n.*screen main .*pad 0000 play\n.*vblank 1641 pad 0001 play\n.*screen arrange_list .*vblank 1961 pad 2000 menu\n.*screen main .*pad 0000 play\n.*vblank 2161 pad 0001 play\n.*screen use_item .*vblank 2341 pad 2000 menu\n.*screen main cursor 1 .*stubs"
     FAIL_REGULAR_EXPRESSION "vblank (4[2-9][0-9]|8[2-9][0-9]|9[0-9][0-9]|1[12][89][0-9]|15[2-9][0-9]|2[3-5][0-9][0-9]) pad [0-9a-f]*[1-9a-f][0-9a-f]* play|vblank 2[3-5][0-9][0-9] pad 0000 play|TITLE.EXE starts")
+# Item Categories (docs/GAMEPLAY.md): the categories, the chosen one's items, Back to where the cursor was, an item used
+# closes the menu; then by the mouse, and Start out of the innermost page
+set(item_categories_run --headless --no-audio --renderer native --window 960x720 --skip-frontend --item-categories 1
+    --stats-test 200:give:268,201:give:272,202:give:280,203:give:284,204:give:285,205:give:290 --stats-log --kbm-log)
+st_disc_test(item_categories COMMAND zeptar --disc ${ST_TEST_DISC} ${item_categories_run} --max-vblanks 900
+    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/item_categories_events.txt)
+set_tests_properties(item_categories PROPERTIES ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_item_categories/keys"
+    PASS_REGULAR_EXPRESSION "vblank 401 pad 4000 menu\n.*screen use_item cursor 0 .*screen use_item cursor 1 .*screen use_item cursor 2 .*vblank 521 pad 4000 menu\n.*focus use_item 268 .*vblank 601 pad 2000 menu\n.*screen use_item cursor 2 .*screen use_item cursor 1 .*vblank 701 pad 4000 menu\n.*focus use_item 290 .*vblank 781 pad 4000 menu\n.*pad 0000 play\n")
+st_disc_test(item_categories_mouse COMMAND zeptar --disc ${ST_TEST_DISC} ${item_categories_run} --max-vblanks 900
+    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/item_categories_mouse_events.txt)
+set_tests_properties(item_categories_mouse PROPERTIES
+    ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_item_categories/mouse"
+    PASS_REGULAR_EXPRESSION "screen use_item cursor 2 scroll 0 target 2 .*focus use_item 268 .*vblank 601 pad 2000 menu\n.*screen use_item cursor 2 .*vblank 665 pad 4000 menu\n.*vblank 741 pad 2000 menu\n.*screen main .*pad 0000 play\n")
 # Back and Confirm (tools/kbm/back_and_confirm_events.txt, every press held on past the change it makes): Escape,
 # Backspace and Tab back out a page at a time and out of the menu, Enter confirms, Escape, Enter, P and B leave the
 # pause screen, Escape closes the map; none of them does a second thing

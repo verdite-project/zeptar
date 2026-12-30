@@ -543,3 +543,24 @@ second hall length; walking back first, the word stayed at 0, and three lengths 
 The same test also loads the area with the door and five orbs counted removed (`V:removed:30:N`, with the bosses'
 flags set by `V:flag:N`): they are put back, the door opens and the player walks into the hall. And it turns back as
 the king is let in, which hung before.
+
+## Item Categories
+
+F1 > Interface > Item Categories (`item_categories`, `--item-categories`, off in every preset), after Holyland's: USE ITEM
+lists the kinds of items the player has first, with how many different ones, then the chosen one's items on the game's
+own page. Back returns to the categories, the cursor where it was; an item used closes the menu, as always. A category
+with nothing in it is not listed.
+
+| Category | Items |
+| --- | --- |
+| Potions and Cures | the two potions, ANTI-VENOM, ANTI-PARALYTIC, DIVINE SYMBOL, DORADO'S ASHES |
+| Wards and Boosts | EVIL EYE to SPIRIT BOOK (290 to 296): what lasts for a time |
+| Light and Travel | TORCH, LAMP, SACRED FEATHER |
+| Keys | the nine keys, SPIRIT KEY, FLAMING KEY |
+| Special Items | the Soul Pods, SEALED SWORD STONE, YOUNG DRAGON GEM, PITCHER OF NADYA, BLUE CRYSTAL |
+
+A mod's item goes with the disc's item it is a copy of. Potions First orders the items inside a category.
+
+What is in which is `port/menu/item_categories.c`; the list is `game/st_item_categories.c`, which has the
+`menu_use_item_run` the pause menu calls (the game's is built as `menu_use_item_page_run`). It reads nothing from the
+disc. Tests: `st_item_categories_test`, `item_categories`, `item_categories_mouse`.

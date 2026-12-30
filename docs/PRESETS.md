@@ -17,7 +17,7 @@ game plays, or tells more than it did, is off in every preset, for the player to
   sticks, which are twin-stick ([CONTROLS.md](CONTROLS.md) section 5).
 - **Modern**: Balanced with widescreen, Seamless Doors, Enemy Tracking and small conveniences: Geometry Fixes, Status Timers, Auto
   Unlock, Potions First.
-- **In none**: the map and minimap, Item Stats, Run Button (which no page offers), the two bug fixes, versus mode's changes.
+- **In none**: the map and minimap, Item Stats, Item Categories, Run Button (which no page offers), the two bug fixes, versus mode's changes.
   The setup's Gameplay and Map and HUD pages offer them (versus mode's: F1). `st_presets_test` holds the rule.
 
 Until 2026-12-26 they were Classic, Classic + Visuals and Remake (which turned everything on). A settings file that names
@@ -36,7 +36,7 @@ sets nothing by itself.
 | Controls | Input Device (Keyboard and Mouse, or Controller; it starts on what was used) only chooses which rows show, as Holyland's: Mouse Sensitivity and Invert Mouse Y, or Controller Layout, Twin-Stick Controls and Button Prompts (the F1 rows themselves; [CONTROLS.md](CONTROLS.md) section 1). Cancel puts the bindings back too |
 | Display | Fullscreen, PS1 Look, Aspect Ratio, Frame Interpolation, MSAA, Geometry Fixes (the F1 rows themselves) |
 | Audio | Master Volume, Music, Sound Effects, Movies and Voices, Mute Footsteps (the F1 rows themselves). It took the place of a Buttons page on 2026-12-26: single keys are changed in F1 > Key Bindings |
-| Gameplay | Conveniences (Auto Unlock, Skip Blackout, Instant Menus, Potions First), Bug Fixes (Weapon Elements, Focus and Speed Gauges), then Changes to the Original: Seamless Doors, Game Speed |
+| Gameplay | Conveniences (Auto Unlock, Skip Blackout, Instant Menus, Potions First, Item Categories), Bug Fixes (Weapon Elements, Focus and Speed Gauges), then Changes to the Original: Seamless Doors, Game Speed |
 | Map and HUD | Automap (with Pause While Open, Map Opacity, Trail, Minimap and its position, size, range and opacity), Status Timers, HUD Fade, Item Stats (with Special). An option of a feature shows only while the feature is on, on both pages. Those the PS1 look cannot show are dim there |
 | Finish | Finish |
 
@@ -169,6 +169,7 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `skip_area_blackout` | Gameplay > Skip Blackout | b | 0 | 1 | 1 | A convenience, though display only. |
 | `auto_key` | Gameplay > Auto Unlock | b | 0 | 0 | 1 | |
 | `potions_first` | Interface > Potions First | b | 0 | 0 | 1 | |
+| `item_categories` | Interface > Item Categories | d | 0 | 0 | 0 | One more step in the menu: taste, as in Holyland. |
 | `fast_menu_loads` | Gameplay > Instant Menus | b | 0 | 1 | 1 | |
 | `shield_size` | Graphics > Shield Size | a\* | 100 | 100 | 100 | Borderline: a smaller shield shows more of the screen while blocking. |
 | `shield_ghost` | Graphics > Transparent Shield | a\* | 0 | 0 | 0 | Borderline: as Shield Size. |

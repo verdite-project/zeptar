@@ -125,6 +125,7 @@ live; none needs a restart.
 | | | HUD Fade | `hud_fade` (new) | off, dim, hide | yes (native, modern; display only; [ON_SCREEN.md](ON_SCREEN.md)) |
 | | Map and Minimap | Automap, Pause While Open, Map Opacity, Trail, Minimap, Position, Size, Range, Opacity | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
 | | Item Screens | Potions First | `potions_first` | 0, 1 | yes, either renderer, not part of the PS1 look |
+| | | Item Categories | `item_categories` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Item Stats | `stats_overlay` (new) | 0, 1 | yes, native renderer ([STATS.md](STATS.md)) |
 | | | Special | `stats_special` (new) | 0, 1 | yes |
 | | | Spoilers | `stats_spoilers` (new) | 0, 1, 2 | yes |
@@ -180,7 +181,7 @@ settings are the same tables as the developers' menu's (`port/ui/menu_tables.cpp
 | Controls | Mouse; Controller (its layout, prompts and sticks); Menu Keys (the keys in the game's menus, named from the bindings as they are now) |
 | Key Bindings | Defaults; the actions in groups, under the columns Keyboard and Mouse, and Controller ("Key Bindings" below) |
 | Gameplay | Speed (Game Speed); Doors and Loading; Bug Fixes; Versus Mode |
-| Interface | HUD (Status Timers, HUD Fade); Map; Minimap; Item Screens (Potions First, Item Stats) |
+| Interface | HUD (Status Timers, HUD Fade); Map; Minimap; Item Screens (Potions First, Item Categories, Item Stats) |
 | General | Save Slot; Menu (Menu Size); Updates; Setup (Run Setup, [PRESETS.md](PRESETS.md)): "General", below |
 | Guide | how the game works, with the true numbers (`port/ui/guide.h`, "The Guide" below) |
 | Mods | the mods found, each on or off, their settings, and the mods folder ([MODS.md](MODS.md)) |
