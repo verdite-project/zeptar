@@ -199,6 +199,10 @@ typedef struct RenderBackend {
     /* seamless doors (docs/SEAMLESS.md): the kept scene's whole VRAM, sampled where RSeamCut.scene is set. NULL: the
      * backend cannot draw a doorway (RUniforms.seam is ignored) */
     void (*scene_vram)(const unsigned short *vram);
+    /* right after init: makes ahead, off this thread, what drawing would otherwise stop for when it first needs it
+     * (Vulkan's pipelines), with the 3D at `samples` samples; what it makes is kept in `cache_file` (NULL: not kept)
+     * for the next run. NULL: the backend has nothing to make */
+    void (*prepare)(int samples, const char *cache_file);
 } RenderBackend;
 
 /* lighting: the ambient occlusion is drawn at 1/this of a target of h rows each way (both backends): half from 1080

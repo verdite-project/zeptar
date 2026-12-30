@@ -2121,6 +2121,16 @@ int render_init(const RenderBackend *b, int es) {
         return -1;
     }
     backend = b;
+    if (b->prepare != NULL) {
+        /* (as the automap's fog: a headless run keeps files only in a data folder of its own) */
+        const char *own = getenv("ST_DATA_DIR");
+        int kept = !port_options.headless || (own != NULL && own[0] != 0);
+        char path[1100];
+
+        port_data_folder(path, sizeof path - 32, NULL, kept);
+        strcat(path, "/vulkan-pipelines.bin");
+        b->prepare(render_settings.msaa, kept ? path : NULL);
+    }
     seam_vram = 0; /* (a new backend has no scene's textures) */
     if (ensure_pixels(640, 480) != 0) {
         return -1;

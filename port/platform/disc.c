@@ -14,6 +14,8 @@
 static FILE *image;
 static unsigned int sector_bytes; /* 2352 or 2048 */
 static unsigned int sector_count;
+static char image_path[1024];
+static const PortDiscWatch *watch; /* NULL: nothing looks on */
 static const PortDiscOver *put_over; /* NULL: the image as it is */
 
 unsigned int port_disc_sectors(void) {
@@ -22,6 +24,15 @@ unsigned int port_disc_sectors(void) {
 
 void port_disc_put_over(const PortDiscOver *over) {
     put_over = over;
+}
+
+const char *port_disc_image(unsigned int *bytes) {
+    *bytes = sector_bytes;
+    return image == NULL ? "" : image_path;
+}
+
+void port_disc_watch(const PortDiscWatch *w) {
+    watch = w;
 }
 
 /* the .bin a .cue's first FILE line names, beside the .cue */
@@ -75,6 +86,7 @@ int port_disc_open(const char *path) {
     if (image != NULL) {
         fclose(image);
     }
+    snprintf(image_path, sizeof image_path, "%s", path);
     image = fopen(path, "rb");
     if (image == NULL) {
         port_log("[disc] cannot open %s\n", path);
@@ -113,6 +125,8 @@ static void empty_data_sector(unsigned char out[2340]) {
 }
 
 int port_disc_read_raw(unsigned int lba, unsigned char out[2340]) {
+    int ok;
+
     if (image == NULL) {
         return -1;
     }
@@ -131,6 +145,9 @@ int port_disc_read_raw(unsigned int lba, unsigned char out[2340]) {
             return -1;
         }
     }
+    if (watch != NULL) {
+        watch->starts(lba);
+    }
 #ifdef _WIN32
     _fseeki64(image, (long long)lba * sector_bytes, SEEK_SET);
 #else
@@ -139,7 +156,11 @@ int port_disc_read_raw(unsigned int lba, unsigned char out[2340]) {
     if (sector_bytes == 2352) {
         unsigned char raw[2352];
 
-        if (fread(raw, 1, sizeof raw, image) != sizeof raw) {
+        ok = fread(raw, 1, sizeof raw, image) == sizeof raw;
+        if (watch != NULL) {
+            watch->done();
+        }
+        if (!ok) {
             return -1;
         }
         memcpy(out, raw + 12, 2340);
@@ -147,7 +168,11 @@ int port_disc_read_raw(unsigned int lba, unsigned char out[2340]) {
     }
     /* an .iso keeps only the data: the rest is made up around it */
     empty_data_sector(out);
-    return fread(out + 12, 1, 2048, image) == 2048 ? 0 : -1;
+    ok = fread(out + 12, 1, 2048, image) == 2048;
+    if (watch != NULL) {
+        watch->done();
+    }
+    return ok ? 0 : -1;
 }
 
 static unsigned int le32(const unsigned char *p) {

@@ -37,6 +37,7 @@
 #include <port/platform.h>
 #include <port/programs.h>
 #include <port/replay.h>
+#include "disc_ahead.h"
 #include "keys.h"
 #include "data_dir.h"
 #include "save_slots.h"
@@ -121,6 +122,7 @@ static void usage(void) {
     fputs(port_fx_usage(), stderr);
     fputs(port_duel_usage(), stderr);
     fputs(port_keys_usage(), stderr);
+    fputs(port_disc_ahead_usage(), stderr);
     fputs(port_controls_usage(), stderr);
     fputs(port_fuzz_usage(), stderr);
     fputs(render_usage(), stderr);
@@ -404,6 +406,8 @@ int main(int argc, char **argv) {
             port_options.rand_seed = (unsigned int)strtoul(argv[++i], NULL, 0);
         } else if (strcmp(arg, "-v") == 0 || strcmp(arg, "--verbose") == 0) {
             port_options.verbose++;
+        } else if (port_disc_ahead_parse_option(argc, argv, &i)) {
+            /* port/platform/disc_ahead.c: --disc-ahead, --disc-log, --slow-disc */
         } else if (render_parse_option(argc, argv, &i)) {
             /* port/render: --renderer, --render-compare, --draw-only, ... */
         } else if (port_keys_parse_option(argc, argv, &i)) {
@@ -480,6 +484,7 @@ int main(int argc, char **argv) {
     if (area_export != NULL) {
         return port_area_export(area_export) == 0 ? 0 : 1;
     }
+    port_disc_ahead_start(port_options.headless);
     port_mods_open(port_options.headless); /* (before anything reads the disc's files) */
     /* the names list (port/platform/names.c): read off the disc, no game run */
     if (dump_names != NULL) {
