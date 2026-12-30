@@ -69,6 +69,7 @@ typedef struct {
                             * first, in the table's order, without depth */
     /* the GTE as the drawer had it */
     short rt[3][3];        /* rotation (4096 = 1.0): model space -> camera space */
+    r_u16 joint;           /* 1 + its place in its owner's RSkeleton.joints (port/render_skeleton.h); 0: in none */
     short made;            /* versus mode: R_MADE_*, a part the port made of single polygons */
     int tr[3];             /* translation (camera space) */
     short llm[3][3];       /* light matrix */

@@ -6,6 +6,7 @@
  * (bit-identical to drawing without interpolation) are checked.
  */
 #include <port/render_model.h>
+#include <port/render_skeleton.h>
 #include <port/render_world.h>
 
 #define TI_PI 3.14159265358979
@@ -57,6 +58,8 @@ static void ti_mouse_hook(RFrame *f) {
 
 /* >= 0: the creature's vertex z in the next records (its vertex animation; else 50 s) */
 static int ti_vertex_z = -1;
+/* the first of the creature's four vertices that has it (those before stay at 0) */
+static int ti_vertex_from = 0;
 
 /* a tick's record: the world chunk (camera only), the creature's part (a quad), a placement drawn twice, the
  * weapon in camera space */
@@ -119,6 +122,7 @@ static void ti_record(double s, int jump, int with_creature, uint64_t stamp_ns) 
         m->model = (r_u16)R_ID_MODEL(id);
         m->rgb[0] = m->rgb[1] = m->rgb[2] = 128;
         m->h = 300;
+        m->far_z = 4096; /* (the PS1 look leaves out the faces beyond) */
         m->ofx = 160 << 16;
         m->ofy = 120 << 16;
         m->n_vertices = 4;
@@ -171,7 +175,8 @@ static void ti_record(double s, int jump, int with_creature, uint64_t stamp_ns) 
             for (k = 0; k < 4; k++) {
                 v[k].x = (short)(k & 1 ? 100 : -100);
                 v[k].y = (short)(k & 2 ? 100 : -100);
-                v[k].z = (short)(n == 0 ? ti_vertex_z >= 0 ? ti_vertex_z : (int)floor(50.0 * s) : 0); /* vertex-animated */
+                v[k].z = (short)(n != 0 ? 0 : ti_vertex_z < 0 ? (int)floor(50.0 * s) : k < ti_vertex_from ? 0 : ti_vertex_z);
+                /* (vertex-animated) */
                 v[k].pad = 0;
             }
         }
@@ -576,5 +581,224 @@ static void test_interp(void) {
     free(o1.batches);
     free(o2.verts);
     free(o2.batches);
+    render_records_reset();
+}
+
+/* ---- shapes and skeletons (port/render/render_skeleton.c) ---- */
+
+/* the primitives halfway between two ticks of the creature, its vertices from the `from`-th on at z0, then at z1 */
+static void ts_shape(int from, int z0, int z1, int ps1_look, RDrawList *l) {
+    RenderSettings set = ti_settings();
+    RDrawOut o;
+    RDrawCtx ctx;
+    RInterp ip;
+
+    set.ps1_look = ps1_look;
+    render_records_reset();
+    ti_vertex_from = from;
+    ti_vertex_z = z0;
+    ti_record(0.0, 0, 1, 1000);
+    ti_vertex_z = z1;
+    ti_record(0.05, 0, 1, 50001000);
+    ti_vertex_z = -1;
+    ti_vertex_from = 0;
+    memset(l, 0, sizeof *l);
+    memset(&o, 0, sizeof o);
+    memset(&ctx, 0, sizeof ctx);
+    l->path_mask = R_PATH_ALL;
+    ctx.cur = render_latest();
+    ctx.prev = render_previous();
+    ctx.t = 0.5f;
+    ctx.settings = &set;
+    ctx.wide = 1.0f;
+    render_interp_setup(&ip, ctx.cur, ctx.prev, 0.5f, 0.5f);
+    ctx.ip = &ip;
+    render_build(&ctx, l, &o);
+    free(o.verts);
+    free(o.batches);
+}
+
+static int ts_same(const RDrawList *a, const RDrawList *b) {
+    return a->count == b->count && a->count > 0 && memcmp(a->prims, b->prims, (size_t)a->count * sizeof *a->prims) == 0;
+}
+
+static void ts_free(RDrawList *l) {
+    free(l->prims);
+    free(l->seq);
+}
+
+static void test_shapes(void) {
+    int ps1_look;
+
+    for (ps1_look = 0; ps1_look < 2; ps1_look++) {
+        RDrawList moved, still;
+
+        ts_shape(0, 0, 400, ps1_look, &moved);
+        ts_shape(0, 200, 200, ps1_look, &still);
+        CHECK(ts_same(&moved, &still), "a shape halfway between the ticks' (PS1 look %d)", ps1_look);
+        ts_free(&moved);
+        ts_free(&still);
+        /* a creature that stays and throws half of itself out: a bite, no jump */
+        ts_shape(2, 0, 4000, ps1_look, &moved);
+        ts_shape(2, 2000, 2000, ps1_look, &still);
+        CHECK(ts_same(&moved, &still), "a fast bite is between the ticks too (PS1 look %d)", ps1_look);
+        ts_free(&moved);
+        ts_free(&still);
+        ts_shape(0, 0, 4000, ps1_look, &moved);
+        ts_shape(0, 4000, 4000, ps1_look, &still);
+        CHECK(ts_same(&moved, &still), "a shape that jumps whole: the latest tick's (PS1 look %d)", ps1_look);
+        ts_free(&moved);
+        ts_free(&still);
+    }
+}
+
+/* a creature of two joints: an arm that turns about its shoulder, and the hand 4000 units out on it */
+#define TS_REACH 4000
+enum { TS_HAND = 0, TS_ARM = 1, TS_JOINTS = 2 }; /* (the child first: a clip's nodes come in any order) */
+
+typedef struct {
+    int x;                     /* where it stands */
+    double arm, arm_next;      /* the arm's angle in the pose shown and in the next, in degrees */
+    int way;                   /* RSkeleton.way */
+    int hand_key;
+    int arm_parent;
+    int hand_faces_view;
+} TsTick;
+
+static void ts_turn(double degrees, short m[3][3]) {
+    double a = degrees * TI_PI / 180.0;
+
+    memset(m, 0, 9 * sizeof(short));
+    m[0][0] = m[1][1] = ti_s(cos(a));
+    m[0][1] = ti_s(-sin(a));
+    m[1][0] = ti_s(sin(a));
+    m[2][2] = 4096;
+}
+
+static void ts_record(const TsTick *c, uint64_t stamp_ns) {
+    RWorldView *w;
+    RSkeleton *s;
+    RSkeletonJoint *j;
+    RModelPart *m;
+    int i;
+
+    port_hook_frame_begin();
+    w = render_rec_alloc(R_EMIT_WORLD, R_ID(R_KIND_WORLD, 0, 0, 0), sizeof *w);
+    memset(w, 0, sizeof *w);
+    for (i = 0; i < 3; i++) {
+        w->view_m[i][i] = 4096;
+    }
+    w->blocks = w->pvs = w->meshes = w->size = sizeof *w;
+    s = render_rec_alloc(R_EMIT_SKELETON, R_ID(R_KIND_CREATURE, 3, 0, 0), sizeof *s + TS_JOINTS * sizeof *j);
+    memset(s, 0, sizeof *s + TS_JOINTS * sizeof *j);
+    s->count = TS_JOINTS;
+    s->model = 7;
+    s->way = c->way;
+    s->root.t[0] = c->x;
+    s->root.t[2] = 9000;
+    ts_turn(0.0, s->root.m);
+    j = (RSkeletonJoint *)(void *)(s + 1);
+    j[TS_ARM].key = 5;
+    j[TS_ARM].parent = (short)c->arm_parent;
+    ts_turn(c->arm, j[TS_ARM].now.m);
+    ts_turn(c->arm_next, j[TS_ARM].next.m);
+    j[TS_HAND].key = c->hand_key;
+    j[TS_HAND].parent = TS_ARM;
+    j[TS_HAND].faces_view = (r_u8)c->hand_faces_view;
+    ts_turn(0.0, j[TS_HAND].now.m);
+    j[TS_HAND].now.t[0] = TS_REACH;
+    j[TS_HAND].next = j[TS_HAND].now;
+    m = render_rec_alloc(R_EMIT_MODEL, R_ID(R_KIND_CREATURE, 3, 7, 0), sizeof *m);
+    memset(m, 0, sizeof *m);
+    m->model = 7;
+    m->joint = TS_HAND + 1;
+    m->size = sizeof *m;
+    ts_turn(c->arm, m->rt);
+    m->tr[0] = c->x + (int)floor(TS_REACH * cos(c->arm * TI_PI / 180.0) + 0.5);
+    m->tr[1] = (int)floor(TS_REACH * sin(c->arm * TI_PI / 180.0) + 0.5);
+    m->tr[2] = 9000;
+    port_hook_frame_draw();
+    render_records_stamp(stamp_ns);
+}
+
+/* the hand in the picture t of the way from tick a to tick b (a NULL: b is the first) */
+static RPose ts_hand(const TsTick *a, const TsTick *b, float t) {
+    RenderSettings set = ti_settings();
+    const RChunk *c;
+    RInterp ip;
+    RDrawCtx ctx;
+    RPose cam, world;
+    int ok = 0;
+
+    render_records_reset();
+    if (a != NULL) {
+        ts_record(a, 1000);
+    }
+    ts_record(b, 50001000);
+    memset(&ctx, 0, sizeof ctx);
+    memset(&cam, 0, sizeof cam);
+    ctx.cur = render_latest();
+    ctx.prev = a != NULL ? render_previous() : NULL;
+    ctx.t = t;
+    ctx.settings = &set;
+    render_interp_setup(&ip, ctx.cur, ctx.prev, t, t);
+    ctx.ip = &ip;
+    c = render_find_pair(ctx.cur, R_EMIT_MODEL, R_ID(R_KIND_CREATURE, 3, 7, 0));
+    CHECK(render_model_pose(&ctx, c, render_find_pair(ctx.prev, R_EMIT_MODEL, c->id), &cam, &world, &ok) && ok,
+        "the hand's pose");
+    return cam;
+}
+
+static int ts_at(const RPose *p, double x, double degrees) {
+    double a = degrees * TI_PI / 180.0;
+
+    return fabs(p->t[0] - (x + TS_REACH * cos(a))) < 4.0 && fabs(p->t[1] - TS_REACH * sin(a)) < 4.0;
+}
+
+static void test_skeleton(void) {
+    const TsTick rest = { 0, 0.0, 0.0, 0, 6, -1, 0 };
+    TsTick a = rest, b = rest;
+    RPose p;
+
+    test_shapes();
+    /* a fast swing: the hand goes 5,657 units in the tick, on its arc and at the arm's length */
+    b.arm = b.arm_next = 90.0;
+    p = ts_hand(&a, &b, 0.5f);
+    CHECK(ts_at(&p, 0.0, 45.0), "a swing goes in an arc: %.0f %.0f", p.t[0], p.t[1]);
+    /* the clip shows the same pose in both ticks, a quarter and three quarters of the way to the next */
+    a.arm_next = b.arm_next = 40.0;
+    b.arm = 0.0;
+    a.way = 1024;
+    b.way = 3072;
+    p = ts_hand(&a, &b, 0.5f);
+    CHECK(ts_at(&p, 0.0, 20.0), "a pose held by the clip moves on: %.0f %.0f", p.t[0], p.t[1]);
+    p = ts_hand(&a, &b, 1.0f);
+    CHECK(ts_at(&p, 0.0, 30.0), "and stands at the tick where the next tick's pictures start: %.0f %.0f", p.t[0], p.t[1]);
+    p = ts_hand(NULL, &b, 1.0f);
+    CHECK(ts_at(&p, 0.0, 30.0), "also with no tick before it: %.0f %.0f", p.t[0], p.t[1]);
+    /* the whole creature somewhere else: a cut; a run is none */
+    a = b = rest;
+    b.x = 5000;
+    p = ts_hand(&a, &b, 0.5f);
+    CHECK(ts_at(&p, 5000.0, 0.0), "a creature that is somewhere else is a cut: %.0f", p.t[0]);
+    b.x = 1000;
+    p = ts_hand(&a, &b, 0.5f);
+    CHECK(ts_at(&p, 500.0, 0.0), "a creature that runs is not: %.0f", p.t[0]);
+    /* a joint the tick before had not: it goes along with the arm it hangs on */
+    b.arm = b.arm_next = 90.0;
+    b.hand_key = 8;
+    p = ts_hand(&a, &b, 0.5f);
+    CHECK(ts_at(&p, 500.0, 45.0), "a new joint goes with its parent: %.0f %.0f", p.t[0], p.t[1]);
+    /* one the game turns to the viewer: its place is the joint's, its rotation the recorded part's */
+    b.hand_key = 6;
+    b.hand_faces_view = 1;
+    p = ts_hand(&a, &b, 0.5f);
+    CHECK(ts_at(&p, 500.0, 45.0) && fabs(p.m[1][0] - 1.0) < 1e-3, "one facing the viewer keeps its rotation: %.0f %.0f, %.3f",
+        p.t[0], p.t[1], p.m[1][0]);
+    /* joints that hang on each other: no pose from them, the part goes on its own */
+    b = rest;
+    b.arm_parent = TS_HAND;
+    p = ts_hand(&a, &b, 1.0f);
+    CHECK(ts_at(&p, 0.0, 0.0), "a ring of joints is left out: %.0f %.0f", p.t[0], p.t[1]);
     render_records_reset();
 }

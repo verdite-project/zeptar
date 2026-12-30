@@ -36,6 +36,7 @@
 #include <port/versus.h>
 
 #include "../../render/st_render_mesh.h"
+#include "../../render/st_render_skeleton.h"
 
 #include "vs_port.h"
 
@@ -46,6 +47,8 @@
 enum { SLOT_ARENA = 0, SLOT_RING = 8, SLOT_FLASH = 16, SLOT_GROUND = 24 };
 
 static int node; /* the skeletal model's node about to be drawn */
+static int joint; /* 1 + the node's place in the fighter's skeleton as recorded in this frame, 0: none */
+static int skeleton_of; /* the fighter whose skeleton is recorded last in this frame, -1: none */
 static int effect_slot; /* the effect about to be drawn, -1: none */
 static int arena_piece[ARENA_PARTS]; /* times each arena model was drawn in this frame */
 
@@ -71,6 +74,8 @@ void port_hook_vs_frame_begin(void) {
     port_versus_fight_frame();
     render_rec_vs_begin();
     node = 0;
+    joint = 0;
+    skeleton_of = -1;
     effect_slot = -1;
     for (i = 0; i < ARENA_PARTS; i++) {
         arena_piece[i] = 0;
@@ -121,8 +126,25 @@ void port_hook_vs_prims_end(void) {
 
 /* ---- Model parts --------------------------------------------------------------------------------------------------- */
 
+/* node `i`, counted from the last, of the current fighter's skeleton is drawn next; its skeleton is recorded before the
+ * first */
 void port_hook_vs_model_node(int i) {
+    const StAnimSet *set = current_fighter->anim_set;
+    int fighter = (int)(current_fighter - shared_buffer.fighter);
+
     node = i;
+    joint = 0;
+    if (set == NULL || VS_SCRATCHPAD->anims != set->list) {
+        return;
+    }
+    if (skeleton_of != fighter) {
+        if (!skeleton_record(R_KIND_CREATURE, fighter, set, vs_gfx_state.model_files[fighter],
+                    current_fighter->anim_frame, &VS_SCRATCHPAD->matrix)) {
+            return;
+        }
+        skeleton_of = fighter;
+    }
+    joint = (int)set->list->count - i;
 }
 
 void port_hook_vs_effect_part(const void *pos) {
@@ -173,7 +195,7 @@ void port_hook_vs_mesh_draw_part(int part) {
     RId id;
     RModelPart *m;
     u8 *base;
-    int k, n, arena = -1;
+    int k, n, arena = -1, drawn = 0;
 
     render_rec_3d_end(sp->prim);
     if (model == NULL || h == NULL) {
@@ -190,6 +212,8 @@ void port_hook_vs_mesh_draw_part(int part) {
         /* (a skeleton can draw one part at several nodes, and some nodes in turns: the node is the identity) */
         id = R_ID(R_KIND_CREATURE, n, node, part);
         node = 0;
+        drawn = joint;
+        joint = 0;
     }
     faces = model + MODEL_HEADER_SIZE + h->faces;
     nv = h->n_vertices;
@@ -203,6 +227,7 @@ void port_hook_vs_mesh_draw_part(int part) {
     }
     base = (u8 *)m;
     m->path = R_ID_KIND(id) == R_KIND_EFFECT ? R_PATH_EFFECT : R_PATH_MODEL;
+    m->joint = (r_u16)drawn;
     m->flags = mesh_semi_trans ? 4 : 0;
     m->rgb[0] = sp->rgb.r;
     m->rgb[1] = sp->rgb.g;

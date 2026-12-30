@@ -19,6 +19,8 @@ The plan is [M2_RENDERER_PLAN.md](M2_RENDERER_PLAN.md) (sections 3, 4 and 6), th
 | `port/render/render.h` | `RCamera`, `RPose`, `RInterp`, the snap thresholds (`R_SNAP_*`, `R_TICK_GAP_NS`), `RDrawCtx.ip`, the new settings |
 | `port/render/render_frame.c` | Pairing by identity with repeats (`render_find_pair_nth`, `render_chunk_rank`: the n-th chunk of an identity pairs with the previous record's n-th) |
 | `port/render/render_model.c` | Per-part interpolation (`part_prev`, `part_interp`, `render_model_pose`), vertex lerp when the vertex counts match |
+| `port/render/render_skeleton.c` | Skeletal models: the joints posed for the picture (`render_skeleton_draw`), the parts' places from them (`render_skeleton_part`): section 12 |
+| `port/include/port/render_skeleton.h`, `game/render/st_render_skeleton.h` | The record of a skeleton's pose (`R_EMIT_SKELETON`) and its recorder |
 | `port/render/render_world.c` | The world drawn through the interpolated camera; the extra blocks chosen from it (`select_blocks`, `block_in_view`) |
 | `port/render/render_2d.c` | The HUD gauges between the ticks (`emit_2d`, `lerp_gauge`) |
 | `port/render/render.c` | Settings and options, the per-picture factor and `RInterp` (`draw_prims`), `--picture-log`, `--dump-pictures`, the exit count |
@@ -52,7 +54,8 @@ The plan is [M2_RENDERER_PLAN.md](M2_RENDERER_PLAN.md) (sections 3, 4 and 6), th
    (`render_pose_to_world`), its translation lerped and its rotation slerped (scale split off by columns;
    elementwise if it is not a rotation), then brought back through the picture's camera. The hands
    (camera-space layer) lerp in camera space. Vertices lerp when the counts match (animated meshes).
-   Camera-space effect sprites (`m->camera`) are drawn as they are.
+   Camera-space effect sprites (`m->camera`) are drawn as they are. The parts of a skeletal model take their places
+   from its joints instead (section 12).
 5. **2D** is the latest record's (the HUD, menus, fades, tints change per tick), except the HUD's weapon and
    magic gauges (`hud_gauges` in `render_2d.c`): the walk tags each primitive that draws a HUD record with the
    record's index (`R2DItem.hud`), and a gauge's corners' x lerp by `t` from the previous record's same gauge
@@ -92,8 +95,8 @@ A snap draws the latest tick as it is (no blend) for the thing that snapped:
 | The cinematic camera's flight ends | the record before is of the flight, this one is not: the camera and every model snap |
 | Area change, loading picture | either record has no world chunk: no interpolation (the arrival's first tick is drawn as it is) |
 | State load (F-load, `--load-state`) | the records are reset; the first tick after the load has no previous record: drawn as it is, interpolation resumes from the next |
-| A part jumps | more than 3000 units in world space (`R_SNAP_PART_DIST`, a creature respawned in place): that part at the latest pose through the picture's camera |
-| Vertices jump | a vertex-animated part's vertex moved more than 3000 units (`R_SNAP_PART_DIST`, through the pose) between the ticks (`part_vertices_jumped`): its latest vertices, not lerped. Area 6's falling corpses (objects 24 and 25) fall by their vertices, then go back up to the ceiling in one tick and fall again; lerped, they flew back up through the picture |
+| A part jumps | more than 3000 units in world space (`R_SNAP_PART_DIST`, a creature respawned in place): that part at the latest pose through the picture's camera. A skeletal model (section 12) jumps whole, when the model itself moved that far: a limb that swings further in a tick is no jump |
+| Vertices jump | every vertex of a vertex-animated part moved more than 3000 units (`R_SNAP_PART_DIST`, through the pose) between the ticks (`part_vertices_jumped`; a part that throws only some of its vertices out that far, area 5's worm biting, is in motion): its latest vertices, not lerped. Area 6's falling corpses (objects 24 and 25) fall by their vertices, then go back up to the ceiling in one tick and fall again; lerped, they flew back up through the picture |
 | New identity | no previous chunk: drawn at its latest pose through the picture's camera |
 | Removed identity | gone at the tick (it is not in the latest record) |
 | Long gap (load, hitch over 300 ms, pause) | `t` = 1 |
@@ -308,7 +311,9 @@ is a picture the PS1 could have drawn:
 - **The models** (`ps_between`, render_model.c): the part's pose for the picture (`part_interp`, the modern path's:
   the world pose lerped and seen through the picture's camera; the hands lerped in camera space) rounded to the GTE's
   (rotation in 4096ths, translation whole), the model-space vertices projected again by RTPS with `MODEL_PROJECT`'s
-  depth-cue p. A part whose rounded pose is the record's keeps the record's vertices. Camera-space parts (the
+  depth-cue p. A vertex-animated part's vertices are lerped first and rounded to whole units
+  (`bt_between_shapes`), as the game's own posing leaves them. A part whose rounded pose and shape are the record's
+  keeps the record's vertices. Camera-space parts (the
   screen-space effects) stay the tick's, as in the modern picture.
 - **The HUD gauges** lerp to whole pixels (render_2d.c `lerp_gauge`); the rest of the 2D is the latest tick's, as
   in the modern picture.
@@ -378,3 +383,43 @@ speed. In real time (`--realtime`, 125%, a 60, 120 and 240 Hz display) the turn 
 **What stays uneven.** With the mouse lead off, the mouse's turn is taken by the ticks as they come, 2 or 3 vblanks of
 movement by turns, so a steady turn with the mouse is uneven at those speeds; the keys' and the sticks' turns are per
 tick and stay even. With Frame Interpolation off the ticks themselves are uneven ([GAMEPLAY.md](GAMEPLAY.md)).
+
+## 12. Skeletal models
+
+About a third of the creatures, many objects and effects, the hands and the versus fighters are skeletons: a clip is a
+list of whole poses, and the game shows the last one the clip's frame has reached. The other models are vertex-animated
+(blended by the frame itself, so they move in every tick) and need only sections 2 and 10. Lerping each part between
+its two places left three faults in the skeletons:
+
+- a clip with fewer poses than ticks stood still in some of them (Dark Spider's walk in 42% of its ticks);
+- a limb that swung more than 3000 units in a tick was taken for a jump and snapped while the body glided;
+- the flat pictures some models carry (node kinds 1, 3 and 4: each is drawn in every 6th, 4th or 8th tick) had no
+  partner in the tick before, so they stepped at the tick rate, ahead of the body.
+
+**The record.** Before a skeletal model's parts comes one `R_EMIT_SKELETON` chunk (`RSkeleton`): the model's place, and
+for every joint its key, its parent and its pose against that parent, in the pose shown (`now`) and in the clip's next
+one (`next`), with how far the clip's frame is between the two (`way`). The next pose is made by running the clip's next
+block on a host copy of the nodes (`game/render/st_render_skeleton.h`); the game's own are only read. A joint's
+translation is cut to 16 bits, as `anim_record_compose` does: clips of the disc hold more there. `RModelPart.joint`
+says which joint a part hangs on.
+
+**The picture** (`render_skeleton_pose`): each tick's joints are first put `way` of the way to their next pose, then
+every joint is interpolated between the ticks against its parent, and the chain is composed again. So a limb swings in
+an arc about the joint it hangs on and stays in one piece. Joints pair by key; one the tick before had not goes along
+with its parent; one that hangs on another parent goes from where it was. The whole model snaps when its own place
+jumped, or when it is another model.
+
+A joint that the game turns to the viewer (node kind 2), and the flat pictures, keep the recorded rotation and move with
+their joint. The flat pictures still flicker as the game draws them.
+
+**What follows from it**
+
+- A picture at a tick shows the pose `way` of the way on, not the game's own: up to one pose ahead of the PS1's, never
+  behind. The game's state (hits, sounds) is not touched.
+- With interpolation off, and headless with one picture per tick (`--render-compare`, state compares), the parts are
+  drawn as recorded.
+- The next pose is not known at the last block of a clip: the model holds it, as the game does. A clip that rests (one
+  pose over many ticks, all the same) stands still.
+- A model of more than 128 joints (`R_SKELETON_ROOM`; the disc's have up to 69) falls back to part by part.
+
+Tests: `test_skeleton` and `test_shapes` in `test_interp.inc`.

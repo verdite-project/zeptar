@@ -3263,6 +3263,7 @@ int main(int argc, char **argv) {
     test_hud_gauges();
     test_hud_damage();
     test_interp();
+    test_skeleton();
     test_texanim();
 #ifdef ST_HAVE_GL
     if (strcmp(mode, "gl") == 0) {
