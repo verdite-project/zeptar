@@ -29,6 +29,7 @@
 #include <port/render_model.h>
 #include <port/render_hooks.h>
 #include "st_render_mesh.h"
+#include "st_render_skeleton.h"
 #include "st_render_fix.h"
 #include "../st_seam.h"
 
@@ -43,9 +44,23 @@ static int owner_layer = R_LAYER_SCENE;
 static int owner_camera;
 /* the last creature drawn: its shadow (a stack copy of the position, no animation) follows it */
 static int last_creature;
+/* the owner's animation (NULL: none): its state, its clip's frame (-1: not known), whether its skeleton is recorded,
+ * and the node after the last one drawn */
+static const StAnimState *owner_anim;
+static int owner_frame;
+static int owner_skeleton;
+static int owner_node;
 
 #define IN_TABLE(p, table) ((const u8 *)(p) >= (const u8 *)(table) && (const u8 *)(p) < (const u8 *)(table) + sizeof(table))
 #define TABLE_SLOT(p, table) ((int)(((const u8 *)(p) - (const u8 *)(table)) / sizeof((table)[0])))
+
+/* the parts that follow are posed by `anim`, at `frame` of its clip */
+static void owner_animation(const StAnimState *anim, int frame) {
+    owner_anim = anim;
+    owner_frame = frame;
+    owner_skeleton = 0;
+    owner_node = 0;
+}
 
 void port_hook_player_draw_equipment_model(unsigned slot) {
     owner_kind = R_KIND_HANDS;
@@ -54,11 +69,13 @@ void port_hook_player_draw_equipment_model(unsigned slot) {
     owner_path = R_PATH_MODEL;
     owner_layer = R_LAYER_HANDS;
     owner_camera = 0;
+    owner_animation(&viewer.slot_anims[slot], viewer.action_timers.halves[slot]);
     render_rec_3d_begin(world_state.packet->cur, 1); /* (the 2D walk skips the packets that follow) */
 }
 
 void port_hook_model_draw(unsigned model, const void *pos, const void *anim, const void *view, unsigned part) {
-    (void)part;
+    int frame = -1;
+
     owner_model = (int)model;
     owner_layer = R_LAYER_SCENE;
     owner_path = R_PATH_MODEL;
@@ -68,15 +85,18 @@ void port_hook_model_draw(unsigned model, const void *pos, const void *anim, con
         owner_kind = R_KIND_CREATURE;
         owner_slot = TABLE_SLOT(pos, vis_table_a.entries);
         last_creature = owner_slot;
+        frame = vis_table_a.entries[owner_slot].anim_frame;
     } else if (IN_TABLE(pos, vis_table_b.entries)) {
         owner_kind = R_KIND_OBJECT;
         owner_slot = TABLE_SLOT(pos, vis_table_b.entries);
+        frame = vis_table_b.entries[owner_slot].anim_frame;
     } else if (IN_TABLE(pos, vis_table_c.entries)) {
         owner_kind = R_KIND_ITEM;
         owner_slot = TABLE_SLOT(pos, vis_table_c.entries);
     } else if (IN_TABLE(pos, effects.slots)) {
         owner_kind = R_KIND_EFFECT;
         owner_slot = TABLE_SLOT(pos, effects.slots);
+        frame = effects.slots[owner_slot].anim_frame;
         owner_path = R_PATH_EFFECT;
     } else if (IN_TABLE(pos, placement_objects.objects)) {
         owner_kind = R_KIND_PLACEMENT;
@@ -92,6 +112,35 @@ void port_hook_model_draw(unsigned model, const void *pos, const void *anim, con
         owner_kind = R_KIND_SHADOW;
         owner_slot = last_creature;
     }
+    /* (parts from 128 up are drawn alone, without a pose) */
+    owner_animation(owner_kind == R_KIND_SHADOW || part >= 128 ? NULL : anim, frame);
+}
+
+/* the node model_draw_list has just drawn as `part`, counted from 1, and before the first of them the skeleton's
+ * record; 0: the part is no skeleton's. Nodes are drawn in their order, those of kinds 1, 3 and 4 in turns */
+static int drawn_joint(unsigned part) {
+    StAnimFile *file = world_state.model_files[owner_model];
+    const StAnimList *list;
+
+    if (owner_anim == NULL || owner_camera || file == NULL || file->animated == 0 || file->node_count == 0 ||
+            owner_anim->set == NULL || SCRATCHPAD->anims != owner_anim->set->list) {
+        return 0;
+    }
+    if (owner_node == 0) {
+        owner_skeleton = skeleton_record(owner_kind, owner_slot, owner_anim->set, file, owner_frame,
+                SCRATCH_MATRIX(SCRATCHPAD));
+    }
+    list = owner_anim->set->list;
+    while (owner_node < list->count) {
+        const StAnimNode *n = &list->nodes[owner_node++];
+        int turns = n->kind == 1 ? 6 : n->kind == 3 ? 4 : n->kind == 4 ? 8 : 1;
+
+        if (n->key != -1 && n->part == part &&
+                (list->count - owner_node) % turns == (int)(world_state.drawn_frames % turns)) {
+            return owner_skeleton ? owner_node : 0;
+        }
+    }
+    return 0;
 }
 
 static void model_part(int drawer, unsigned part, unsigned flags) {
@@ -99,6 +148,7 @@ static void model_part(int drawer, unsigned part, unsigned flags) {
     const MeshHeader *h = sp->header;
     const u8 *faces;
     const StFix *fix = NULL;
+    int joint;
     r_u32 nv, nb, nbf, fb, size, at;
     u8 *base;
     RModelPart *m;
@@ -116,6 +166,7 @@ static void model_part(int drawer, unsigned part, unsigned flags) {
     nb = st_render_normal_bytes(h, faces);
     nbf = st_render_fix_normal_bytes(fix, nb);
     fb = st_render_fix_face_bytes(fix, st_render_face_bytes(h));
+    joint = drawn_joint(part);
     size = st_render_align8(sizeof(RModelPart)) + st_render_align8(nv * sizeof(SVECTOR)) +
            st_render_align8(nv * sizeof(MeshVertex)) + st_render_align8(nbf) + st_render_align8(fb);
     base = render_rec_alloc(R_EMIT_MODEL, R_ID(owner_kind, owner_slot, owner_model, part), size);
@@ -141,6 +192,7 @@ static void model_part(int drawer, unsigned part, unsigned flags) {
     m->clut_base = sp->clut_base;
     m->fixed_key = 0;
     m->made = 0;
+    m->joint = (r_u16)joint;
     st_render_gte_matrix(m->rt, 0);
     st_render_gte_matrix(m->llm, 8);
     st_render_gte_matrix(m->lcm, 16);

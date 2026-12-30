@@ -50,7 +50,8 @@ tick (two chunks with one identity): M2h must pair them by order, or the hook ad
 
 ## 3. The record
 
-One `R_EMIT_MODEL` chunk per part (per node of a skeletal model), in the order the drawers ran.
+One `R_EMIT_MODEL` chunk per part (per node of a skeletal model), in the order the drawers ran. A skeletal model's
+parts follow its `R_EMIT_SKELETON` chunk and name their joint in it (`joint`; [M2_HIGHFPS.md](M2_HIGHFPS.md) section 12).
 See `render_model.h`. Each holds what the drawer was given:
 
 - the drawer (`R_MODEL_NCDS` / `_NCCS` / `_DIV`), its flags, `MESH_MODE` (tints, semi, no depth

@@ -511,6 +511,14 @@ typedef struct {
 int render_model_pose(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RPose *cam, RPose *world,
     int *world_ok);
 
+/* a skeletal model between the ticks (render_skeleton.c; port/render_skeleton.h): poses the joints of an
+ * R_EMIT_SKELETON chunk for the picture (`prev`: the same owner's of the tick before, NULL: none) */
+void render_skeleton_pose(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev);
+/* the place of the part at `joint` (RModelPart.joint) of the skeleton posed last, if that is `owner`'s (its chunk's id),
+ * in the picture's camera space and in the world (the hands: in camera space). `drawn`: the pose the part was recorded
+ * with. 0: no such joint, the part is on its own */
+int render_skeleton_part(const RDrawCtx *ctx, RId owner, int joint, const RPose *drawn, RPose *cam, RPose *world);
+
 /* the primitives of one picture, before ordering */
 typedef struct {
     RPrim *prims;
@@ -556,6 +564,8 @@ typedef struct {
 } R2DHeader;
 
 void render_points_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RDrawList *out);
+/* render_skeleton.c: R_EMIT_SKELETON: no primitives, the joints posed for the parts that follow */
+void render_skeleton_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RDrawList *out);
 void render_2d_draw(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RDrawList *out);
 /* render_status_row.c: the status icon out->prims[from..] (one textured quad, HUD record `record`) moved to its place in
  * the status row, without its background, the part of its time that has passed dark, clockwise from the top. shown: the

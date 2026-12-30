@@ -86,6 +86,7 @@ typedef enum {
     R_EMIT_MODEL,      /* M2d: one model part (port/render_model.h; port/render/render_model.c) */
     R_EMIT_2D,         /* M2e: the 2D primitives of one ordering-table walk (port/render/render_2d.c) */
     R_EMIT_POINTS,     /* small squares in the world (port/render_points.h; port/render/render_points.c) */
+    R_EMIT_SKELETON,   /* a skeletal model's joints, before its parts (port/render_skeleton.h) */
     R_EMIT_COUNT
 } RenderEmitterId;
 

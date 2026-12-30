@@ -51,6 +51,7 @@ typedef struct {
     short rt[3][3];
     int tr[3];
     const PsVertex *screen;
+    const RWorldVec *local; /* the vertices in place of the record's (the PS1 look: between two shapes), or NULL */
 } Part;
 
 static int part_open(const RChunk *chunk, Part *o) {
@@ -66,6 +67,7 @@ static int part_open(const RChunk *chunk, Part *o) {
     memcpy(o->rt, m->rt, sizeof o->rt);
     memcpy(o->tr, m->tr, sizeof o->tr);
     o->screen = NULL;
+    o->local = NULL;
     memcpy(o->light.llm, m->llm, sizeof o->light.llm);
     memcpy(o->light.lcm, m->lcm, sizeof o->light.lcm);
     for (i = 0; i < 3; i++) {
@@ -82,6 +84,9 @@ static const PsVertex zero_screen = { 0, 0, 0, 0 };
 static const RWorldVec *part_vertex(const Part *o, unsigned offset) {
     if (offset + 8u > (unsigned)o->m->n_vertices * 8u) {
         return &zero_vec;
+    }
+    if (o->local != NULL) {
+        return (const RWorldVec *)(const void *)((const unsigned char *)o->local + offset);
     }
     return (const RWorldVec *)(const void *)(o->base + o->m->vertices + offset);
 }
@@ -407,6 +412,11 @@ static const RModelPart *part_prev(const RChunk *chunk, const RChunk *prev) {
     return p;
 }
 
+/* the id of the skeleton the part's joint is of */
+static RId part_skeleton(const RChunk *chunk) {
+    return R_ID(R_ID_KIND(chunk->id), R_ID_SLOT(chunk->id), 0, 0);
+}
+
 /* how far the pose interpolates (0..1: from the previous tick's; 1: the latest's), the camera-space pose to
  * draw and its world pose (*world_ok: there is a camera). Hands are camera space: they interpolate there. */
 static double part_interp(const RDrawCtx *ctx, const RChunk *chunk, const RModelPart *pm, RPose *cam, RPose *world,
@@ -421,7 +431,14 @@ static double part_interp(const RDrawCtx *ctx, const RChunk *chunk, const RModel
     part_pose(m, &cur);
     *cam = cur;
     *world_ok = 0;
-    if (ip == NULL || ip->snap || m->camera) {
+    if (ip == NULL || m->camera) {
+        return 1.0;
+    }
+    if (render_skeleton_part(ctx, part_skeleton(chunk), m->joint, &cur, cam, world)) {
+        *world_ok = !hands;
+        return 1.0; /* (posed whole; its vertices are the model's) */
+    }
+    if (ip->snap) {
         return 1.0;
     }
     if (hands) {
@@ -470,6 +487,7 @@ static double part_interp(const RDrawCtx *ctx, const RChunk *chunk, const RModel
 int render_model_pose(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, RPose *cam, RPose *world,
     int *world_ok) {
     const RModelPart *m;
+    const RChunk *skeleton;
 
     if (chunk->emitter != R_EMIT_MODEL || chunk->size < sizeof *m) {
         return 0;
@@ -477,6 +495,10 @@ int render_model_pose(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *pr
     m = render_chunk_payload(chunk);
     if (m->size > chunk->size) {
         return 0;
+    }
+    skeleton = m->joint != 0 ? render_find_pair(ctx->cur, R_EMIT_SKELETON, part_skeleton(chunk)) : NULL;
+    if (skeleton != NULL) {
+        render_skeleton_pose(ctx, skeleton, render_find_pair(ctx->prev, R_EMIT_SKELETON, skeleton->id));
     }
     (void)part_interp(ctx, chunk, part_prev(chunk, prev), cam, world, world_ok);
     return 1;
@@ -1455,10 +1477,11 @@ static double effect_floor_need(const MVertex *const *v, int n, int key) {
     return need > 0.0 ? need + 4.0 : 0.0;
 }
 
-/* M2h: a vertex-animated part's vertices jumped between the ticks (a vertex moved more than R_SNAP_PART_DIST,
- * measured through the pose: world units): the animation restarted, or set the mesh somewhere else. Area 6's falling
+/* M2h: a vertex-animated part's vertices jumped between the ticks (every one moved more than R_SNAP_PART_DIST, measured
+ * through the pose: world units): the animation restarted, or set the mesh somewhere else. Area 6's falling
  * corpses (objects 24 and 25) drop by their posed vertices, about 800 units a tick, then go back up to the ceiling
- * in one tick (about 9,900 units) and fall again; lerped, the corpse flew back up through the picture. */
+ * in one tick (about 9,900 units) and fall again; lerped, the corpse flew back up through the picture. A shape that
+ * stays where it is and throws a part of itself out as far (area 5's worm biting) is in motion, no jump. */
 static int part_vertices_jumped(const Part *o, const RWorldVec *pv, const RPose *pose) {
     int n = o->m->n_vertices, k, i;
 
@@ -1471,11 +1494,11 @@ static int part_vertices_jumped(const Part *o, const RWorldVec *pv, const RPose 
 
             d2 += e * e;
         }
-        if (d2 > R_SNAP_PART_DIST * R_SNAP_PART_DIST) {
-            return 1;
+        if (d2 <= R_SNAP_PART_DIST * R_SNAP_PART_DIST) {
+            return 0;
         }
     }
-    return 0;
+    return n > 0;
 }
 
 /* set by render_model_draw around modern_part: the part is the first-person shield and drawn transparent */
@@ -1766,9 +1789,10 @@ static void modern_part(const Part *o, const RPose *pose, const RModelPart *pm, 
  * the GTE holds one, the rotation in 4096ths and the translation whole, and its vertices projected again by RTPS
  * (ps_rtp: the UNR divide, whole pixels) with MODEL_PROJECT's depth-cue p. The drawers' replay then culls, keys,
  * lights and subdivides them as on a tick picture. Camera-space parts (screen-space effects) stay the tick's, as in
- * the modern picture. */
+ * the modern picture. A part whose shape changes (vertex animation) is projected in the shape between the ticks'. */
 
 static PsVertex *bt_verts;
+static RWorldVec *bt_shape;
 static int bt_cap;
 static unsigned bt_build = ~0u, bt_index = ~0u;
 static int bt_check;
@@ -1804,25 +1828,63 @@ static void bt_project(const Part *o, const short rt[3][3], const int tr[3], PsV
     }
 }
 
+/* room for a part's `n` vertices; 0: none */
+static int bt_room(int n) {
+    PsVertex *verts;
+    RWorldVec *shape;
+
+    if (n <= bt_cap) {
+        return 1;
+    }
+    verts = realloc(bt_verts, (size_t)n * sizeof *verts);
+    if (verts == NULL) {
+        return 0;
+    }
+    bt_verts = verts;
+    shape = realloc(bt_shape, (size_t)n * sizeof *shape);
+    if (shape == NULL) {
+        return 0;
+    }
+    bt_shape = shape;
+    bt_cap = n;
+    return 1;
+}
+
+/* the part's vertices s of the way from the previous tick's, whole as the game's posed ones; 0: they are the latest
+ * tick's (the same, or they jumped) */
+static int bt_between_shapes(Part *o, const RModelPart *pm, double s, const RPose *pose) {
+    const RModelPart *m = o->m;
+    const RWorldVec *from, *to = (const RWorldVec *)(const void *)(o->base + m->vertices);
+    int k;
+
+    if (pm == NULL || s >= 1.0 || pm->n_vertices != m->n_vertices) {
+        return 0;
+    }
+    from = (const RWorldVec *)(const void *)((const unsigned char *)pm + pm->vertices);
+    if (memcmp(from, to, (size_t)m->n_vertices * sizeof *to) == 0 || part_vertices_jumped(o, from, pose)) {
+        return 0;
+    }
+    for (k = 0; k < m->n_vertices; k++) {
+        bt_shape[k].x = (short)floor(from[k].x + (to[k].x - from[k].x) * s + 0.5);
+        bt_shape[k].y = (short)floor(from[k].y + (to[k].y - from[k].y) * s + 0.5);
+        bt_shape[k].z = (short)floor(from[k].z + (to[k].z - from[k].z) * s + 0.5);
+        bt_shape[k].pad = to[k].pad;
+    }
+    o->local = bt_shape;
+    return 1;
+}
+
 static void ps_between(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *prev, Part *o, unsigned build) {
     const RInterp *ip = ctx->ip;
-    const RModelPart *m = o->m;
+    const RModelPart *m = o->m, *pm = part_prev(chunk, prev);
     RPose cam, world;
+    double s;
     int world_ok, i, j, same = 1;
     short rt[3][3];
     int tr[3];
 
-    if (ip == NULL || m->n_vertices == 0) {
+    if (ip == NULL || m->n_vertices == 0 || !bt_room(m->n_vertices)) {
         return;
-    }
-    if (m->n_vertices > bt_cap) {
-        PsVertex *p = realloc(bt_verts, (size_t)m->n_vertices * sizeof *p);
-
-        if (p == NULL) {
-            return;
-        }
-        bt_verts = p;
-        bt_cap = m->n_vertices;
     }
     if (build != bt_build) {
         /* a new picture: its parts are checked when it is the first of a record */
@@ -1839,10 +1901,10 @@ static void ps_between(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *p
         render_ps1_interp.parts_differ +=
             memcmp(bt_verts, o->base + m->screen, (size_t)m->n_vertices * sizeof *bt_verts) != 0;
     }
-    if (!ip->on) {
+    if (!ip->on && m->joint == 0) {
         return;
     }
-    (void)part_interp(ctx, chunk, part_prev(chunk, prev), &cam, &world, &world_ok);
+    s = part_interp(ctx, chunk, pm, &cam, &world, &world_ok);
     for (i = 0; i < 3; i++) {
         tr[i] = (int)floor(cam.t[i] + 0.5);
         same &= tr[i] == m->tr[i];
@@ -1851,7 +1913,7 @@ static void ps_between(const RDrawCtx *ctx, const RChunk *chunk, const RChunk *p
             same &= rt[i][j] == m->rt[i][j];
         }
     }
-    if (same) {
+    if (!bt_between_shapes(o, pm, s, &cam) && same) {
         return; /* (it stands where the tick has it: the record's vertices) */
     }
     memcpy(o->rt, rt, sizeof rt);

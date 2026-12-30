@@ -607,6 +607,7 @@ add_library(st_render OBJECT
     port/render/render_mesh.c
     port/render/render_frame.c
     port/render/render_interp.c
+    port/render/render_skeleton.c
     port/platform/cinematic_math.c
     port/render/render_texanim.c
     port/render/render_pipeline.c)
