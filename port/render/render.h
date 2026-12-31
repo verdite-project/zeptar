@@ -99,6 +99,9 @@ typedef struct {
     int fast_menu_loads;  /* a pause-menu page's load is hidden and not paced to real time (1 with a window, 0
                              headless, as retail, unless given; -1 until the options are read; port/sdk/menu_load.c);
                              the game runs every vblank either way */
+    int quick_interactions; /* picking up, talking, reading and warping keep the player waiting less, a person says all
+                             their lines in one talk, and a line can be skipped (port/quick_interactions.h; 1 with a
+                             window, 0 headless; -1 until the options are read) */
     int seamless_doors;   /* a door to another area opens onto it, seen and walked into (docs/SEAMLESS.md; 0,
                              default: the Modern preset turns it on) */
     int run_button;       /* a button to run, as in King's Field II and III (game/st_run.c, docs/GAMEPLAY.md; 0,

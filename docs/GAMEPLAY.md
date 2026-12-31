@@ -255,6 +255,49 @@ such packet; nothing is left out then).
   to the title); on, 10 (the load itself), and the log reports the quads left out, none unmatched.
 - The state comparison (15 schedules) matches with the default on: the setting changes no game state.
 
+## Quick Interactions
+
+| Setting | Command line | F1 menu | Default |
+| --- | --- | --- | --- |
+| `quick_interactions` (settings.ini) | `--quick-interactions 0\|1` | Gameplay, "Quick Interactions" | 1 with a window; 0 headless unless given |
+
+Picking up an item, talking, reading a sign and warping each take the controls away for a transition. With the setting on
+those pass four times as fast at Game Speed 100, a spoken line can be skipped, a person says everything in one talk, and a menu
+does not wait for an area's title.
+
+| | The game (decomp names) | Off, at 100% | On |
+| --- | --- | --- | --- |
+| Item up to the eye, and away | `ground_item_pick_up`: 16 ticks each | 1.1 s each | 0.27 s each |
+| Before and after a spoken line | `creature_talk`: as long as the speaker's gestures (32 ticks for area 11's), 24 without one | 2.1 s each | 0.5 s each |
+| The line's words fading out | `talk_draw_overlay`: 16 ticks | 1.1 s | 0.27 s |
+| A sign opening, and closing | `talk_show_message`: 32 ticks each | 2.1 s each | 0.5 s each |
+| A warp's fade out, and in | `fade_run_frames`: 17 ticks each | 1.1 s each | 0.28 s each |
+| Opening a menu, or saving, after entering an area | `area_draw_entry_fade`: waits for the title to go | up to 6 s | at once, when the area is loaded |
+
+- **How**: such a tick lasts one vblank instead of the game speed's 2 to 5 (`st_quick_interactions_tick`, asked by `VSync`,
+  port/sdk/etc.c). Every tick is still run, so what the game does is the same; the world outside does not move in these
+  loops on the PS1 either. The statuses' timers go by ticks, so poison takes no more than it did.
+- **At the game's speed**: an item held up to be looked at, a line being heard, a sign being read, scripted scenes' own
+  movements, the player's death and the fade that ends the game.
+- **Skipping a line**: Examine or Cancel (`PAD_ACTION_EVENT`, `PAD_ACTION_MAGIC_MENU`) once the line has begun, the shops' too. A press from
+  before it does not count. The game is told that the line began over 3600 vblanks ago (`viewer.xa_start_tick`), its own
+  test for one that never ends, and stops the voice itself.
+- **Whole conversations**: six people have a conversation the game gives one line per talk (`game_progress.talk_counts`). With
+  the setting on the next line follows in the same talk, the screen kept dark between them, as King's Field III's
+  conversations run through their pages; skipping goes to the next line. The people, by voice (`CreatureType.talk_id`): 0 area
+  1's man by the altar (4 lines), 5 Auriel in area 11 (3), 24 and 25 (Akryal) in area 10, 21 in area 17, 34 in area 26 (2 each).
+  A talk begun half way goes on from there. No area event runs within a talk, so what follows a conversation (a gift, a
+  person leaving) comes after its last line, as it does after the last talk without the setting.
+  Every other voice with several lines speaks them on events (a boss's death, a door, an attack) and is left alone: the
+  table is `conversations` in port/platform/quick_interactions.c.
+- **The title**: the menu buttons, or examining a save point, end it once nothing loads (`entry_fade_start` -1, as the
+  game leaves it).
+- Off in a replay of retail (`--input`, `--timing`), as Instant Menus is, and while the cinematic camera has the game in slow motion.
+
+Code: `game/st_quick_interactions.c`, `port/platform/quick_interactions.c`; the decomp is unedited. Tests:
+`st_quick_interactions_test`, and with the disc `quick_interactions_item`, `_back`, `_talk`, `_skip`, `_conversation`, `_sign`, `_warp`, `_title`
+(`cmake/quick_interactions_check.cmake`: the vblanks without the controls, with it off and on).
+
 ## No loading screens in the pause menu
 
 | Setting | Command line | F1 menu | Default |

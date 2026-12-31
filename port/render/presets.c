@@ -37,9 +37,10 @@ static const struct {
     /* a controller: the PS1's buttons and sticks (analog), Balanced keeps the buttons with twin sticks, Modern has its own */
     { "controller_layout", { "classic", "classic", "souls" } },
     { "stick_controls", { "tank", "twin", "twin" } },
-    /* loading screens and black gone, play the same: Balanced and Modern */
+    /* loading screens, black and long transitions gone, play the same: Balanced and Modern */
     { "skip_area_blackout", { "0", "1", "1" } },
     { "fast_menu_loads", { "0", "1", "1" } },
+    { "quick_interactions", { "0", "1", "1" } },
     /* conveniences, and the doors without loading screens and Enemy Tracking (the two changes to play a preset makes): Modern only */
     { "seamless_doors", { "0", "0", "1" } },
     { "enemy_tracking", { "off", "off", "auto" } }, /* (against Modern's own fast turning) */

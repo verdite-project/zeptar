@@ -114,6 +114,7 @@ live; none needs a restart.
 | | | Auto Unlock | `auto_key` | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Skip Blackout | `skip_area_blackout` (new) | 0, 1 | yes (native, modern; display only; [GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Instant Menus | `fast_menu_loads` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md) "No loading screens in the pause menu") |
+| | | Quick Interactions | `quick_interactions` (new) | 0, 1 | yes: the next tick, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | Enemies | Enemy Tracking (new) | `enemy_tracking` | off, auto | yes: the next tick, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Shot Leading (new) | `shot_leading` | 0, 1 | yes: the next shot ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | Bug Fixes | Weapon Elements, Focus and Speed Gauges | `fix_weapon_element`, `fix_focus_speed` | 0, 1 | yes ([STATS.md](STATS.md)) |

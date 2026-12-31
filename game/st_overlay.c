@@ -30,6 +30,7 @@
 #include <port/cinematic.h>
 #include <port/fx_test.h>
 #include <port/stats.h>
+#include <port/quick_interactions.h>
 #include <port/replay.h>
 #include <port/seam.h>
 #include <port/savestate.h>
@@ -86,6 +87,7 @@ static void counted_frame_hook(void) {
     if (put_back || warped) { /* (put back: on firm ground) */
         return;
     }
+    st_quick_interactions_frame();
     st_auto_key_frame(); /* --auto-key-test's steps (game/st_auto_key.c); none: nothing */
     st_stats_frame();    /* --stats-test's steps and durations (game/st_stats.c); none: nothing */
     st_fx_test_frame();  /* --fx-test's steps (game/st_fx_test.c); none: nothing */
