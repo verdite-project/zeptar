@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include <port/disc.h>
+#include <port/disc_release.h>
 
 #include "data_dir.h"
 
@@ -30,62 +31,6 @@ static int ends_with(const char *text, const char *end) {
     return 1;
 }
 
-int port_disc_boot_program(const char *cnf, size_t size, char *out, size_t out_size) {
-    size_t at = 0;
-
-    /* "BOOT = cdrom:\SLUS_008.63;1": the program after "cdrom:" and its backslashes, up to ';' or the line's end */
-    while (at < size) {
-        size_t line_end = at;
-        size_t i;
-
-        while (line_end < size && cnf[line_end] != '\n' && cnf[line_end] != '\r') {
-            line_end++;
-        }
-        for (i = at; i + 4 <= line_end && (cnf[i] == ' ' || cnf[i] == '\t'); i++) {
-        }
-        if (i + 4 <= line_end && strncmp(cnf + i, "BOOT", 4) == 0) {
-            size_t p;
-
-            for (p = i + 4; p + 6 <= line_end; p++) {
-                if (strncmp(cnf + p, "cdrom:", 6) == 0) {
-                    size_t start = p + 6, end, n;
-
-                    while (start < line_end && (cnf[start] == '\\' || cnf[start] == '/')) {
-                        start++;
-                    }
-                    for (end = start; end < line_end && cnf[end] != ';' && cnf[end] != ' '; end++) {
-                    }
-                    n = end - start;
-                    if (n == 0 || n + 1 > out_size) {
-                        return -1;
-                    }
-                    memcpy(out, cnf + start, n);
-                    out[n] = '\0';
-                    return 0;
-                }
-            }
-        }
-        at = line_end + 1;
-    }
-    return -1;
-}
-
-/* a file's first 2048 bytes (SYSTEM.CNF is a few dozen), 0 on success */
-static int read_small_file(const char *name, char *out, size_t *size) {
-    unsigned int lba, bytes;
-    unsigned char raw[2340];
-
-    if (port_disc_find(name, &lba, &bytes) != 0 || port_disc_read_raw(lba, raw) != 0) {
-        return -1;
-    }
-    if (bytes > 2048) {
-        bytes = 2048;
-    }
-    memcpy(out, raw + 12, bytes);
-    *size = bytes;
-    return 0;
-}
-
 /* "SLUS_008.63" as a disc's label writes it: "SLUS-00863" */
 static void serial_text(const char *program, char *out, size_t size) {
     size_t n = 0;
@@ -100,10 +45,21 @@ static void serial_text(const char *program, char *out, size_t size) {
     out[n] = '\0';
 }
 
+/* "North America (SLUS-00863) or Japan (SLPS-01420)" */
+static void releases_text(char *out, size_t size) {
+    const PortDiscRelease *release;
+    size_t n = 0;
+    int i;
+
+    out[0] = '\0';
+    for (i = 0; (release = port_disc_release_at(i)) != NULL && n < size; i++) {
+        n += (size_t)snprintf(out + n, size - n, "%s%s (%s)", i > 0 ? " or " : "", release->region, release->serial);
+    }
+}
+
 int port_disc_check(const char *path, char *why, size_t why_size) {
-    char cnf[2048];
-    char program[64], serial[64], text[256];
-    size_t size = 0;
+    char program[64], serial[64], releases[128], text[320];
+    int boots;
     unsigned int lba, bytes;
     FILE *f;
 
@@ -127,19 +83,19 @@ int port_disc_check(const char *path, char *why, size_t why_size) {
                                : "Unsupported file. Use a .bin/.cue or .iso disc image.");
         return -1;
     }
-    if (read_small_file("\\SYSTEM.CNF;1", cnf, &size) != 0) {
+    boots = port_disc_boot_program_read(program, sizeof program);
+    if (boots == -1) {
         say(why, why_size, "That disc has no SYSTEM.CNF, so it is not a PS1 game disc.");
         return -1;
     }
-    if (port_disc_boot_program(cnf, size, program, sizeof program) != 0) {
+    if (boots != 0) {
         say(why, why_size, "That disc's SYSTEM.CNF names no program, so it is not a PS1 game disc.");
         return -1;
     }
-    if (strcmp(program, PORT_DISC_BOOT_PROGRAM) != 0) {
+    if (port_disc_release_by_boot(program) == NULL) {
         serial_text(program, serial, sizeof serial);
-        snprintf(text, sizeof text,
-                 "Wrong disc (%s). Zeptar requires Shadow Tower for North America (SLUS-00863).",
-                 serial);
+        releases_text(releases, sizeof releases);
+        snprintf(text, sizeof text, "Wrong disc (%s). Zeptar requires Shadow Tower for %s.", serial, releases);
         say(why, why_size, text);
         return -1;
     }

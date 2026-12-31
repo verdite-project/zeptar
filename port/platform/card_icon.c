@@ -5,15 +5,10 @@
 #include <string.h>
 
 #include <port/disc.h>
+#include <port/disc_release.h>
 
-/* card_save_game's tables in ST.EXE (decomp/src/game/save/card.c: cluts[7][16], then icons[7][256], two pictures of
- * 128 bytes each: the card screen shows them in turn) */
-#define PALETTES_AT 8828u
-#define PICTURES_AT 9052u
-#define PICTURES_OF_A_SAVE 2u
-#define RURUFON 6u
-#define SCYTHE_RAISED 1u /* the second of her two: it fills the square, the first is narrow */
-
+/* Her palette and the second of her pictures (the scythe raised: it fills the square, the first is narrow) in card_save_game's
+ * tables in ST.EXE (decomp/src/game/save/card.c) are where the disc's release says */
 #define SECTOR_BYTES 2048u
 #define SECTOR_DATA 12u /* where a raw sector's data starts (port_disc_read_raw) */
 
@@ -48,9 +43,8 @@ static uint32_t hash_of(uint32_t hash, const unsigned char *bytes, unsigned int 
 }
 
 int port_card_icon_read(PortCardIcon *out) {
-    const unsigned int palette_at = PALETTES_AT + RURUFON * PORT_CARD_ICON_PALETTE_BYTES;
-    const unsigned int picture_at =
-        PICTURES_AT + (RURUFON * PICTURES_OF_A_SAVE + SCYTHE_RAISED) * PORT_CARD_ICON_PIXEL_BYTES;
+    const PortDiscRelease *release = port_disc_release();
+    const unsigned int palette_at = release->card_palette_at, picture_at = release->card_picture_at;
     unsigned char palette[PORT_CARD_ICON_PALETTE_BYTES], pixels[PORT_CARD_ICON_PIXEL_BYTES];
     unsigned int lba, size;
 

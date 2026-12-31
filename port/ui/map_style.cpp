@@ -20,6 +20,7 @@
 
 extern "C" {
 #include <port/names.h>
+#include <port/utf8.h>
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 }
 
@@ -211,9 +212,11 @@ void draw_icon(ArtImage &image, int x0, int y0, const Drawing &d, bool small, bo
 }
 
 // ---- The sheet: the font's glyphs and the icons in one texture -----------------------------------------------------
-const int CELL = 14, COLUMNS = 16, FIRST = 32, CHARS = 96; // (a glyph's 12 and air)
-const int ICONS_Y = CELL * (CHARS / COLUMNS), SHEET_W = 256, SHEET_H = ICONS_Y + ICON_CELL * 4 + 2;
-int advance[CHARS];  // each character's width in the font's pixels, 0: not in the font
+const int CELL = 14, COLUMNS = 16, FIRST = 32, ASCII = 96; // (a glyph's 12 and air)
+const int SHEET_W = 256, ICONS_H = ICON_CELL * 4 + 2, MOST_PAST_ASCII = 1024;
+std::vector<int> advance; // each place's glyph's width in the font's pixels, 0: not in the font. ASCII, then `others`
+std::vector<unsigned> others; // the disc's characters past ASCII (a Japanese disc's)
+int icons_y, sheet_h;
 bool font_read;
 
 int cell_of(int which, bool small, bool hollow) { // (56 cells: four rows of 16)
@@ -225,19 +228,25 @@ Texture *sheet() {
     if (found != textures.end()) {
         return found->second.get();
     }
+    others.resize(MOST_PAST_ASCII);
+    others.resize(size_t(st_names_font_characters(0, others.data(), MOST_PAST_ASCII)));
+    const int places = ASCII + int(others.size());
+    advance.assign(size_t(places), 0);
+    icons_y = CELL * ((places + COLUMNS - 1) / COLUMNS);
+    sheet_h = icons_y + ICONS_H;
     ArtImage image;
     image.width = SHEET_W;
-    image.height = SHEET_H;
-    image.rgba.assign(size_t(SHEET_W) * SHEET_H * 4, 0);
+    image.height = sheet_h;
+    image.rgba.assign(size_t(SHEET_W) * size_t(sheet_h) * 4, 0);
     font_read = false;
-    for (int i = 0; i < CHARS; i++) {
+    for (int i = 0; i < places; i++) {
         unsigned short px[12 * 12];
         int w = 0, h = 0;
-        advance[i] = 0;
-        if (st_names_font_glyph(0, FIRST + i, px, &w, &h) != 0 || w <= 0 || w > 12 || h > 12) {
+        const unsigned character = i < ASCII ? unsigned(FIRST + i) : others[size_t(i - ASCII)];
+        if (st_names_font_glyph(0, character, px, &w, &h) != 0 || w <= 0 || w > 12 || h > 12) {
             continue;
         }
-        advance[i] = w;
+        advance[size_t(i)] = w;
         font_read = true;
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
@@ -254,7 +263,7 @@ Texture *sheet() {
     for (int i = 0; i < ICON_COUNT; i++) {
         for (int k = 0; k < 4; k++) {
             int cell = cell_of(i, (k & 1) != 0, (k & 2) != 0);
-            draw_icon(image, cell % 16 * ICON_CELL, ICONS_Y + 1 + cell / 16 * ICON_CELL, drawing(i), (k & 1) != 0,
+            draw_icon(image, cell % 16 * ICON_CELL, icons_y + 1 + cell / 16 * ICON_CELL, drawing(i), (k & 1) != 0,
                       (k & 2) != 0);
         }
     }
@@ -288,9 +297,9 @@ void image(Texture *t, ImVec2 lo, ImVec2 hi, float u0, float v0, float u1, float
 }
 
 // the character drawn for c: a capital for a small letter, and for one the font does not have the nearest it has
-int drawn_char(unsigned char c) {
+int drawn_char(int c) {
     int n = c >= 'a' && c <= 'z' ? c - 32 : c;
-    auto has = [](int k) { return k >= FIRST && k < FIRST + CHARS && advance[k - FIRST] > 0; };
+    auto has = [](int k) { return k >= FIRST && k < FIRST + ASCII && advance[size_t(k - FIRST)] > 0; };
     if (has(n)) {
         return n;
     }
@@ -301,6 +310,15 @@ int drawn_char(unsigned char c) {
         }
     }
     return has('?') ? '?' : ' ';
+}
+
+// the place in the sheet of the character at *s, and *s on to the next one
+int next_place(const char *&s) {
+    int bytes = 1;
+    const unsigned c = port_utf8_character(s, unsigned(std::strlen(s)), &bytes);
+    s += bytes;
+    const auto other = std::find(others.begin(), others.end(), c);
+    return other != others.end() ? ASCII + int(other - others.begin()) : drawn_char(int(c)) - FIRST;
 }
 
 } // namespace
@@ -362,8 +380,8 @@ ImU32 faded(ImU32 c, float alpha) {
 float text_width(const char *s, float scale) {
     sheet();
     float w = 0.0f;
-    for (; *s != 0; s++) {
-        w += (float)advance[drawn_char((unsigned char)*s) - FIRST];
+    while (*s != 0) {
+        w += (float)advance[size_t(next_place(s))];
     }
     return w * scale;
 }
@@ -380,15 +398,15 @@ void text(float x, float y, float scale, ImU32 colour, const char *s, Edge edge)
     dl->PushTexture(t->data.GetTexRef());
     auto line = [&](float dx, float dy, ImU32 c) {
         float at = x + dx;
-        for (const char *p = s; *p != 0; p++) {
-            int i = drawn_char((unsigned char)*p) - FIRST;
+        for (const char *p = s; *p != 0;) {
+            const int i = next_place(p);
             if (i != 0) {
-                float u = (float)(i % COLUMNS * CELL + 1), v = (float)(i / COLUMNS * CELL + 1), w = (float)advance[i];
+                float u = (float)(i % COLUMNS * CELL + 1), v = (float)(i / COLUMNS * CELL + 1), w = (float)advance[size_t(i)];
                 dl->PrimReserve(6, 4);
                 dl->PrimRectUV(ImVec2(at, y + dy), ImVec2(at + w * scale, y + dy + 12.0f * scale),
-                               ImVec2(u / SHEET_W, v / SHEET_H), ImVec2((u + w) / SHEET_W, (v + 12.0f) / SHEET_H), c);
+                               ImVec2(u / SHEET_W, v / (float)sheet_h), ImVec2((u + w) / SHEET_W, (v + 12.0f) / (float)sheet_h), c);
             }
-            at += (float)advance[i] * scale;
+            at += (float)advance[size_t(i)] * scale;
         }
     };
     float o = std::max(1.0f, std::floor(scale + 0.5f));
@@ -568,7 +586,7 @@ void icon(Icon which, ImVec2 c, float width, bool hollow, float alpha, bool smal
     int cell = cell_of(which, small, hollow);
     // (an icon of an odd width has its middle pixel half a pixel left of its cell's middle)
     ImVec2 lo(std::floor(c.x - half + q * 0.5f + 0.5f), std::floor(c.y - half + q * 0.5f + 0.5f));
-    float u = (float)(cell % 16 * ICON_CELL), v = (float)(ICONS_Y + 1 + cell / 16 * ICON_CELL);
+    float u = (float)(cell % 16 * ICON_CELL), v = (float)(icons_y + 1 + cell / 16 * ICON_CELL);
     image(t, lo, ImVec2(lo.x + half * 2.0f, lo.y + half * 2.0f), u, v, u + ICON_CELL, v + ICON_CELL,
           IM_COL32(255, 255, 255, (int)(alpha * 255.0f + 0.5f)));
 }

@@ -16,6 +16,8 @@ int port_disc_open(const char *path);
  * the 2340 bytes after the sync pattern (header, subheader, data, EDC/ECC), as a
  * mode 2 sector holds them. 0 on success. */
 int port_disc_read_raw(unsigned int lba, unsigned char out[2340]);
+/* A sector no disc has, the last a CD's clock can name (99:59.74): a data sector of zeros */
+#define PORT_DISC_EMPTY_SECTOR 449849u
 /* finds a file by its ISO 9660 path ("\ST\COM\FDAT.T;1"): its first sector and size; 0 on success */
 int port_disc_find(const char *path, unsigned int *lba, unsigned int *size);
 
@@ -31,6 +33,10 @@ typedef struct {
     void (*done)(void);
 } PortDiscWatch;
 void port_disc_watch(const PortDiscWatch *watch);
+
+/* What changes a data sector of the image as it is read (port/platform/disc_fixes.c): its 2048 bytes. NULL: nothing */
+typedef void (*PortDiscCorrect)(unsigned int lba, unsigned char data[2048]);
+void port_disc_correct(PortDiscCorrect correct);
 
 /* What is put over the disc (port/mods/disc_files.cpp): asked before the image is. NULL: nothing. */
 typedef struct {

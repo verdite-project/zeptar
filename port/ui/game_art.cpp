@@ -6,10 +6,12 @@
 #include <cmath>
 #include <cstring>
 #include <initializer_list>
+#include <string>
 #include <utility>
 
 extern "C" {
 #include <port/disc.h>
+#include <port/disc_release.h>
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 }
 
@@ -370,6 +372,10 @@ constexpr Letters title_new_game[] = {
     {40, 104, 224, 10}, {51, 134, 224, 9}, {61, 215, 192, 12},       {74, 206, 192, 9}, // G A M E
 };
 
+// the Japanese disc's page has its titles in Japanese, and at other places
+constexpr Letters title_load_japanese[] = {{0, 0, 192, 48}, {48, 48, 192, 48}};
+constexpr Letters title_save_japanese[] = {{0, 0, 192, 48}, {48, 208, 192, 48}};
+
 struct Named {
     const char *name;
     ArtImage (*cut)(const Vram &);
@@ -380,6 +386,8 @@ const Named pieces[] = {
     {"title-load", [](const Vram &v) { return title(v, 87, title_load); }},
     {"title-save", [](const Vram &v) { return title(v, 87, title_save); }},
     {"title-new-game", [](const Vram &v) { return title(v, 84, title_new_game); }},
+    {"title-load-japanese", [](const Vram &v) { return title(v, 96, title_load_japanese); }},
+    {"title-save-japanese", [](const Vram &v) { return title(v, 96, title_save_japanese); }},
     {"slider", [](const Vram &v) { return piece(v, 0, 160, 96, 14, clut_plates, Blend::half); }},
     {"knob", [](const Vram &v) { return piece(v, 96, 160, 5, 5, clut_plates, Blend::opaque); }},
     {"pad-triangle", [](const Vram &v) { return piece(v, 0, 128, 16, 16, clut_green, Blend::opaque); }},
@@ -572,6 +580,9 @@ std::optional<ArtImage> game_art(std::string_view name) {
     const Vram *vram = disc_vram();
     if (vram == nullptr) {
         return std::nullopt;
+    }
+    if (name.starts_with("title-") && port_disc_release()->language == PORT_LANGUAGE_JAPANESE) {
+        return cut_game_art(*vram, std::string(name) + "-japanese"); // (it has no letters for NEW GAME: nullopt)
     }
     return cut_game_art(*vram, name);
 }

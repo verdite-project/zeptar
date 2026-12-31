@@ -93,6 +93,17 @@ int main(void) {
     intro_skip_program(3);
     check(intro_skip_buttons(CROSS | UP) == (CROSS | UP), "play: every button as it is");
 
+    /* a movie the disc has not: another plays in its place and ends with its first picture; the next plays on */
+    intro_skip_buttons(0);
+    intro_skip_program(0);
+    intro_skip_absent_movie();
+    intro_skip_stream_set();
+    check(intro_skip_take_stream_end(), "the absent movie's stand-in ends");
+    intro_skip_stream_unset();
+    intro_skip_stream_set();
+    check(!intro_skip_take_stream_end(), "the movie after it does not");
+    intro_skip_stream_unset();
+
     if (failures == 0) {
         printf("intro_skip: ok\n");
     }

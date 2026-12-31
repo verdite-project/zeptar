@@ -33,6 +33,7 @@ static int start_only; /* OPTXT.EXE or END.EXE is */
 static int start_left; /* vblanks START is still given for a press there */
 static int streaming; /* a movie's stream ring is set */
 static int pending; /* a skip was asked for and has not taken effect */
+static int absent; /* the next movie is not on the disc (intro_skip_absent_movie) */
 static int cut; /* a skip ended the movie whose ring is set */
 static unsigned int held_before; /* the skip buttons held at the last vblank */
 static unsigned int masked; /* skip buttons kept from the game until released */
@@ -41,6 +42,7 @@ void intro_skip_program(int program) {
     watching = program == PROGRAM_STR;
     start_only = program == PROGRAM_OPTXT || program == PROGRAM_END;
     pending = 0;
+    absent = 0;
     cut = 0;
     start_left = 0;
     masked |= held_before; /* (the press that ended the program before does nothing in this one) */
@@ -70,7 +72,12 @@ unsigned int intro_skip_buttons(unsigned int held) {
 void intro_skip_stream_set(void) {
     streaming = 1;
     cut = 0;
-    pending = 0; /* a press between movies has skipped up to this one */
+    pending = absent; /* a press between movies has skipped up to this one */
+    absent = 0;
+}
+
+void intro_skip_absent_movie(void) {
+    absent = 1;
 }
 
 int intro_skip_stream_unset(void) {

@@ -143,7 +143,7 @@ const unsigned char *save_thumb_kept(int *, int *) { return nullptr; }
 namespace hud {
 int button_width(std::string_view binding, int) { return binding.starts_with("Pad ") ? 16 : 6 * int(binding.size()) + 6; }
 int button(Canvas &, int, int, std::string_view binding, int across) { return button_width(binding, across); }
-void art_at(Canvas &, int, int, std::string_view) {}
+bool art_at(Canvas &, int, int, std::string_view) { return true; }
 } // namespace hud
 
 namespace {

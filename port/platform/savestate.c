@@ -44,6 +44,7 @@
 #include <link.h>
 #endif
 
+#include <port/disc_release.h>
 #include <port/mods.h>
 #include <port/asan.h>
 #include <port/automap.h>
@@ -559,7 +560,7 @@ static int save(int slot, const char *file, int quick, int64_t stamp) {
     w->header.version = STATE_VERSION;
     w->header.header_size = sizeof(StateHeader);
     w->header.build_id = port_build_id();
-    w->header.mods = port_mods_fingerprint();
+    w->header.mods = port_mods_fingerprint() ^ port_disc_release_mark();
     w->header.time = quick ? stamp : port_run_time();
     w->header.vblank = port_vblank_count;
     w->header.frames = port_frame_hook_calls;
@@ -627,12 +628,12 @@ static int load(int slot, const char *file, const char *quick_name) {
         port_state_notify("Cannot load %s: it was saved by another build", name);
         return 0;
     }
-    if (header.mods != port_mods_fingerprint()) {
+    if (header.mods != (port_mods_fingerprint() ^ port_disc_release_mark())) {
         free(body);
         if (quick_name != NULL) {
             port_quick_exact_failed("state with other mods");
         } else {
-            port_state_notify("Cannot load %s: it was saved with other mods on", name);
+            port_state_notify("Cannot load %s: it was saved with other mods on, or another disc", name);
         }
         return 0;
     }

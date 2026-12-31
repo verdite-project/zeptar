@@ -67,10 +67,16 @@ int st_names_ring_spells(int item);
 /* any message of a STAT.T message table (members 0..4), lines split by '\n'; NULL past the table */
 const char *st_names_message(int member, int id);
 
-/* the font picture's cell for printable ASCII character `c` (member 0: the 320-wide pages' font, 1: the 640x240
- * screens'), a half-width cell where the font has one: its w x h colours into out (at most 12 x 12; 15-bit, bit 15
- * the semi-transparency bit, 0x0000 transparent). 0 found, -1 none */
-int st_names_font_glyph(int member, int c, unsigned short *out, int *w, int *h);
+/* a character's cell in a font picture (member 0: the 320-wide pages' font, 1: the 640x240 screens'), a half-width one
+ * where the font has one: `c` is Unicode (the Japanese release's fonts have kana and kanji), its w x h colours go into out
+ * (15-bit, bit 15 the semi-transparency bit, 0x0000 transparent; no side longer than ST_NAMES_GLYPH_SIDE, or than
+ * ST_NAMES_PAGE_GLYPH_SIDE in the pages' font). 0 found, -1 none */
+#define ST_NAMES_GLYPH_SIDE 14
+#define ST_NAMES_PAGE_GLYPH_SIDE 12
+int st_names_font_glyph(int member, unsigned int c, unsigned short *out, int *w, int *h);
+/* the characters past ASCII st_names_font_glyph has of a font, up to `room` of them into out; how many (0 with the North
+ * American disc's names, which are ASCII) */
+int st_names_font_characters(int member, unsigned int *out, int room);
 
 /* glyph codes the names use that no table entry decodes (shown as "{code}"); after a load */
 int st_names_unknown_glyphs(void);

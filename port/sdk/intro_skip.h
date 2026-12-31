@@ -21,6 +21,8 @@ unsigned int intro_skip_buttons(unsigned int held);
 void intro_skip_stream_set(void);
 /* ... the latter nonzero when a skip ended it, in the middle of its picture */
 int intro_skip_stream_unset(void);
+/* the disc has not the movie that comes next: another plays in its place, and ends with its first picture */
+void intro_skip_absent_movie(void);
 /* StGetNext hands out a frame: nonzero (once per skip) when it is to be the movie's last */
 int intro_skip_take_stream_end(void);
 /* VSync: nonzero while a skip between movies is passing (the wait returns at once) */

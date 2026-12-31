@@ -135,16 +135,27 @@ void port_hook_vs_setup_frame(void) {
     }
 }
 
-/* text in the 640x240 screens' font (port/platform/names.c has its character order): capitals and spaces */
+/* text in the 640x240 screens' font (port/platform/names.c has its character order): capitals and spaces. A word at a
+ * time: the Japanese disc's font has no blank where the North American one has it */
 static void draw_text(const char *text, int x, int y) {
+    CVECTOR *style = &VS_MENU_SCRATCH->style[0];
+    const int across = (style->cd & 0x7c) >> 2;
     u16 glyphs[32];
-    int n = 0;
 
-    for (; *text != 0 && n < 31; text++) {
-        glyphs[n++] = *text >= 'A' && *text <= 'Z' ? 23 + (*text - 'A') : 49 /* a blank */;
+    while (*text != 0) {
+        int n = 0;
+
+        for (; *text >= 'A' && *text <= 'Z' && n < 31; text++) {
+            glyphs[n++] = 23 + (*text - 'A');
+        }
+        glyphs[n] = 0xffff;
+        ui_draw_text(glyphs, x, y, style);
+        x += n * across;
+        if (*text != 0 && n < 31) { /* a blank */
+            text++;
+            x += across;
+        }
     }
-    glyphs[n] = 0xffff;
-    ui_draw_text(glyphs, x, y, &VS_MENU_SCRATCH->style[0]);
 }
 
 /* the opponent's line, as menu_vs_setup_draw_options draws its own seven */

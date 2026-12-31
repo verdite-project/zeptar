@@ -4,11 +4,11 @@
 
 #include "hud_canvas.h"
 
-extern "C" int st_names_font_glyph(int member, int c, unsigned short *out, int *w, int *h) {
-    if (c == '$' || c == '%') {
+extern "C" int st_names_font_glyph(int member, unsigned int c, unsigned short *out, int *w, int *h) {
+    if (c == '$' || c == '%' || c == 0xe9) {
         return -1;
     }
-    *w = member == 1 || c == 'M' ? 12 : 6;
+    *w = member == 1 || c == 'M' || c > 0x2e80 ? 12 : 6;
     *h = member == 1 ? 10 : 12;
     for (int i = 0; i < *w * *h; i++) {
         out[i] = 0x7fff;
@@ -60,10 +60,15 @@ void test_words() {
     CHECK(hud::text_width(Font::page, "ab c") == 24);
     CHECK(hud::text_width(Font::page, "M$") == 11 + 6);
     CHECK(hud::text_width(Font::wide, "A%") == 22); // (the percent sign is the canvas's own)
-    CHECK(hud::text_width(Font::page, "\xc3\xa9") == 12); // (bytes no font has: spaces)
+    CHECK(hud::text_width(Font::page, "\xc3\xa9") == 6); // (a letter no font has: a space)
+    CHECK(hud::text_width(Font::page, "\xe3\x82\xa2") == 11); // (a wide one, less its last column)
 
     const auto lines = hud::wrap(Font::page, "ONE  TWO THREEFOUR F", 42);
     CHECK(lines.size() == 3 && lines[0] == "ONE TWO" && lines[1] == "THREEFOUR" && lines[2] == "F");
+    // Japanese breaks between any two letters, and is never cut inside one
+    const auto japanese = hud::wrap(Font::page, "\xe3\x82\xa2\xe3\x82\xa4\xe3\x82\xa6 A", 24);
+    CHECK(japanese.size() == 2 && japanese[0] == "\xe3\x82\xa2\xe3\x82\xa4" && japanese[1] == "\xe3\x82\xa6 A");
+    CHECK(hud::cut_short(Font::page, "\xe3\x82\xa2\xe3\x82\xa4\xe3\x82\xa6", 30) == "\xe3\x82\xa2..");
     CHECK(hud::wrap(Font::page, "", 42).empty() && hud::wrap(Font::page, "   ", 42).empty());
 }
 

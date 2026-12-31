@@ -84,7 +84,7 @@ const std::string disc_page_rml = std::string(R"(
 		<h2 id="drop-heading">Drop your disc here</h2>
 		<p id="drop-sub" class="dim">)") + drop_sub + R"(</p>
 	</div>
-	<p>Requires the Shadow Tower SLUS-00863 disc image.</p>
+	<p>Requires a disc image of Shadow Tower: SLUS-00863 (North America) or SLPS-01420 (Japan).</p>
 	<p id="disc-error" class="error"></p>
 	<div id="path-row" class="row hidden">
 		<input id="path" type="text" data-enter="use-path"/>

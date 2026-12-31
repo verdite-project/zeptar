@@ -6,6 +6,7 @@
 #include <optional>
 #include <utility>
 
+#include <port/disc_release.h>
 #include <port/names.h>
 
 namespace port::mods {
@@ -26,12 +27,26 @@ constexpr NameTable kTables[] = {
 
 // Characters in the order of their codes, from `first` on (port/platform/names.c, low_runs and high_runs)
 struct Run {
-    std::uint16_t first;
+    std::uint16_t first = 0;
     std::string_view characters;
 };
+using Runs = std::array<Run, 7>;
 constexpr std::string_view kCapitals = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-constexpr std::array<Run, 6> kLowRuns{{{2, "0123456789+-*/.,?!#&'()"}, {26, "|:;<>\""}, {32, " "}, {33, kCapitals}, {59, "[]"}, {62, "=~"}}};
-constexpr std::array<Run, 6> kHighRuns{{{4, "0123456789/~+-."}, {23, kCapitals}, {49, " "}, {50, "'()"}, {0, ""}, {0, ""}}};
+constexpr Runs kLowRuns{{{2, "0123456789+-*/.,?!#&'()"}, {26, "|:;<>\""}, {32, " "}, {33, kCapitals}, {59, "[]"}, {62, "=~"}, {}}};
+constexpr Runs kHighRuns{{{4, "0123456789/~+-."}, {23, kCapitals}, {49, " "}, {50, "'()"}, {}, {}, {}}};
+// The Japanese release's fonts have the same signs in front, their Latin letters elsewhere, and kana and kanji after
+// them; the 640x240 screens' has a blank cell before its figures and no "'()"
+constexpr Runs kJapaneseLowRuns{
+    {{2, "0123456789+-*/.,?!#"}, {22, "'()"}, {26, "|:;<>\""}, {32, " "}, {81, kCapitals}, {59, "[]"}, {62, "="}}};
+constexpr Runs kJapaneseHighRuns{{{4, "0123456789/~+-."}, {23, kCapitals}, {2, " "}, {}, {}, {}, {}}};
+constexpr std::string_view kNotInJapaneseHigh = "'()"; // left out, rather than refusing a whole name for one
+
+const Runs &runs_of(bool japanese, bool low_font) {
+    if (japanese) {
+        return low_font ? kJapaneseLowRuns : kJapaneseHighRuns;
+    }
+    return low_font ? kLowRuns : kHighRuns;
+}
 
 unsigned half_at(const std::vector<std::uint8_t> &in, std::size_t at) { return in[at] | static_cast<unsigned>(in[at + 1]) << 8; }
 
@@ -42,6 +57,8 @@ void put_half(std::vector<std::uint8_t> &out, std::size_t at, std::size_t value)
 
 // nullopt with `wrong`: the character the font does not have
 std::optional<Codes> codes_of(const std::string &text, bool low_font, char &wrong) {
+    const bool japanese = port_disc_release()->language == PORT_LANGUAGE_JAPANESE;
+    const Runs &runs = runs_of(japanese, low_font);
     Codes out;
     for (const char given : text) {
         if (given == '\n') {
@@ -49,9 +66,11 @@ std::optional<Codes> codes_of(const std::string &text, bool low_font, char &wron
             continue;
         }
         const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(given)));
-        const auto &runs = low_font ? kLowRuns : kHighRuns;
         const auto run = std::ranges::find_if(runs, [c](const Run &one) { return one.characters.find(c) != std::string_view::npos; });
         if (run == runs.end()) {
+            if (japanese && !low_font && kNotInJapaneseHigh.find(c) != std::string_view::npos) {
+                continue;
+            }
             wrong = given;
             return std::nullopt;
         }

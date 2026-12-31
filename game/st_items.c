@@ -24,6 +24,8 @@
 #include <port/area_room.h>
 #include <port/areas.h>
 
+#include "release_text.h"
+
 #define BIT_WORD(id) ((id) / 32)
 #define BIT_OF(id) (1u << ((id) % 32))
 #define DROPS_EACH 16 /* on the ground: entries 32 to 47 by creatures, 48 to 63 by the player */
@@ -42,6 +44,7 @@ void port_hook_equip_info_words(int item) {
     const int x = 16, y = 152; /* (under its name, where the disc's pictures have theirs) */
     const unsigned short *words = port_item_text(item, PORT_ITEM_DESCRIPTION, PORT_ITEM_FONT_WIDE);
 
+    release_lay_word_grid(RELEASE_ITEM_WORDS_X, RELEASE_ITEM_WORDS_Y, RELEASE_ITEM_WORDS_ROWS);
     if (words != NULL) {
         ui_draw_text((u16 *)words, x, y, &MENU_SCRATCH->style[0]);
     }

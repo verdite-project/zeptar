@@ -51,6 +51,8 @@
 #define ZEPTAR_STRING2(x) #x
 #define ZEPTAR_STRING(x) ZEPTAR_STRING2(x)
 
+#include <port/disc_release.h>
+
 extern "C" {
 int render_view_has_world(void); // (port/render/render.h: the setup's Lighting page)
 void render_lighting_bypass(int on);
@@ -1125,7 +1127,8 @@ std::string heading_rml() {
     if (name == "Key Bindings") {
         name = "Bindings"; // (the game's titles have no K)
     }
-    if (has_carved_letters(name)) {
+    // (another language's disc has its titles in its own letters)
+    if (port_disc_release()->language == PORT_LANGUAGE_ENGLISH && has_carved_letters(name)) {
         return "<img class=\"carved\" src=\"game-art:" + std::string(carved_prefix) + std::string(name) + "\"/>";
     }
     std::string out = "<plain>";

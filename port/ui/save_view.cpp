@@ -325,7 +325,9 @@ void SaveView::draw(Canvas &canvas, const SaveSheet &sheet, uint64_t now_ms) {
     canvas.fill(left + panel.x, panel.y + panel.h, panel.w, hud::rows - panel.y - panel.h, behind_prompts); // (the pause menu)
     canvas.fill(left + panel.x, panel.y, panel.w, panel.h, border);
     canvas.fill(left + panel.x + 2, panel.y + 1, panel.w - 4, panel.h - 2, inside);
-    hud::art_at(canvas, left + title_x, title_y, title_name(sheet.title));
+    if (!hud::art_at(canvas, left + title_x, title_y, title_name(sheet.title)) && sheet.title == SaveTitle::new_game) {
+        canvas.text(Font::page, left + title_x, where_y, "NEW GAME", Ink::text); // (a Japanese disc has no such title)
+    }
     const int count_w = sheet.count.empty() ? 0 : hud::text_width(Font::page, sheet.count) + 12;
     canvas.text_right(Font::page, left + right_edge, where_y, sheet.count, Ink::text);
     canvas.text_right(Font::page, left + right_edge - count_w, where_y,

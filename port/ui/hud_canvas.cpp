@@ -6,9 +6,11 @@
 #include <cmath>
 #include <cstddef>
 #include <optional>
+#include <unordered_map>
 
 extern "C" {
 #include <port/names.h>
+#include <port/utf8.h>
 }
 
 namespace hud {
@@ -19,10 +21,10 @@ constexpr int space_width = 6;
 
 struct Glyph {
     int width = 0, height = 0;
-    std::array<unsigned short, 12 * 12> texels{};
+    std::array<unsigned short, ST_NAMES_GLYPH_SIDE * ST_NAMES_GLYPH_SIDE> texels{};
 
-    // (the letters of a 12-wide cell stand 11 apart)
-    int advance() const { return width == 12 ? 11 : width; }
+    // (the letters of a full cell stand a texel closer)
+    int advance() const { return width >= 12 ? width - 1 : width; }
 };
 
 // versus mode's font has no percent sign: this one is drawn in its strokes and its shades, light at the top
@@ -44,24 +46,36 @@ Glyph percent_sign() {
     return glyph;
 }
 
-char capital(char c) {
-    return c >= 'a' && c <= 'z' ? char(c - 'a' + 'A') : c;
+unsigned capital(unsigned c) {
+    return c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c;
+}
+
+// `text` a character at a time
+struct Character {
+    unsigned code;
+    size_t bytes;
+};
+
+Character character_at(std::string_view text, size_t at) {
+    int bytes = 1;
+    const unsigned code = port_utf8_character(text.data() + at, unsigned(text.size() - at), &bytes);
+    return {code, size_t(bytes)};
 }
 
 // nullptr: the font has none (or the disc's names are not read yet: asked again the next time)
-const Glyph *glyph_of(Font font, char c) {
-    static std::array<std::array<std::optional<Glyph>, 128>, 2> kept;
-    const int code = static_cast<unsigned char>(capital(c));
-    if (code <= ' ' || code >= 127) {
+const Glyph *glyph_of(Font font, unsigned c) {
+    static std::array<std::unordered_map<unsigned, std::optional<Glyph>>, 2> kept;
+    const unsigned code = capital(c);
+    if (code <= ' ') {
         return nullptr;
     }
-    std::optional<Glyph> &slot = kept[size_t(font)][size_t(code)];
+    std::optional<Glyph> &slot = kept[size_t(font)][code];
     if (!slot) {
         Glyph glyph;
         if (font == Font::wide && code == '%') {
             slot = percent_sign();
         } else if (st_names_font_glyph(font == Font::wide ? 1 : 0, code, glyph.texels.data(), &glyph.width, &glyph.height) == 0 &&
-                   glyph.width > 0 && glyph.width <= 12 && glyph.height > 0 && glyph.height <= 12) {
+                   glyph.width > 0 && glyph.width <= ST_NAMES_GLYPH_SIDE && glyph.height > 0 && glyph.height <= ST_NAMES_GLYPH_SIDE) {
             slot = glyph;
         }
     }
@@ -88,11 +102,37 @@ uint8_t shaded(unsigned texel, int shift, uint8_t tint) {
 
 int text_width(Font font, std::string_view text) {
     int width = 0;
-    for (char c : text) {
-        const Glyph *glyph = glyph_of(font, c);
+    for (size_t at = 0; at < text.size();) {
+        const Character c = character_at(text, at);
+        const Glyph *glyph = glyph_of(font, c.code);
         width += glyph != nullptr ? glyph->advance() : space_width;
+        at += c.bytes;
     }
     return width;
+}
+
+// how many bytes of `text`, whole characters, fit in `width`
+static size_t fitting(Font font, std::string_view text, int width) {
+    size_t count = 0;
+    while (count < text.size()) {
+        const size_t next = count + character_at(text, count).bytes;
+        if (text_width(font, text.substr(0, next)) > width) {
+            break;
+        }
+        count = next;
+    }
+    return count;
+}
+
+static bool has_wide(std::string_view text) {
+    for (size_t at = 0; at < text.size();) {
+        const Character c = character_at(text, at);
+        if (port_utf8_is_wide(c.code)) {
+            return true;
+        }
+        at += c.bytes;
+    }
+    return false;
 }
 
 std::vector<std::string> wrap(Font font, std::string_view text, int width) {
@@ -111,21 +151,21 @@ std::vector<std::string> wrap(Font font, std::string_view text, int width) {
             lines.push_back(line);
             longer = std::string(word);
         }
+        // (Japanese has no spaces: its lines break between any two letters)
+        while (has_wide(longer) && text_width(font, longer) > width) {
+            const size_t fits = std::max(fitting(font, longer, width), character_at(longer, 0).bytes);
+            if (fits >= longer.size()) {
+                break;
+            }
+            lines.push_back(longer.substr(0, fits));
+            longer.erase(0, fits);
+        }
         line = std::move(longer);
     }
     if (!line.empty()) {
         lines.push_back(line);
     }
     return lines;
-}
-
-// how many characters of `text` fit in `width`
-static size_t fitting(Font font, std::string_view text, int width) {
-    size_t count = 0;
-    while (count < text.size() && text_width(font, text.substr(0, count + 1)) <= width) {
-        count++;
-    }
-    return count;
 }
 
 std::string cut_short(Font font, std::string_view text, int width) {
@@ -137,12 +177,17 @@ std::string cut_short(Font font, std::string_view text, int width) {
 
 std::string passing(Font font, std::string_view text, int width, uint64_t ms) {
     constexpr uint64_t rest_ms = 1000, letter_ms = 160;
-    size_t last = 0; // the first letter in view once the end is
-    while (last < text.size() && text_width(font, text.substr(last)) > width) {
-        last++;
+    std::vector<size_t> starts; // where each letter that can be the first in view begins, up to the one the end shows with
+    for (size_t at = 0; at < text.size(); at += character_at(text, at).bytes) {
+        starts.push_back(at);
+        if (text_width(font, text.substr(at)) <= width) {
+            break;
+        }
     }
+    const size_t last = starts.empty() ? 0 : starts.size() - 1;
     const uint64_t moving_ms = last * letter_ms, at = ms % (rest_ms + moving_ms + rest_ms);
-    const size_t from = at < rest_ms ? 0 : std::min(last, size_t((at - rest_ms) / letter_ms) + (last > 0 ? 1 : 0));
+    const size_t first = at < rest_ms ? 0 : std::min(last, size_t((at - rest_ms) / letter_ms) + (last > 0 ? 1 : 0));
+    const size_t from = starts.empty() ? 0 : starts[first];
     const std::string_view rest = text.substr(from);
     return std::string(rest.substr(0, fitting(font, rest, width)));
 }
@@ -226,8 +271,10 @@ int Canvas::text(Font font, int x, int y, std::string_view text, Ink ink) {
     int end = x;
     for (int shadow = 1; shadow >= 0; shadow--) { // (all the shadows first: none falls on a letter)
         int at = x;
-        for (char c : text) {
-            const Glyph *glyph = glyph_of(font, c);
+        for (size_t byte = 0; byte < text.size();) {
+            const Character c = character_at(text, byte);
+            const Glyph *glyph = glyph_of(font, c.code);
+            byte += c.bytes;
             if (glyph == nullptr) {
                 at += space_width;
                 continue;

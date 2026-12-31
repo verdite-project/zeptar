@@ -38,6 +38,7 @@
 #include <port/merged_equip.h>
 #include <port/names.h>
 #include <port/page_words.h>
+#include <port/release_text.h>
 #include <port/render_record.h>
 
 #include "st_merged_equip.h"
@@ -192,9 +193,14 @@ static int is_overloaded(void) {
     return viewer.equip_weight / 10 > viewer.equip_weight_limit / 10;
 }
 
-/* what is worn against what can be carried, in pounds and tenths; how many letters that took */
+/* an item's or a load's weight in tenths, in the unit of the disc's words */
+static int shown_tenths(int kilogram_tenths) {
+    return port_shown_weight_tenths(port_disc_release()->language, kilogram_tenths);
+}
+
+/* what is worn against what can be carried; how many letters that took */
 static int write_load(int right, int y) {
-    const int worn = viewer.equip_weight * 1000 / 454, most = viewer.equip_weight_limit * 1000 / 454;
+    const int worn = shown_tenths(viewer.equip_weight), most = shown_tenths(viewer.equip_weight_limit);
     char text[4 * FIGURE_ROOM];
 
     __builtin_snprintf(text, sizeof text, "%d.%d/%d.%d", worn / 10, worn % 10, most / 10, most % 10);
@@ -443,7 +449,7 @@ static void write_item(void) {
     if (vis_table_c.types[item].max_durability != 0) {
         write_labelled_durability(item, x, FOOT_Y);
     }
-    tenths = vis_table_c.types[item].weight * 1000 / 454;
+    tenths = shown_tenths(vis_table_c.types[item].weight);
     if (tenths != 0) {
         __builtin_snprintf(text, sizeof text, "WGT %d.%d", tenths / 10, tenths % 10);
         port_page_words_right(x + 24 * LETTER, FOOT_Y, PORT_INK_TEXT, text);

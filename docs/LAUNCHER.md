@@ -48,7 +48,7 @@ escaped; `launcher/report_lines.h`, Verdite1's) on stdout, mixed with its ordina
 | `zeptar --check-disc PATH` | `@progress 0.5 Checking the disc`, then `@disc FULLPATH` and `@done` (exit 0) or `@error WHY` (exit 1) |
 
 The check (`port/platform/disc_check.c`, `port_disc_check`) is the game's own: the image opened by `port_disc_open`,
-SYSTEM.CNF's `BOOT` line must name `SLUS_008.63` (Shadow Tower, North America), and `\ST\COM\FDAT.T` must be there. A
+SYSTEM.CNF's `BOOT` line must name `SLUS_008.63` (Shadow Tower, North America) or `SLPS_014.20` (Japan; docs/DISCS.md), and `\ST\COM\FDAT.T` must be there. A
 `.chd` is refused with the chdman command that makes a `.cue`/`.bin` of it. A good disc is remembered in `disc.txt` in
 the data folder; without `--disc` or `ST_DISC` the game starts on it (`port/platform/main.c`).
 

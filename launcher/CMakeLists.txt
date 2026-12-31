@@ -49,7 +49,7 @@ target_include_directories(st_launcher_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} $
     ${CMAKE_SOURCE_DIR}/port/include)
 target_compile_options(st_launcher_core PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${ST_LAUNCHER_FLAGS}> $<$<COMPILE_LANGUAGE:C>:-Wall -Wextra>)
 target_compile_definitions(st_launcher_core PRIVATE ZEPTAR_VERSION="${ZEPTAR_VERSION}")
-target_link_libraries(st_launcher_core PUBLIC st_update_core st_cjson st_monocypher)
+target_link_libraries(st_launcher_core PUBLIC st_update_core st_cjson st_monocypher st_disc_release)
 if(WIN32)
     target_link_libraries(st_launcher_core PUBLIC ole32 shell32 uuid) # (desktop_icon_windows.cpp)
 endif()
@@ -93,7 +93,7 @@ add_executable(zeptar_launcher main.cpp session.cpp setup_pages.cpp stopped_page
     update_page.cpp update_offer.cpp self_update.cpp mod_page.cpp ${ST_LAUNCHER_INSTALLATION} port_log.cpp
     ${CMAKE_BINARY_DIR}/gen/launcher_files.cpp
     # the F1 menu's drawn pictures (the lenses: port/ui/game_art.h), with the disc reader it is built with
-    ${CMAKE_SOURCE_DIR}/port/ui/game_art.cpp ${CMAKE_SOURCE_DIR}/port/platform/disc.c)
+    ${CMAKE_SOURCE_DIR}/port/ui/game_art.cpp ${CMAKE_SOURCE_DIR}/port/platform/disc.c ${CMAKE_SOURCE_DIR}/port/platform/disc_release_read.c)
 set_target_properties(zeptar_launcher PROPERTIES OUTPUT_NAME zeptar-launcher CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}) # (beside zeptar, which it runs)
 target_include_directories(zeptar_launcher PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/port/ui

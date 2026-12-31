@@ -17,6 +17,7 @@ static unsigned int sector_count;
 static char image_path[1024];
 static const PortDiscWatch *watch; /* NULL: nothing looks on */
 static const PortDiscOver *put_over; /* NULL: the image as it is */
+static PortDiscCorrect correct_sector; /* NULL: the sectors as they are */
 
 unsigned int port_disc_sectors(void) {
     return image == NULL ? 0 : sector_count;
@@ -24,6 +25,10 @@ unsigned int port_disc_sectors(void) {
 
 void port_disc_put_over(const PortDiscOver *over) {
     put_over = over;
+}
+
+void port_disc_correct(PortDiscCorrect correct) {
+    correct_sector = correct;
 }
 
 const char *port_disc_image(unsigned int *bytes) {
@@ -130,6 +135,10 @@ int port_disc_read_raw(unsigned int lba, unsigned char out[2340]) {
     if (image == NULL) {
         return -1;
     }
+    if (lba == PORT_DISC_EMPTY_SECTOR) {
+        empty_data_sector(out);
+        return 0;
+    }
     if (lba >= sector_count) {
         const unsigned char *data = NULL;
 
@@ -164,6 +173,9 @@ int port_disc_read_raw(unsigned int lba, unsigned char out[2340]) {
             return -1;
         }
         memcpy(out, raw + 12, 2340);
+        if (correct_sector != NULL) {
+            correct_sector(lba, out + 12);
+        }
         return 0;
     }
     /* an .iso keeps only the data: the rest is made up around it */
@@ -171,6 +183,9 @@ int port_disc_read_raw(unsigned int lba, unsigned char out[2340]) {
     ok = fread(out + 12, 1, 2048, image) == 2048;
     if (watch != NULL) {
         watch->done();
+    }
+    if (ok && correct_sector != NULL) {
+        correct_sector(lba, out + 12);
     }
     return ok ? 0 : -1;
 }

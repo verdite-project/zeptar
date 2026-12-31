@@ -8,6 +8,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <unordered_map>
+#include <vector>
 
 extern "C" {
 #include <port/names.h>
@@ -22,8 +24,9 @@ constexpr int cell_px = 12;         // a cell's height (and a full-width cell's 
 constexpr int space_px = 6;         // a half-width cell
 constexpr int line_px = 14;         // the cell and a pixel above and below
 constexpr int atlas_cell = 14;      // a glyph's place in the atlas (12 and air, so no glyph bleeds into the next)
-constexpr int atlas_columns = 16, atlas_rows = 6;
-constexpr int first_char = 32, char_count = atlas_columns * atlas_rows; // ASCII 32 .. 127
+constexpr int atlas_columns = 16;
+constexpr int first_char = 32, ascii_count = 96; // ASCII 32 .. 127, then the disc's own past ASCII
+constexpr int most_past_ascii = 1024;
 constexpr int max_scale = 15;
 constexpr const char *atlas_prefix = "game-font:";
 
@@ -33,43 +36,71 @@ struct Glyph {
     std::array<uint16_t, cell_px * cell_px> colours{};
 };
 
-// The characters as the font has them, read once
-const std::array<Glyph, char_count> &glyphs() {
-    static std::array<Glyph, char_count> all;
-    static bool read;
-    if (!read) {
-        read = true;
-        for (int i = 0; i < char_count; i++) {
-            Glyph &g = all[size_t(i)];
-            int w = 0, h = 0;
-            g.ink = st_names_font_glyph(font_member, first_char + i, g.colours.data(), &w, &h) == 0 && w > 0 &&
-                    h > 0 && w <= cell_px && h <= cell_px;
-            if (g.ink) {
-                g.w = w;
-                g.h = h;
-            }
-        }
+struct Letters {
+    std::vector<Glyph> glyphs;                 // in the atlas's order: ASCII, then the others
+    std::unordered_map<unsigned, int> indices; // of the others, by character
+};
+
+Glyph read_glyph(unsigned character) {
+    Glyph g;
+    int w = 0, h = 0;
+    g.ink = st_names_font_glyph(font_member, character, g.colours.data(), &w, &h) == 0 && w > 0 && h > 0 &&
+            w <= cell_px && h <= cell_px;
+    if (g.ink) {
+        g.w = w;
+        g.h = h;
     }
+    return g;
+}
+
+// The characters as the font has them, read once
+const Letters &letters() {
+    static const Letters all = [] {
+        Letters read;
+        std::vector<unsigned> others(most_past_ascii);
+        others.resize(size_t(st_names_font_characters(font_member, others.data(), most_past_ascii)));
+        for (int i = 0; i < ascii_count; i++) {
+            read.glyphs.push_back(read_glyph(unsigned(first_char + i)));
+        }
+        for (unsigned character : others) {
+            read.indices.emplace(character, int(read.glyphs.size()));
+            read.glyphs.push_back(read_glyph(character));
+        }
+        return read;
+    }();
     return all;
 }
 
-// The character drawn for c: capitals for small letters, '?' for one the font does not have, ' ' kept
-int drawn_char(Rml::Character character) {
+const Glyph &glyph(int index) {
+    return letters().glyphs[size_t(index)];
+}
+
+int atlas_rows() {
+    return (int(letters().glyphs.size()) + atlas_columns - 1) / atlas_columns;
+}
+
+constexpr int space = 0; // a space's index
+
+// The glyph drawn for a character: capitals for small letters, '?' for one the font does not have
+int glyph_index(Rml::Character character) {
     int c = int(character);
+    if (const auto found = letters().indices.find(unsigned(c)); found != letters().indices.end()) {
+        return found->second;
+    }
     if (c >= 'a' && c <= 'z') {
         c -= 'a' - 'A';
     }
     if (c == ' ' || c == 0xa0) {
-        return ' ';
+        return space;
     }
-    if (c < first_char || c >= first_char + char_count || !glyphs()[size_t(c - first_char)].ink) {
-        return '?';
+    if (c < first_char || c >= first_char + ascii_count || !glyph(c - first_char).ink) {
+        return '?' - first_char;
     }
-    return c;
+    return c - first_char;
 }
 
-int advance_px(int c) {
-    return c == ' ' ? space_px : glyphs()[size_t(c - first_char)].w;
+int advance_px(int index) {
+    return index == space ? space_px : glyph(index).w;
 }
 
 int scale_of(Rml::FontFaceHandle handle) {
@@ -79,7 +110,7 @@ int scale_of(Rml::FontFaceHandle handle) {
 } // namespace
 
 bool GameFont::available() {
-    return glyphs()['A' - first_char].ink;
+    return glyph('A' - first_char).ink;
 }
 
 Rml::FontFaceHandle GameFont::GetFontFaceHandle(const Rml::String &, Rml::Style::FontStyle, Rml::Style::FontWeight,
@@ -111,7 +142,7 @@ int GameFont::GetStringWidth(Rml::FontFaceHandle handle, Rml::StringView string,
     int k = scale_of(handle);
     float width = 0.0f;
     for (Rml::StringIteratorU8 it(string); it; ++it) {
-        width += float(advance_px(drawn_char(*it)) * k) + text_shaping_context.letter_spacing;
+        width += float(advance_px(glyph_index(*it)) * k) + text_shaping_context.letter_spacing;
     }
     return int(std::lround(width));
 }
@@ -134,15 +165,14 @@ int GameFont::GenerateString(Rml::RenderManager &render_manager, Rml::FontFaceHa
         tint.blue = faded(colour.blue);
         tint.alpha = faded(colour.alpha);
     }
-    const float atlas_w = float(atlas_columns * atlas_cell), atlas_h = float(atlas_rows * atlas_cell);
+    const float atlas_w = float(atlas_columns * atlas_cell), atlas_h = float(atlas_rows() * atlas_cell);
     // whole pixels: the glyphs drawn texel for texel stay sharp
     float x = std::round(position.x);
     const float top = std::round(position.y) - float(cell_px * k);
     for (Rml::StringIteratorU8 it(string); it; ++it) {
-        int c = drawn_char(*it);
-        if (c != ' ') {
-            const Glyph &g = glyphs()[size_t(c - first_char)];
-            int cell = c - first_char;
+        const int cell = glyph_index(*it);
+        if (cell != space) {
+            const Glyph &g = glyph(cell);
             float u0 = float(cell % atlas_columns * atlas_cell) / atlas_w;
             float v0 = float(cell / atlas_columns * atlas_cell) / atlas_h;
             float u1 = u0 + float(g.w) / atlas_w, v1 = v0 + float(g.h) / atlas_h;
@@ -156,7 +186,7 @@ int GameFont::GenerateString(Rml::RenderManager &render_manager, Rml::FontFaceHa
                 text.mesh.indices.push_back(base + i);
             }
         }
-        x += float(advance_px(c) * k) + text_shaping_context.letter_spacing;
+        x += float(advance_px(cell) * k) + text_shaping_context.letter_spacing;
     }
     int width = int(std::lround(x - std::round(position.x)));
     if (!text.mesh.indices.empty()) {
@@ -186,10 +216,10 @@ std::optional<ArtImage> font_atlas(std::string_view source) {
     }
     ArtImage atlas;
     atlas.width = atlas_columns * atlas_cell * k;
-    atlas.height = atlas_rows * atlas_cell * k;
+    atlas.height = atlas_rows() * atlas_cell * k;
     atlas.rgba.assign(size_t(atlas.width) * size_t(atlas.height) * 4, 0);
-    for (int cell = 0; cell < char_count; cell++) {
-        const Glyph &g = glyphs()[size_t(cell)];
+    for (int cell = 0; cell < int(letters().glyphs.size()); cell++) {
+        const Glyph &g = glyph(cell);
         if (!g.ink) {
             continue;
         }

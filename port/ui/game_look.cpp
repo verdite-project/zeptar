@@ -47,7 +47,7 @@ int game_char(ImWchar c) {
 }
 
 bool font_glyph(ImWchar c, unsigned short *px, int *w, int *h) {
-    return c > ' ' && c < 127 && st_names_font_glyph(0, game_char(c), px, w, h) == 0;
+    return c > ' ' && st_names_font_glyph(0, game_char(c), px, w, h) == 0;
 }
 
 bool font_src_init(ImFontAtlas *, ImFontConfig *) {
