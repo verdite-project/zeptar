@@ -75,7 +75,7 @@ static void expect_preview_sliders_live() {
     }
 }
 
-// Each key once, in its tab (docs/F1_MENU.md's table): what a page holds, and none of the 84 settings left out
+// Each key once, in its tab (docs/F1_MENU.md's table): what a page holds, and none of the 85 settings left out
 static void expect_tabs() {
     static const struct {
         const char *key, *tab;
@@ -83,7 +83,7 @@ static void expect_tabs() {
                   {"scale", "graphics"},       {"status_display", "interface"}, {"automap", "interface"},
                   {"hud_fade", "interface"},   {"shield_size", "graphics"},     {"fast_menu_loads", "gameplay"},
                   {"ui_scale", "menu"},        {"versus_time", "gameplay"},
-                  {"stats_overlay", "interface"}, {"potions_first", "interface"}, {"texture_deband", "graphics"}};
+                  {"stats_overlay", "interface"}, {"potions_first", "interface"}, {"item_categories", "interface"}, {"texture_deband", "graphics"}};
     std::map<std::string, std::string> tab_of;
     auto add = [&tab_of](const menu::Row *rows, int count, const char *tab) {
         for (int k = 0; k < count; k++) {
@@ -100,7 +100,7 @@ static void expect_tabs() {
     }
     const menu::Row *own = menu::menu_option_rows(&options); // (General's Menu; the developers' Tools)
     add(own, options, "menu");
-    constexpr size_t settings_in_all = 84; // (a new setting: one more)
+    constexpr size_t settings_in_all = 85; // (a new setting: one more)
     if (tab_of.size() != settings_in_all) {
         std::printf("FAIL: %zu settings in the tables, not %zu\n", tab_of.size(), settings_in_all);
         failures++;

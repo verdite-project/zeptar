@@ -128,6 +128,7 @@ typedef struct {
     int gpu;              /* RENDER_GPU_*: read once, when the window opens */
     int potions_first;    /* the item use page lists the healing and magic potions first (1, default; gameplay;
                              game/st_use_item.c); 0: retail's item id order */
+    int item_categories;  /* the item use page opens on categories (port/item_categories.h; 0, default) */
     /* the CRT filter (docs/M2_FEATURES.md, "CRT filter"): native, the PS1 look too; the whole game picture (the HUD
      * included) through a tube as it is presented, the F1 menu and the OSD over it untouched */
     int crt;              /* RENDER_CRT_*: off (default), subtle, strong, or custom (the crt_* values below) */

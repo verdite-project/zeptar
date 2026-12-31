@@ -83,6 +83,7 @@ constexpr SetupRowRef gameplay_rows[] = {
     setting("gameplay", "Skip Blackout"),
     setting("gameplay", "Instant Menus"),
     setting("interface", "Potions First"),
+    setting("interface", "Item Categories"),
     heading("Bug Fixes"),
     setting("gameplay", "Weapon Elements"),
     setting("gameplay", "Focus and Speed Gauges"),

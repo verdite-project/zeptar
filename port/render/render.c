@@ -21,6 +21,7 @@
 #include <port/control_schemes.h>
 #include <port/controls.h>
 #include <port/gameplay.h>
+#include <port/item_categories.h>
 #include <port/hud_fade.h>
 #include <port/status_hud.h>
 #include <port/stats.h>
@@ -158,6 +159,7 @@ RenderSettings render_settings = {
     0,             /* instant_wasd: off, the game's own walking */
     RENDER_GPU_UNSET, /* gpu: vulkan with a window, gl headless (render_options_done) */
     1,             /* potions_first: on */
+    0,             /* item_categories: off */
     RENDER_CRT_OFF, /* crt: off */
     CRT_SCANLINES_DEFAULT, /* crt_scanlines */
     CRT_MASK_DEFAULT, /* crt_mask */
@@ -523,6 +525,8 @@ static int set_option(const char *key, const char *value) {
         return on_off(value, &render_settings.skip_area_blackout);
     } else if (strcmp(key, "potions_first") == 0) {
         return on_off(value, &render_settings.potions_first);
+    } else if (strcmp(key, "item_categories") == 0) {
+        return on_off(value, &render_settings.item_categories);
     } else if (strcmp(key, "pad_glyphs") == 0) {
         /* ("game": an older version's word for the game's own PlayStation buttons) */
         return name_index(strcmp(value, "game") == 0 ? "playstation" : value, pad_glyphs_names,
@@ -630,7 +634,7 @@ static const char *const option_names[] = {
     "smooth_shading", "texture_deband", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "crt", "crt_scanlines", "crt_mask", "crt_mask_kind", "crt_curvature", "crt_glow",
     "fov", "auto_key", "fast_menu_loads", "seamless_doors", "geometry_fixes", "run_button", "walk_speed", "skip_area_blackout", "status_display", "hud_fade", "game_speed", "gpu",
-    "potions_first",
+    "potions_first", "item_categories",
     /* the controller's button pictures (port/ui/pad_glyphs.h) */
     "pad_glyphs",
     /* the controller's layout (port/include/port/control_schemes.h) and its sticks (port/include/port/sticks.h) */
@@ -716,6 +720,11 @@ int render_set_option(const char *key, const char *value) {
 /* the potions' place on the item use page (game/st_use_item.c) */
 int port_potions_first_enabled(void) {
     return render_settings.potions_first;
+}
+
+/* the item use page by categories (game/st_item_categories.c) */
+int port_item_categories_enabled(void) {
+    return render_settings.item_categories;
 }
 
 /* the controller's sticks (game/st_controls.c): how the game plays, not the PS1 look's business */
@@ -891,6 +900,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->skip_area_blackout);
     } else if (strcmp(key, "potions_first") == 0) {
         snprintf(out, (size_t)size, "%d", s->potions_first);
+    } else if (strcmp(key, "item_categories") == 0) {
+        snprintf(out, (size_t)size, "%d", s->item_categories);
     } else if (strcmp(key, "pad_glyphs") == 0) {
         snprintf(out, (size_t)size, "%s", pad_glyphs_names[s->pad_glyphs]);
     } else if (strcmp(key, "controller_layout") == 0) {
@@ -997,7 +1008,7 @@ static const struct {
     { "--enemy-tracking", "enemy_tracking" }, { "--shot-leading", "shot_leading" },
     { "--status-display", "status_display" },
     { "--hud-fade", "hud_fade" },
-    { "--potions-first", "potions_first" },
+    { "--potions-first", "potions_first" }, { "--item-categories", "item_categories" },
     { "--pad-glyphs", "pad_glyphs" },
     { "--controller-layout", "controller_layout" },
     { "--stick-controls", "stick_controls" }, { "--stick-turn-speed", "stick_turn_speed" },
@@ -1326,6 +1337,8 @@ static const char settings_template[] =
     "# gameplay: the item use page lists the healing and magic potions first (1); 0: in the\n"
     "# PS1's order\n"
     "potions_first = 1\n"
+    "# the item use menu groups items by category (1); 0: one list, as on the PS1\n"
+    "item_categories = 0\n"
     "# gameplay (docs/GAMEPLAY.md): pause-menu pages (arrange items, creature book, equip info) switch at once:\n"
     "# the load's pictures are hidden and its vblanks not paced (1); 0: the loading picture and the wait, as on the\n"
     "# PS1. The game runs every vblank either way\n"
