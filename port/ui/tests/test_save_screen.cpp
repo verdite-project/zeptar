@@ -75,6 +75,8 @@ int st_names_font_glyph(int, int, unsigned short *out, int *w, int *h) {
 const char *automap_area_name(int area) { return area == 1 ? "WATERY LABYRINTH AREA" : "SHOP"; }
 const char *automap_area_world(int area) { return area == 1 ? "WATER WORLD" : nullptr; }
 const char *port_controls_first_key(int) { return ""; }
+const char *port_controls_confirm_button(void) { return "Pad a"; }
+const char *port_controls_back_button(void) { return "Pad b"; }
 
 int port_save_slot(void) { return host.current; }
 int port_save_slot_list(int *out, int max) {

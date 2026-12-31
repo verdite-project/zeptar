@@ -3,17 +3,19 @@
 
 #include <kf/lib/null.h>
 #include <game/ui/text.h>
+#include <port/controls.h>
 #include <port/disc_release.h>
 
 /* the game's own (src/game/ui/text.c and ui_draw.c, src/versus/ui/text.c and ui_draw.c) */
 void st_ui_draw_image(RECT *r, DVECTOR *tex, DVECTOR *clut, CVECTOR *color, int mode);
+void st_ui_draw_rect_outline(RECT *r, CVECTOR *color, u16 border, u16 semi);
 void st_ui_draw_panel(int x, int y, int w, int h);
 void st_ui_draw_glyph(u16 c, u16 x, u16 y, CVECTOR *color);
 void st_ui_draw_text(u16 *s, u16 x, u16 y, CVECTOR *color);
 void st_ui_draw_number(u32 num, u16 x, u16 y, CVECTOR *color);
 void st_ui_draw_number_fixed(u32 num, u16 x, u16 y, CVECTOR *color);
 
-#define GAME_GRID_CELLS (25 * 5) /* ui_draw_cell_grid's */
+#define GAME_GRID_CELLS 125 /* ui_draw_cell_grid's: 25 rows of 5 */
 #define TEXT_END 0xffff
 #define LINE_BREAK 0
 #define SECOND_FONT 0x80 /* CVECTOR cd: the second font picture */
@@ -25,6 +27,64 @@ static int is_translated(void) {
 /* the fonts whose letters stand otherwise than the program has them */
 static int has_other_letters(const ReleasePage *page) {
     return is_translated() && page->font == PORT_FONT_WIDE;
+}
+
+/* ---- Places ---- */
+
+/* the attributes' columns: whether (x, y) is one of theirs, moved if so */
+static int move_attribute(const ReleasePage *page, ReleaseThing thing, DVECTOR *at) {
+    enum { NUMBER_ACROSS = 28, NUMBER_DOWN = 1 }; /* a number, from its name */
+    const int is_number = thing == RELEASE_NUMBER;
+    int count, i, x, y;
+    const ReleaseColumns *columns = release_columns(&count);
+
+    for (i = 0; i < count; i++) {
+        const ReleaseColumns *c = &columns[i];
+        const int from = is_number ? c->number_x : 0;
+
+        if (c->screen != 0 && c->screen != page->screen) {
+            continue;
+        }
+        if (port_attribute_place(at->vx - c->x - from, at->vy, c->across, &x, &y)) {
+            at->vx = (short)(c->to_x + x + (is_number ? NUMBER_ACROSS : 0));
+            at->vy = (short)(y + (is_number ? NUMBER_DOWN : 0));
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* the move of what the program draws at (x, y), or NULL */
+static const ReleaseMove *move_of(const ReleasePage *page, ReleaseThing thing, int x, int y) {
+    int count, i;
+    const ReleaseMove *moves = page->screen == PORT_MENU_CARD ? release_card_moves(&count) : release_moves(&count);
+
+    for (i = 0; i < count; i++) {
+        const ReleaseMove *m = &moves[i];
+
+        if (m->thing == thing && m->x == x && y >= m->first_y && y <= (m->last_y != 0 ? m->last_y : m->first_y) &&
+            (m->screen == 0 || m->screen == page->screen)) {
+            return m;
+        }
+    }
+    return NULL;
+}
+
+/* moves `at` where the release has the thing; 0: it has none there */
+static int move(const ReleasePage *page, ReleaseThing thing, DVECTOR *at) {
+    const ReleaseMove *m;
+
+    if ((thing == RELEASE_WORDS || thing == RELEASE_NUMBER) && page->font == PORT_FONT_WIDE &&
+        move_attribute(page, thing, at)) {
+        return 1;
+    }
+    m = move_of(page, thing, at->vx, at->vy);
+    if (m == NULL) {
+        return 1;
+    }
+    at->vx = m->to_x;
+    at->vy = (short)(at->vy + m->down);
+    return m->to_x != RELEASE_NOWHERE;
 }
 
 /* ---- Letters ---- */
@@ -61,11 +121,11 @@ static int line_width(const ReleasePage *page, const u16 *s, int across) {
     return width;
 }
 
-/* where the words start that the program draws at (`x`, `y`) */
-static DVECTOR place(const ReleasePage *page, const u16 *s, int x, int y, int across) {
-    DVECTOR at = { (short)x, (short)y };
+/* where the words start that the program draws at `at`; 0: they are not drawn */
+static int place(const ReleasePage *page, const u16 *s, CVECTOR *color, DVECTOR *at) {
+    const int across = (color->cd & 0x7c) >> 2, x = at->vx, y = at->vy;
     int count, i, message;
-    const ReleasePlace *places = release_places(&count);
+    const ReleasePlace *places = page->screen == PORT_MENU_CARD ? release_card_places(&count) : release_places(&count);
 
     for (i = 0; i < count; i++) {
         const ReleasePlace *p = &places[i];
@@ -77,14 +137,17 @@ static DVECTOR place(const ReleasePage *page, const u16 *s, int x, int y, int ac
             if (release_message(p->first + message) != s) {
                 continue;
             }
-            at.vx = (short)(p->edge == RELEASE_LEFT     ? p->at
+            at->vx = (short)(p->edge == RELEASE_LEFT     ? p->at
                             : p->edge == RELEASE_CENTRE ? p->at - line_width(page, s, across) / 2
                                                         : p->at - line_width(page, s, across));
-            at.vy = (short)(y + p->down);
-            return at;
+            at->vy = (short)(y + p->down);
+            if (p->also != NULL) {
+                p->also(y, color);
+            }
+            return 1;
         }
     }
-    return at;
+    return move(page, RELEASE_WORDS, at);
 }
 
 void ui_draw_text(u16 *s, u16 x, u16 y, CVECTOR *color) {
@@ -93,8 +156,11 @@ void ui_draw_text(u16 *s, u16 x, u16 y, CVECTOR *color) {
     int at_x, at_y;
 
     if (is_translated()) {
-        const DVECTOR at = place(&page, s, x, y, across);
+        DVECTOR at = { (short)x, (short)y };
 
+        if (!place(&page, s, color, &at)) {
+            return;
+        }
         x = (u16)at.vx;
         y = (u16)at.vy;
     }
@@ -117,10 +183,10 @@ void ui_draw_text(u16 *s, u16 x, u16 y, CVECTOR *color) {
     }
 }
 
-/* ---- Figures: pounds and feet to kilograms and centimetres ---- */
+/* ---- Figures: pounds to kilograms ---- */
 
-/* the signs between the numbers of a weight ("12.3lb") and a height ("5'11''"), which the program draws by their code */
-typedef enum { UNIT_NONE, UNIT_POINT, UNIT_POUND, UNIT_FEET, UNIT_INCHES } Unit;
+/* the signs of a weight ("12.3lb"), which the program draws by their code */
+typedef enum { UNIT_NONE, UNIT_POINT, UNIT_POUND } Unit;
 
 static const struct {
     PortFont font;
@@ -128,7 +194,7 @@ static const struct {
     Unit unit;
 } unit_signs[] = {
     { PORT_FONT_PAGE, 78, UNIT_POINT }, { PORT_FONT_PAGE, 108, UNIT_POUND },  { PORT_FONT_WIDE, 18, UNIT_POINT },
-    { PORT_FONT_WIDE, 53, UNIT_POUND }, { PORT_FONT_WIDE, 55, UNIT_FEET },    { PORT_FONT_WIDE, 54, UNIT_INCHES },
+    { PORT_FONT_WIDE, 53, UNIT_POUND },
 };
 
 typedef void (*DrawNumber)(u32 num, u16 x, u16 y, CVECTOR *color);
@@ -138,6 +204,7 @@ static struct {
     DrawNumber draw;
     u32 number;
     u16 x, y;
+    u16 row; /* the y the program drew it at */
     CVECTOR color;
     u_long *first, *end; /* its packets */
     Unit sign;
@@ -168,26 +235,36 @@ static u32 with_value(u32 number, int value) {
     return (number & 0xffff0000) | (u16)value;
 }
 
-/* the number before the point again, and the one after it, of a figure in tenths */
-static void draw_tenths(int tenths, u32 after, u16 x, u16 y, CVECTOR *color, DrawNumber draw) {
+/* the whole number of a figure in tenths again, as the figure is; returns the number after its point */
+static u32 draw_whole_again(int tenths, u32 after) {
     blank_packets(last.first, last.end);
     last.draw(with_value(last.number, tenths / 10), last.x, last.y, &last.color);
-    draw(with_value(after, tenths % 10), x, y, color);
     last.sign = UNIT_NONE;
+    return with_value(after, tenths % 10);
 }
 
 static void draw_number(DrawNumber draw, u32 num, u16 x, u16 y, CVECTOR *color) {
-    if (last.sign == UNIT_POINT && last.y == y) {
-        draw_tenths(port_kilogram_tenths((s16)last.number * 10 + (s16)num), num, x, y, color, draw);
+    const ReleasePage page = release_page();
+    DVECTOR at = { (short)x, (short)y };
+    const int is_drawn = move(&page, RELEASE_NUMBER, &at);
+    const int is_after_point = last.row == y && last.sign == UNIT_POINT;
+
+    if (is_after_point) {
+        num = draw_whole_again(port_kilogram_tenths((s16)last.number * 10 + (s16)num), num);
+    }
+    if (!is_drawn) {
         return;
     }
-    if (last.sign == UNIT_FEET && last.y == y) {
-        draw_tenths(release_creature_height(), DIGITS(1), x, y, color, draw);
+    x = (u16)at.vx;
+    if (is_after_point) {
+        draw(num, x, (u16)at.vy, color);
         return;
     }
     last.draw = draw;
     last.number = num;
     last.x = x;
+    last.row = y;
+    y = (u16)at.vy;
     last.y = y;
     last.color = *color;
     last.sign = UNIT_NONE;
@@ -226,8 +303,27 @@ void ui_draw_number_fixed(u32 num, u16 x, u16 y, CVECTOR *color) {
     draw_number(st_ui_draw_number_fixed, num, x, y, color);
 }
 
+static void draw_sign(const ReleasePage *page, u16 c, int x, int y, CVECTOR *color) {
+    if (has_other_letters(page)) {
+        draw_letter(page, c, x, y, color);
+    } else {
+        st_ui_draw_glyph(c, (u16)x, (u16)y, color);
+    }
+}
+
+void release_draw_tenths(int tenths, int digits, int x, int y, CVECTOR *color) {
+    enum { WIDE_POINT = 18 };
+    const ReleasePage page = release_page();
+    const int across = color->cd >> 2, point_x = x + digits * across;
+
+    draw_other_number((u32)(tenths / 10) | DIGITS(digits), (u16)x, (u16)y, color);
+    draw_sign(&page, WIDE_POINT, point_x, y, color);
+    draw_other_number((u32)(tenths % 10) | DIGITS(1), (u16)(point_x + across), (u16)y, color);
+}
+
 void ui_draw_glyph(u16 c, u16 x, u16 y, CVECTOR *color) {
     const ReleasePage page = release_page();
+    DVECTOR at = { (short)x, (short)y };
     Unit unit;
 
     if (!is_translated()) {
@@ -235,39 +331,74 @@ void ui_draw_glyph(u16 c, u16 x, u16 y, CVECTOR *color) {
         return;
     }
     unit = unit_of(page.font, c);
-    if (unit == UNIT_POUND || unit == UNIT_INCHES) {
+    if (unit == UNIT_POUND) {
         return; /* (a kanji's place in the release's font) */
     }
     if (unit != UNIT_NONE) {
         last.sign = unit;
     }
-    if (unit == UNIT_FEET) {
-        c = 18; /* the point */
-    }
-    if (has_other_letters(&page)) {
-        draw_letter(&page, c, x, y, color);
-    } else {
-        st_ui_draw_glyph(c, x, y, color);
+    if (move(&page, RELEASE_SIGN, &at)) {
+        draw_sign(&page, c, at.vx, at.vy, color);
     }
 }
 
 /* ---- The pages' titles ---- */
 
+/* a picture as it is on the disc, but for the question's buttons: those that confirm and go back now */
+static void draw_picture(RECT *r, DVECTOR *tex, DVECTOR *clut, CVECTOR *color, int mode) {
+    PortButtonPicture button;
+
+    if (port_button_picture(port_disc_release()->language, port_controls_circle_confirms(), tex->vx, tex->vy, &button)) {
+        DVECTOR picture = { button.x, button.y }, colors = { clut->vx, button.clut_y };
+
+        st_ui_draw_image(r, &picture, &colors, color, mode);
+        return;
+    }
+    st_ui_draw_image(r, tex, clut, color, mode);
+}
+
 void ui_draw_image(RECT *r, DVECTOR *tex, DVECTOR *clut, CVECTOR *color, int mode) {
     PortTitlePart parts[PORT_TITLE_PARTS];
     const int count = port_title_parts(port_disc_release()->language, tex->vx, tex->vy, parts);
+    const ReleasePage page = release_page();
+    DVECTOR at = { r->x, r->y };
     int i;
 
+    if (!is_translated()) {
+        draw_picture(r, tex, clut, color, mode);
+        return;
+    }
+    if (!move(&page, RELEASE_PICTURE, &at)) {
+        return;
+    }
     if (count < 0) {
-        st_ui_draw_image(r, tex, clut, color, mode);
+        RECT moved = { at.vx, at.vy, r->w, r->h };
+
+        st_ui_draw_image(&moved, tex, clut, color, mode);
         return;
     }
     for (i = 0; i < count; i++) {
-        RECT at = { (short)(r->x + parts[i].across), r->y, parts[i].w, r->h };
+        RECT part = { (short)(at.vx + parts[i].across), at.vy, parts[i].w, r->h };
         DVECTOR from = { parts[i].x, parts[i].y };
 
-        st_ui_draw_image(&at, &from, clut, color, mode);
+        draw_picture(&part, &from, clut, color, mode);
     }
+}
+
+/* ---- The cursors ---- */
+
+void ui_draw_rect_outline(RECT *r, CVECTOR *color, u16 border, u16 semi) {
+    const ReleasePage page = release_page();
+    const ReleaseMove *m = is_translated() ? move_of(&page, RELEASE_OUTLINE, r->x, r->y) : NULL;
+    RECT moved = *r;
+
+    if (m != NULL) {
+        moved.x = m->to_x;
+        moved.y = (short)(r->y + m->down);
+        moved.w = m->w != 0 ? m->w : r->w;
+        moved.h = m->h != 0 ? m->h : r->h;
+    }
+    st_ui_draw_rect_outline(&moved, color, border, semi);
 }
 
 /* ---- The boxes around a question ---- */
@@ -279,12 +410,16 @@ void ui_draw_panel(int x, int y, int w, int h) {
         RECT japanese;
     } boxes[] = {
         { 168, 144, { 140, 150, 360, 40 } }, /* menu_draw_button_prompt */
-        { 120, 110, { 100, 110, 380, 0 } },  /* menu_vs_setup_draw_notice */
+        { 120, 110, { 100, 110, 380, 35 } }, /* menu_vs_setup_draw_notice */
         { 100, 110, { 100, 110, 380, 0 } },  /* menu_vs_setup_draw_no_item_notice */
         { 120, 100, { 120, 100, 360, 0 } },  /* menu_vs_setup_draw_choice */
     };
     unsigned int i;
 
+    if (is_translated() && x == 16 && y == 36) {
+        release_draw_card_frame(x, y, w, h);
+        return;
+    }
     for (i = 0; is_translated() && i < sizeof boxes / sizeof boxes[0]; i++) {
         const RECT *box = &boxes[i].japanese;
 

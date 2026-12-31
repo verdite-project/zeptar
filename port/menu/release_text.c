@@ -101,10 +101,40 @@ int port_shown_weight_tenths(PortLanguage language, int kilogram_tenths) {
     return language == PORT_LANGUAGE_ENGLISH ? kilogram_tenths * 1000 / 454 : kilogram_tenths;
 }
 
+int port_attribute_place(int x, int y, int across, int *out_x, int *out_y) {
+    enum { ATTRIBUTES = 14, ROWS = 4, COLUMNS = 4, TOP = 135, LINE = 15, ACROSS = 70 };
+    const int down = y - TOP;
+    int slot;
+
+    if (x < 0 || x % across != 0 || x / across >= COLUMNS || down < 0 || down % LINE != 0 || down / LINE >= ROWS) {
+        return 0;
+    }
+    slot = x / across * ROWS + down / LINE;
+    if (slot >= ATTRIBUTES) {
+        return 0;
+    }
+    slot += slot >= 11 ? 2 : slot >= 4 ? 1 : 0; /* (4 and 12 are left empty) */
+    *out_x = slot / ROWS * ACROSS;
+    *out_y = TOP + slot % ROWS * LINE;
+    return 1;
+}
+
 const PortWordGrid *port_word_grid(PortLanguage language) {
     static const PortWordGrid japanese = { 15, 14, 13, 16, 18, 15 };
 
     return language == PORT_LANGUAGE_JAPANESE ? &japanese : 0;
+}
+
+int port_button_picture(PortLanguage language, int circle_confirms, int x, int y, PortButtonPicture *out) {
+    static const PortButtonPicture circle = { 896, 480, 503 }, cross = { 904, 480, 504 };
+    const int is_circle = x == circle.x && y == circle.y;
+    const int swapped = (language == PORT_LANGUAGE_JAPANESE) != (circle_confirms != 0);
+
+    if (!is_circle && !(x == cross.x && y == cross.y)) {
+        return 0;
+    }
+    *out = is_circle != swapped ? circle : cross;
+    return 1;
 }
 
 int port_title_parts(PortLanguage language, int x, int y, PortTitlePart parts[PORT_TITLE_PARTS]) {
@@ -117,7 +147,7 @@ int port_title_parts(PortLanguage language, int x, int y, PortTitlePart parts[PO
         { 576, 480, { { 576, 464, 64, 0 }, { 584, 480, 32, 64 } } },  /* REPAIR: repair an item */
         { 624, 448, { { 0, 0, 0, 0 } } },                             /* ITEM */
         { 621, 480, { { 0, 0, 0, 0 } } },                             /* SOUL POD */
-        { 576, 464, { { 576, 480, 32, 0 }, { 592, 432, 32, 32 } } },  /* EQUIP: change the equipment */
+        { 576, 464, { { 576, 480, 32, -8 }, { 592, 432, 32, 24 } } }, /* EQUIP: change the equipment */
         { 596, 448, { { 600, 448, 112, 0 } } },                       /* OPTIONS */
         { 576, 432, { { 576, 432, 96, 0 } } },                        /* BUTTON: change the buttons */
         { 590, 480, { { 0, 0, 0, 0 } } },                             /* CONFIGURATION */

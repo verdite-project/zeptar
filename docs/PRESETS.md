@@ -183,6 +183,7 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `fix_focus_speed` | Gameplay > Focus and Speed Gauges | d | 0 | 0 | 0 | Changes play: a retail bug fixed. |
 | `ui_scale` | General > Menu Size | c | - | - | - | Personal. |
 | `controller_layout` | Controls > Controller Layout | b | classic | classic | souls | Original is the PS1's own buttons (`classic`), Modern the hands on the bumpers (`souls`); a preset that changes it puts the layout's buttons into Key Bindings. |
+| `japanese_controls` | Controls > Japanese Controls | c | - | - | - | Personal: which button confirms. |
 | `instant_wasd` | Controls > Instant WASD | c | - | - | - | Personal: the walk keys at full speed at once. |
 | `stick_controls` | Controls > Twin-Stick Controls | b | tank | twin | twin | Both are analog. Original keeps the PS1's layout; the others take the modern one (the owner's choice, though it changes how a controller plays in Balanced). |
 | `stick_turn_speed` | Controls > Turn Speed | c | - | - | - | Personal. |

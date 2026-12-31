@@ -239,6 +239,14 @@ void port_hook_menu_screen(int screen) {
     (void)screen;
 }
 
+int port_controls_circle_confirms(void) {
+    return 0;
+}
+
+int port_controls_menu_screen(void) {
+    return 0;
+}
+
 /* versus mode's menus (port/include/port/versus.h): no mouse */
 #include <string.h>
 #include <port/versus.h>

@@ -192,8 +192,13 @@ foreach(ui game versus)
     set(ST_SOURCE_PORT_HEADER_src/${ui}/ui/text.c game/ui/text.h)
     set(ST_SOURCE_PORT_RENAMES_src/${ui}/ui/text.c ui_draw_glyph ui_draw_text ui_draw_number ui_draw_number_fixed)
     set(ST_SOURCE_PORT_HEADER_src/${ui}/ui/ui_draw.c game/ui/text.h)
-    set(ST_SOURCE_PORT_RENAMES_src/${ui}/ui/ui_draw.c ui_draw_image ui_draw_panel)
+    set(ST_SOURCE_PORT_RENAMES_src/${ui}/ui/ui_draw.c ui_draw_image ui_draw_panel ui_draw_rect_outline)
 endforeach()
+# ... and its pages that release lays out in its own way (game/st_release_pages.c)
+set(ST_SOURCE_PORT_HEADER_src/game/menu/menu_draw.c game/menu/menu.h)
+set(ST_SOURCE_PORT_RENAMES_src/game/menu/menu_draw.c menu_area_info_draw)
+set(ST_SOURCE_PORT_HEADER_src/game/menu/creature_book_draw.c game/menu/menu.h)
+set(ST_SOURCE_PORT_RENAMES_src/game/menu/creature_book_draw.c menu_creature_book_draw)
 # ... and a fight's banners and names (game/units/vs/vs_release_hud.c)
 set(ST_SOURCE_PORT_HEADER_src/versus/ui/round_hud.c versus/ui/ui.h)
 set(ST_SOURCE_PORT_RENAMES_src/versus/ui/round_hud.c hud_draw_banner hud_draw_fighter_names round_draw_opening)
@@ -362,7 +367,8 @@ foreach(prg IN LISTS ST_FRONTEND_PROGRAMS)
             ${CMAKE_SOURCE_DIR}/game/units/vs/vs_mouse.c ${CMAKE_SOURCE_DIR}/game/units/vs/vs_moves.c ${CMAKE_SOURCE_DIR}/game/units/vs/vs_pause.c ${CMAKE_SOURCE_DIR}/game/units/vs/vs_balance.c
             ${CMAKE_SOURCE_DIR}/game/units/vs/vs_league.c
             ${CMAKE_SOURCE_DIR}/game/units/vs/vs_release.c ${CMAKE_SOURCE_DIR}/game/units/vs/vs_release_hud.c
-            ${CMAKE_SOURCE_DIR}/game/release_text.c)
+            ${CMAKE_SOURCE_DIR}/game/release_text.c ${CMAKE_SOURCE_DIR}/game/release_book.c
+            ${CMAKE_SOURCE_DIR}/game/release_card.c)
         # its words' grid and the page they are on, which another release's disc lays out its own way
         set_source_files_properties(${ST_TU_DIR}/vs_cd_read.c PROPERTIES
             COMPILE_DEFINITIONS "cd_read_member=st_cd_read_member")
@@ -523,7 +529,10 @@ add_library(st_sdk STATIC
     game/st_fdat.c
     game/st_automap.c
     game/st_release.c
+    game/st_release_pages.c
     game/release_text.c
+    game/release_book.c
+    game/release_card.c
     port/menu/release_text.c
     game/st_status_hud.c
     game/st_hud_fade.c
@@ -3106,15 +3115,32 @@ st_disc_test(keys_alone COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-au
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/keys_alone_events.txt --kbm-log --max-vblanks 800 ${pad_layout_steps})
 set_tests_properties(keys_alone PROPERTIES
     PASS_REGULAR_EXPRESSION "vblank 30[0-9] pad 1000 play\n.*vblank 40[0-9] pad 8000 play\n.*selected slot 1 item 291\n.*selected slot 0 item 290\n.*use slot 0 item 290\n.*pad 0020 play\n.*pad 0100 play\n")
+set(pad_original_log "pad 0010 play\n.*pad 0800 play\n.*pad 0400 play\n.*pad 0100 play\n.*pad 0300 play\n.*pad 0200 play\n.*pad 1000 play\n.*hands busy.*pad 2000 play\n.*pad 3000 play\n.*mp 520\n.*pad 4000 play\n.*pad 1000 play\n.*hands right 3 reserve 0 left 163 reserve 161\n.*vblank 801 pad 2000 play\n.*vblank 861 pad 1000 play\n.*vblank 901 pad 4000 play\n.*vblank 1001 pad 0001 play\n.*screen area_info cursor 0 .*pad 0800 menu\n.*screen area_info cursor 1 .*screen main.*pad 0000 play\n.*vblank 1401 pad 0008 play\n.*vblank 1405 pad 0000 menu\n.*vblank 1481 pad 0008 menu\n.*pad 0000 play\n")
 foreach(sticks tank twin)
     st_disc_test(pad_original_${sticks} COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
         --controller-layout classic --stick-controls ${sticks}
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/pad_original_events.txt --kbm-log
         --max-vblanks 1560 ${pad_layout_steps})
     set_tests_properties(pad_original_${sticks} PROPERTIES
-        PASS_REGULAR_EXPRESSION "pad 0010 play\n.*pad 0800 play\n.*pad 0400 play\n.*pad 0100 play\n.*pad 0300 play\n.*pad 0200 play\n.*pad 1000 play\n.*hands busy.*pad 2000 play\n.*pad 3000 play\n.*mp 520\n.*pad 4000 play\n.*pad 1000 play\n.*hands right 3 reserve 0 left 163 reserve 161\n.*vblank 801 pad 2000 play\n.*vblank 861 pad 1000 play\n.*vblank 901 pad 4000 play\n.*vblank 1001 pad 0001 play\n.*screen area_info cursor 0 .*pad 0800 menu\n.*screen area_info cursor 1 .*screen main.*pad 0000 play\n.*vblank 1401 pad 0008 play\n.*vblank 1405 pad 0000 menu\n.*vblank 1481 pad 0008 menu\n.*pad 0000 play\n"
+        PASS_REGULAR_EXPRESSION "${pad_original_log}"
         FAIL_REGULAR_EXPRESSION "\\[quick\\]")
 endforeach()
+# Japanese Controls: the same presses with A and B exchanged do the same
+file(READ ${CMAKE_SOURCE_DIR}/tools/kbm/pad_original_events.txt japanese_events)
+string(REGEX REPLACE "(pad (down|up) Pad )a\n" "\\1A_BUTTON\n" japanese_events "${japanese_events}")
+string(REGEX REPLACE "(pad (down|up) Pad )b\n" "\\1a\n" japanese_events "${japanese_events}")
+string(REPLACE "A_BUTTON" "b" japanese_events "${japanese_events}")
+file(WRITE ${CMAKE_BINARY_DIR}/gen/pad_original_japanese_events.txt "${japanese_events}")
+st_disc_test(pad_original_japanese COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --renderer oracle --skip-frontend
+    --controller-layout classic --stick-controls tank --japanese-controls 1
+    --kbm-events ${CMAKE_BINARY_DIR}/gen/pad_original_japanese_events.txt --kbm-log --max-vblanks 1560 ${pad_layout_steps})
+set_tests_properties(pad_original_japanese PROPERTIES PASS_REGULAR_EXPRESSION "${pad_original_log}"
+    FAIL_REGULAR_EXPRESSION "\\[quick\\]")
+# ... and the setting in a file, with a button of the player's own (cmake/japanese_controls.cmake)
+if(ST_SDL3)
+    st_disc_test(japanese_controls COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
+        -DDIR=${CMAKE_BINARY_DIR}/test_japanese_controls -P ${CMAKE_SOURCE_DIR}/cmake/japanese_controls.cmake)
+endif()
 # the PS1's combinations typed by hand (tools/kbm/typed_combos_events.txt): Interact or the magic button, then a hand, is
 # two presses from the keyboard, the mouse and the modern layouts, also next to an Original controller, whose own swap; the swap
 # keys swap everywhere

@@ -13,7 +13,7 @@
 #include "controls_int.h"
 
 int controls_fixed_menu_action(int code) {
-    switch (code) {
+    switch (code < CODE_PAD ? code : CODE_PAD + port_controls_menu_button(code - CODE_PAD)) {
     case SDL_SCANCODE_RETURN:
     case SDL_SCANCODE_KP_ENTER:
     case CODE_MOUSE + SDL_BUTTON_LEFT:

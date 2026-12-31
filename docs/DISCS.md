@@ -22,12 +22,17 @@ A release is known by the program its SYSTEM.CNF boots. An unknown one is refuse
 | `port/include/port/disc_release.h` | which release the open disc is, and where its ST.EXE keeps the voices' lengths and the card's picture |
 | `port/include/port/disc_fixes.h` | corrects single words of the data as they are read ("The fixes") |
 | `port/include/port/release_text.h` | the font's cells, numbers, weights and the titles' pieces: pure tables |
-| `game/release_text.h`, `st_release.c`, `units/vs/vs_release.c` | the menus' letters, titles, boxes and messages, drawn with those tables in ST.EXE and VS.EXE |
+| `game/release_text.h`, `st_release.c`, `units/vs/vs_release.c` | the menus' letters, titles, boxes and messages, drawn with those tables in ST.EXE and VS.EXE; where each word, number and picture goes |
+| `game/release_card.c`, `release_book.c` | the memory card's pages and a creature's figures, in both programs |
+| `game/st_release_pages.c` | the pages laid out as the Japanese program has them: the areas, the creature book, EQUIP INFO |
 | `game/units/vs/vs_release_hud.c` | versus mode's banners and the fighters' names |
 | `port/platform/names_glyphs.h` | the characters of its fonts (docs/NAMES.md) |
 | `port/sdk/cd.c`, `find_absent` | the files it has not: AGETEC.STR is passed over, the staff roll's extra pages are empty |
 
-The coordinates in the tables are the Japanese program's own, read from its ST.EXE and VS.EXE.
+The coordinates in the tables are the Japanese program's own, read from its ST.EXE and VS.EXE. Every page of the pause
+menu and of versus mode's setup was compared with the original's picture, pixel by pixel, in an emulator: the words,
+numbers and pictures are in the same places. The colours are the North American program's, some of them darker (the
+equipment pages' words, the answer not chosen).
 
 ## The fixes
 
@@ -41,9 +46,9 @@ STAT.T's missing member 10.
 
 ## What stays North American
 
-- The controls: Cross confirms and Circle goes back, also in versus mode (the Japanese program has them the other way
-  round). They can be rebound.
-- The pages' layout, such as EQUIP INFO in two pages.
+- The controls: Cross confirms and examines, Circle goes back and has the quick items. F1 > Controls > Japanese Controls
+  changes them over, as the Japanese program has them (docs/CONTROLS.md section 1).
+- The colours of words, and the layout of zeptar's own screens, such as Merged Equipment.
 - zeptar's own menus, which are in English. They show the disc's names in Japanese.
 - The memory card's file names, so a save made with one disc loads with the other.
 

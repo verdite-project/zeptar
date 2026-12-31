@@ -175,6 +175,7 @@ static char *others_lines; /* the settings file's lines for mods that are not he
 
 static int binds[MOST_ACTIONS][PORT_CONTROLS_MAX_BINDS];
 static int pad_layout = PORT_LAYOUT_MODERN; /* the controller layout the controller slots were filled for */
+static int pad_japanese; /* 1: the controller slots are Japanese Controls' (port_japanese_swaps) */
 static int file_version, file_layout = -1;  /* [controls] as read: its `version` (0: none), its `layout` */
 static int file_layout_old;                 /* ... by its word until 2026-12-26 (modern_from_triggers) */
 static double sensitivity = DEFAULT_SENSITIVITY;
@@ -494,6 +495,25 @@ static void fill_slots(int action, const char *text, int pad) {
     }
 }
 
+/* Japanese Controls: the two buttons change places on their actions, wherever the player has them */
+static void set_pad_japanese(int japanese) {
+    const int south = CODE_PAD + SDL_GAMEPAD_BUTTON_SOUTH, east = CODE_PAD + SDL_GAMEPAD_BUTTON_EAST;
+    int a, slot;
+
+    if (japanese == pad_japanese) {
+        return;
+    }
+    for (a = 0; a < PORT_ACT_COUNT; a++) {
+        for (slot = 0; port_japanese_swaps(a) && slot < PORT_CONTROLS_MAX_BINDS; slot++) {
+            int *code = &binds[a][slot];
+
+            *code = *code == south ? east : *code == east ? south : *code;
+        }
+    }
+    pad_japanese = japanese;
+}
+
+/* the layout's own buttons: the North American ones */
 static void fill_pad_slots(int layout) {
     int a;
 
@@ -501,6 +521,7 @@ static void fill_pad_slots(int layout) {
         fill_slots(a, port_layout_binds(layout, a), 1);
     }
     pad_layout = layout;
+    pad_japanese = 0;
 }
 
 static void fill_key_slots(void) {
@@ -520,12 +541,37 @@ static void fill_added(void) {
     }
 }
 
-/* the controller_layout setting changed (the F1 menu, the setup, a preset): the controller slots are the new one's */
+/* the controller_layout or japanese_controls setting changed (the F1 menu, the setup, a preset): the controller slots are
+ * the new layout's, or have their buttons changed over */
 static void follow_layout(void) {
     if (render_settings.controller_layout != pad_layout) {
         fill_pad_slots(render_settings.controller_layout);
         port_log("[controls] controller layout %s\n", port_layout_id(pad_layout));
     }
+    if (render_settings.japanese_controls != pad_japanese) {
+        set_pad_japanese(render_settings.japanese_controls);
+        port_log("[controls] japanese controls %d\n", pad_japanese);
+    }
+}
+
+int port_controls_circle_confirms(void) {
+    return render_settings.japanese_controls;
+}
+
+int port_controls_menu_button(int button) {
+    if (!port_controls_circle_confirms()) {
+        return button;
+    }
+    return button == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_EAST
+           : button == SDL_GAMEPAD_BUTTON_EAST ? SDL_GAMEPAD_BUTTON_SOUTH : button;
+}
+
+const char *port_controls_confirm_button(void) {
+    return code_name(CODE_PAD + port_controls_menu_button(SDL_GAMEPAD_BUTTON_SOUTH));
+}
+
+const char *port_controls_back_button(void) {
+    return code_name(CODE_PAD + port_controls_menu_button(SDL_GAMEPAD_BUTTON_EAST));
 }
 
 const char *port_controls_first_key(int action) {
@@ -554,6 +600,7 @@ const char *port_controls_first_bound(int action) {
 void port_controls_reset_defaults(void) {
     fill_key_slots();
     fill_pad_slots(render_settings.controller_layout);
+    follow_layout();
     fill_added();
     sensitivity = DEFAULT_SENSITIVITY;
     invert_y = 0;
@@ -782,13 +829,14 @@ unsigned int port_controls_stats_page(unsigned int bits) {
 /* ---- events -------------------------------------------------------------------------------------- */
 
 /* a press while rebinding: Escape or F1 gives up, Delete empties the slot, a press of the kind the slot takes fills
- * it. A press of the other kind does nothing (a controller's B / Circle gives up a key's slot); every press is the
+ * it. A press of the other kind does nothing (a controller's Back button gives up a key's slot); every press is the
  * controls' (the game and the menu see none of it) */
 static int listen_take(int code) {
     int pad = code >= CODE_PAD && code < CODE_COUNT;
 
     if (code == SDL_SCANCODE_ESCAPE || code == SDL_SCANCODE_F1 ||
-        (listen_kind == PORT_LISTEN_KEYS && code == CODE_PAD + SDL_GAMEPAD_BUTTON_EAST)) {
+        (listen_kind == PORT_LISTEN_KEYS && code >= CODE_PAD &&
+            port_controls_menu_button(code - CODE_PAD) == SDL_GAMEPAD_BUTTON_EAST)) {
         port_log("[controls] rebinding cancelled\n");
     } else if (code == SDL_SCANCODE_DELETE) {
         binds[listen_action][listen_slot] = CODE_NONE;
@@ -1203,6 +1251,10 @@ static int screen_now(void) {
                    !in_play()
                ? menu_screen
                : PORT_MENU_NONE;
+}
+
+int port_controls_menu_screen(void) {
+    return screen_now();
 }
 
 /* the pause screen: the game is paused, START opened it (or, after a load, no menu screen comes) and none has drawn */
@@ -2392,7 +2444,8 @@ int port_controls_is_key(const char *key) {
 
     if (strcmp(key, "mouse_sensitivity") == 0 || strcmp(key, "mouse_invert_y") == 0 || strcmp(key, OLD_MOUSE_LOOK_ID) == 0
         || strcmp(key, OLD_SCHEME_ID) == 0
-        || strcmp(key, "version") == 0 || strcmp(key, "layout") == 0 || strcmp(key, OLD_STATS_ID) == 0) {
+        || strcmp(key, "version") == 0 || strcmp(key, "layout") == 0 || strcmp(key, "circle_confirms") == 0 ||
+        strcmp(key, OLD_STATS_ID) == 0) {
         return 1;
     }
     for (a = 0; a < action_total; a++) {
@@ -2425,6 +2478,11 @@ static void set_key(const char *path, const char *key, const char *value) {
     if (strcmp(key, "layout") == 0) {
         file_layout = port_layout_of(value);
         file_layout_old = file_layout == PORT_LAYOUT_MODERN && strcmp(value, port_layout_id(file_layout)) != 0;
+        return;
+    }
+    if (strcmp(key, "circle_confirms") == 0) {
+        /* (it stands before the buttons it is about: an action the file leaves out has the default of the same kind) */
+        set_pad_japanese(strcmp(value, "1") == 0);
         return;
     }
     if (strcmp(key, OLD_STATS_ID) == 0) {
@@ -2517,11 +2575,14 @@ void port_controls_write_section(void *file) {
                "version = %d\n"
                "# the controller layout the controller's buttons below are for (controller_layout above)\n"
                "layout = %s\n"
+               "# 1: the buttons below are Japanese Controls' (japanese_controls above): Circle confirms, Cross goes back\n"
+               "circle_confirms = %d\n"
                "# mouse_sensitivity: 1.0 turns 0.15 degrees a mouse count (0.05 .. 20)\n"
                "mouse_sensitivity = %.3f\n"
                "mouse_invert_y = %d\n"
                "# what is bound now (F1 > Key Bindings > Reset to Defaults puts the defaults back)\n",
-        PORT_CONTROLS_MAX_BINDS, CONTROLS_VERSION, port_layout_id(pad_layout), sensitivity, invert_y);
+        PORT_CONTROLS_MAX_BINDS, CONTROLS_VERSION, port_layout_id(pad_layout), pad_japanese, sensitivity,
+        invert_y);
     for (a = 0; a < action_total; a++) {
         int n = 0;
 
@@ -2636,6 +2697,7 @@ void port_controls_init(void) {
             port_log("[controls] cannot write %s\n", path);
         }
     }
+    follow_layout(); /* (Japanese Controls other than the file's buttons, or the defaults) */
     if (cl_sensitivity > 0.0) {
         port_controls_set_mouse_sensitivity(cl_sensitivity);
     }

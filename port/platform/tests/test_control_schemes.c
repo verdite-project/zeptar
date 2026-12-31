@@ -92,6 +92,11 @@ static const char *table_binds(int table, int action) {
     return table >= TABLE_MODERN ? port_layout_binds(table - TABLE_MODERN, action) : port_key_binds(action);
 }
 
+/* a name as Japanese Controls has it on `action` */
+static const char *japanese_name(int action, const char *name) {
+    return !port_japanese_swaps(action) ? name : strcmp(name, "Pad a") == 0 ? "Pad b" : strcmp(name, "Pad b") == 0 ? "Pad a" : name;
+}
+
 /* no name on two actions that would both act at one press (port_actions_clash: play, menus and the system apart); each
  * action within its slots and of its kind */
 static void test_table(int table) {
@@ -115,8 +120,8 @@ static void test_table(int table) {
                 int m = split(table_binds(table, b), other);
 
                 for (j = 0; j < m; j++) {
-                    if (same_name(names[i], other[j]) && port_actions_clash(a, b) &&
-                            !(pad && port_actions_two_controllers(a, b))) {
+                    if ((same_name(names[i], other[j]) || same_name(japanese_name(a, names[i]), japanese_name(b, other[j]))) &&
+                            port_actions_clash(a, b) && !(pad && port_actions_two_controllers(a, b))) {
                         fprintf(stderr, "%s: %s on both %s and %s\n", table_names[table], names[i], action_ids[a],
                             action_ids[b]);
                         failures++;
@@ -229,6 +234,22 @@ static void test_choices(void) {
         /* the buttons the game's own menus picture */
         CHECK(bound(t, PORT_ACT_CONFIRM, "Pad a") && bound(t, PORT_ACT_CANCEL, "Pad b"));
     }
+}
+
+/* Japanese Controls: what confirms, examines, goes back or reaches the quick items, and no fight's or flight's button */
+static void test_japanese(void) {
+    int t, a;
+
+    for (t = TABLE_MODERN; t < TABLE_COUNT; t++) {
+        CHECK(bound(t, PORT_ACT_INTERACT, "Pad a") && port_japanese_swaps(PORT_ACT_INTERACT));
+        CHECK(bound(t, t == TABLE_ORIGINAL ? PORT_ACT_QUICK_ITEMS : PORT_ACT_QUICK_USE, "Pad b"));
+    }
+    CHECK(port_japanese_swaps(PORT_ACT_CONFIRM) && port_japanese_swaps(PORT_ACT_CANCEL));
+    CHECK(port_japanese_swaps(PORT_ACT_QUICK_ITEMS) && port_japanese_swaps(PORT_ACT_QUICK_USE));
+    for (a = PORT_ACT_VERSUS_1P; a < PORT_ACT_COUNT; a++) {
+        CHECK(!port_japanese_swaps(a));
+    }
+    CHECK(!port_japanese_swaps(PORT_ACT_FLY_FAST) && !port_japanese_swaps(-1) && !port_japanese_swaps(PORT_ACT_COUNT));
 }
 
 /* the settings file's words, older files' too */
@@ -348,6 +369,7 @@ int main(int argc, char **argv) {
     }
     test_contexts();
     test_choices();
+    test_japanese();
     test_words();
     if (argc > 1) {
         test_doc(argv[1]);

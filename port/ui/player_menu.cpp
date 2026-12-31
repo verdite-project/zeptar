@@ -845,7 +845,7 @@ int key_input(SDL_Scancode key, SDL_Keymod modifiers) {
 }
 
 int pad_input(Uint8 button) {
-    switch (button) {
+    switch (port_controls_menu_button(button)) {
     case SDL_GAMEPAD_BUTTON_DPAD_UP:
         return int(MenuInput::up);
     case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
@@ -1202,7 +1202,7 @@ std::string listen_prompts_rml() {
     out += "<prompt>" + key_rml("Delete") + "Clear</prompt>";
     out += "<prompt>" + key_rml("F1") + key_rml("Escape") + "Cancel</prompt>";
     if (!pad_slot && prompts_on_pad()) {
-        out += "<prompt>" + key_rml("Pad b") + "Cancel</prompt>";
+        out += "<prompt>" + key_rml(port_controls_back_button()) + "Cancel</prompt>";
     }
     return out;
 }
@@ -1216,8 +1216,8 @@ std::string setup_prompts_rml() {
     }
     if (setup.model().list_open()) {
         out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Move");
-        out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
-        out += prompt_rml({"Escape"}, {"Pad b"}, "Cancel");
+        out += prompt_rml({"Return"}, {port_controls_confirm_button()}, "Confirm");
+        out += prompt_rml({"Escape"}, {port_controls_back_button()}, "Cancel");
         return out;
     }
     int s = setup.page(), r = setup.model().row();
@@ -1226,7 +1226,7 @@ std::string setup_prompts_rml() {
     if (shape.kind == RowKind::choice || shape.kind == RowKind::number || shape.kind == RowKind::toggle) {
         out += prompt_rml({"Left", "Right"}, {"Pad dpleftright"}, "Change");
     } else {
-        out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
+        out += prompt_rml({"Return"}, {port_controls_confirm_button()}, "Confirm");
     }
     if (shape.kind == RowKind::binding) {
         out += prompt_rml({"Delete"}, {"Pad x"}, "Clear");
@@ -1239,14 +1239,14 @@ std::string setup_prompts_rml() {
             out += prompt_rml({menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad rightshoulder"}, "Next");
         }
         if (setup.again()) {
-            out += prompt_rml({"Escape"}, {"Pad b"}, "Cancel");
+            out += prompt_rml({"Escape"}, {port_controls_back_button()}, "Cancel");
         }
         return out;
     }
     if (!setup.on_lighting()) { // (no room in the panel; its keys work, and Next is there)
         out += prompt_rml({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, "Pages");
     }
-    out += prompt_rml({"Escape"}, {"Pad b"}, "Back");
+    out += prompt_rml({"Escape"}, {port_controls_back_button()}, "Back");
     return out;
 }
 
@@ -1333,8 +1333,8 @@ std::string prompts_rml() {
     std::string out;
     if (menu.in_page) {
         out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Move");
-        out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
-        out += prompt_rml({"Escape"}, {"Pad b"}, "Close");
+        out += prompt_rml({"Return"}, {port_controls_confirm_button()}, "Confirm");
+        out += prompt_rml({"Escape"}, {port_controls_back_button()}, "Close");
         return out;
     }
     const PlayerRows &rows = *menu.rows;
@@ -1344,25 +1344,25 @@ std::string prompts_rml() {
     }
     if (menu.model->list_open()) {
         out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Move");
-        out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
-        out += prompt_rml({"Escape"}, {"Pad b"}, "Cancel");
+        out += prompt_rml({"Return"}, {port_controls_confirm_button()}, "Confirm");
+        out += prompt_rml({"Escape"}, {port_controls_back_button()}, "Cancel");
         return out;
     }
     RowShape shape = r >= 0 ? rows.shape(s, r) : RowShape{};
     out += prompt_rml({"Up", "Down"}, {"Pad dpupdown"}, "Move");
     if (shape.kind == RowKind::binding) {
-        out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
+        out += prompt_rml({"Return"}, {port_controls_confirm_button()}, "Confirm");
         out += prompt_rml({"Delete"}, {"Pad x"}, "Clear");
     } else if (shape.kind == RowKind::choice || shape.kind == RowKind::number || shape.kind == RowKind::toggle) {
         out += prompt_rml({"Left", "Right"}, {"Pad dpleftright"}, "Change");
         if (shape.kind == RowKind::choice) {
-            out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
+            out += prompt_rml({"Return"}, {port_controls_confirm_button()}, "Confirm");
         }
     } else if (shape.kind == RowKind::action) {
-        out += prompt_rml({"Return"}, {"Pad a"}, "Confirm");
+        out += prompt_rml({"Return"}, {port_controls_confirm_button()}, "Confirm");
     }
     out += prompt_rml({menu_key(PORT_ACT_PAGE_PREV, "PageUp"), menu_key(PORT_ACT_PAGE_NEXT, "PageDown")}, {"Pad leftshoulder", "Pad rightshoulder"}, "Sections");
-    out += prompt_rml({"Escape"}, {"Pad b"}, "Close");
+    out += prompt_rml({"Escape"}, {port_controls_back_button()}, "Close");
     return out;
 }
 

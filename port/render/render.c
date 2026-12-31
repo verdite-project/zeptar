@@ -172,6 +172,7 @@ RenderSettings render_settings = {
     CRT_GLOW_DEFAULT, /* crt_glow */
     PAD_GLYPHS_AUTO, /* pad_glyphs: the controller's own look */
     PORT_LAYOUT_MODERN, /* controller_layout */
+    0,             /* japanese_controls: off, on either disc */
     PORT_STICKS_TWIN, /* stick_controls: the Modern layout's */
     PORT_STICK_VIEW_SPEED_MIN, /* stick_turn_speed: the game's own */
     0,             /* stick_invert_x: off */
@@ -550,6 +551,8 @@ static int set_option(const char *key, const char *value) {
             render_settings.stick_controls = PORT_STICKS_TWIN;
         }
         return 0;
+    } else if (strcmp(key, "japanese_controls") == 0) {
+        return on_off(value, &render_settings.japanese_controls);
     } else if (strcmp(key, "stick_controls") == 0) {
         return name_index(value, stick_controls_names, 2, &render_settings.stick_controls);
     } else if (strcmp(key, "stick_turn_speed") == 0) {
@@ -646,7 +649,7 @@ static const char *const option_names[] = {
     /* the controller's button pictures (port/ui/pad_glyphs.h) */
     "pad_glyphs",
     /* the controller's layout (port/include/port/control_schemes.h) and its sticks (port/include/port/sticks.h) */
-    "controller_layout", "stick_controls", "stick_turn_speed", "stick_invert_x", "stick_invert_y",
+    "controller_layout", "japanese_controls", "stick_controls", "stick_turn_speed", "stick_invert_x", "stick_invert_y",
     /* the walk keys (port/include/port/sticks.h, port_keys_walk) */
     "instant_wasd",
     /* what makes up for a fast turn (port/include/port/enemy_tracking.h) */
@@ -930,6 +933,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%s", pad_glyphs_names[s->pad_glyphs]);
     } else if (strcmp(key, "controller_layout") == 0) {
         snprintf(out, (size_t)size, "%s", port_layout_id(s->controller_layout));
+    } else if (strcmp(key, "japanese_controls") == 0) {
+        snprintf(out, (size_t)size, "%d", s->japanese_controls);
     } else if (strcmp(key, "stick_controls") == 0) {
         snprintf(out, (size_t)size, "%s", stick_controls_names[s->stick_controls]);
     } else if (strcmp(key, "stick_turn_speed") == 0) {
@@ -1038,7 +1043,7 @@ static const struct {
     { "--potions-first", "potions_first" }, { "--item-categories", "item_categories" },
     { "--merged-equipment", "merged_equipment" },
     { "--pad-glyphs", "pad_glyphs" },
-    { "--controller-layout", "controller_layout" },
+    { "--controller-layout", "controller_layout" }, { "--japanese-controls", "japanese_controls" },
     { "--stick-controls", "stick_controls" }, { "--stick-turn-speed", "stick_turn_speed" },
     { "--stick-invert-x", "stick_invert_x" }, { "--stick-invert-y", "stick_invert_y" },
     { "--gpu", "gpu" },
@@ -1418,6 +1423,9 @@ static const char settings_template[] =
     "# triggers), souls_triggers (Modern (Triggers): the other way round) or classic (Original: the PS1's own\n"
     "# buttons). A change puts that layout's buttons into [controls]; the first two turn twin sticks on\n"
     "controller_layout = souls\n"
+    "# the Japanese release's buttons (docs/CONTROLS.md): Circle confirms and examines, Cross goes back and has the quick\n"
+    "# items (1); 0: the other way round, as in the North American release\n"
+    "japanese_controls = 0\n"
     "# a controller's sticks in play (docs/CONTROLS.md), both analog: tank (the left stick walks and turns, the right\n"
     "# looks up and down) or twin (the left walks and steps sideways, the right turns and looks); twin's turn and\n"
     "# look speed in percent of the game's (100 .. 300); the right stick's left / right and up / down swapped (1)\n"

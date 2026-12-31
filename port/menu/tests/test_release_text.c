@@ -86,7 +86,34 @@ static void utf8(void) {
     CHECK(port_utf8_is_wide(0x30a2) && !port_utf8_is_wide('A') && !port_utf8_is_wide(0xfffd));
 }
 
+/* an item's fourteen attributes, in the Japanese program's columns of four with two places left empty */
+static void attributes(void) {
+    static const int places[14][2] = { { 0, 0 }, { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 1 }, { 1, 2 }, { 1, 3 },
+        { 2, 0 }, { 2, 1 }, { 2, 2 }, { 2, 3 }, { 3, 1 }, { 3, 2 }, { 3, 3 } };
+    int i, x, y;
+
+    for (i = 0; i < 14; i++) {
+        CHECK(port_attribute_place(i / 4 * 73, 135 + i % 4 * 15, 73, &x, &y) && x == places[i][0] * 70 && y == 135 + places[i][1] * 15);
+    }
+    CHECK(!port_attribute_place(3 * 73, 135 + 2 * 15, 73, &x, &y)); /* (a fifteenth) */
+    CHECK(!port_attribute_place(4 * 73, 135, 73, &x, &y) && !port_attribute_place(-73, 135, 73, &x, &y));
+    CHECK(!port_attribute_place(1, 135, 73, &x, &y) && !port_attribute_place(0, 136, 73, &x, &y) && !port_attribute_place(0, 120, 73, &x, &y));
+}
+
+/* the question's buttons: the one that confirms now stands where the release's program has its own */
+static void buttons(void) {
+    PortButtonPicture b;
+
+    CHECK(port_button_picture(PORT_LANGUAGE_ENGLISH, 0, 904, 480, &b) && b.x == 904 && b.clut_y == 504);
+    CHECK(port_button_picture(PORT_LANGUAGE_ENGLISH, 1, 904, 480, &b) && b.x == 896 && b.clut_y == 503);
+    CHECK(port_button_picture(PORT_LANGUAGE_JAPANESE, 1, 896, 480, &b) && b.x == 896 && b.clut_y == 503);
+    CHECK(port_button_picture(PORT_LANGUAGE_JAPANESE, 0, 896, 480, &b) && b.x == 904 && b.clut_y == 504);
+    CHECK(!port_button_picture(PORT_LANGUAGE_JAPANESE, 0, 896, 512, &b) && !port_button_picture(PORT_LANGUAGE_ENGLISH, 1, 0, 0, &b));
+}
+
 int main(void) {
+    attributes();
+    buttons();
     cells();
     numbers();
     weights();

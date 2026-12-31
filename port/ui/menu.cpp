@@ -865,9 +865,11 @@ void draw_menu(int w, int h) {
     ImGuiIO &io = ImGui::GetIO();
     const float em = ImGui::GetFontSize();
 
+    const ImGuiKey back = port_controls_circle_confirms() ? ImGuiKey_GamepadFaceDown : ImGuiKey_GamepadFaceRight;
+    io.ConfigNavSwapGamepadButtons = port_controls_circle_confirms() != 0;
     // Escape or B with no combo open, Start: closed (F1 and L3 + R3 are menu_event's)
     if (!popup_was_open && !ImGui::IsAnyItemActive() &&
-        (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {
+        (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(back, false))) {
         set_open(false);
         return;
     }
@@ -1034,8 +1036,9 @@ int menu_apply(const char *key, const char *value) {
     }
     platform_apply_settings();
     port_log("[menu] %s = %s\n", key, value);
-    // (a new controller layout, a preset's too, puts its buttons into [controls]: saved with it)
-    const bool buttons_too = std::strcmp(key, "controller_layout") == 0 || std::strcmp(key, "preset") == 0;
+    // (a new controller layout, a preset's too, or Japanese Controls puts its buttons into [controls]: saved with it)
+    const bool buttons_too = std::strcmp(key, "controller_layout") == 0 || std::strcmp(key, "japanese_controls") == 0 ||
+                             std::strcmp(key, "preset") == 0;
     if ((buttons_too ? port_controls_save() : render_settings_save()) == 0) {
         std::snprintf(text, sizeof text, "Saved to %s", render_settings_file());
     } else if (render_settings_file() == nullptr) {

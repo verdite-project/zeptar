@@ -30,6 +30,7 @@
 #include <port/controls.h>
 
 #include "st_merged_equip.h"
+#include "st_release.h"
 
 #define UP PAD_BUTTON_UP
 #define DOWN PAD_BUTTON_DOWN
@@ -242,7 +243,9 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q) {
         q->page_down = RIGHT;
         break;
     case PORT_MENU_SOUL_POD:
-        /* menu_attribute_points_draw: two columns of 7, 20 apart from y 68 (labels at x 46 and 170) */
+        /* menu_attribute_points_draw: two columns of 7, 20 apart from y 68 (labels at x 46 and 170); 8 higher on the
+         * Japanese page */
+        y += st_release_has_single_pages() ? 8 : 0;
         q->cursor = sp->state.stats.selected;
         c = in(x, y, 40, 66, 156, 206) ? 0 : in(x, y, 164, 66, 280, 206) ? 1 : -1;
         if (c >= 0) {
@@ -259,7 +262,11 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q) {
          * (ui_draw_arrow centred on its rectangle's x, y) */
         q->cursor = area_info_list_shown;
         q->scroll = sp->state.map.scroll;
-        if (area_info_list_shown) {
+        if (st_release_has_single_pages()) {
+            q->wheel_up = UP; /* (one page, without arrows) */
+            q->wheel_down = DOWN;
+            q->wheel_steps = LIST_WHEEL_STEPS;
+        } else if (area_info_list_shown) {
             if (in(x, y, 9, 114, 38, 147)) {
                 button(q, L1);
             } else if (in(x, y, 144, 32, 176, 52)) {
@@ -382,11 +389,11 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q) {
         }
         x = st_merged_equip_figure_x(x);
         /* the page arrows (menu_equip_info_draw: L1 and R1, read in every mode) */
-        if (menu_page_arrow_shown && !menu_second_page && in(x, y, 614, 104, 640, 134)) {
+        if (menu_page_arrow_shown && !st_release_has_single_pages() && !menu_second_page && in(x, y, 614, 104, 640, 134)) {
             button(q, R1);
             break;
         }
-        if (menu_page_arrow_shown && menu_second_page && in(x, y, 296, 104, 324, 134)) {
+        if (menu_page_arrow_shown && !st_release_has_single_pages() && menu_second_page && in(x, y, 296, 104, 324, 134)) {
             button(q, L1);
             break;
         }
@@ -502,6 +509,9 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q) {
         break;
     case PORT_MENU_CREATURE_BOOK:
         if (sp->mode == 2) {
+            if (st_release_has_single_pages()) {
+                break;
+            }
             /* menu_creature_book_draw_entry's page arrows {621, 119} and {319, 119} (R1, L1) */
             if (!menu_second_page && in(x, y, 606, 104, 636, 134)) {
                 button(q, R1);
