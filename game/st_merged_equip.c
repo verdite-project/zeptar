@@ -219,12 +219,23 @@ static void draw_line(int y) {
     ui_fill_rect(&line, &color, 0);
 }
 
+/* the cursor's colour for a ghost of it: `percent` of it when new, soon much less and then slowly nothing */
+static CVECTOR ghost_color(const PortGhost *ghost, int percent) {
+    CVECTOR color = MENU_SCRATCH->cursor_color;
+    const int part = percent * ghost->left_vblanks * ghost->left_vblanks;
+    const int whole = 100 * PORT_GHOST_VBLANKS * PORT_GHOST_VBLANKS;
+
+    color.r = (u8)(color.r * part / whole);
+    color.g = (u8)(color.g * part / whole);
+    return color;
+}
+
 /* a glowing bar behind the row (a frame round it would touch the rows beside it), dimmer on its way to another */
 static void draw_row_cursor(int y, int pitch) {
     MenuScratch *sp = MENU_SCRATCH;
     CVECTOR glow = sp->cursor_color;
     PortGlideBox bar = { (short)box.x, (short)y, (short)(box.end - box.x), (short)pitch };
-    int quarters;
+    int quarters, i;
 
     bar = port_glide(&row_glide, bar, (unsigned int)VSync(-1));
     quarters = port_glide_is_moving(&row_glide) ? 2 : 3;
@@ -235,6 +246,15 @@ static void draw_row_cursor(int y, int pitch) {
     sp->cursor_rect.w = bar.w;
     sp->cursor_rect.h = bar.h;
     ui_fill_rect(&sp->cursor_rect, &glow, 1);
+    for (i = 0; i < PORT_GHOSTS; i++) {
+        const PortGhost *ghost = &row_glide.ghosts[i];
+        RECT rect = { ghost->box.x, ghost->box.y, ghost->box.w, ghost->box.h };
+        CVECTOR color = ghost_color(ghost, 12); /* (they lie over each other, and add up) */
+
+        if (ghost->left_vblanks > 0) {
+            ui_fill_rect(&rect, &color, 1);
+        }
+    }
     ui_add_draw_mode(1, 0, 0);
 }
 
@@ -537,6 +557,7 @@ static void glide_figure_box(u_long *sides) {
     const RECT *there = &MENU_SCRATCH->cursor_rect;
     PortGlideBox at = { there->x, there->y, there->w, there->h };
     u_long *right;
+    int i;
 
     at = port_glide(&figure_glide, at, (unsigned int)VSync(-1));
     place_side(sides, at.x, at.y, at.w, 1);
@@ -546,6 +567,16 @@ static void glide_figure_box(u_long *sides) {
     place_side(sides, at.x, at.y + 1, 2, at.h - 2);
     right = next_primitive(sides);
     place_side(right, at.x + at.w - 2, at.y + 1, 2, at.h - 2);
+    for (i = 0; i < PORT_GHOSTS; i++) { /* (behind the figure's things: what is added later is drawn first) */
+        const PortGhost *ghost = &figure_glide.ghosts[i];
+        RECT rect = { ghost->box.x, ghost->box.y, ghost->box.w, ghost->box.h };
+        CVECTOR color = ghost_color(ghost, 32);
+
+        if (ghost->left_vblanks > 0) {
+            ui_draw_rect_outline(&rect, &color, 513, 1);
+        }
+    }
+    ui_add_draw_mode(1, 0, 0);
 }
 
 static void draw_left(void) {
@@ -780,7 +811,8 @@ void menu_equip_info_draw(void) {
 /* ---- the pause menu's two rows ---- */
 
 static void open_on(Page first) {
-    row_glide.is_placed = figure_glide.is_placed = 0;
+    port_glide_reset(&row_glide);
+    port_glide_reset(&figure_glide);
     page = page_before_choosing = first;
     choosing = asked = confirm_waiting = 0;
     aim = -1;

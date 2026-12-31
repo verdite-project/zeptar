@@ -624,7 +624,8 @@ one screen, EQUIP INFO's, with a page more. EQUIP opens it on the gear page, EQU
   stats, attributes, as the arrows at its sides say.
 - **Gear page.** Every slot by name beside the figure: the hands, the armour, the jewels, the quick items. The box on the
   figure and the one in the list are the same cursor. Both glide to the next slot in an eighth of a second, taking its size
-  on the way, as Lunacid's does (`port/include/port/menu_glide.h`). 16 of the 20 rows show, and a small arrow says there are more. A name
+  on the way, as Lunacid's does, and leave ghosts that fade in under half a second
+  (`port/include/port/menu_glide.h`). 16 of the 20 rows show, and a small arrow says there are more. A name
   in red has a durability under 4. At the foot, the durability of what is under the cursor and the weight worn against what
   can be carried.
 - **Choosing.** Confirm on a slot lists what fits it, with durability, NO EQUIP last and what is worn now in yellow; the
