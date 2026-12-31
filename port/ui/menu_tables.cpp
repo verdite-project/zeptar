@@ -210,6 +210,10 @@ const Row gameplay_rows[] = {
     {"fast_menu_loads", "Instant Menus",
      "Removes loading screens from ARRANGE ITEMS, CREATURE BOOK, EQUIP INFO and versus mode's menus.",
      RowKind::toggle},
+    {"quick_interactions", "Quick Interactions",
+     "Faster item pickup, dialogue, sign and warp animations. Examine or Cancel skips dialogue. Menus and save points "
+     "work while an area's title is shown.",
+     RowKind::toggle},
     {nullptr, "Enemies", "", RowKind::heading},
     {"enemy_tracking", "Enemy Tracking",
      "Auto: while you turn with a mouse, or a stick faster than 1x, enemies follow you as they turn and turn faster. "

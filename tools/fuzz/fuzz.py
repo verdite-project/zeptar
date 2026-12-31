@@ -58,7 +58,7 @@ def start_of(seed):
     args += ['--rand-seed', str(rng.randrange(1, 1 << 31))]
     args += ['--fuzz-requests', str(rng.choice([0, 50, 100, 100, 200, 400]))]
     settings = {}
-    for key, values in (('seamless_doors', '01'), ('automap', '01'), ('fast_menu_loads', '01'), ('run_button', '01'), ('instant_wasd', '01'),
+    for key, values in (('seamless_doors', '01'), ('automap', '01'), ('fast_menu_loads', '01'), ('quick_interactions', '01'), ('run_button', '01'), ('instant_wasd', '01'),
                         ('enemy_tracking', ('off', 'auto')), ('shot_leading', '01'),
                         ('stats_overlay', '01'), ('auto_key', '01'), ('geometry_fixes', '01'), ('cheats_shown', '01'),
                         ('interpolate', '01'), ('skip_area_blackout', '01'), ('versus_opponent', '0123'),

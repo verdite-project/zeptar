@@ -30,6 +30,7 @@
 #include <port/host.h>
 #include <port/memory.h>
 #include <port/names.h>
+#include <port/quick_interactions.h>
 #include <port/stats.h>
 
 #include "../port/stats/stats_model.h"
@@ -121,12 +122,15 @@ void port_hook_menu_focus(int screen, int id) {
 void port_hook_ground_item_held(void *ground_item) {
     const GroundItem *c = (const GroundItem *)ground_item;
 
+    st_quick_interactions_item_held(c);
     held_item = c->item < ITEM_LIMIT ? c->item : -1;
     LOG("[stats] holding item %d at vblank %u\n", held_item, port_vblank_count);
 }
 
 void port_hook_ground_item_released(int take) {
-    LOG("[stats] let go of item %d (%s)\n", held_item, take ? "taken" : "put back");
+    st_quick_interactions_item_released();
+    LOG("[stats] let go of item %d (%s) at vblank %u\n", held_item, take ? "taken" : "put back",
+        port_vblank_count);
     held_item = -1;
 }
 

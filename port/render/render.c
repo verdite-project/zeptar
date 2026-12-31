@@ -22,6 +22,7 @@
 #include <port/controls.h>
 #include <port/gameplay.h>
 #include <port/item_categories.h>
+#include <port/quick_interactions.h>
 #include <port/hud_fade.h>
 #include <port/status_hud.h>
 #include <port/stats.h>
@@ -144,6 +145,7 @@ RenderSettings render_settings = {
     FOV_DEFAULT,   /* fov */
     1,             /* auto_key: on */
     -1,            /* fast_menu_loads: 1 with a window, 0 headless (render_options_done) */
+    -1,            /* quick_interactions: 1 with a window, 0 headless (render_options_done) */
     0,             /* seamless_doors: off (the Modern preset turns it on) */
     0,             /* run_button: off (in every preset) */
     80,            /* walk_speed: with run_button */
@@ -568,6 +570,8 @@ static int set_option(const char *key, const char *value) {
         return on_off(value, &render_settings.mute_footsteps);
     } else if (strcmp(key, "fast_menu_loads") == 0) {
         return on_off(value, &render_settings.fast_menu_loads);
+    } else if (strcmp(key, "quick_interactions") == 0) {
+        return on_off(value, &render_settings.quick_interactions);
     } else if (strcmp(key, "enemy_tracking") == 0) {
         return name_index(value, enemy_tracking_names, 2, &render_settings.enemy_tracking);
     } else if (strcmp(key, "shot_leading") == 0) {
@@ -633,7 +637,7 @@ static const char *const option_names[] = {
     "display_hz", "volume", "music_volume", "sfx_volume", "video_volume", "mute_footsteps", "show_fps", "ui_scale", "texture_aa", "shield_size", "shield_ghost",
     "smooth_shading", "texture_deband", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "crt", "crt_scanlines", "crt_mask", "crt_mask_kind", "crt_curvature", "crt_glow",
-    "fov", "auto_key", "fast_menu_loads", "seamless_doors", "geometry_fixes", "run_button", "walk_speed", "skip_area_blackout", "status_display", "hud_fade", "game_speed", "gpu",
+    "fov", "auto_key", "fast_menu_loads", "quick_interactions", "seamless_doors", "geometry_fixes", "run_button", "walk_speed", "skip_area_blackout", "status_display", "hud_fade", "game_speed", "gpu",
     "potions_first", "item_categories",
     /* the controller's button pictures (port/ui/pad_glyphs.h) */
     "pad_glyphs",
@@ -715,6 +719,11 @@ int render_set_option(const char *key, const char *value) {
     apply_fov();
     apply_game_speed();
     return 0;
+}
+
+/* (game/st_quick_interactions.c) */
+int port_quick_interactions(void) {
+    return render_settings.quick_interactions > 0;
 }
 
 /* the potions' place on the item use page (game/st_use_item.c) */
@@ -926,6 +935,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->mute_footsteps);
     } else if (strcmp(key, "fast_menu_loads") == 0) {
         snprintf(out, (size_t)size, "%d", s->fast_menu_loads);
+    } else if (strcmp(key, "quick_interactions") == 0) {
+        snprintf(out, (size_t)size, "%d", s->quick_interactions);
     } else if (strcmp(key, "game_speed") == 0) {
         snprintf(out, (size_t)size, "%d", s->game_speed);
     } else if (strcmp(key, "enemy_tracking") == 0) {
@@ -997,6 +1008,7 @@ static const struct {
     { "--crt-mask-kind", "crt_mask_kind" }, { "--crt-curvature", "crt_curvature" }, { "--crt-glow", "crt_glow" },
     { "--automap-trail", "automap_trail" },
     { "--auto-key", "auto_key" }, { "--fast-menu-loads", "fast_menu_loads" },
+    { "--quick-interactions", "quick_interactions" },
     { "--skip-area-blackout", "skip_area_blackout" }, { "--seamless-doors", "seamless_doors" },
     { "--geometry-fixes", "geometry_fixes" },
     { "--run-button", "run_button" }, { "--walk-speed", "walk_speed" },
@@ -1179,6 +1191,8 @@ const char *render_usage(void) {
            "  --fast-menu-loads 0|1  pause-menu pages (arrange items, creature book, equip info) switch at once:\n"
            "                    the load's pictures are hidden and its vblanks not paced (default 1 with a\n"
            "                    window, 0 headless; either renderer; docs/GAMEPLAY.md)\n"
+           "  --quick-interactions 0|1  faster item pickup, dialogue, sign and warp animations; Examine or Cancel\n"
+           "                    skips dialogue (default 1 with a window, 0 headless; docs/GAMEPLAY.md)\n"
            "  --skip-area-blackout 0|1  native: the world shows through the 2 seconds of black before an area's\n"
            "                    title (default 1; display only; 0 or the PS1 look: the PS1's black; docs/GAMEPLAY.md)\n"
            "  --status-display 0|1  native: the status icons as timers by the minimap (icon, bar, seconds left;\n"
@@ -1343,6 +1357,9 @@ static const char settings_template[] =
     "# the load's pictures are hidden and its vblanks not paced (1); 0: the loading picture and the wait, as on the\n"
     "# PS1. The game runs every vblank either way\n"
     "fast_menu_loads = 1\n"
+    "# gameplay (docs/GAMEPLAY.md): faster item pickup, dialogue, sign and warp animations; Examine or Cancel\n"
+    "# skips dialogue (1); 0: as on the PS1\n"
+    "quick_interactions = 1\n"
     "# the extended stats (docs/STATS.md): panels beside the item screens with the figures the game keeps from you\n"
     "# (1; 0: none); the hidden effects box; how much they tell (0: the item's own figures and the compare, 1:\n"
     "# + hidden effects and formulas, 2: + creatures' weaknesses before you meet them)\n"
@@ -2065,8 +2082,12 @@ int render_options_done(void) {
     if (render_settings.fast_menu_loads < 0) {
         render_settings.fast_menu_loads = port_options.headless ? 0 : 1;
     }
+    if (render_settings.quick_interactions < 0) {
+        render_settings.quick_interactions = port_options.headless ? 0 : 1;
+    }
     if (port_options.input != NULL || port_options.timing != NULL) {
         render_settings.fast_menu_loads = 0; /* a replay of retail: retail's loading screens */
+        render_settings.quick_interactions = 0;
     }
     apply_fov();
     apply_game_speed();

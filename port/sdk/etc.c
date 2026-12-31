@@ -15,6 +15,7 @@
 #include <port/seam.h>
 #include <port/overlays.h>
 #include <port/platform.h>
+#include <port/quick_interactions.h>
 #include <port/replay.h>
 #include <port/versus.h>
 #include "sdk.h"
@@ -180,6 +181,9 @@ int VSync(int mode) {
                                       * the player's from here on if he has just walked into it) */
                 tick = port_seam_crossing();
                 wait = tick_clock_last();
+            } else if (!menu_frame && st_quick_interactions_tick() && slow_motion == 100) {
+                wait = 1; /* (a transition the player waits for: the ticks after it are counted anew) */
+                tick_clock_reset();
             } else {
                 tick = !menu_frame;
                 wait = menu_frame ? 1 : tick_clock_next(vsync_last); /* (the game's speed) */
