@@ -1,9 +1,6 @@
 /* The merged equipment page's plan (port/include/port/merged_equip.h) */
 #include <port/merged_equip.h>
 
-#define NAMES_END 0xffff
-#define SPACE 49
-
 #define LOWER_ARMOR 10 /* the figure's legs, a second place for the armour */
 #define LEFT_GLOVE 16
 
@@ -70,24 +67,4 @@ int port_gear_first_shown(int count, int at, int shown) {
         first = count - shown;
     }
     return first > 0 ? first : 0;
-}
-
-/* (the runs of port/mods/message_table.cpp's kHighRuns that the page needs) */
-static unsigned short glyph_code(char c) {
-    if (c >= '0' && c <= '9') {
-        return (unsigned short)(4 + (c - '0'));
-    }
-    return c >= 'A' && c <= 'Z' ? (unsigned short)(23 + (c - 'A')) : SPACE;
-}
-
-void port_menu_wide_font_codes(const char *text, unsigned short *codes, int room) {
-    int i;
-
-    if (room <= 0) {
-        return;
-    }
-    for (i = 0; text[i] != 0 && i + 1 < room; i++) {
-        codes[i] = glyph_code(text[i]);
-    }
-    codes[i] = NAMES_END;
 }

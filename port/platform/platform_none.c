@@ -228,6 +228,13 @@ void port_hook_menu_page_flip(void) {
 void port_hook_menu_load(void) {
 }
 
+void port_hook_disc_read(void) {
+}
+
+int port_menu_load_running(void) {
+    return 0;
+}
+
 void port_hook_menu_screen(int screen) {
     (void)screen;
 }

@@ -192,6 +192,10 @@ static void arrange_prompt(StMenuMouse *q, int x, int y) {
     }
 }
 
+int st_menu_mouse_loading(int screen) {
+    return screen == PORT_MENU_EQUIP_INFO && !menu_page_arrow_shown;
+}
+
 int st_menu_mouse_width(int screen) {
     return screen == PORT_MENU_EQUIP_INFO || screen == PORT_MENU_ARRANGE_ICONS || screen == PORT_MENU_ARRANGE_LIST ||
                    screen == PORT_MENU_CREATURE_BOOK

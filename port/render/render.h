@@ -275,6 +275,7 @@ typedef struct {
     r_u8 base_24;         /* M2f: R_BASE_VRAM is a 24-bit display (the movies) */
     r_u8 front_end;       /* M2g: a front-end program's record (its pictures are 4:3: pillarboxed) */
     r_u8 wide_page;       /* a 640-wide page laid out for the whole widescreen picture (render_rec_wide_page) */
+    r_u8 page_words;      /* the port's words are on this page (render_rec_page_words) */
     r_u8 versus;          /* a frame of versus mode's fight (render_rec_vs_begin) */
     r_u8 message_dim;     /* the tick shows an inscription's text (render_rec_message_dim): modern dims behind it */
     short entry_fade_dark; /* the level of the area entry fade's black quad the tick drew (render_rec_entry_fade_dark),

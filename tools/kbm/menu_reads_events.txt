@@ -1,0 +1,16 @@
+# The creature book's reads as it scrolls (CMakeLists.txt, menu_reads): 40 kinds killed; the book opens at its end; one W,
+# then W held for 90 vblanks
+400 key down Tab
+404 key up Tab
+450 key down S
+454 key up S
+490 key down S
+494 key up S
+530 key down S
+534 key up S
+580 key down E
+584 key up E
+1000 key down W
+1006 key up W
+1300 key down W
+1390 key up W

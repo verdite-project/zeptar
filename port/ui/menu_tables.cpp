@@ -292,7 +292,7 @@ const Row interface_rows[] = {
      RowKind::toggle},
     {"merged_equipment", "Merged Equipment",
      "Makes Equip and Equip Info one screen. It lists every slot by name, and shows what each item would change.",
-     RowKind::toggle},
+     RowKind::toggle, nullptr, 0, 0, 0, 1, "%d", NEEDS_NATIVE},
     {"stats_overlay", "Item Stats",
      "Adds pages of hidden stats to item screens, opened with the Item Stats button, and names and stats on picked-up items.",
      RowKind::toggle},

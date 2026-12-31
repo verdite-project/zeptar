@@ -33,7 +33,11 @@
 #include <game/world/vis.h>
 #include <kf/lib/port_magic.h>
 #include <port/controls.h>
+#include <port/gameplay.h>
+#include <port/menu_glide.h>
 #include <port/merged_equip.h>
+#include <port/names.h>
+#include <port/page_words.h>
 #include <port/render_record.h>
 
 #include "st_merged_equip.h"
@@ -54,36 +58,34 @@ void menu_equip_info_page_draw(void);
 #define PAGE_END 630
 #define WIDEST_PAGE 1120   /* 21:9; a wider picture has the page in its middle */
 #define WIDEST_TILES 1280  /* a primitive's x is 11 bits; past this the backdrop is plain */
-#define DURABILITY_ROOM 400 /* a page this wide has each item's durability in its row */
-#define FULL_LABEL_ROOM 480 /* and this wide the slots' names in full */
-#define FOOT_Y 211
-#define SLOT_Y 14
+#define DURABILITY_ROOM 390 /* a page this wide has each item's durability in its row */
+#define FULL_LABEL_ROOM 524 /* and this wide the slots' names in full */
+#define FOOT_Y 212
+#define SLOT_Y 13
 #define SLOT_PITCH 12
 #define CHOICE_Y 28
 #define CHOICE_PITCH 12
 #define CHOICES_SHOWN 7
 #define SLOTS_SHOWN 16
-#define AIM_REST_VBLANKS 8 /* the list's cursor rests this long before the loop loads its picture */
+#define AIM_REST_VBLANKS 8 /* the list's cursor rests this long before the loop loads its picture, if that takes time */
 #define CHOICE_MOVES (PAD_BUTTON_UP | PAD_BUTTON_DOWN | PAD_BUTTON_LEFT | PAD_BUTTON_RIGHT)
 #define CHANGE_Y 118
 #define CHANGE_PITCH 13
-#define DIGIT_WIDTH 12
-#define LABEL_PITCH 10 /* a pixel closer than the font's, so that a label of six letters stays clear of the names */
-#define TEXT_ROOM 16
+#define STAT_Y 14
+#define STAT_PITCH 15
+#define STATS 14        /* rows of the stats page, as of the attributes' */
+#define STATS_NAMED 0   /* the first row's name among the 640-wide pages' messages (STAT.T member 1) */
 
-#define GLYPH_SLASH 14
-#define GLYPH_POINT 18
-#define GLYPH_UP 19
-#define GLYPH_DOWN 20
-
-/* MenuScratch.style: text and figures (`.cd` is the glyphs' pitch) */
-enum { TEXT, TEXT_WORN, TEXT_GOOD, TEXT_BAD, FIGURE, FIGURE_WORN, FIGURE_GOOD, FIGURE_BAD };
+/* the words are the 320-wide pages' (port/page_words.h): two of this screen's columns to one of theirs */
+#define LETTER 6
+#define FIGURE_ROOM 12
 
 typedef enum { PAGE_GEAR, PAGE_STATS, PAGE_ATTRIBUTES, PAGES } Page;
 
 static Page page;
 static Page page_before_choosing;
 static int choosing;
+static PortGlide row_glide, figure_glide; /* the two cursors: the bar in the list, the box on the figure */
 static int opening; /* the loop has not drawn yet */
 
 /* the list's cursor while the loop is on its way there: a row, -1 once it is */
@@ -130,8 +132,13 @@ static int first_slot_shown(void) {
     return port_gear_first_shown(PORT_GEAR_ROWS, port_gear_row(MENU_SCRATCH->cursor), SLOTS_SHOWN);
 }
 
-static int text_x(void) {
-    return box.x + 5;
+/* where the page's words begin and end, in their columns */
+static int words_x(void) {
+    return box.x / 2 + 3;
+}
+
+static int words_end(void) {
+    return box.end / 2 - 2;
 }
 
 static int has_room(int columns) {
@@ -144,87 +151,62 @@ static int is_worn_out(int item) {
 
 /* ---- the words and the figures ---- */
 
+/* the game's own drawing, which writes the slots' figures too */
 static void set_colors(void) {
-    /* red, green, blue: plain, worn now, better, worse */
-    static const u8 colors[4][3] = { { 80, 80, 80 }, { 120, 84, 30 }, { 40, 120, 40 }, { 120, 60, 40 } };
-    MenuScratch *sp = MENU_SCRATCH;
-    int i;
-
-    for (i = 0; i < 8; i++) {
-        sp->style[i].r = colors[i % 4][0];
-        sp->style[i].g = colors[i % 4][1];
-        sp->style[i].b = colors[i % 4][2];
-        sp->style[i].cd = i < FIGURE ? 73 : 49;
-    }
-}
-
-static void draw_words(const char *words, int x, int y, int style) {
-    u16 codes[TEXT_ROOM];
-
-    port_menu_wide_font_codes(words, codes, TEXT_ROOM);
-    ui_draw_text(codes, (u16)x, (u16)y, &MENU_SCRATCH->style[style]);
-}
-
-static void draw_item_name(int item, int x, int y, int style) {
     MenuScratch *sp = MENU_SCRATCH;
 
-    sp->style[style].cd |= 0x80; /* (the names' font picture) */
-    ui_draw_text(ITEM_NAME(sp->item_messages, STAT_ITEM_NAMES_HIGH_RES, item), (u16)x, (u16)y, &sp->style[style]);
-    sp->style[style].cd &= 0x7f;
+    sp->style[0].r = sp->style[0].g = sp->style[0].b = 80;
+    sp->style[4].r = sp->style[4].g = sp->style[4].b = 80;
+    sp->style[0].cd = 73;
+    sp->style[4].cd = 49;
 }
 
-static void draw_magic_name(int magic, int x, int y) {
-    MenuScratch *sp = MENU_SCRATCH;
-
-    sp->style[TEXT].cd |= 0x80;
-    ui_draw_text(MAGIC_NAME_WIDE(magic, MESSAGE_IN(sp->item_messages, 512 + MAGIC_LIKE(magic))), (u16)x, (u16)y,
-        &sp->style[TEXT]);
-    sp->style[TEXT].cd &= 0x7f;
+static const char *whole_figure(int value, char *out) {
+    __builtin_snprintf(out, FIGURE_ROOM, "%d", value);
+    return out;
 }
 
-/* a slot's name, dimmer than what is in it */
-static void draw_label(const char *label, int x, int y) {
-    CVECTOR dim = { 52, 52, 56, 73 };
-    u16 codes[TEXT_ROOM];
-    int i;
-
-    port_menu_wide_font_codes(label, codes, TEXT_ROOM);
-    for (i = 0; codes[i] != 0xffff; i++) {
-        ui_draw_glyph(codes[i], (u16)(x + i * LABEL_PITCH), (u16)y, &dim);
-    }
+/* red for one that is about to break; not under the cursor, whose orange both red and orange are lost on */
+static PortInk item_ink(int item, int is_under_cursor) {
+    return is_worn_out(item) && !is_under_cursor ? PORT_INK_BAD : PORT_INK_TEXT;
 }
 
-/* `digits` wide, its first at x */
-static void draw_figure(int value, int digits, int x, int y, int style) {
-    ui_draw_number((u32)(value < 0 ? 0 : value) | DIGITS(digits), (u16)x, (u16)y, &MENU_SCRATCH->style[style]);
+/* 2/15 */
+static void write_durability(int item, int right, int y, PortInk ink) {
+    char text[2 * FIGURE_ROOM];
+
+    __builtin_snprintf(text, sizeof text, "%d/%d", vis_table_c.types[item].durability, vis_table_c.types[item].max_durability);
+    port_page_words_right(right, y, ink, text);
 }
 
-/* 2/ 15 */
-static void draw_durability(int item, int x, int y) {
-    const int worn_out = is_worn_out(item);
+/* DURA and an item's durability after it */
+static void write_labelled_durability(int item, int x, int y) {
+    char text[2 * FIGURE_ROOM];
 
-    draw_figure(vis_table_c.types[item].durability, 3, x, y, worn_out ? FIGURE_BAD : FIGURE);
-    ui_draw_glyph(GLYPH_SLASH, (u16)(x + 36), (u16)y, &MENU_SCRATCH->style[worn_out ? TEXT_BAD : TEXT]);
-    draw_figure(vis_table_c.types[item].max_durability, 3, x + 44, y, worn_out ? FIGURE_BAD : FIGURE);
+    __builtin_snprintf(text, sizeof text, "%d/%d", vis_table_c.types[item].durability, vis_table_c.types[item].max_durability);
+    port_page_words(x, y, PORT_INK_DIM, "DURA");
+    port_page_words(x + 5 * LETTER, y, item_ink(item, 0), text);
 }
 
-/* a weight of the game's, in pounds and tenths */
-static void draw_pounds(int weight, int x, int y, int style) {
-    const int tenths = weight * 1000 / 454;
-
-    draw_figure(tenths / 10, 3, x, y, style);
-    ui_draw_glyph(GLYPH_POINT, (u16)(x + 40), (u16)y, &MENU_SCRATCH->style[style]);
-    draw_figure(tenths % 10, 1, x + 48, y, style);
+static int is_overloaded(void) {
+    return viewer.equip_weight / 10 > viewer.equip_weight_limit / 10;
 }
 
-/* what is worn against what can be carried, where the stats page has it; with the item chosen, as it would be */
-static void draw_load(void) {
-    const int style = viewer.equip_weight / 10 > viewer.equip_weight_limit / 10 ? FIGURE_BAD : FIGURE;
+/* what is worn against what can be carried, in pounds and tenths; how many letters that took */
+static int write_load(int right, int y) {
+    const int worn = viewer.equip_weight * 1000 / 454, most = viewer.equip_weight_limit * 1000 / 454;
+    char text[4 * FIGURE_ROOM];
 
-    ui_draw_text(MESSAGE(MSG_HI_WEIGHT), (u16)(box.end - 174), FOOT_Y, &MENU_SCRATCH->style[TEXT]);
-    draw_pounds(viewer.equip_weight, box.end - 136, FOOT_Y, style);
-    ui_draw_glyph(GLYPH_SLASH, (u16)(box.end - 76), FOOT_Y, &MENU_SCRATCH->style[style]);
-    draw_pounds(viewer.equip_weight_limit, box.end - 64, FOOT_Y, style);
+    __builtin_snprintf(text, sizeof text, "%d.%d/%d.%d", worn / 10, worn % 10, most / 10, most % 10);
+    port_page_words_right(right, y, is_overloaded() ? PORT_INK_BAD : PORT_INK_TEXT, text);
+    return (int)__builtin_strlen(text);
+}
+
+/* with an item chosen, the load is as it would be with it */
+static void write_foot_load(void) {
+    const int letters = write_load(words_end(), FOOT_Y);
+
+    port_page_words(words_end() - (letters + 4) * LETTER, FOOT_Y, PORT_INK_DIM, "WGT");
 }
 
 static void draw_line(int y) {
@@ -237,42 +219,60 @@ static void draw_line(int y) {
     ui_fill_rect(&line, &color, 0);
 }
 
+/* a glowing bar behind the row (a frame round it would touch the rows beside it), dimmer on its way to another */
 static void draw_row_cursor(int y, int pitch) {
     MenuScratch *sp = MENU_SCRATCH;
+    CVECTOR glow = sp->cursor_color;
+    PortGlideBox bar = { (short)box.x, (short)y, (short)(box.end - box.x), (short)pitch };
+    int quarters;
 
-    sp->cursor_rect.x = (short)box.x;
-    sp->cursor_rect.y = (short)(y - 2);
-    sp->cursor_rect.w = (short)(box.end - box.x);
-    sp->cursor_rect.h = (short)(pitch + 1);
-    ui_draw_rect_outline(&sp->cursor_rect, &sp->cursor_color, 513, 1);
+    bar = port_glide(&row_glide, bar, (unsigned int)VSync(-1));
+    quarters = port_glide_is_moving(&row_glide) ? 2 : 3;
+    glow.r = (u8)(glow.r * quarters / 4);
+    glow.g = (u8)(glow.g * quarters / 4);
+    sp->cursor_rect.x = bar.x;
+    sp->cursor_rect.y = bar.y;
+    sp->cursor_rect.w = bar.w;
+    sp->cursor_rect.h = bar.h;
+    ui_fill_rect(&sp->cursor_rect, &glow, 1);
     ui_add_draw_mode(1, 0, 0);
 }
 
 /* ---- the gear page ---- */
 
-static void draw_slot(int row, int y) {
-    const int cursor = port_gear_cursor(row, MENU_SCRATCH->cursor);
-    const int slot = port_gear_slot(cursor);
-    const int name_x = text_x() + (has_room(FULL_LABEL_ROOM) ? 14 * LABEL_PITCH + 9 : 6 * LABEL_PITCH + 9);
-    const int held = viewer.equipment[slot];
-
-    draw_label(has_room(FULL_LABEL_ROOM) ? port_gear_full_label(cursor) : port_gear_label(cursor), text_x(), y);
-    if (held == EQUIP_NONE) {
-        draw_words("NONE", name_x, y, TEXT);
-    } else if (slot == EQUIP_SLOT_RIGHT_MAGIC || slot == EQUIP_SLOT_LEFT_MAGIC) {
-        draw_magic_name(held, name_x, y);
+static void write_name(const char *name, int x, int y, int width, PortInk ink, int is_under_cursor) {
+    if (is_under_cursor) {
+        port_page_words_passing(x, y, width, ink, name);
     } else {
-        draw_item_name(held, name_x, y, is_worn_out(held) ? TEXT_BAD : TEXT);
-        if (has_room(DURABILITY_ROOM) && vis_table_c.types[held].max_durability != 0) {
-            draw_durability(held, box.end - 80, y);
-        }
+        port_page_words_cut(x, y, width, ink, name);
+    }
+}
+
+static void write_slot(int row, int y) {
+    const int cursor = port_gear_cursor(row, MENU_SCRATCH->cursor);
+    const int slot = port_gear_slot(cursor), held = viewer.equipment[slot];
+    const int is_full = has_room(FULL_LABEL_ROOM), has_durability = has_room(DURABILITY_ROOM);
+    const int name_x = words_x() + (is_full ? 14 : 6) * LETTER + 4;
+    const int name_room = words_end() - name_x - (has_durability ? 6 * LETTER : 0);
+    const int is_under_cursor = cursor == MENU_SCRATCH->cursor;
+    const int is_magic = slot == EQUIP_SLOT_RIGHT_MAGIC || slot == EQUIP_SLOT_LEFT_MAGIC;
+
+    port_page_words(words_x(), y, PORT_INK_DIM, is_full ? port_gear_full_label(cursor) : port_gear_label(cursor));
+    if (held == EQUIP_NONE) {
+        port_page_words(name_x, y, PORT_INK_DIM, "-");
+        return;
+    }
+    write_name(is_magic ? st_names_spell(held) : st_names_item(held), name_x, y, name_room,
+        is_magic ? PORT_INK_TEXT : item_ink(held, is_under_cursor), is_under_cursor);
+    if (has_durability && !is_magic && vis_table_c.types[held].max_durability != 0) {
+        write_durability(held, words_end(), y, item_ink(held, is_under_cursor));
     }
 }
 
 /* there are rows above or below the ones shown */
 static void draw_more_arrows(int first) {
-    RECT above = { 0, 10, 12, 3 };
-    RECT below = { 0, 205, 12, 3 };
+    RECT above = { 0, 8, 16, 4 };
+    RECT below = { 0, 206, 16, 4 };
 
     above.x = below.x = (short)((box.x + box.end) / 2);
     if (first > 0) {
@@ -281,6 +281,7 @@ static void draw_more_arrows(int first) {
     if (first + SLOTS_SHOWN < PORT_GEAR_ROWS) {
         ui_draw_arrow(&below, &MENU_SCRATCH->cursor_color, 1024);
     }
+    ui_add_draw_mode(1, 0, 0); /* (they glow, as the page's arrows) */
 }
 
 static void draw_slots(void) {
@@ -291,77 +292,142 @@ static void draw_slots(void) {
 
     draw_row_cursor(SLOT_Y + (port_gear_row(cursor) - first) * SLOT_PITCH, SLOT_PITCH);
     for (i = 0; i < SLOTS_SHOWN; i++) {
-        draw_slot(first + i, SLOT_Y + i * SLOT_PITCH);
+        write_slot(first + i, SLOT_Y + i * SLOT_PITCH);
     }
     draw_more_arrows(first);
     draw_line(FOOT_Y - 4);
     if (held != EQUIP_NONE && slot != EQUIP_SLOT_RIGHT_MAGIC && slot != EQUIP_SLOT_LEFT_MAGIC &&
             vis_table_c.types[held].max_durability != 0) {
-        ui_draw_text(MESSAGE(MSG_HI_DURABILITY), (u16)text_x(), FOOT_Y, &MENU_SCRATCH->style[TEXT]);
-        draw_durability(held, text_x() + 47, FOOT_Y);
+        write_labelled_durability(held, words_x(), FOOT_Y);
     }
-    draw_load();
+    write_foot_load();
 }
 
-static void draw_choice(int row, int y) {
+static void write_choice(int row, int y) {
     const MenuScratch *sp = MENU_SCRATCH;
     const int is_none = row == sp->choice_count;
     const int item = is_none ? EQUIP_NONE : sp->choices[row];
-    const int style = item == viewer.equipment[port_gear_slot(sp->cursor)] ? TEXT_WORN : TEXT;
+    const int is_worn = item == viewer.equipment[port_gear_slot(sp->cursor)];
+    const PortInk ink = is_worn && row != shown_row() ? PORT_INK_TITLE : PORT_INK_TEXT;
 
     if (is_none) {
-        draw_words("NO EQUIP", text_x(), y, style);
+        port_page_words(words_x(), y, ink, "NO EQUIP");
         return;
     }
-    draw_item_name(item, text_x(), y, style);
+    write_name(st_names_item(item), words_x(), y, words_end() - words_x() - 6 * LETTER, ink, row == shown_row());
     if (vis_table_c.types[item].max_durability != 0) {
-        draw_durability(item, box.end - 80, y);
+        write_durability(item, words_end(), y, item_ink(item, row == shown_row()));
     }
 }
 
-/* one attribute with the item worn, and by how much that is more or less; the item's own figure while the game's
- * button for it is held (TRIANGLE, as on its attribute page) */
-static void draw_change(int attribute, int x, int y) {
-    static const char *const labels[ATTRIBUTES] = { "STR", "SPD", "DEF", "BAL", "SLA", "SMH", "PIR", "SPR", "FOC", "HAM",
-        "PUR", "PAR", "MEL", "SOL" };
-    static const char *const full_labels[ATTRIBUTES] = { "STRENGTH", "SPEED", "DEFENSE", "BALANCE", "SLASH", "SMASH",
-        "PIERCE", "SPIRIT", "FOCUS", "HARMONY", "PURITY", "PARTICLE", "MELTING", "SOUL" };
-    MenuScratch *sp = MENU_SCRATCH;
-    const int change = sp->bonus_changes[attribute];
-    const int better = change > 0;
-    const int is_full = has_room(FULL_LABEL_ROOM);
-    const int figure_x = x + (is_full ? 100 : 44);
+/* an attribute's figure and what the item chosen changes of it (+32); or the item's own figure while the game's button for
+ * it is held (TRIANGLE) */
+static void write_attribute(int attribute, int value_right, int change_right, int y) {
+    const MenuScratch *sp = MENU_SCRATCH;
+    const int change = sp->mode == MODE_CHOOSE ? sp->bonus_changes[attribute] : 0;
+    char text[FIGURE_ROOM];
 
-    draw_label(is_full ? full_labels[attribute] : labels[attribute], x, y);
-    if (sp->show_item_values) {
+    if (sp->mode == MODE_CHOOSE && sp->show_item_values) {
         if (sp->choice_index >= 0) {
-            ui_draw_number(vis_table_c.types[sp->choice_id].attributes[attribute] | NUMBER_PLUS | DIGITS(3),
-                (u16)(figure_x + 4), (u16)y, &sp->style[FIGURE]);
+            __builtin_snprintf(text, sizeof text, "+%d", vis_table_c.types[sp->choice_id].attributes[attribute]);
+            port_page_words_right(value_right, y, PORT_INK_TEXT, text);
         }
         return;
     }
-    draw_figure(sp->attributes_clamped[attribute], 3, figure_x, y, FIGURE);
+    port_page_words_right(value_right, y, PORT_INK_TEXT,
+        whole_figure(sp->mode == MODE_CHOOSE ? sp->attributes_clamped[attribute] : viewer.attributes[attribute], text));
     if (change != 0) {
-        draw_figure(better ? change : -change, 3, figure_x + 48, y, better ? FIGURE_GOOD : FIGURE_BAD);
-        ui_draw_glyph(better ? GLYPH_UP : GLYPH_DOWN, (u16)(figure_x + 48 + 3 * DIGIT_WIDTH), (u16)y,
-            &sp->style[better ? TEXT_GOOD : TEXT_BAD]);
+        __builtin_snprintf(text, sizeof text, "%+d", change);
+        port_page_words_right(change_right, y, change > 0 ? PORT_INK_GOOD : PORT_INK_BAD, text);
     }
+}
+
+static void write_change(int attribute, int x, int y) {
+    static const char *const labels[ATTRIBUTES] = { "STR", "SPD", "DEF", "BAL", "SLA", "SMH", "PIR", "SPR", "FOC", "HAM",
+        "PUR", "PAR", "MEL", "SOL" };
+    const int is_full = has_room(FULL_LABEL_ROOM);
+    const int value_right = x + (is_full ? 13 : 7) * LETTER;
+
+    port_page_words(x, y, PORT_INK_DIM, is_full ? st_names_message(1, MSG_HI_ATTRIBUTES + attribute) : labels[attribute]);
+    write_attribute(attribute, value_right, value_right + (is_full ? 6 : 5) * LETTER, y);
 }
 
 static void draw_choices(void) {
     const int first = first_choice_shown(), rows = choice_rows();
     int i;
 
-    draw_words(port_gear_full_label(MENU_SCRATCH->cursor), text_x(), 13, TEXT_WORN);
+    port_page_words(words_x(), 13, PORT_INK_DIM, port_gear_full_label(MENU_SCRATCH->cursor));
     draw_row_cursor(CHOICE_Y + (shown_row() - first) * CHOICE_PITCH, CHOICE_PITCH);
     for (i = 0; i < CHOICES_SHOWN && first + i < rows; i++) {
-        draw_choice(first + i, CHOICE_Y + i * CHOICE_PITCH);
+        write_choice(first + i, CHOICE_Y + i * CHOICE_PITCH);
     }
-    draw_line(CHANGE_Y - 5);
+    draw_line(CHANGE_Y - 4);
     for (i = 0; i < ATTRIBUTES; i++) {
-        draw_change(i, i < 7 ? text_x() : (box.x + box.end) / 2 + 6, CHANGE_Y + i % 7 * CHANGE_PITCH);
+        write_change(i, i < 7 ? words_x() : (box.x + box.end) / 4 + 3, CHANGE_Y + i % 7 * CHANGE_PITCH);
     }
-    draw_load();
+    write_foot_load();
+}
+
+/* ---- the stats and the attributes: the game's rows ---- */
+
+#define STAT_X (PAGE_X / 2 + 4) /* the game's columns, in the middle of a wider page */
+#define STAT_END (PAGE_END / 2 - 2)
+
+/* 752/2196: red under a fifth, as the HUD's */
+static void write_points(int now, int most, int y) {
+    char text[2 * FIGURE_ROOM];
+
+    __builtin_snprintf(text, sizeof text, "%d/%d", now, most);
+    port_page_words_right(STAT_END, y, now < most / 5 ? PORT_INK_BAD : PORT_INK_TEXT, text);
+}
+
+static void write_stats(void) {
+    const s16 *figures = (const s16 *)&viewer; /* (as the game's page goes through them) */
+    char text[2 * FIGURE_ROOM];
+    int i;
+
+    for (i = 0; i < STATS; i++) {
+        port_page_words(STAT_X, STAT_Y + i * STAT_PITCH, PORT_INK_DIM, st_names_message(1, STATS_NAMED + i));
+    }
+    write_points(figures[1], figures[0], STAT_Y);
+    write_points(figures[3], figures[2], STAT_Y + STAT_PITCH);
+    __builtin_snprintf(text, sizeof text, "%d~%d", figures[5], figures[6]);
+    port_page_words_right(STAT_END, STAT_Y + 2 * STAT_PITCH, PORT_INK_TEXT, text);
+    for (i = 3; i < STATS - 1; i++) {
+        port_page_words_right(STAT_END, STAT_Y + i * STAT_PITCH, PORT_INK_TEXT, whole_figure(figures[4 + i], text));
+    }
+    write_load(STAT_END, STAT_Y + (STATS - 1) * STAT_PITCH);
+}
+
+static void write_attributes(void) {
+    int i;
+
+    for (i = 0; i < ATTRIBUTES; i++) {
+        port_page_words(STAT_X, STAT_Y + i * STAT_PITCH, PORT_INK_DIM, st_names_message(1, MSG_HI_ATTRIBUTES + i));
+        write_attribute(i, STAT_END, STAT_END - 5 * LETTER, STAT_Y + i * STAT_PITCH);
+    }
+}
+
+/* the item's name and what it is under its picture; the lines between are pictures of the disc's */
+static void write_item(void) {
+    const MenuScratch *sp = MENU_SCRATCH;
+    const int x = (14 - box.shift) / 2;
+    const int item = sp->choice_index == -1 ? EQUIP_NONE : sp->choice_id;
+    char text[2 * FIGURE_ROOM];
+    int tenths;
+
+    if (item == EQUIP_NONE) {
+        return;
+    }
+    port_page_words_cut(x, 136, 24 * LETTER, PORT_INK_TEXT, st_names_item(item));
+    if (vis_table_c.types[item].max_durability != 0) {
+        write_labelled_durability(item, x, FOOT_Y);
+    }
+    tenths = vis_table_c.types[item].weight * 1000 / 454;
+    if (tenths != 0) {
+        __builtin_snprintf(text, sizeof text, "WGT %d.%d", tenths / 10, tenths % 10);
+        port_page_words_right(x + 24 * LETTER, FOOT_Y, PORT_INK_TEXT, text);
+    }
 }
 
 /* ---- the frame (menu_equip_info_draw's, with the page) ---- */
@@ -384,27 +450,56 @@ static void lay_out(void) {
         render_rec_wide_page();
     }
     columns = columns > WIDEST_PAGE ? WIDEST_PAGE : columns;
-    box.shift = (columns - SCREEN_WIDTH) / 2;
+    box.shift = (columns - SCREEN_WIDTH) / 2 & ~1; /* (the words' columns are two of these) */
     box.x = PAGE_X - box.shift;
     box.end = PAGE_END + box.shift;
 }
 
+/* a primitive's corners, 0 for a draw mode; how far apart their places are, in words from the third on */
+static int corners_of(const u_long *p) {
+    const u_long code = p[1] >> 24 & 0xff;
+
+    return (code & 0xe0) != 0x20 ? 0 : code & 8 ? 4 : 3;
+}
+
+static int corners_apart(const u_long *p) {
+    const u_long code = p[1] >> 24 & 0xff;
+
+    return 1 + (code & 4 ? 1 : 0) + (code & 0x10 ? 1 : 0);
+}
+
+static u_long *next_primitive(u_long *p) {
+    return p + (*p >> 24 & 0xff) + 1;
+}
+
 /* the primitives added since `from`, moved sideways: the game's own drawing has its places fixed */
 static void move_drawn(u_long *from, int columns) {
-    u_long *p = from, *end = world_state.packet->cur;
+    u_long *p;
+    int i;
 
-    while (p < end) {
-        const u_long code = p[1] >> 24 & 0xff;
-        const int corners = (code & 0xe0) == 0x20 ? (code & 8 ? 4 : 3) : 0; /* (else a draw mode) */
-        const int apart = 1 + (code & 4 ? 1 : 0) + (code & 0x10 ? 1 : 0);
-        int i;
-
-        for (i = 0; i < corners; i++) {
-            short *x = (short *)&p[2 + i * apart];
+    for (p = from; p < world_state.packet->cur; p = next_primitive(p)) {
+        for (i = 0; i < corners_of(p); i++) {
+            short *x = (short *)&p[2 + i * corners_apart(p)];
 
             *x = (short)(*x + columns);
         }
-        p += (*p >> 24 & 0xff) + 1;
+    }
+}
+
+/* the letters among them that begin on rows `top` to `bottom` are left out: the page writes those words itself */
+static void drop_letters(u_long *from, int top, int bottom) {
+    u_long *p;
+    int i;
+
+    for (p = from; p < world_state.packet->cur; p = next_primitive(p)) {
+        const int y = ((const short *)&p[2])[1];
+
+        if (corners_of(p) == 0 || (p[1] >> 24 & 4) == 0 || y < top || y > bottom) {
+            continue;
+        }
+        for (i = 0; i < corners_of(p); i++) {
+            p[2 + i * corners_apart(p)] = 0; /* (all its corners in one place: nothing) */
+        }
     }
 }
 
@@ -430,16 +525,45 @@ static void draw_page_arrows(void) {
     }
 }
 
+static void place_side(u_long *side, int x, int y, int w, int h) {
+    POLY_F4 *p = (POLY_F4 *)side;
+
+    setXY4(p, x, y, x + w, y, x, y + h, x + w, y + h);
+}
+
+/* the box round the figure's slot, the four sides menu_equip_info_draw_slots began with (ui_draw_rect_outline, 2 wide and
+ * 1 high), on its way there */
+static void glide_figure_box(u_long *sides) {
+    const RECT *there = &MENU_SCRATCH->cursor_rect;
+    PortGlideBox at = { there->x, there->y, there->w, there->h };
+    u_long *right;
+
+    at = port_glide(&figure_glide, at, (unsigned int)VSync(-1));
+    place_side(sides, at.x, at.y, at.w, 1);
+    sides = next_primitive(sides);
+    place_side(sides, at.x, at.y + at.h - 1, at.w, 1);
+    sides = next_primitive(sides);
+    place_side(sides, at.x, at.y + 1, 2, at.h - 2);
+    right = next_primitive(sides);
+    place_side(right, at.x + at.w - 2, at.y + 1, 2, at.h - 2);
+}
+
 static void draw_left(void) {
     u_long *from = world_state.packet->cur;
 
     set_colors();
     if (is_choosing_item()) {
         menu_equip_info_draw_item();
+        drop_letters(from, 136, 136); /* (its name) */
+        drop_letters(from, 214, 240); /* (its durability and weight) */
+        write_item();
     } else if (MENU_SCRATCH->mode == MODE_CHOOSE) {
         menu_equip_info_draw_magic();
+        drop_letters(from, 136, 136);
+        port_page_words((14 - box.shift) / 2, 136, PORT_INK_TEXT, st_names_spell(MAGIC_IN_CELL(MENU_SCRATCH->choice_index)));
     } else {
         menu_equip_info_draw_slots();
+        glide_figure_box(from);
     }
     move_drawn(from, -box.shift);
 }
@@ -452,13 +576,14 @@ static void draw_page(void) {
         draw_choices();
     } else if (page == PAGE_GEAR) {
         draw_slots();
+    } else if (page == PAGE_STATS) {
+        menu_equip_info_draw_stats(); /* (the figures in focus, port/stats.h) */
+        drop_letters(from, 0, 240);
+        write_stats();
     } else {
-        if (page == PAGE_STATS) {
-            menu_equip_info_draw_stats();
-        } else {
-            menu_equip_info_draw_attributes();
-        }
-        move_drawn(from, (box.x + box.end - PAGE_X - PAGE_END) / 2); /* (to the middle of its half) */
+        menu_equip_info_draw_attributes(); /* (the bars) */
+        drop_letters(from, 0, 240);
+        write_attributes();
     }
 }
 
@@ -549,7 +674,7 @@ static void bring_loop(void) {
     if (aim == choice_row()) {
         aim = -1;
     }
-    if (aim >= 0 && !confirm_waiting && VSync(-1) - aim_vblank < AIM_REST_VBLANKS) {
+    if (aim >= 0 && !confirm_waiting && !port_menu_loads_hidden() && VSync(-1) - aim_vblank < AIM_REST_VBLANKS) {
         return;
     }
     if (aim >= 0) {
@@ -557,6 +682,7 @@ static void bring_loop(void) {
         MENU_SCRATCH->choice_index = (s16)(aim - 1);
         pad_state.pressed_repeat = PAD_BUTTON_RIGHT;
         asked = 1;
+        port_hook_menu_load();
     } else if (confirm_waiting) {
         confirm_waiting = 0;
         pad_state.pressed |= PAD_BUTTON_CROSS;
@@ -596,6 +722,13 @@ static void settle_loop(void) {
     asked = 0;
 }
 
+/* what the loop reads now makes it load pictures: a list opened, an item worn, a step on the ring's grid */
+static int loop_loads(void) {
+    const int is_on_grid = MENU_SCRATCH->mode == MODE_CHOOSE && MENU_SCRATCH->list_kind == KIND_MAGIC;
+
+    return (pad_state.pressed & PAD_BUTTON_CROSS) != 0 || (is_on_grid && (pad_state.pressed_repeat & CHOICE_MOVES) != 0);
+}
+
 static void take_moves(void) {
     if (!menu_page_arrow_shown) {
         return; /* (the loop has not started) */
@@ -615,6 +748,9 @@ static void take_moves(void) {
     } else if (MENU_SCRATCH->mode == MODE_SLOTS) {
         walk_slots();
     }
+    if (loop_loads()) {
+        port_hook_menu_load();
+    }
 }
 
 void menu_equip_info_draw(void) {
@@ -628,6 +764,8 @@ void menu_equip_info_draw(void) {
     follow_choosing();
     gfx_begin_frame();
     lay_out();
+    render_rec_page_words();
+    port_page_words_begin();
     pad_state.pressed = 0;
     set_cursor_color();
     draw_page_arrows();
@@ -635,12 +773,14 @@ void menu_equip_info_draw(void) {
     draw_page();
     draw_behind();
     gfx_end_frame();
+    port_page_words_end();
     take_moves();
 }
 
 /* ---- the pause menu's two rows ---- */
 
 static void open_on(Page first) {
+    row_glide.is_placed = figure_glide.is_placed = 0;
     page = page_before_choosing = first;
     choosing = asked = confirm_waiting = 0;
     aim = -1;
@@ -674,10 +814,10 @@ static void jump_choice(int target) {
 }
 
 static int row_under(int x, int y, int top, int pitch, int rows) {
-    if (x < box.x || x >= box.end || y < top - 1 || y >= top - 1 + rows * pitch) {
+    if (x < box.x || x >= box.end || y < top || y >= top + rows * pitch) {
         return -1;
     }
-    return (y - (top - 1)) / pitch;
+    return (y - top) / pitch;
 }
 
 static void add_entry(StMenuMouse *q, int target, void (*jump)(int target)) {

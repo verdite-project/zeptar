@@ -399,6 +399,8 @@ typedef struct {
 
 /* the screen's logical width (320, or 640 for the equip info, arrange and creature book screens); 240 high */
 int st_menu_mouse_width(int screen);
+/* `screen` draws its frames while it still loads: the equip info, whose pictures come one at a time */
+int st_menu_mouse_loading(int screen);
 /* (x, y): the pointer in the screen's coordinates */
 void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q);
 

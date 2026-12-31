@@ -225,6 +225,8 @@ void render_rec_vs_end(const void *ot);
 void render_rec_message_dim(int on);
 /* the open record is a 640-wide page laid out for the whole widescreen picture, not the 4:3 box */
 void render_rec_wide_page(void);
+/* the open record is a page with the port's words on it (port/page_words.h) */
+void render_rec_page_words(void);
 /* the 640-wide screen's columns the whole picture shows, the 640 in its middle: 640 in a 4:3 picture, 852 in a 16:9 one.
  * As the last picture was shown, so a page that asks each frame follows the window */
 int render_page_columns(void);

@@ -742,7 +742,11 @@ int port_item_categories_enabled(void) {
 
 /* EQUIP and EQUIP INFO as one screen (game/st_merged_equip.c) */
 int port_merged_equipment_enabled(void) {
-    return render_settings.merged_equipment;
+    return render_settings.merged_equipment && render_settings.mode == RENDER_NATIVE; /* (its words are that picture's) */
+}
+
+int port_menu_loads_hidden(void) {
+    return render_settings.fast_menu_loads > 0;
 }
 
 /* the controller's sticks (game/st_controls.c): how the game plays, not the PS1 look's business */

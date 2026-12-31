@@ -34,10 +34,6 @@ const char *port_gear_full_label(int cursor);
 /* the first of `shown` rows to draw of a list of `count`, so that row `at` is among them, in the middle when it can be */
 int port_gear_first_shown(int count, int at, int shown);
 
-/* `text` in the glyph codes of the 640-wide screens' font (STAT.T member 1), ended by 0xffff, cut to `room` codes with
- * the end; capitals and digits, anything else is a space */
-void port_menu_wide_font_codes(const char *text, unsigned short *codes, int room);
-
 /* render_settings.merged_equipment (port/render/render.c) */
 int port_merged_equipment_enabled(void);
 

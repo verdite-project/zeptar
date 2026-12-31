@@ -141,6 +141,7 @@ static void frame_open(int i) {
     f->versus = (r_u8)vs_scene;
     f->message_dim = 0;
     f->wide_page = 0;
+    f->page_words = 0;
     f->entry_fade_dark = -1;
     f->texanim_count = 0;
     f->flight.flight = 0;
@@ -506,6 +507,12 @@ void render_rec_hud(const void *records, int count) {
 void render_rec_wide_page(void) {
     if (building >= 0) {
         ring[building]->wide_page = 1;
+    }
+}
+
+void render_rec_page_words(void) {
+    if (building >= 0) {
+        ring[building]->page_words = 1;
     }
 }
 
@@ -1101,6 +1108,7 @@ RFrame *render_record_unpack(const void *data, size_t size) {
     f->front_end = 0;
     f->message_dim = 0;
     f->wide_page = 0;
+    f->page_words = 0;
     f->entry_fade_dark = -1;
     f->dropped = 0;
     f->vram_valid = 1;

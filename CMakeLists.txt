@@ -260,6 +260,9 @@ set_source_files_properties(${ST_TU_DIR}/st_render.c PROPERTIES
 # (game/st_quick_interactions.c)
 set_source_files_properties(${ST_TU_DIR}/st_objects.c PROPERTIES
     COMPILE_DEFINITIONS "world_render_frame=st_fade_render_frame")
+# the disc reads and the vblank's look at the pad, for the pause menu's reads as you move in a page (game/st_menu_reads.c)
+set_source_files_properties(${ST_TU_DIR}/st_cd.c PROPERTIES COMPILE_DEFINITIONS "CdControlB=st_read_control")
+set_source_files_properties(${ST_TU_DIR}/st_cdreq.c PROPERTIES COMPILE_DEFINITIONS "pad_read=st_menu_pad_read")
 # creature_talk's frames, between which a talk goes on with the speaker's next line (game/st_quick_interactions.c)
 set_source_files_properties(${ST_TU_DIR}/st_xa_talk.c PROPERTIES
     COMPILE_DEFINITIONS "world_run_frame=st_talk_run_frame")
@@ -528,7 +531,10 @@ add_library(st_sdk STATIC
     game/st_quick_interactions.c
     port/menu/item_categories.c
     game/st_merged_equip.c
+    game/st_menu_reads.c
     port/menu/merged_equip.c
+    port/menu/page_words.c
+    port/menu/menu_glide.c
     game/st_fx_test.c
     game/st_duel_test.c
     game/st_void_hall.c
@@ -860,7 +866,7 @@ if(ST_SDL3)
         port/ui/logo_art.cpp
         port/ui/pad_glyphs.cpp port/ui/map_style.cpp port/ui/setup.cpp port/ui/setup_preview.cpp port/ui/save_screen.cpp port/ui/save_view.cpp
         port/ui/hud_canvas.cpp port/ui/hud_art.cpp port/ui/hud_view.cpp port/ui/stats_sheet.cpp port/ui/stats_names.cpp
-        port/ui/stats_view.cpp port/ui/versus_view.cpp
+        port/ui/stats_view.cpp port/ui/page_words_view.cpp port/ui/versus_view.cpp
         port/ui/guide.cpp ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     set_property(SOURCE port/ui/player_menu.cpp APPEND PROPERTY COMPILE_DEFINITIONS ZEPTAR_BUILD=${ST_BUILD_ID})
     target_sources(st_platform PRIVATE port/ui/menu_tables.cpp ${ST_PLAYER_MENU_SOURCES})
@@ -1402,6 +1408,16 @@ add_executable(st_merged_equip_test port/menu/tests/test_merged_equip.c port/men
 target_include_directories(st_merged_equip_test PRIVATE port/include)
 target_compile_options(st_merged_equip_test PRIVATE -Wall -Wextra)
 add_test(NAME st_merged_equip_test COMMAND st_merged_equip_test)
+# the port's words on a page of the game's (port/include/port/page_words.h)
+add_executable(st_page_words_test port/menu/tests/test_page_words.c port/menu/page_words.c)
+target_include_directories(st_page_words_test PRIVATE port/include)
+target_compile_options(st_page_words_test PRIVATE -Wall -Wextra)
+add_test(NAME st_page_words_test COMMAND st_page_words_test)
+# the cursor that glides between the slots (port/include/port/menu_glide.h)
+add_executable(st_menu_glide_test port/menu/tests/test_menu_glide.c port/menu/menu_glide.c)
+target_include_directories(st_menu_glide_test PRIVATE port/include)
+target_compile_options(st_menu_glide_test PRIVATE -Wall -Wextra)
+add_test(NAME st_menu_glide_test COMMAND st_menu_glide_test)
 # the pages of figures over an item screen (port/include/port/stats.h, port_stats_offer): the Stats key and Back
 add_executable(st_stats_pages_test port/stats/tests/test_stats_pages.c port/stats/stats_options.c)
 target_include_directories(st_stats_pages_test PRIVATE port/include)
@@ -3077,6 +3093,19 @@ st_disc_test(merged_equip_taps COMMAND zeptar --disc ${ST_TEST_DISC} ${merged_eq
     --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/merged_equip_taps_events.txt)
 set_tests_properties(merged_equip_taps PROPERTIES ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_merged_equip/taps"
     PASS_REGULAR_EXPRESSION "focus equip_info_item 0 .*screen equip_info cursor 3 [^\n]*\n.*focus equip_info_item 7 ")
+# with Instant Menus the page is hidden until its last icon is loaded (over 100 vblanks; it draws from the first one on), and
+# a list opened and a step in it load as hidden
+st_disc_test(merged_equip_loads COMMAND zeptar --disc ${ST_TEST_DISC} ${merged_equip_run} --merged-equipment 1 --fast-menu-loads 1
+    --max-vblanks 1400 --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/merged_equip_taps_events.txt)
+set_tests_properties(merged_equip_loads PROPERTIES ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_merged_equip/loads"
+    PASS_REGULAR_EXPRESSION "screen [0-9]+ loaded in 1[0-9][0-9] vblanks\n.*focus equip_info_item 0 .*loaded in [0-9]+ vblanks\n.*focus equip_info_item 7 .*loaded in [0-9]+ vblanks\n.*focus equip_info_item 23 ")
+# the reads as a page moves (game/st_menu_reads.c): each row of the creature book is a hidden load of its own, and a held
+# button waits its whole delay after one (without that the second row of the hold comes at vblank 1334)
+st_disc_test(menu_reads COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --fast-menu-loads 1 --kbm-log
+    --stats-test 200:killed:1,201:killed:2,202:killed:3,203:killed:4,204:killed:5,205:killed:6,206:killed:7,207:killed:8,208:killed:9,209:killed:10,210:killed:11,211:killed:12,212:killed:13,213:killed:14,214:killed:15,215:killed:16,216:killed:17,217:killed:18,218:killed:19,219:killed:20,220:killed:21,221:killed:22,222:killed:23,223:killed:24,224:killed:25,225:killed:26,226:killed:27,227:killed:28,228:killed:29,229:killed:30,230:killed:31,231:killed:32,232:killed:33,233:killed:34,234:killed:35,235:killed:36,236:killed:37,237:killed:38,238:killed:39,239:killed:40
+    --max-vblanks 1420 --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_reads_events.txt)
+set_tests_properties(menu_reads PROPERTIES
+    PASS_REGULAR_EXPRESSION "vblank 1003 screen creature_book .*loaded in 20 vblanks.*vblank 1303 screen creature_book .*loaded in 20 vblanks\n.*vblank 13[5-6][0-9] screen creature_book .*loaded in 20 vblanks")
 # the Original layout's CIRCLE twice, the second press later than the game's own window (tools/kbm/menu_twice_events.txt)
 st_disc_test(menu_twice COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --controller-layout classic
     --stats-test 200:give:290,200:equip:5:290 --kbm-log --max-vblanks 760

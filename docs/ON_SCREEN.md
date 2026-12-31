@@ -20,6 +20,7 @@ icons at the sides, damage numbers at the lower left, the quick item row at the 
 | Minimap | `automap` | a corner; not held to the rule (a map needs finer lines): drawn on the window, after the CRT filter | `port/ui/automap_view.cpp` ([AUTOMAP.md](AUTOMAP.md)) |
 | An item held up | `stats_overlay` | its name under the gauges, what it does in the last lines, both in the middle on a dark band that fades out at its ends | `port/ui/stats_view.cpp` ([STATS.md](STATS.md)) |
 | Two-Handed Note, the shops' EQUIPPED | none (always), `stats_overlay` | on the game's own pages, in their font and size | `port/ui/stats_view.cpp` |
+| Merged Equipment's words | `merged_equipment` | the whole page ([GAMEPLAY.md](GAMEPLAY.md)): the game's own 640-wide font has strokes a column wide, and half of them are lost at 240 lines | `port/ui/page_words_view.cpp`, `port/include/port/page_words.h` |
 | Versus mode's button prompts and controls window | none (always) | the bottom of its menus; over them | `port/ui/versus_view.cpp` ([VERSUS.md](VERSUS.md)) |
 | Load, Save and New Game screens | - | in the memory card screen's place, alone, over the darkened picture | `port/ui/save_view.cpp` ([SAVE_STATES.md](SAVE_STATES.md)) |
 

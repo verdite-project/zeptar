@@ -382,13 +382,20 @@ also passes `--fast-menu-loads 0`, so its frame dumps keep retail's loading pict
 when settings.ini does not name it. The PS1 look (`ps1_look`) does not turn it off: it is about loading, not the
 picture.
 
-Not covered (unchanged): area changes, and the hitches inside a page
-(turning a creature book page, scrolling the arrange icons, changing the equip info's list). Those in-page reads
-show no loading picture; the page just stops for 4 vblanks a read, so the right fix there is a different one.
+EQUIP INFO draws while its 20 item pictures are still coming, so its first picture does not end the hiding: its first
+complete one does (`st_menu_mouse_loading`, `game/st_menu_mouse.c`).
+
+**The reads inside a page** (scrolling the creature book or the arrange icons, an entry of the book, stepping through EQUIP
+INFO's list) show no loading picture on the PS1: the page stands still, 4 vblanks and more a read (a row of the book: 20).
+They are hidden loads too: `cd_read_sectors` calls `port_hook_disc_read` (`game/st_menu_reads.c`), which starts one when such
+a page drew in the last 10 vblanks. A held button's repeat counts vblanks, so it stands still while a load is hidden
+(`st_menu_pad_read`); otherwise a held direction would run through a list. A tick of play ends any load still hidden.
+
+Not covered (unchanged): area changes. ARRANGE ITEMS' list reads an item's picture in the background, without stopping.
 
 ### Tests
 
-`st_menu_load_test` (`ctest -R menu_load`): the window starts only at `menu_load_begin`, ends only at the second
+`menu_reads` (disc): the creature book scrolled, by a tap and held. `st_menu_load_test` (`ctest -R menu_load`): the window starts only at `menu_load_begin`, ends only at the second
 display flip after a screen's hook (with a menu frame of 1, 4 and 5 vblanks), hides nothing when disabled, and drops a load at 600 vblanks; `reset` ends one. `st_audio_test` replays a hidden load of 26, 40 and 96 vblanks
 with a simulated device: the old feed cuts the sound's loud part and leaves the next sound about 230 ms late; the
 mix buffer plays the loud part whole, with the game's energy, and the next page's sound is heard within the
@@ -616,7 +623,8 @@ one screen, EQUIP INFO's, with a page more. EQUIP opens it on the gear page, EQU
 - **Moving.** On every page up and down walk the slots, round the ends, and left and right (or L1 / R1) turn the page: gear,
   stats, attributes, as the arrows at its sides say.
 - **Gear page.** Every slot by name beside the figure: the hands, the armour, the jewels, the quick items. The box on the
-  figure and the one in the list are the same cursor. 16 of the 20 rows show, and a small arrow says there are more. A name
+  figure and the one in the list are the same cursor. Both glide to the next slot in an eighth of a second, taking its size
+  on the way, as Lunacid's does (`port/include/port/menu_glide.h`). 16 of the 20 rows show, and a small arrow says there are more. A name
   in red has a durability under 4. At the foot, the durability of what is under the cursor and the weight worn against what
   can be carried.
 - **Choosing.** Confirm on a slot lists what fits it, with durability, NO EQUIP last and what is worn now in yellow; the
@@ -624,7 +632,11 @@ one screen, EQUIP INFO's, with a page more. EQUIP opens it on the gear page, EQU
   less that is (with TRIANGLE held, the item's own figures), and the weight. L1 / R1 show the other pages meanwhile. Back, or
   the item worn, returns to the page before.
 - **Quick presses count.** The game drops what is pressed while it loads an item's picture. The list's cursor is the page's
-  own: it moves at once, the picture loads when it rests (8 vblanks), and a confirm on the way takes the row it is on.
+  own: it moves at once, the picture loads when it rests (8 vblanks), and a confirm on the way takes the row it is on. With
+  Instant Menus on nothing has to rest: opening a list, a step in it and wearing an item load unseen and take no time.
+- **At 240 lines.** The words are in the 320-wide pages' font, an art pixel to a HUD pixel ([ON_SCREEN.md](ON_SCREEN.md)); a
+  name too long for its row ends in two dots, and passes by under the cursor. The page needs the native renderer. The lines on
+  an item (under its picture) are the disc's own pictures.
 - **A ring's magic** is the game's grid, the slots beside it.
 - **Widescreen.** The page has the whole picture, not the 4:3 box: the figure at its left edge and the page out to the right
   one, up to 21:9 (a wider picture has it in the middle). From 16:10 the slots' rows show durability, from 16:9 the slots and

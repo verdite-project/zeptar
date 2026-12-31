@@ -1,4 +1,4 @@
-/* Merged Equipment's page: every place of the figure in a row, the moves, the list's window and the font's codes */
+/* Merged Equipment's page: every place of the figure in a row, the moves and the list's window */
 #include <stdio.h>
 #include <string.h>
 
@@ -61,24 +61,10 @@ static void test_window(void) {
     }
 }
 
-static void test_codes(void) {
-    const unsigned short want[] = { 40, 49, 30, 5, 0xffff }; /* R, a space, H, 1 */
-    unsigned short codes[8];
-
-    port_menu_wide_font_codes("R H1", codes, 8);
-    CHECK(memcmp(codes, want, sizeof want) == 0, "the codes of R H1");
-    memset(codes, 0x55, sizeof codes);
-    port_menu_wide_font_codes("HELM", codes, 3);
-    CHECK(codes[1] == 27 && codes[2] == 0xffff && codes[3] == 0x5555, "cut to its room");
-    port_menu_wide_font_codes("HELM", codes, 1);
-    CHECK(codes[0] == 0xffff, "room for the end alone");
-}
-
 int main(void) {
     test_rows();
     test_steps();
     test_window();
-    test_codes();
     printf("merged equipment: %s\n", failures == 0 ? "ok" : "FAILED");
     return failures != 0;
 }
