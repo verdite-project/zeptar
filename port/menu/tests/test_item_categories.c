@@ -1,4 +1,4 @@
-/* Item Categories: every usable item of the disc in its category, and the words in the font's codes */
+/* Item Categories: every usable item of the disc in its category, and the names in the font's codes */
 #include <stdio.h>
 #include <string.h>
 
@@ -42,34 +42,30 @@ static void test_categories(void) {
     }
 }
 
-static void test_words(void) {
-    const unsigned short want[] = { 43, 37, 57, 51, 17, 32, 16, 0xffff }; /* KEYS, a space and a full stop */
-    unsigned short codes[64];
-    int i, k;
+static void test_names(void) {
+    const unsigned short want[] = { 43, 37, 57, 51, 32, 33, 0xffff }; /* KEYS, a space, A */
+    unsigned short codes[16];
+    int i;
 
-    port_menu_font_codes("KEYS, .", codes, 64);
-    CHECK(memcmp(codes, want, sizeof want) == 0, "the codes of KEYS, .");
+    port_menu_font_codes("KEYS A", codes, 16);
+    CHECK(memcmp(codes, want, sizeof want) == 0, "the codes of KEYS A");
     memset(codes, 0x55, sizeof codes);
     port_menu_font_codes("KEYS", codes, 3);
     CHECK(codes[0] == 43 && codes[1] == 37 && codes[2] == 0xffff && codes[3] == 0x5555, "cut to its room");
     port_menu_font_codes("KEYS", codes, 1);
     CHECK(codes[0] == 0xffff, "room for the end alone");
     for (i = 0; i < PORT_ITEM_CATEGORIES; i++) {
-        const PortItemCategory category = (PortItemCategory)i;
-        const char *words[2] = { port_item_category_name(category), port_item_category_description(category) };
+        const char *name = port_item_category_name((PortItemCategory)i);
 
-        /* the page: 7 pixels a letter, from x 32 to the count (274) and to the frame (304) */
-        CHECK(words[0] != NULL && strlen(words[0]) * 7 <= 274 - 32, "category %d's name", i);
-        CHECK(words[1] != NULL && strlen(words[1]) * 7 <= 304 - 32, "category %d's description", i);
-        for (k = 0; k < 2; k++) {
-            CHECK(strspn(words[k], "ABCDEFGHIJKLMNOPQRSTUVWXYZ ,.") == strlen(words[k]), "\"%s\"", words[k]);
-        }
+        /* 7 pixels a letter, from x 32 to the count at 274 */
+        CHECK(name != NULL && name[0] != 0 && strlen(name) * 7 <= 274 - 32, "category %d's name", i);
+        CHECK(strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZ ") == strlen(name), "\"%s\"", name);
     }
 }
 
 int main(void) {
     test_categories();
-    test_words();
+    test_names();
     printf("item categories: %s\n", failures == 0 ? "ok" : "FAILED");
     return failures != 0;
 }

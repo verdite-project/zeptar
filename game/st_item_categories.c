@@ -134,7 +134,6 @@ static void draw(const Row *rows, int count) {
     sp->style[0].cd = 57;
     sp->style[4].cd = 41;
     draw_cursor();
-    draw_words(port_item_category_description(rows[sp->cursor].category), 32, 208);
     for (i = 0; i < count; i++) {
         draw_words(port_item_category_name(rows[i].category), 32, i * ROW_HEIGHT + 76);
         ui_draw_number((u32)rows[i].kinds | DIGITS(2), 274, (u16)(i * ROW_HEIGHT + 76), &sp->style[4]);

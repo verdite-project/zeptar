@@ -2,7 +2,7 @@
  * Item Categories (settings key item_categories, docs/GAMEPLAY.md; Holyland's row of that name): the pause menu's USE
  * ITEM lists the kinds of items the player has first, then the chosen kind's items on the game's own page.
  *
- * What is in which category, its words and the cut of a list are here (port/menu/item_categories.c: no state, no
+ * What is in which category, its name and the cut of a list are here (port/menu/item_categories.c: no state, no
  * game headers); the page is game/st_item_categories.c. Safe to include from game code.
  */
 #ifndef PORT_ITEM_CATEGORIES_H
@@ -24,12 +24,11 @@ typedef enum {
 
 /* of an item of the disc (port_item_like(id) of a mod's) */
 PortItemCategory port_item_category(int like);
-/* The menus' words for it, in capitals: the game's fonts have no others */
+/* what the menu calls it, in capitals: the game's fonts have no others */
 const char *port_item_category_name(PortItemCategory category);
-const char *port_item_category_description(PortItemCategory category);
 
 /* `text` in the glyph codes of the 320-wide pages' font (STAT.T members 0 and 3), ended by 0xffff, cut to `room` codes
- * with the end; a character the font does not have is a space */
+ * with the end; capitals alone, anything else is a space */
 void port_menu_font_codes(const char *text, unsigned short *codes, int room);
 
 /* render_settings.item_categories (port/render/render.c) */

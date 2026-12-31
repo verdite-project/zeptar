@@ -553,11 +553,11 @@ with nothing in it is not listed.
 
 | Category | Items |
 | --- | --- |
-| Potions and Cures | the two potions, ANTI-VENOM, ANTI-PARALYTIC, DIVINE SYMBOL, DORADO'S ASHES |
-| Wards and Boosts | EVIL EYE to SPIRIT BOOK (290 to 296): what lasts for a time |
-| Light and Travel | TORCH, LAMP, SACRED FEATHER |
+| Recovery | the two potions, ANTI-VENOM, ANTI-PARALYTIC, DIVINE SYMBOL, DORADO'S ASHES |
+| Support | EVIL EYE to SPIRIT BOOK (290 to 296): what lasts for a time |
+| Tools | TORCH, LAMP, SACRED FEATHER |
 | Keys | the nine keys, SPIRIT KEY, FLAMING KEY |
-| Special Items | the Soul Pods, SEALED SWORD STONE, YOUNG DRAGON GEM, PITCHER OF NADYA, BLUE CRYSTAL |
+| Other | the Soul Pods, SEALED SWORD STONE, YOUNG DRAGON GEM, PITCHER OF NADYA, BLUE CRYSTAL |
 
 A mod's item goes with the disc's item it is a copy of. Potions First orders the items inside a category.
 

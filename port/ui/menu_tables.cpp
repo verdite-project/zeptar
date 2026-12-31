@@ -284,7 +284,7 @@ const Row interface_rows[] = {
      "Lists potions first in the item use menu.",
      RowKind::toggle},
     {"item_categories", "Item Categories",
-     "The item use menu lists categories first (Potions and Cures, Keys, and so on), then the chosen category's items.",
+     "Groups items by category in the item use menu.",
      RowKind::toggle},
     {"stats_overlay", "Item Stats",
      "Adds pages of hidden stats to item screens, opened with the Item Stats button, and names and stats on picked-up items.",

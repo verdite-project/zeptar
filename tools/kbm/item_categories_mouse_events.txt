@@ -1,5 +1,5 @@
-# Item Categories by the mouse and Start (CMakeLists.txt, item_categories_mouse), a 960x720 window: a click on LIGHT AND
-# TRAVEL opens it, a right click goes back to it, a click opens it again, and Start closes the whole menu
+# Item Categories by the mouse and Start (CMakeLists.txt, item_categories_mouse), a 960x720 window: a click on TOOLS
+# opens it, a right click goes back to it, a click opens it again, and Start closes the whole menu
 300 key down Escape
 306 key up Escape
 400 key down Return

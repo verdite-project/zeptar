@@ -21,14 +21,12 @@ static const struct {
     { 306, PORT_ITEMS_SPECIAL }, /* SOUL POD */
 };
 
-static const struct {
-    const char *name, *description;
-} words[PORT_ITEM_CATEGORIES] = {
-    [PORT_ITEMS_CURES] = { "POTIONS AND CURES", "RESTORE HEALTH, MAGIC AND EQUIPMENT" },
-    [PORT_ITEMS_WARDS] = { "WARDS AND BOOSTS", "PROTECT OR STRENGTHEN FOR A TIME" },
-    [PORT_ITEMS_TRAVEL] = { "LIGHT AND TRAVEL", "LIGHT THE WAY OR TAKE YOU BACK" },
-    [PORT_ITEMS_KEYS] = { "KEYS", "OPEN LOCKED DOORS" },
-    [PORT_ITEMS_SPECIAL] = { "SPECIAL ITEMS", "SOUL PODS, STONES AND RELICS" },
+static const char *const names[PORT_ITEM_CATEGORIES] = {
+    [PORT_ITEMS_CURES] = "RECOVERY",
+    [PORT_ITEMS_WARDS] = "SUPPORT",
+    [PORT_ITEMS_TRAVEL] = "TOOLS",
+    [PORT_ITEMS_KEYS] = "KEYS",
+    [PORT_ITEMS_SPECIAL] = "OTHER",
 };
 
 PortItemCategory port_item_category(int like) {
@@ -42,16 +40,12 @@ PortItemCategory port_item_category(int like) {
 }
 
 const char *port_item_category_name(PortItemCategory category) {
-    return words[category].name;
+    return names[category];
 }
 
-const char *port_item_category_description(PortItemCategory category) {
-    return words[category].description;
-}
-
-/* (the runs of port/platform/names.c's low_runs that the words need) */
+/* (the runs of port/platform/names.c's low_runs that the names need) */
 static unsigned short glyph_code(char c) {
-    return c >= 'A' && c <= 'Z' ? (unsigned short)(33 + (c - 'A')) : c == '.' ? 16 : c == ',' ? 17 : SPACE;
+    return c >= 'A' && c <= 'Z' ? (unsigned short)(33 + (c - 'A')) : SPACE;
 }
 
 void port_menu_font_codes(const char *text, unsigned short *codes, int room) {
