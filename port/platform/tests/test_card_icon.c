@@ -9,6 +9,7 @@
 
 #include <port/card_icon.h>
 #include <port/disc.h>
+#include <port/disc_release.h>
 #include <port/host.h>
 
 void port_log(const char *format, ...) {
@@ -60,6 +61,7 @@ static void test_disc(const char *path) {
     int seen = 0;
 
     CHECK(port_disc_open(path) == 0);
+    CHECK(port_disc_release_read() == 0);
     CHECK(port_card_icon_read(&icon) == 0);
     for (int i = 0; i < PORT_CARD_ICON_SIDE * PORT_CARD_ICON_SIDE; i++) {
         seen += icon.rgba[i * 4 + 3] != 0;

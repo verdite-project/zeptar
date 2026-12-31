@@ -21,6 +21,8 @@
 #include <port/controls.h>
 #include <port/disc.h>
 #include <port/disc_check.h>
+#include <port/disc_fixes.h>
+#include <port/disc_release.h>
 #include <port/gameplay.h>
 #include <port/cheats.h>
 #include <port/fuzz.h>
@@ -106,7 +108,7 @@ static void usage(void) {
         "accepted by --check-disc is played (disc.txt in the data folder).\n"
         "For the launcher (docs/LAUNCHER.md), each printing \"@key value\" lines and exiting:\n"
         "  --data-status     the data folder and the remembered disc, and whether it is still the game's\n"
-        "  --check-disc PATH is PATH the game's disc (Shadow Tower, SLUS-00863); if so, remember it\n");
+        "  --check-disc PATH is PATH the game's disc (Shadow Tower, SLUS-00863 or SLPS-01420); if so, remember it\n");
     fputs(audio_usage(), stderr);
     fputs(port_mods_usage(), stderr);
     fputs("  --invincible      the player is not hurt (a fall still kills): for looking at an area from the editor\n", stderr);
@@ -478,6 +480,8 @@ int main(int argc, char **argv) {
     if (port_disc_open(port_options.disc) != 0) {
         return 1;
     }
+    port_disc_release_read();
+    port_disc_fixes_start();
     if (mod_changes != NULL) {
         return port_mods_make_changes(mod_changes) == 0 ? 0 : 1;
     }

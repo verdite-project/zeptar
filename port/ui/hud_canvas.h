@@ -32,7 +32,8 @@ struct Colour {
 
 // How far `text` reaches; small letters are drawn as capitals, a character the font has not as a space
 int text_width(Font font, std::string_view text);
-// `text` broken at its spaces into lines of at most `width`; a word longer than that has a line of its own
+// `text` broken at its spaces into lines of at most `width` (Japanese between any letters); a word longer than that has
+// a line of its own
 std::vector<std::string> wrap(Font font, std::string_view text, int width);
 
 // `text` whole, or as much of its start as fits in `width` with two dots after it

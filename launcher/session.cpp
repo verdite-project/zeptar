@@ -20,6 +20,7 @@
 
 #include <port/card_icon.h>
 #include <port/disc.h>
+#include <port/disc_release.h>
 
 #include <SDL3/SDL.h>
 
@@ -196,7 +197,10 @@ FoundInstallation prepare_updates() {
 // on the desktop. Nothing without a disc; asked again once the first one is chosen
 void show_game_icon(const DataStatus &status) {
     PortCardIcon icon;
-    if (!status.ready() || port_disc_open(status.disc.c_str()) != 0 || port_card_icon_read(&icon) != 0)
+    if (!status.ready() || port_disc_open(status.disc.c_str()) != 0)
+        return;
+    port_disc_release_read(); // (the pictures are at other places on another release's disc)
+    if (port_card_icon_read(&icon) != 0)
         return;
     if (ZEPTAR_VERSION[0] != '\0') // (a developer's build leaves the desktop to the release the player has)
         put_icon_on_desktop(icon, path_of(status.user_folder));

@@ -196,6 +196,19 @@ static const char *const original[PORT_ACT_COUNT] = {
     VERSUS_PAD(2P),
 };
 
+int port_japanese_swaps(int action) {
+    switch (action) {
+    case PORT_ACT_CONFIRM:
+    case PORT_ACT_CANCEL:
+    case PORT_ACT_INTERACT:
+    case PORT_ACT_QUICK_USE:   /* the Modern layouts' */
+    case PORT_ACT_QUICK_ITEMS: /* the Original's */
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 static const char *const *const layouts[PORT_LAYOUT_COUNT] = {modern, modern_triggers, original};
 
 static int word_of(const char *id, const char *const *words, int count) {

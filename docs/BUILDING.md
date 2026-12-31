@@ -186,6 +186,9 @@ cmake -B out/windows-clang -DST_TEST_DISC="path/to/Shadow Tower (USA).cue"
 ctest --test-dir out/windows-clang --output-on-failure
 ```
 
+`-DST_TEST_DISC_JP="path/to/Shadow Tower (Japan).cue"` (or `ST_DISC_JP`) adds the `japanese_*` tests: the disc check,
+the names, and every program run with the Japanese disc (docs/DISCS.md).
+
 Without a disc (no `ST_TEST_DISC` or `ST_DISC`, or the file is missing), the tests that need it are
 still registered and report themselves skipped. CI (`.github/workflows/ci.yml`) runs this way: it
 builds linux-gcc, linux-clang, windows-clang and linux-clang-compare on every pull request and on

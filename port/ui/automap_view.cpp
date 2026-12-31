@@ -1539,7 +1539,7 @@ float draw_prompts(ImDrawList *dl, const std::vector<Prompt> &prompts, ImVec2 lo
 // the keys that close the full map: the Map key as bound now (Key Bindings), and Escape, which always does
 Prompt close_prompt(bool on_pad) {
     if (on_pad) {
-        return Prompt{{"Pad b"}, "Close"};
+        return Prompt{{port_controls_back_button()}, "Close"};
     }
     const char *map_key = port_controls_first_key(PORT_ACT_MAP);
     if (map_key[0] == 0 || std::strcmp(map_key, "Escape") == 0) {
@@ -2726,7 +2726,7 @@ bool automap_view_event(const SDL_Event *e) {
     }
     if (port_controls_event_is(e, PORT_ACT_MAP) || port_controls_event_is(e, PORT_ACT_CANCEL) ||
         (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && e->key.scancode == SDL_SCANCODE_ESCAPE) ||
-        (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e->gbutton.button == SDL_GAMEPAD_BUTTON_EAST)) {
+        (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && port_controls_menu_button(e->gbutton.button) == SDL_GAMEPAD_BUTTON_EAST)) {
         port_automap_set_full_open(0);
         return true;
     }

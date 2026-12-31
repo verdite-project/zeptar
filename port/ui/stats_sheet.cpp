@@ -21,6 +21,7 @@
 extern "C" {
 #include <port/magic.h>
 #include <port/names.h>
+#include <port/release_text.h>
 #include <port/stats.h>
 #include "../stats/stats_model.h"
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
@@ -112,10 +113,9 @@ const char *item_name(int id) {
 }
 
 std::string weight_text(unsigned int w) {
-    unsigned int whole, tenths;
-    stats_weight_shown(w, &whole, &tenths);
+    const int tenths = port_shown_weight_tenths(port_disc_release()->language, (int)w);
     char buf[32];
-    std::snprintf(buf, sizeof buf, "%u.%u", whole, tenths);
+    std::snprintf(buf, sizeof buf, "%d.%d", tenths / 10, tenths % 10);
     return buf;
 }
 
@@ -338,7 +338,7 @@ std::string element_label(int e, const char *what) {
 }
 
 int tenths_of(unsigned int weight) {
-    return (int)(weight * 1000 / 454);
+    return port_shown_weight_tenths(port_disc_release()->language, (int)weight);
 }
 
 void write_magic_attacks(Writer &w, const StatsDerived &a, const StatsDerived &b) {
@@ -740,7 +740,7 @@ std::string figure_changes(const StatsDerived &a, const StatsDerived &b) {
     add("Attack speed", x.attack_speed, y.attack_speed);
     add("Magic speed", x.magic_speed, y.magic_speed);
     if (x.equip_weight_limit != y.equip_weight_limit) {
-        int tenths = (int)(y.equip_weight_limit * 1000 / 454) - (int)(x.equip_weight_limit * 1000 / 454);
+        int tenths = tenths_of(y.equip_weight_limit) - tenths_of(x.equip_weight_limit);
         char buf[64];
         std::snprintf(buf, sizeof buf, "%sweight limit %+.1f", out.empty() ? "" : ", ", tenths / 10.0);
         out += buf;

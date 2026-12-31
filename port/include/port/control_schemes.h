@@ -44,6 +44,11 @@ int port_layout_ps1_buttons(int layout);
 const char *port_key_binds(int action);
 const char *port_layout_binds(int layout, int action);
 
+/* Japanese Controls (the japanese_controls setting): the Japanese release has Circle confirm and examine, and Cross go back
+ * and reach the quick items, the other way round from the North American one. 1: `action` is one of those, whose
+ * controller buttons change places */
+int port_japanese_swaps(int action);
+
 /* where an action works: in play, in menus (and messages, movies, the title), in both, or in versus mode's fights */
 enum { PORT_CONTEXT_PLAY, PORT_CONTEXT_MENU, PORT_CONTEXT_SYSTEM, PORT_CONTEXT_VERSUS };
 int port_action_context(int action);

@@ -1,7 +1,8 @@
 // The game's own font for RmlUi (menu_fonts.h hands it the family `st`, port/ui/player_menu.h): the 320-wide
 // pages' font, STAT.T member 0's picture read from the disc (st_names_font_glyph, port/include/port/names.h), the
 // font the pause menu and the option page write in. It has capitals, digits and some signs: small letters are drawn
-// as capitals (as the game's menus write everything), a character it does not have as '?'.
+// as capitals (as the game's menus write everything), a character it does not have as '?'. The Japanese disc's has kana and
+// kanji too, which menu_fonts.h borrows for the names among its own words.
 //
 // The font is drawn only at whole multiples of its pixels, so it stays sharp: a font-size of N px draws at
 // max(1, round(N / 12)) times the game's 12-pixel cells. A line is 14 of the game's pixels (the cell and one above
@@ -47,7 +48,8 @@ private:
 };
 
 // Whether a texture source names a font image ("game-font:2"), and that image: every glyph at that scale, in a
-// grid of 16 x 6 cells of 14 x 14 game pixels (ASCII 32 .. 127 in order, each glyph at its cell's top left)
+// grid 16 cells of 14 x 14 game pixels wide (ASCII 32 .. 127 in order, then the Japanese disc's kana and kanji, each
+// glyph at its cell's top left)
 bool is_font_atlas_source(std::string_view source);
 std::optional<ArtImage> font_atlas(std::string_view source);
 

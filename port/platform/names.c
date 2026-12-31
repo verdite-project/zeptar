@@ -21,6 +21,10 @@
  * shapes (half width, full width, the serif font of the 640x240 screens), which a table shifted
  * by a cell fails. The disc test (st_names_disc) checks known names on top.
  *
+ * The Japanese release's five fonts have kana and kanji after the letters, each its own at its own codes, and the
+ * 640x240 fonts' cells are larger (port/include/port/release_text.h): what a cell draws is told by its picture
+ * (names_glyphs.h) and not by its code.
+ *
  * Which messages are names (the decomp's indexing, include/game/menu/menu_ids.h and the menus):
  *   areas: member 0, MSG_AREA_NAMES 700 + area (menu_area_info_draw, src/game/menu/menu_draw.c);
  *   worlds: member 0, MSG_WORLD_NAMES 610 + world, 617 the unknown world;
@@ -38,10 +42,15 @@
 
 #include <port/areas.h>
 #include <port/disc.h>
+#include <port/disc_release.h>
 #include <port/host.h>
 #include <port/items.h>
 #include <port/magic.h>
 #include <port/names.h>
+#include <port/release_text.h>
+#include <port/utf8.h>
+
+#include "names_glyphs.h"
 
 #define MEMBERS 5
 #define MESSAGES 1536
@@ -49,13 +58,17 @@
 #define PICTURE 256 /* the font pictures are 256x256 4-bit */
 #define MAX_TEXT 4096
 
-enum { FONT_LOW, FONT_HIGH };
+enum { FONT_LOW = PORT_FONT_PAGE, FONT_HIGH = PORT_FONT_WIDE };
+#define CODES 448 /* more than any of the fonts has letters */
+#define JAPANESE_LOW_LETTERS 33 /* the Japanese pages' font has no half-width letters: other pictures' halves are there */
+#define JAPANESE_LOW_LETTERS_END 59
 
 typedef struct {
     int font;
     const unsigned char *text; /* the message chunk (offsets, then text) */
     unsigned int text_size;
     unsigned short ink[PICTURE][PICTURE]; /* the picture's colours (15-bit; 0x0000: transparent) */
+    char characters[CODES][4]; /* what each code draws, UTF-8; empty: not known. The Japanese release's only */
     char *messages[MESSAGES];
 } Member;
 
@@ -146,8 +159,15 @@ static void tables_init(void) {
     high_table[22] = "\xe2\x86\x92";
 }
 
-static const char *table_entry(int font, unsigned int code) {
-    if (font == FONT_LOW) {
+static int is_japanese(void) {
+    return port_disc_release()->language == PORT_LANGUAGE_JAPANESE;
+}
+
+static const char *table_entry(const Member *m, unsigned int code) {
+    if (is_japanese()) {
+        return code < CODES && m->characters[code][0] != 0 ? m->characters[code] : NULL;
+    }
+    if (m->font == FONT_LOW) {
         return code < LOW_CODES ? low_table[code] : NULL;
     }
     return code < HIGH_CODES ? high_table[code] : NULL;
@@ -155,23 +175,12 @@ static const char *table_entry(int font, unsigned int code) {
 
 /* code's cell in the font picture (ui_draw_glyph) */
 static void glyph_cell(int font, unsigned int code, int *u, int *v, int *w, int *h) {
-    int cell_h = font == FONT_LOW ? 12 : 10;
-    int half = font == FONT_LOW ? 6 : 7;
-    int cols = font == FONT_LOW ? 21 : 18;
-    unsigned int split = font == FONT_LOW ? 64 : 4;
+    const PortFontCell cell = port_font_cell(port_disc_release()->language, (PortFont)font, code);
 
-    if (code < split) {
-        *u = (int)(code % (cols * 2)) * half;
-        *v = (int)(code / (cols * 2)) * cell_h;
-        *w = half;
-    } else {
-        unsigned int n = code - split / 2;
-
-        *u = (int)(n % cols) * 12;
-        *v = (int)(n / cols) * cell_h;
-        *w = 12;
-    }
-    *h = cell_h;
+    *u = cell.u;
+    *v = cell.v;
+    *w = cell.w;
+    *h = cell.h;
 }
 
 static int ink_at(const Member *m, int x, int y) {
@@ -190,6 +199,31 @@ static int cell_has_ink(const Member *m, unsigned int code) {
         }
     }
     return 0;
+}
+
+/* the characters of a Japanese font by their pictures (names_glyphs.h) */
+static void read_characters(Member *m) {
+    unsigned int code;
+
+    for (code = 1; code < CODES; code++) {
+        unsigned short rows[16] = { 0 };
+        unsigned int character;
+        int u, v, w, h, x, y;
+
+        if (m->font == FONT_LOW && code >= JAPANESE_LOW_LETTERS && code < JAPANESE_LOW_LETTERS_END) {
+            continue;
+        }
+        glyph_cell(m->font, code, &u, &v, &w, &h);
+        for (y = 0; y < h; y++) {
+            for (x = 0; x < w; x++) {
+                rows[y] |= (unsigned short)(ink_at(m, u + x, v + y) << x);
+            }
+        }
+        character = names_glyph_character(rows, h);
+        if (character != 0) {
+            port_utf8_put(character, m->characters[code]);
+        }
+    }
 }
 
 /* ---- Decoding ---------------------------------------------------------------------------------- */
@@ -232,7 +266,7 @@ static void decode_message(const Member *m, int id, char *out, int *unknown) {
             at += 2; /* ui_draw_text skips the code after a line break */
             continue;
         }
-        entry = table_entry(m->font, code);
+        entry = table_entry(m, code);
         ink = cell_has_ink(m, code);
         if (!ink && entry == NULL) {
             append(out, &len, " ");
@@ -368,40 +402,132 @@ static int parse_member(Member *m, int index, const unsigned char *data, unsigne
             m->ink[y][x] = (unsigned short)clut[index4]; /* 0x0000: transparent */
         }
     }
+    if (is_japanese()) {
+        read_characters(m);
+    }
     return 0;
 }
 
-int st_names_font_glyph(int member, int c, unsigned short *out, int *w, int *h) {
-    const Member *m;
-    unsigned int code, best = 0, split;
-    int u, v, x, y, found = 0;
+/* the code `m` draws `character` with, a half-width one first; 0: none */
+static unsigned int code_drawing(const Member *m, const char *character) {
+    unsigned int code;
 
-    if (st_names_load() != 0 || member < 0 || member >= MEMBERS || c <= 32 || c > 126) {
-        return -1;
-    }
-    m = &members[member];
-    split = m->font == FONT_LOW ? 64 : 4;
-    /* the cell the glyph table gives the character, a half-width one first */
-    for (code = 1; code < (m->font == FONT_LOW ? LOW_CODES : HIGH_CODES); code++) {
-        const char *e = table_entry(m->font, code);
+    /* (the half-width codes are the first) */
+    for (code = 1; code < CODES; code++) {
+        const char *e = table_entry(m, code);
 
-        if (e != NULL && e[0] == (char)c && e[1] == 0 && cell_has_ink(m, code)) {
-            if (!found || (best >= split && code < split)) {
-                best = code;
-                found = 1;
-            }
-        }
-    }
-    if (!found) {
-        return -1;
-    }
-    glyph_cell(m->font, best, &u, &v, w, h);
-    for (y = 0; y < *h; y++) {
-        for (x = 0; x < *w; x++) {
-            out[y * *w + x] = m->ink[v + y][u + x];
+        if (e != NULL && strcmp(e, character) == 0 && cell_has_ink(m, code)) {
+            return code;
         }
     }
     return 0;
+}
+
+/* the columns a letter's ink takes, and one of air: a Latin letter in a cell for a kanji stands too far from the next */
+static void trim_to_ink(const Member *m, int *u, int v, int *w, int h) {
+    int first = *w, last = 0, x, y;
+
+    for (y = 0; y < h; y++) {
+        for (x = 0; x < *w; x++) {
+            if (ink_at(m, *u + x, v + y)) {
+                first = x < first ? x : first;
+                last = x > last ? x : last;
+            }
+        }
+    }
+    *u += first;
+    *w = last - first + 2 < *w - first ? last - first + 2 : *w - first;
+}
+
+/* The pages' Latin letters as wide as the North American font's, which the port's own words are laid out for: the
+ * Japanese disc has them only as wide as its kanji. M, V, W and Y keep a column more for their slants */
+#define PAGE_LETTER_WIDTH 7
+
+static int page_letter_width(unsigned int c, int w) {
+    const int most = strchr("MVWYmvwy", (int)c) != NULL ? PAGE_LETTER_WIDTH + 1 : PAGE_LETTER_WIDTH;
+
+    return w < most ? w : most;
+}
+
+/* `narrow` columns of what were `w`: each the brightest of those it stands for, so no stroke is lost. The last, the air
+ * before the next letter, stands for itself */
+static void draw_narrowed(const Member *m, int u, int v, int w, int h, int narrow, unsigned short *out) {
+    int x, y, from;
+
+    for (y = 0; y < h; y++) {
+        for (x = 0; x < narrow; x++) {
+            const int first = x == narrow - 1 ? w - 1 : x * (w - 1) / (narrow - 1);
+            const int end = x == narrow - 1 ? w : (x + 1) * (w - 1) / (narrow - 1);
+            unsigned short brightest = 0;
+
+            for (from = first; from < end; from++) {
+                const unsigned short texel = m->ink[v + y][u + from];
+
+                brightest = (texel & 0x7fff) > (brightest & 0x7fff) ? texel : brightest;
+            }
+            out[y * narrow + x] = brightest;
+        }
+    }
+}
+
+int st_names_font_glyph(int member, unsigned int c, unsigned short *out, int *w, int *h) {
+    const Member *m;
+    unsigned int code;
+    char character[4];
+    int u, v, narrow;
+
+    if (st_names_load() != 0 || member < 0 || member >= MEMBERS || c <= 32 || c == 127 || c > 0xffff) {
+        return -1;
+    }
+    m = &members[member];
+    port_utf8_put(c, character);
+    code = code_drawing(m, character);
+    if (code == 0 && m->font == FONT_LOW && is_japanese()) {
+        m = &members[member == 0 ? 3 : 0]; /* (the pages' two fonts have the same cells, each its own kanji) */
+        code = code_drawing(m, character);
+    }
+    if (code == 0) {
+        return -1;
+    }
+    glyph_cell(m->font, code, &u, &v, w, h);
+    narrow = *w;
+    if (is_japanese() && c < 127 && code >= port_font_first_wide((PortFont)m->font)) {
+        trim_to_ink(m, &u, v, w, *h);
+        narrow = m->font == FONT_LOW ? page_letter_width(c, *w) : *w;
+    }
+    draw_narrowed(m, u, v, *w, *h, narrow, out);
+    *w = narrow;
+    return 0;
+}
+
+int st_names_font_characters(int member, unsigned int *out, int room) {
+    int count = 0, table;
+
+    if (st_names_load() != 0 || member < 0 || member >= MEMBERS || !is_japanese()) {
+        return 0;
+    }
+    for (table = 0; table < 2; table++) {
+        /* (as st_names_font_glyph looks for them) */
+        const int of = table == 0 ? member : members[member].font != FONT_LOW ? -1 : member == 0 ? 3 : 0;
+        unsigned int code;
+
+        for (code = 1; of >= 0 && code < CODES; code++) {
+            const char *e = table_entry(&members[of], code);
+            unsigned int character;
+            int bytes, i;
+
+            if (e == NULL || (unsigned char)e[0] < 0x80) {
+                continue;
+            }
+            character = port_utf8_character(e, (unsigned int)strlen(e), &bytes);
+            for (i = 0; i < count && out[i] != character; i++) {
+            }
+            if (i == count && count < room) {
+                out[count++] = character;
+            }
+        }
+    }
+    return count;
 }
 
 void st_names_reset(void) {
@@ -713,12 +839,12 @@ static float shape_distance(const float *a, const float *b) {
 }
 
 /* the code the table gives `c` (a one-byte entry) at or after `from`, or -1 */
-static int code_of(int font, char c, unsigned int from) {
-    unsigned int n = font == FONT_LOW ? LOW_CODES : HIGH_CODES;
+static int code_of(const Member *m, char c, unsigned int from) {
+    unsigned int n = m->font == FONT_LOW ? LOW_CODES : HIGH_CODES;
     unsigned int code;
 
     for (code = from; code < n; code++) {
-        const char *e = table_entry(font, code);
+        const char *e = table_entry(m, code);
 
         if (e != NULL && e[0] == c && e[1] == '\0') {
             return (int)code;
@@ -779,6 +905,7 @@ int st_names_check_tables(char *report, unsigned int report_size) {
     const Member *low, *high;
     int off = 0, set, a, b;
     size_t used = 0;
+    const int narrowest = is_japanese() ? 1 : 0; /* (the Japanese pages' font has no half-width letters) */
 
     if (!ready()) {
         return -1;
@@ -792,12 +919,12 @@ int st_names_check_tables(char *report, unsigned int report_size) {
         char first = set == 0 ? 'A' : '0';
         int length = set == 0 ? 26 : 10;
         ShapeRun runs[3] = {
-            { set == 0 ? "letters, half width" : "digits, half width", low, code_of(FONT_LOW, first, 0) },
-            { set == 0 ? "letters, full width" : "digits, full width", low, code_of(FONT_LOW, first, 64) },
-            { set == 0 ? "letters, 640x240 font" : "digits, 640x240 font", high, code_of(FONT_HIGH, first, 4) },
+            { set == 0 ? "letters, half width" : "digits, half width", low, code_of(low, first, 0) },
+            { set == 0 ? "letters, full width" : "digits, full width", low, code_of(low, first, 64) },
+            { set == 0 ? "letters, 640x240 font" : "digits, 640x240 font", high, code_of(high, first, 4) },
         };
 
-        for (a = 0; a < 3; a++) {
+        for (a = set == 0 ? narrowest : 0; a < 3; a++) {
             for (b = a + 1; b < 3; b++) {
                 char line[256];
 

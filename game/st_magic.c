@@ -20,6 +20,7 @@
 #include <game/ui/text.h>
 #include <port/magic.h>
 #include <port/magic_hooks.h>
+#include "release_text.h"
 #include "st_magic.h"
 #include "st_shots.h"
 
@@ -225,6 +226,7 @@ void port_hook_magic_words(int number) {
     const int x = 16, y = 152; /* (under its name, where the disc's pictures have theirs) */
     const unsigned short *words = port_magic_text(number, PORT_ITEM_DESCRIPTION, PORT_ITEM_FONT_WIDE);
 
+    release_lay_word_grid(RELEASE_ITEM_WORDS_X, RELEASE_ITEM_WORDS_Y, RELEASE_ITEM_WORDS_ROWS);
     if (words != NULL) {
         ui_draw_text((u16 *)words, x, y, &MENU_SCRATCH->style[0]);
     }

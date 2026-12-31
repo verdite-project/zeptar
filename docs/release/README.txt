@@ -4,8 +4,8 @@ https://github.com/verdite-project/zeptar
 This is a preview release: expect bugs, and settings and keys that change before 1.0.
 
 YOU NEED YOUR OWN DISC IMAGE
-  No game data is included. You need a disc image of Shadow Tower for North America (SLUS-00863): a .cue with its
-  .bin, a .bin or an .iso. Convert a .chd with: chdman extractcd -i game.chd -o game.cue
+  No game data is included. You need a disc image of Shadow Tower for North America (SLUS-00863) or Japan
+  (SLPS-01420): a .cue with its .bin, a .bin or an .iso. Convert a .chd with: chdman extractcd -i game.chd -o game.cue
 
 FIRST START
   1. Start zeptar-launcher (Zeptar in the Start menu after the installer; the AppImage runs it directly).

@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstdio>
 
+#include <port/disc_release.h>
+
 namespace {
 
 using namespace port::mods;
@@ -119,6 +121,17 @@ void refused() {
     CHECK(put_names(wild, table, {}).empty() && read(wild, 1).empty());
 }
 
+// The Japanese disc's fonts: capitals and spaces elsewhere, the wide one without "'()"
+void japanese() {
+    port_disc_release_use(port_disc_release_by_boot("SLPS_014.20"));
+    const auto items = name_tables("items");
+    std::string problem;
+    CHECK(text_codes(items[0], "Ab 9'(", problem) == std::vector<std::uint16_t>({81, 82, 32, 11, 22, 23, 0xFFFF}) && problem.empty());
+    CHECK(text_codes(items[1], "Ab '9", problem) == std::vector<std::uint16_t>({23, 24, 2, 13, 0xFFFF}) && problem.empty());
+    CHECK(text_codes(items[0], "_", problem).empty() && !problem.empty());
+    port_disc_release_use(port_disc_release_at(0));
+}
+
 } // namespace
 
 int main() {
@@ -126,6 +139,7 @@ int main() {
     magic();
     rings();
     refused();
+    japanese();
     std::printf(failures == 0 ? "ok\n" : "%d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

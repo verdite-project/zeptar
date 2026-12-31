@@ -11,7 +11,7 @@
 #include <RmlUi/Core/FontEngineInterface.h>
 
 #include <memory>
-#include <unordered_set>
+#include <unordered_map>
 
 #include "game_font.h"
 
@@ -46,7 +46,8 @@ private:
 
     GameFont game_;
     std::unique_ptr<Rml::FontEngineInterface> truetype_; // RmlUi's FreeType engine
-    std::unordered_set<Rml::FontFaceHandle> truetype_handles_;
+    // FreeType's, each with the game's font of its size, which draws the letters Cabin has not (a Japanese disc's names)
+    std::unordered_map<Rml::FontFaceHandle, Rml::FontFaceHandle> truetype_handles_;
 };
 
 } // namespace player_menu

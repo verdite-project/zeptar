@@ -52,7 +52,7 @@ To report a problem, use **F1 > Report a Problem > Create Report** in the game.
 
 ## Requirements
 
-A dump of the North American PlayStation release (`SLUS-00863`) in `.cue` / `.bin` or `.iso` format. Convert a `.chd` with `chdman extractcd -i game.chd -o game.cue`.
+A dump of the North American (`SLUS-00863`) or Japanese (`SLPS-01420`) PlayStation release in `.cue` / `.bin` or `.iso` format. Convert a `.chd` with `chdman extractcd -i game.chd -o game.cue`.
 
 Windows (x64) or Linux (x86-64, glibc 2.35 or newer). A Vulkan 1.1 or OpenGL 3.3 GPU.
 
@@ -72,6 +72,7 @@ Saves and settings are in `%APPDATA%\zeptar` on Windows and `~/.local/share/zept
 - [Controls](docs/CONTROLS.md)
 - [Presets](docs/PRESETS.md)
 - [Making mods](docs/MODS.md)
+- [The discs of the two releases](docs/DISCS.md)
 - [Building](docs/BUILDING.md)
 - [How the port is put together](docs/ARCHITECTURE.md)
 

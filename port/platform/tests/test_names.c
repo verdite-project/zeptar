@@ -8,7 +8,7 @@
  *
  * --disc <image> [--dump <file>]: the retail disc's names (a disc test: st_names_disc): known area,
  * world and item names, no unknown glyph, the tables line up with the disc's fonts, every real area,
- * creature and item named; --dump writes the whole list.
+ * creature and item named; the Japanese disc's are kana and kanji, all of them known; --dump writes the whole list.
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include <port/disc.h>
+#include <port/disc_release.h>
 #include <port/host.h>
 #include <port/names.h>
 
@@ -328,19 +329,10 @@ static void test_made_up(void) {
 
 /* ---- The disc ---------------------------------------------------------------------------------- */
 
-static int test_disc(const char *disc, const char *dump) {
-    static const int real_areas[] = { 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 20, 21, 23, 24, 25,
-        26, 27, 28, 30, 32, 33, 37, 38, 40, 41, 44, 45, 46, 47 };
+static void english_words(void) {
     char report[2048];
-    unsigned int i;
     int off;
 
-    if (port_disc_open(disc) != 0) {
-        printf("FAIL: cannot open %s\n", disc);
-        return 1;
-    }
-    st_names_reset();
-    CHECK(st_names_load() == 0);
     /* the stats page and the area ids' names (decomp include/game/area/area_ids.h) */
     CHECK_STR(st_names_area(4), "SOLITARY REGION");
     CHECK_STR(st_names_area(0), "SHADOW TOWER");
@@ -355,10 +347,43 @@ static int test_disc(const char *disc, const char *dump) {
     /* the apostrophe and the brackets */
     CHECK_STR(st_names_item(273), "KING'S KEY");
     CHECK_STR(st_names_item(310), "SOUL POD (5 SP)");
-    CHECK(st_names_unknown_glyphs() == 0);
     off = st_names_check_tables(report, sizeof report);
     printf("%s", report);
     CHECK(off == 0);
+}
+
+/* kana and kanji, each known by its picture (names_glyphs.c): the names are in them, and both fonts draw one of each */
+static void japanese_words(void) {
+    unsigned int characters[1024];
+    unsigned short pixels[ST_NAMES_GLYPH_SIDE * ST_NAMES_GLYPH_SIDE];
+    int member, w, h;
+
+    CHECK((unsigned char)st_names_area(4)[0] >= 0xe3 && (unsigned char)st_names_item(273)[0] >= 0xe3);
+    for (member = 0; member < 2; member++) {
+        CHECK(st_names_font_characters(member, characters, 1024) > 100);
+        CHECK(st_names_font_glyph(member, characters[0], pixels, &w, &h) == 0 && w > 0 && h > 0);
+        CHECK(st_names_font_glyph(member, 'A', pixels, &w, &h) == 0);
+    }
+}
+
+static int test_disc(const char *disc, const char *dump) {
+    static const int real_areas[] = { 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 20, 21, 23, 24, 25,
+        26, 27, 28, 30, 32, 33, 37, 38, 40, 41, 44, 45, 46, 47 };
+    unsigned int i;
+
+    if (port_disc_open(disc) != 0) {
+        printf("FAIL: cannot open %s\n", disc);
+        return 1;
+    }
+    port_disc_release_read();
+    st_names_reset();
+    CHECK(st_names_load() == 0);
+    if (port_disc_release()->language == PORT_LANGUAGE_JAPANESE) {
+        japanese_words();
+    } else {
+        english_words();
+    }
+    CHECK(st_names_unknown_glyphs() == 0);
     for (i = 0; i < sizeof real_areas / sizeof real_areas[0]; i++) {
         const char *n = st_names_area(real_areas[i]);
 

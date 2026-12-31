@@ -15,6 +15,7 @@
 #include <port/cheats.h>
 #include <port/cinematic.h>
 #include <port/names.h>
+#include <port/utf8.h>
 #include <port/savestate.h>
 #include <port/screen_pictures.h>
 #include <port/screen_texts.h>
@@ -106,19 +107,63 @@ typedef struct {
 } Glyph;
 
 static Glyph glyphs[CHARS];
+/* the Japanese disc's kana and kanji, as they are first drawn */
+#define WIDE_KEPT 512
+static struct {
+    unsigned int character;
+    Glyph glyph;
+} wide_glyphs[WIDE_KEPT];
+static int wide_count;
 
 /* the character drawn for c: small letters as capitals, as the game writes everything */
-static int drawn(char c) {
+static int drawn(unsigned int c) {
     if (c >= 'a' && c <= 'z') {
-        return c - 'a' + 'A';
+        return (int)c - 'a' + 'A';
     }
-    return c < ' ' || c > '~' ? '?' : c;
+    return c < ' ' || c > '~' ? '?' : (int)c;
 }
 
-static const Glyph *glyph_of(char c) {
-    int k = drawn(c), w = 0, h = 0, x, y;
+/* the disc's glyph into `g`; 0 when its font has none */
+static int read_glyph(unsigned int character, Glyph *g) {
+    unsigned short px[ST_NAMES_PAGE_GLYPH_SIDE * ST_NAMES_PAGE_GLYPH_SIDE];
+    int w = 0, h = 0, x, y;
+
+    if (st_names_font_glyph(0, character, px, &w, &h) != 0 || w <= 0 || w > CELL || h <= 0 || h > CELL) {
+        return 0;
+    }
+    for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+            g->ink[y * CELL + x] = px[y * w + x];
+        }
+    }
+    g->w = (signed char)w;
+    return 1;
+}
+
+/* NULL: not in the disc's font */
+static const Glyph *wide_glyph_of(unsigned int character) {
+    int i;
+
+    for (i = 0; i < wide_count; i++) {
+        if (wide_glyphs[i].character == character) {
+            return &wide_glyphs[i].glyph;
+        }
+    }
+    if (wide_count == WIDE_KEPT || !read_glyph(character, &wide_glyphs[wide_count].glyph)) {
+        return NULL;
+    }
+    wide_glyphs[wide_count].character = character;
+    return &wide_glyphs[wide_count++].glyph;
+}
+
+static const Glyph *glyph_of(unsigned int c) {
+    const Glyph *wide = c > '~' ? wide_glyph_of(c) : NULL;
+    int k = drawn(c), x, y;
     Glyph *g = &glyphs[k - FIRST];
-    unsigned short px[CELL * CELL];
+
+    if (wide != NULL) {
+        return wide;
+    }
 
     if (g->w != 0) {
         return g;
@@ -127,13 +172,7 @@ static const Glyph *glyph_of(char c) {
     if (k == ' ') {
         return g;
     }
-    if (st_names_font_glyph(0, k, px, &w, &h) == 0 && w > 0 && w <= CELL && h > 0 && h <= CELL) {
-        for (y = 0; y < h; y++) {
-            for (x = 0; x < w; x++) {
-                g->ink[y * CELL + x] = px[y * w + x];
-            }
-        }
-        g->w = (signed char)w;
+    if (read_glyph((unsigned int)k, g)) {
         return g;
     }
     if (k > 'Z') {
@@ -150,23 +189,23 @@ static const Glyph *glyph_of(char c) {
 }
 
 static int width_of(const char *s, int length) {
-    int i, w = 0;
+    int i, bytes, w = 0;
 
-    for (i = 0; i < length; i++) {
-        w += glyph_of(s[i])->w;
+    for (i = 0; i < length; i += bytes) {
+        w += glyph_of(port_utf8_character(s + i, (unsigned int)(length - i), &bytes))->w;
     }
     return w;
 }
 
 /* a line with its cells' top left at x, y, `scale` pixels a pixel of the font, over its black shadow */
 static void line_at(unsigned char *rgba, int w, int h, int x, int y, int scale, const char *s, int length) {
-    int pass, i, at, gx, gy, k;
+    int pass, i, at, gx, gy, k, bytes;
 
     for (pass = 0; pass < 2; pass++) {
         int off = pass == 0 ? scale : 0;
 
-        for (i = 0, at = x; i < length; i++) {
-            const Glyph *g = glyph_of(s[i]);
+        for (i = 0, at = x; i < length; i += bytes) {
+            const Glyph *g = glyph_of(port_utf8_character(s + i, (unsigned int)(length - i), &bytes));
 
             for (gy = 0; gy < CELL; gy++) {
                 for (gx = 0; gx < CELL; gx++) {
@@ -252,14 +291,19 @@ void port_osd_draw(unsigned char *rgba, int w, int h) {
 #define LINE_H 13
 #define LINES 4
 
-/* how many characters of s make a line no wider than `most`: up to its last space that fits, or as many as do */
+/* how many bytes of s make a line no wider than `most`: up to its last space (or Japanese letter) that fits, or as many
+ * letters as do */
 static int line_length(const char *s, int most) {
-    int i, space = 0;
+    const int all = (int)strlen(s);
+    int i, bytes, space = 0;
 
-    for (i = 0; s[i] != 0 && width_of(s, i + 1) <= most; i++) {
-        if (s[i] == ' ') {
-            space = i;
+    for (i = 0; i < all; i += bytes) {
+        const unsigned int c = port_utf8_character(s + i, (unsigned int)(all - i), &bytes);
+
+        if (width_of(s, i + bytes) > most) {
+            break;
         }
+        space = c == ' ' ? i : port_utf8_is_wide(c) ? i + bytes : space;
     }
     return s[i] == 0 || s[i] == ' ' || space == 0 ? i : space;
 }

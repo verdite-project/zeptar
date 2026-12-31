@@ -143,6 +143,7 @@ typedef struct {
     int crt_glow;         /* custom: 0..100, bright parts bleeding around */
     int pad_glyphs;       /* the controller's button pictures in the prompts (port/ui/pad_glyphs.h): PAD_GLYPHS_* */
     int controller_layout; /* PORT_LAYOUT_* (port/include/port/control_schemes.h): Modern (default), Modern (Triggers) or Original */
+    int japanese_controls; /* Circle confirms and Cross goes back (port_japanese_swaps, port/control_schemes.h) */
     /* the controller's analog sticks in play (port/include/port/sticks.h) */
     int stick_controls;   /* PORT_STICKS_*: tank or twin (a modern layout sets twin) */
     int stick_turn_speed; /* twin: the right stick's top speeds, percent of the game's */

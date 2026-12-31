@@ -38,9 +38,11 @@
 #include <port/merged_equip.h>
 #include <port/names.h>
 #include <port/page_words.h>
+#include <port/release_text.h>
 #include <port/render_record.h>
 
 #include "st_merged_equip.h"
+#include "st_release.h"
 
 /* the game's own (CMakeLists.txt) */
 void menu_equip_slots_run(void);
@@ -179,22 +181,32 @@ static void write_durability(int item, int right, int y, PortInk ink) {
     port_page_words_right(right, y, ink, text);
 }
 
+/* a letter of the disc's font, on a page 320 wide */
+static int letter_width(void) {
+    return port_font_cell(port_disc_release()->language, PORT_FONT_WIDE, 4).drawn_w / 2;
+}
+
 /* DURA and an item's durability after it */
 static void write_labelled_durability(int item, int x, int y) {
     char text[2 * FIGURE_ROOM];
 
     __builtin_snprintf(text, sizeof text, "%d/%d", vis_table_c.types[item].durability, vis_table_c.types[item].max_durability);
     port_page_words(x, y, PORT_INK_DIM, "DURA");
-    port_page_words(x + 5 * LETTER, y, item_ink(item, 0), text);
+    port_page_words(x + 5 * letter_width(), y, item_ink(item, 0), text);
 }
 
 static int is_overloaded(void) {
     return viewer.equip_weight / 10 > viewer.equip_weight_limit / 10;
 }
 
-/* what is worn against what can be carried, in pounds and tenths; how many letters that took */
+/* an item's or a load's weight in tenths, in the unit of the disc's words */
+static int shown_tenths(int kilogram_tenths) {
+    return port_shown_weight_tenths(port_disc_release()->language, kilogram_tenths);
+}
+
+/* what is worn against what can be carried; how many letters that took */
 static int write_load(int right, int y) {
-    const int worn = viewer.equip_weight * 1000 / 454, most = viewer.equip_weight_limit * 1000 / 454;
+    const int worn = shown_tenths(viewer.equip_weight), most = shown_tenths(viewer.equip_weight_limit);
     char text[4 * FIGURE_ROOM];
 
     __builtin_snprintf(text, sizeof text, "%d.%d/%d.%d", worn / 10, worn % 10, most / 10, most % 10);
@@ -206,7 +218,7 @@ static int write_load(int right, int y) {
 static void write_foot_load(void) {
     const int letters = write_load(words_end(), FOOT_Y);
 
-    port_page_words(words_end() - (letters + 4) * LETTER, FOOT_Y, PORT_INK_DIM, "WGT");
+    port_page_words(words_end() - (letters + 4) * letter_width(), FOOT_Y, PORT_INK_DIM, "WGT");
 }
 
 static void draw_line(int y) {
@@ -272,7 +284,7 @@ static void write_slot(int row, int y) {
     const int cursor = port_gear_cursor(row, MENU_SCRATCH->cursor);
     const int slot = port_gear_slot(cursor), held = viewer.equipment[slot];
     const int is_full = has_room(FULL_LABEL_ROOM), has_durability = has_room(DURABILITY_ROOM);
-    const int name_x = words_x() + (is_full ? 14 : 6) * LETTER + 4;
+    const int name_x = words_x() + (is_full ? 14 : 6) * letter_width() + 4;
     const int name_room = words_end() - name_x - (has_durability ? 6 * LETTER : 0);
     const int is_under_cursor = cursor == MENU_SCRATCH->cursor;
     const int is_magic = slot == EQUIP_SLOT_RIGHT_MAGIC || slot == EQUIP_SLOT_LEFT_MAGIC;
@@ -433,6 +445,8 @@ static void write_item(void) {
     const MenuScratch *sp = MENU_SCRATCH;
     const int x = (14 - box.shift) / 2;
     const int item = sp->choice_index == -1 ? EQUIP_NONE : sp->choice_id;
+    /* (the Japanese disc's words over it reach lower) */
+    const int foot_y = port_disc_release()->language == PORT_LANGUAGE_JAPANESE ? FOOT_Y + 5 : FOOT_Y;
     char text[2 * FIGURE_ROOM];
     int tenths;
 
@@ -441,12 +455,12 @@ static void write_item(void) {
     }
     port_page_words_cut(x, 136, 24 * LETTER, PORT_INK_TEXT, st_names_item(item));
     if (vis_table_c.types[item].max_durability != 0) {
-        write_labelled_durability(item, x, FOOT_Y);
+        write_labelled_durability(item, x, foot_y);
     }
-    tenths = vis_table_c.types[item].weight * 1000 / 454;
+    tenths = shown_tenths(vis_table_c.types[item].weight);
     if (tenths != 0) {
         __builtin_snprintf(text, sizeof text, "WGT %d.%d", tenths / 10, tenths % 10);
-        port_page_words_right(x + 24 * LETTER, FOOT_Y, PORT_INK_TEXT, text);
+        port_page_words_right(x + 24 * LETTER, foot_y, PORT_INK_TEXT, text);
     }
 }
 
@@ -786,7 +800,9 @@ static void take_moves(void) {
 
 void menu_equip_info_draw(void) {
     if (!port_merged_equipment_enabled()) {
-        menu_equip_info_page_draw();
+        if (!st_release_draw_equip_info()) {
+            menu_equip_info_page_draw();
+        }
         return;
     }
     settle_loop();

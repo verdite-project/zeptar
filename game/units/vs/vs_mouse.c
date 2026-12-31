@@ -22,6 +22,7 @@
 #include <versus/cd/cd.h>
 #include <versus/gfx/gfx.h>
 #include <game/sound/sound.h>
+#include <port/disc_release.h>
 #include <port/versus.h>
 
 #include "vs_port.h"
@@ -219,6 +220,9 @@ static int creature_hit(int x, int y) {
 }
 
 static int entry_hit(int x, int y) {
+    if (port_disc_release()->language == PORT_LANGUAGE_JAPANESE) {
+        return NOTHING; /* (one page: vs_release.c) */
+    }
     return menu_second_page_shown ? in(x, y, 296, 104, 340, 134) ? PAGE : NOTHING :
                                     in(x, y, 600, 104, 640, 134) ? PAGE : NOTHING;
 }

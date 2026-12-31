@@ -32,6 +32,8 @@
 #include <port/scripts.h>
 #include <audio.h>
 
+#include "st_release.h"
+
 enum {
     PROGRAM_STR,
     PROGRAM_TITLE,
@@ -99,6 +101,7 @@ static void run_st(void) {
     port_image_reset("st");
     st_seam_reset();
     port_st_bounds_init();
+    st_release_start();
     port_timing_st_start();
     st_main();
     port_timing_st_end();
@@ -116,6 +119,12 @@ static void run_frontend(int program, int run) {
     port_log("[programs] running %s\n", program_names[program]);
     port_image_reset(frontend[program].image);
     port_frontend_start(program, run);
+    if (program == PROGRAM_STR) {
+        st_release_boot_movies();
+    }
+    if (program == PROGRAM_END) {
+        st_release_ending();
+    }
     if (program == PROGRAM_VS) {
         prg_vs_port_vs_bounds_init();
     }

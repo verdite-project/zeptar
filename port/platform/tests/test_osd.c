@@ -34,7 +34,7 @@ int port_cinematic_playing(void) {
 }
 
 /* the disc's menu font: here one solid 7 x 12 letter, '#', else none (the port's own font is drawn then) */
-int st_names_font_glyph(int member, int c, unsigned short *out, int *w, int *h) {
+int st_names_font_glyph(int member, unsigned int c, unsigned short *out, int *w, int *h) {
     int i;
 
     if (member != 0 || c != '#') {

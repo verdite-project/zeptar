@@ -18,6 +18,7 @@
 #include <game/ui/text.h>
 #include <port/area_room.h>
 #include <port/book.h>
+#include "release_text.h"
 
 #define CREATURES_ADDED (CREATURE_ROOM - PORT_CREATURES_DISC)
 #define OBJECTS_ADDED (OBJECT_ROOM - PORT_OBJECTS_DISC)
@@ -321,6 +322,7 @@ void port_hook_book_text(int kind, void *colour) {
     u16 line[LETTERS + 1];
     int y = TOP;
 
+    release_lay_word_grid(RELEASE_BOOK_WORDS_X, RELEASE_BOOK_WORDS_Y, RELEASE_BOOK_WORDS_ROWS);
     while (from != NULL) {
         int count = 0;
 

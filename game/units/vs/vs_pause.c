@@ -21,6 +21,8 @@
 #include <versus/core/main.h>
 #include <versus/core/pad.h>
 
+#include <port/disc_release.h>
+
 #include "vs_port.h"
 
 extern u32 screen_start_frame;
@@ -39,6 +41,7 @@ extern s32 fight_banner;
 
 #define BANNER_PAGE 63 /* hud_draw_banner's kinds from 9 on */
 #define CONTINUE_V 199
+#define JAPANESE_CONTINUE_V 200 /* (vs_release_hud.c) */
 #define EXIT_V 218
 #define DIM 6 /* a line's level (of 16) without the cursor, and how far it rises with it */
 #define RISE 10
@@ -47,10 +50,15 @@ static int at; /* the line the cursor is on */
 static int lit[ROWS] = { RISE, 0, 0 };
 static u32 since; /* the pause this is about */
 
-/* a letter, or a part of one: where in the word, how large, from where in the page */
-static const struct {
+/* a letter, or a part of one: where in the word, how large, from where in the page. PAUSE is elsewhere in the Japanese
+ * disc's page */
+#define LETTERS 10
+#define P_OF_R 4
+#define LAST_S 9
+typedef struct {
     u8 x, y, w, h, u, v, uw, vh;
-} letters[] = {
+} Letter;
+static const Letter letters[LETTERS] = {
     { 0, 0, 15, 17, 0, 199, 15, 17 }, /* C */
     { 15, 0, 14, 17, 15, 199, 14, 17 }, /* O */
     { 29, 0, 13, 17, 29, 199, 13, 17 }, /* N */
@@ -62,6 +70,16 @@ static const struct {
     { 84, 14, 13, 3, 88, 213, 13, 3 }, /* ... and its foot */
     { 97, 1, 11, 16, 157, 199, 11, 14 }, /* S */
 };
+
+static const Letter japanese_p = { 57, 1, 12, 16, 180, 1, 12, 14 };
+static const Letter japanese_s = { 97, 1, 11, 16, 225, 1, 11, 14 };
+
+static const Letter *letter(int i) {
+    if (port_disc_release()->language != PORT_LANGUAGE_JAPANESE) {
+        return &letters[i];
+    }
+    return i == P_OF_R ? &japanese_p : i == LAST_S ? &japanese_s : &letters[i];
+}
 
 int vs_pause_row(int y) {
     int row = y < ROW_TOP - 2 ? -1 : (y - (ROW_TOP - 2)) / ROW_STEP;
@@ -126,7 +144,7 @@ void vs_pause_draw(void) {
     }
     /* the frame's first packets are the names' letters and the banners, all of one kind */
     for (; p + 1 <= end && getlen(p) == 9 && getcode(p) == 46; p++) {
-        if (p->tpage == BANNER_PAGE && (p->v0 == CONTINUE_V || p->v0 == EXIT_V) && p->u0 == 0) {
+        if (p->tpage == BANNER_PAGE && (p->v0 == CONTINUE_V || p->v0 == JAPANESE_CONTINUE_V || p->v0 == EXIT_V) && p->u0 == 0) {
             place(p, p->v0 == EXIT_V ? ROWS - 1 : 0, level[p->v0 == EXIT_V ? ROWS - 1 : 0]);
             beside = p;
         }
@@ -134,16 +152,16 @@ void vs_pause_draw(void) {
     if (beside == 0) {
         return;
     }
-    for (i = 0; i < (int)(sizeof letters / sizeof letters[0]); i++) {
-        int x = WORD_LEFT + letters[i].x, y = ROW_TOP + ROW_STEP + letters[i].y;
-        int u = letters[i].u, v = letters[i].v;
+    for (i = 0; i < LETTERS; i++) {
+        const Letter *l = letter(i);
+        int x = WORD_LEFT + l->x, y = ROW_TOP + ROW_STEP + l->y;
 
         p = (POLY_FT4 *)vs_gfx_state.packet->cur;
         vs_gfx_state.packet->cur = (u_long *)(p + 1);
         setlen(p, 9);
         setcode(p, 46);
-        setXY4(p, x, y, x + letters[i].w, y, x, y + letters[i].h, x + letters[i].w, y + letters[i].h);
-        setUV4(p, u, v, u + letters[i].uw, v, u, v + letters[i].vh, u + letters[i].uw, v + letters[i].vh);
+        setXY4(p, x, y, x + l->w, y, x, y + l->h, x + l->w, y + l->h);
+        setUV4(p, l->u, l->v, l->u + l->uw, l->v, l->u, l->v + l->vh, l->u + l->uw, l->v + l->vh);
         setRGB0(p, level[1] * 8, level[1] * 8, level[1] * 8);
         p->clut = beside->clut;
         p->tpage = beside->tpage;

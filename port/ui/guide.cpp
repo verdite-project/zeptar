@@ -198,7 +198,7 @@ const char *const weight[] = {
     "# Limit",
     "- Weight limit = *max HP / 12 + 120*.",
     "- Carried items weigh nothing.",
-    "- The menus show weights x 100 / 454.",
+    "- The menus show weights x 100 / 454, or x 1 / 10 with the Japanese disc.",
     "# Over the Limit",
     "- Walk speed drops by the excess / 5, down to standing still.",
     "- You lose weight / 10 - limit / 10 HP *once a second*. This can kill you.",

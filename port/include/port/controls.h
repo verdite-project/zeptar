@@ -369,7 +369,19 @@ enum {
     PORT_MENU_COUNT
 };
 
+/* Japanese Controls (port/include/port/control_schemes.h), for what draws or reads a controller's buttons itself.
+ * The button that always confirms and the one that always goes back in a menu, by name ("Pad a", "Pad b") */
+const char *port_controls_confirm_button(void);
+const char *port_controls_back_button(void);
+/* what `button` (an SDL_GamepadButton) is in a menu that knows the North American buttons alone: SDL_GAMEPAD_BUTTON_SOUTH
+ * for the one that confirms, _EAST for the one that goes back; any other is itself */
+int port_controls_menu_button(int button);
+/* 1: Circle confirms and Cross goes back */
+int port_controls_circle_confirms(void);
+
 void port_hook_menu_screen(int screen);
+/* the game's menu screen on show now (PORT_MENU_*), PORT_MENU_NONE for none */
+int port_controls_menu_screen(void);
 
 enum { ST_MM_NONE, ST_MM_ENTRY, ST_MM_BUTTON, ST_MM_SLIDE };
 

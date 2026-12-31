@@ -230,7 +230,7 @@ jobs:
           name: Zeptar ${{ github.ref_name }}
           generate_release_notes: true
           body: |
-            **Zeptar ships no game data.** You need your own disc image of Shadow Tower for North America (`SLUS-00863`): a `.cue` with its `.bin`, a `.bin` or an `.iso`.
+            **Zeptar ships no game data.** You need your own disc image of Shadow Tower for North America (`SLUS-00863`) or Japan (`SLPS-01420`): a `.cue` with its `.bin`, a `.bin` or an `.iso`.
 
             - **Windows:** `...-setup.exe` installs it (no administrator needed), or unpack the `.zip` anywhere and run `zeptar-launcher.exe`.
             - **Linux:** make the `.AppImage` executable and run it.
@@ -279,7 +279,7 @@ jobs:
 
           **Always back up your saves before installing a preview build!** They are in `%APPDATA%\zeptar\saves` on Windows and `~/.local/share/zeptar/saves` on Linux.
 
-          **Zeptar ships no game data.** The first start asks for your own disc image of Shadow Tower for North America (`SLUS-00863`): a `.cue` with its `.bin`, a `.bin` or an `.iso`.
+          **Zeptar ships no game data.** The first start asks for your own disc image of Shadow Tower for North America (`SLUS-00863`) or Japan (`SLPS-01420`): a `.cue` with its `.bin`, a `.bin` or an `.iso`.
 
           - **Windows:** the `...-setup.zip` holds the installer (no administrator needed); the `win-x64.zip` holds the game to unpack anywhere and start with `zeptar-launcher.exe`.
           - **Linux:** unzip the AppImage, make it executable and run it.

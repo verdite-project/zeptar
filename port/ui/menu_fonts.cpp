@@ -5,8 +5,12 @@
 
 #include <cstring>
 
+#include <algorithm>
+
 #include "FontEngineDefault/FontEngineInterfaceDefault.h"
 #include "ui_files.h"
+
+#include <port/utf8.h>
 
 extern "C" void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 
@@ -42,6 +46,41 @@ bool is_truetype_family(const Rml::String &family) {
         }
     }
     return false;
+}
+
+// `string` in parts all of Cabin's letters or all of the game's font's (kana and kanji), in turn
+template <typename Draw> void each_part(Rml::StringView string, Draw draw) {
+    const char *begin = string.begin();
+    while (begin != string.end()) {
+        const char *at = begin;
+        bool is_wide = false;
+        while (at != string.end()) {
+            int bytes = 1;
+            const bool wide = port_utf8_is_wide(port_utf8_character(at, unsigned(string.end() - at), &bytes));
+            if (at != begin && wide != is_wide) {
+                break;
+            }
+            is_wide = wide;
+            at += bytes;
+        }
+        draw(Rml::StringView(begin, at), is_wide);
+        begin = at;
+    }
+}
+
+// `added` to the mesh of its texture (a paragraph's lines come one after the other into the same list)
+void add_mesh(Rml::TexturedMeshList &meshes, const Rml::TexturedMesh &added) {
+    const auto same = std::find_if(meshes.begin(), meshes.end(),
+                                   [&](const Rml::TexturedMesh &mesh) { return mesh.texture == added.texture; });
+    if (same == meshes.end()) {
+        meshes.push_back(added);
+        return;
+    }
+    const int first = int(same->mesh.vertices.size());
+    same->mesh.vertices.insert(same->mesh.vertices.end(), added.mesh.vertices.begin(), added.mesh.vertices.end());
+    for (const int index : added.mesh.indices) {
+        same->mesh.indices.push_back(first + index);
+    }
 }
 
 } // namespace
@@ -80,7 +119,7 @@ Rml::FontFaceHandle MenuFonts::GetFontFaceHandle(const Rml::String &family, Rml:
                                                  Rml::Style::FontWeight weight, int size) {
     if (is_truetype_family(family)) {
         if (Rml::FontFaceHandle handle = truetype_->GetFontFaceHandle(family, style, weight, size)) {
-            truetype_handles_.insert(handle);
+            truetype_handles_[handle] = game_.GetFontFaceHandle(family, style, weight, size);
             return handle;
         }
     }
@@ -98,16 +137,41 @@ const Rml::FontMetrics &MenuFonts::GetFontMetrics(Rml::FontFaceHandle handle) {
 
 int MenuFonts::GetStringWidth(Rml::FontFaceHandle handle, Rml::StringView string,
                               const Rml::TextShapingContext &text_shaping_context, Rml::Character prior_character) {
-    return engine(handle).GetStringWidth(handle, string, text_shaping_context, prior_character);
+    const auto truetype = truetype_handles_.find(handle);
+    if (truetype == truetype_handles_.end()) {
+        return game_.GetStringWidth(handle, string, text_shaping_context, prior_character);
+    }
+    int width = 0;
+    each_part(string, [&](Rml::StringView part, bool is_wide) {
+        width += is_wide ? game_.GetStringWidth(truetype->second, part, text_shaping_context, Rml::Character::Null)
+                         : truetype_->GetStringWidth(handle, part, text_shaping_context, prior_character);
+        prior_character = Rml::Character::Null;
+    });
+    return width;
 }
 
 int MenuFonts::GenerateString(Rml::RenderManager &render_manager, Rml::FontFaceHandle face_handle,
                               Rml::FontEffectsHandle font_effects_handle, Rml::StringView string,
                               Rml::Vector2f position, Rml::ColourbPremultiplied colour, float opacity,
                               const Rml::TextShapingContext &text_shaping_context, Rml::TexturedMeshList &mesh_list) {
-    return engine(face_handle)
-        .GenerateString(render_manager, face_handle, font_effects_handle, string, position, colour, opacity,
-                        text_shaping_context, mesh_list);
+    const auto truetype = truetype_handles_.find(face_handle);
+    if (truetype == truetype_handles_.end()) {
+        return game_.GenerateString(render_manager, face_handle, font_effects_handle, string, position, colour, opacity,
+                                    text_shaping_context, mesh_list);
+    }
+    int width = 0;
+    each_part(string, [&](Rml::StringView part, bool is_wide) {
+        const Rml::Vector2f at(position.x + float(width), position.y);
+        Rml::TexturedMeshList meshes; // (FreeType's engine makes the list it is given as long as it needs)
+        width += is_wide ? game_.GenerateString(render_manager, truetype->second, {}, part, at, colour, opacity,
+                                                text_shaping_context, meshes)
+                         : truetype_->GenerateString(render_manager, face_handle, font_effects_handle, part, at, colour,
+                                                     opacity, text_shaping_context, meshes);
+        for (const Rml::TexturedMesh &mesh : meshes) {
+            add_mesh(mesh_list, mesh);
+        }
+    });
+    return width;
 }
 
 int MenuFonts::GetVersion(Rml::FontFaceHandle handle) {

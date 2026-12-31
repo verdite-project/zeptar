@@ -53,6 +53,11 @@ work at once.
   - **Modern** (`souls`, the default; the Modern preset's): the hands on the bumpers, magic on the triggers, quick items on
     the D-pad.
   - **Modern (Triggers)** (`souls_triggers`): the hands on the triggers, magic on the bumpers, the rest as Modern.
+- **Japanese Controls** (`japanese_controls`; off by default on either disc, and in no preset) has the Japanese release's
+  Circle and Cross, whatever the layout: Circle confirms and examines, Cross goes back and has the quick items. A and B
+  change places on `confirm`, `cancel`, `interact`, `quick_use` and `quick_items` (`port_japanese_swaps`) and in zeptar's own
+  menus; a button the player put elsewhere stays. The game's own question where an item moves to pictures the buttons as
+  they are now. The fights of versus mode and the flying camera keep their buttons: the two releases do not differ there.
 - **Twin-Stick Controls** (`stick_controls`, section 5) is a switch of its own. Choosing a modern layout turns it on, as
   nothing else steps sideways or turns there; choosing Original leaves it as it is.
 
@@ -397,6 +402,8 @@ right_hand = Mouse Left, Pad rightshoulder
   the file is written again (with a window). The mouse's settings stay.
 - **`layout`** is the layout the controller's buttons were written for. When it is not `controller_layout`'s (changed by
   hand, or on the command line), the controller slots get the new layout's defaults.
+- **`circle_confirms`** says whether the buttons after it are Japanese Controls' (1). When it is not what `japanese_controls`
+  says, A and B change places as the file is read. A file without it has the North American buttons.
 - **Command line.** The command line wins over the file: `--mouse-sensitivity S`, `--mouse-invert-y 0|1`.
 - **`mouse_look`** (until 2026-12-26 a switch for the mouse's turning) and **`scheme`** (until 2026-12-28 the set of default
   keys picked last) are read without a word and written no more.

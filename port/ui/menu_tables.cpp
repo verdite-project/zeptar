@@ -350,6 +350,10 @@ const Row controls_rows[] = {
      "items. Modern (Triggers): hands on the triggers, magic on the bumpers. A modern layout turns on Twin-Stick "
      "Controls. Changing the layout resets controller buttons.",
      RowKind::choice, controller_layouts, COUNT(controller_layouts)},
+    {"japanese_controls", "Japanese Controls",
+     "Circle (B) confirms and examines, Cross (A) goes back and uses quick items, as in the Japanese release. Off: the "
+     "other way round.",
+     RowKind::toggle},
     {"stick_controls", "Twin-Stick Controls",
      "Left stick moves and strafes, right stick turns and looks. Off: the PS1's controls, where the left stick moves and "
      "turns and the right stick looks up and down.",

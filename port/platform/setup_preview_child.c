@@ -13,6 +13,8 @@
 
 #include <audio.h>
 #include <port/disc.h>
+#include <port/disc_fixes.h>
+#include <port/disc_release.h>
 #include <port/host.h>
 #include <port/images.h>
 #include <port/memory.h>
@@ -70,6 +72,8 @@ int port_setup_preview_run(const char *disc, void (*programs)(void)) {
     if (port_disc_open(port_options.disc) != 0 || render_options_done() != 0) {
         return 1;
     }
+    port_disc_release_read();
+    port_disc_fixes_start();
     /* no platform_init: no SDL, window, GPU or menu, and nothing is drawn (the records are kept all the same) */
     audio_no_device();
     audio_init(0);

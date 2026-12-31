@@ -764,11 +764,11 @@ std::vector<SavePrompt> SaveScreen::prompts(bool pad) const {
         return {{{"Return"}, "Keep", SaveAction::choose}, {{"Escape"}, "Cancel", SaveAction::back}};
     }
     if (dialog_ != Dialog::none) {
-        add("Return", "Pad a", "Choose", SaveAction::choose);
-        add("Escape", "Pad b", "Cancel", SaveAction::back);
+        add("Return", port_controls_confirm_button(), "Choose", SaveAction::choose);
+        add("Escape", port_controls_back_button(), "Cancel", SaveAction::back);
         return out;
     }
-    add("Return", "Pad a", new_game_ ? "Start" : picker_ ? "Open" : save_ ? "Save" : "Load", SaveAction::choose);
+    add("Return", port_controls_confirm_button(), new_game_ ? "Start" : picker_ ? "Open" : save_ ? "Save" : "Load", SaveAction::choose);
     if (picker_) {
         if (cur() != nullptr) {
             add("R", "Pad y", "Rename", SaveAction::rename);
@@ -790,7 +790,7 @@ std::vector<SavePrompt> SaveScreen::prompts(bool pad) const {
             add("Delete", "Pad x", "Delete", SaveAction::remove);
         }
     }
-    add("Escape", "Pad b", "Back", SaveAction::back);
+    add("Escape", port_controls_back_button(), "Back", SaveAction::back);
     return out;
 }
 

@@ -105,6 +105,7 @@ live; none needs a restart.
 | | | Mute Footsteps | `mute_footsteps` (new) | 0, 1 | yes: the player's own steps from the next one on ([AUDIO.md](AUDIO.md) "Mute Footsteps") |
 | Controls | Keyboard | Instant WASD (new) | `instant_wasd` | 0, 1 | yes: the next tick ([CONTROLS.md](CONTROLS.md) "Instant WASD") |
 | | Controller | Controller Layout | `controller_layout` | classic (Original), souls (Modern), souls_triggers (Modern (Triggers)) | yes: the next vblank; the controller slots of Key Bindings become the layout's, and a modern layout turns Twin-Stick Controls on ([CONTROLS.md](CONTROLS.md) sections 1 and 5) |
+| | | Japanese Controls (new) | `japanese_controls` | 0, 1 | yes: the next vblank; A and B change places in Key Bindings ([CONTROLS.md](CONTROLS.md) section 1) |
 | | | Twin-Stick Controls, Turn Speed, Invert Right Stick X, Invert Right Stick Y | `stick_controls`, `stick_turn_speed`, `stick_invert_x`, `stick_invert_y` | tank, twin; 100..300 %; 0, 1 | yes: the next tick ([CONTROLS.md](CONTROLS.md) section 5) |
 | | | Button Prompts (new) | `pad_glyphs` | auto, playstation, xbox, switch | yes: the next picture (see "Controller looks") |
 | Gameplay | Speed | Game Speed | `game_speed` | 80..200 %; 100, the default, is a typical PS1 speed, 133 the PS1's limit | yes ([GAMEPLAY.md](GAMEPLAY.md)) |

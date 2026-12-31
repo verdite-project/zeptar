@@ -26,6 +26,7 @@
 #include <LIBCD.H>
 #include <MEMORY.H>
 #include <port/disc.h>
+#include <port/disc_release.h>
 #include <port/host.h>
 #include <port/movie.h>
 #include <port/overlays.h>
@@ -35,6 +36,7 @@
 #include <audio.h>
 #include <spu.h>
 #include <port/versus.h>
+#include "intro_skip.h"
 #include "sdk.h"
 
 /* 8 sectors per vblank: faster than the drive's 2.5 (double speed at 60 Hz); loads do not
@@ -497,6 +499,24 @@ int CdReadSync(int mode, u_char *result) {
     return 0;
 }
 
+/* The files of the program's release that another has not (docs/DISCS.md), as the game goes on without them: a boot
+ * movie is passed over, and the staff roll's pages are an empty file */
+static int find_absent(const char *name, unsigned int *lba, unsigned int *size) {
+    if (port_disc_release()->has_publisher_movies) {
+        return -1;
+    }
+    if (__builtin_strcmp(name, "\\ST\\STR\\AGETEC.STR;1") == 0) {
+        intro_skip_absent_movie();
+        return port_disc_find("\\ST\\STR\\OPEN.STR;1", lba, size);
+    }
+    if (__builtin_strcmp(name, "\\ST\\STR\\STAFF.MIC;1") == 0) {
+        *lba = PORT_DISC_EMPTY_SECTOR;
+        *size = 2048;
+        return 0;
+    }
+    return -1;
+}
+
 /* the file's position and size from the disc's ISO 9660 directory */
 static CdlFILE *search_file(CdlFILE *fp, char *name) {
     unsigned int lba;
@@ -505,7 +525,7 @@ static CdlFILE *search_file(CdlFILE *fp, char *name) {
     const char *p;
     int i;
 
-    if (port_disc_find(name, &lba, &size) != 0) {
+    if (port_disc_find(name, &lba, &size) != 0 && find_absent(name, &lba, &size) != 0) {
         port_log("[cd] CdSearchFile: %s not found\n", name);
         return NULL;
     }

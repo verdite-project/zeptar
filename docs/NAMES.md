@@ -1,7 +1,7 @@
 # The game's names
 
 The automap (and anything else on the host side) labels areas, worlds, creatures and items with the
-game's own English text. That text is read off the disc at run time and decoded by
+game's own text: English, or Japanese with the Japanese disc (below, and docs/DISCS.md). That text is read off the disc at run time and decoded by
 `port/platform/names.c`. The program contains none of it, and the repo holds no game text or glyph
 pictures. Tests that need game text are disc tests.
 
@@ -20,7 +20,7 @@ const char *st_names_message(int member, int id); /* any STAT.T message, members
 - Each getter loads the names on its first call. The disc must be open (`port_disc_open`).
 - A load reads about 450 KiB of STAT.T and decodes it in a few milliseconds. `st_names_load()` can
   also be called up front.
-- The strings are UTF-8, upper case as the game draws them, and trimmed. A getter returns NULL when
+- The strings are UTF-8, upper case as the game draws them (kana and kanji with the Japanese disc), and trimmed. A getter returns NULL when
   the id is out of range or the disc could not be read.
 - Nothing here is game state, so names are not part of save states.
 - The names are host code (`st_platform`). Game-side code can include the header too.
@@ -104,3 +104,10 @@ checked against the disc's pictures in three ways:
   words.
 - `st_names_disc`: a disc test. It writes the list to `test_names/names.txt` in the build folder.
 - `dump_names`: a disc test of the CLI.
+
+## The Japanese disc
+
+Each of the Japanese STAT.T's five fonts has its own kana and kanji at its own codes, so there is no table of codes to
+write down. `port/platform/names_glyphs.c` knows each character by a hash of its picture (no picture is in the repo), and
+`names.c` reads which code draws which character off the disc. `japanese_names` checks that every code the names use is
+known. `st_names_font_glyph` takes Unicode, and `st_names_font_characters` lists what a font has beyond ASCII.

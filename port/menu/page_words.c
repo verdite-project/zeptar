@@ -1,5 +1,6 @@
 /* Words on a page of the game's (port/include/port/page_words.h) */
 #include <port/page_words.h>
+#include <port/utf8.h>
 
 typedef struct {
     int count;
@@ -16,7 +17,7 @@ void port_page_words_begin(void) {
 static void add(PortWordsPlace place, int x, int y, int width, PortInk ink, const char *text) {
     Frame *frame = &frames[!shown];
     PortPageWords *words;
-    int i;
+    int i, k, bytes;
 
     if (text == 0 || frame->count >= PORT_PAGE_WORDS_MOST) {
         return;
@@ -27,8 +28,14 @@ static void add(PortWordsPlace place, int x, int y, int width, PortInk ink, cons
     words->width = (short)width;
     words->place = (unsigned char)place;
     words->ink = (unsigned char)ink;
-    for (i = 0; text[i] != 0 && i < PORT_PAGE_WORDS_ROOM - 1; i++) {
-        words->text[i] = text[i];
+    for (i = 0; text[i] != 0; i += bytes) { /* (whole characters) */
+        port_utf8_character(text + i, 4, &bytes);
+        if (i + bytes > PORT_PAGE_WORDS_ROOM - 1) {
+            break;
+        }
+        for (k = 0; k < bytes; k++) {
+            words->text[i + k] = text[i + k];
+        }
     }
     words->text[i] = 0;
 }

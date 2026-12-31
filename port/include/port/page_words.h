@@ -15,7 +15,7 @@ extern "C" {
 #endif
 
 #define PORT_PAGE_WORDS_MOST 128 /* on one frame; more are left out */
-#define PORT_PAGE_WORDS_ROOM 48  /* bytes of one, with its end; a longer one is cut */
+#define PORT_PAGE_WORDS_ROOM 96  /* bytes of one (UTF-8), with its end; a longer one is cut */
 
 typedef enum { PORT_INK_TEXT, PORT_INK_DIM, PORT_INK_TITLE, PORT_INK_GOOD, PORT_INK_BAD } PortInk;
 
