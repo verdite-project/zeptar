@@ -5,6 +5,8 @@
 #   back    the same, put back
 #   talk    a person of area 11, the line heard to its end
 #   skip    the same, E pressed as it is spoken: with the setting off the line goes on
+#   conversation  a man of area 1 with four lines, spoken to once, each line skipped: all four with the setting on, the
+#           first alone with it off
 #   sign    an inscription in area 4, closed at vblank 900
 #   warp    the game's own warp within area 1
 #   title   the menu asked for while the first area's title is up
@@ -47,6 +49,18 @@ elseif(SCENE STREQUAL "talk" OR SCENE STREQUAL "skip")
         set(off_least 730)
         set(on_most 330)
     endif()
+elseif(SCENE STREQUAL "conversation")
+    # (from a distance first: a person does not appear beside the player)
+    set(warp "450:warp:1:253952:262286:289200:0,700:warp:1:253952:262286:293250:0")
+    set(keys "1000 motion 0 130\n")
+    foreach(at 1200 1400 1490 1580 1670)
+        math(EXPR up "${at} + 4")
+        string(APPEND keys "${at} key down E\n${up} key up E\n")
+    endforeach()
+    set(from 1200)
+    set(last 2400)
+    set(off_least 1000)
+    set(on_most 600)
 elseif(SCENE STREQUAL "sign")
     set(warp "450:warp:4:250684:260544:311100:946")
     set(keys "${examine}900 key down E\n904 key up E\n")
@@ -123,6 +137,15 @@ if(SCENE STREQUAL "title")
 endif()
 if(off EQUAL 0 OR on EQUAL 0)
     message(FATAL_ERROR "${SCENE}: the controls were never taken or never came back (off ${off}, on ${on}): ${DIR}")
+endif()
+if(SCENE STREQUAL "conversation")
+    foreach(quick 0 1)
+        file(STRINGS ${DIR}/${SCENE}_${quick}.log went_on REGEX "\\[interact\\] the talk goes on with line")
+        list(LENGTH went_on lines_${quick})
+    endforeach()
+    if(NOT lines_0 EQUAL 0 OR NOT lines_1 EQUAL 3)
+        message(FATAL_ERROR "conversation: the talk must go on 3 times with the setting on alone (off ${lines_0}, on ${lines_1}): ${DIR}")
+    endif()
 endif()
 math(EXPR off_wait "${off} - ${from}")
 math(EXPR on_wait "${on} - ${from}")

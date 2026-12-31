@@ -7,17 +7,26 @@
  * (src/game/object/object.c), a warp's 17 ticks out and in, known by the call of world_render_frame it makes (CMakeLists.txt
  * sends that one to st_fade_render_frame).
  *
+ * A talk goes on with the speaker's next line in creature_talk's own loop, whose frames are st_talk_run_frame's
+ * (CMakeLists.txt). No area event runs within a talk, so the area finds the count of lines as after as many talks.
+ *
  * Its variables are no part of a save state: what is out of date after a load is checked against the game's own state.
  */
+#include <kf/lib/countof.h>
 #include <kf/lib/types.h>
 #include <sys/types.h>
 #include <LIBGTE.H>
+#include <LIBSND.H>
 #include <game/cd/cd.h>
 #include <game/core/data.h>
 #include <game/gfx/gfx.h>
 #include <game/input/pad.h>
 #include <game/input/pad_buttons.h>
+#include <game/menu/menu.h>
 #include <game/player/player_ids.h>
+#include <game/sound/xa.h>
+#include <game/ui/talk.h>
+#include <game/ui/text.h>
 #include <game/world/vis.h>
 #include <game/world/world.h>
 #include <game/world/world_ids.h>
@@ -25,7 +34,9 @@
 #include <port/host.h>
 #include <port/quick_interactions.h>
 
+#define SPEECH_MODE 0         /* world_state.talk_overlay_mode: creature_talk's, but for the player's death */
 #define SIGN_MODE 2           /* world_state.talk_overlay_mode: talk_show_message's */
+#define PICTURES_A_VOICE 6    /* TALKMSG.T's */
 #define LONGEST_LINE_TICKS 3600 /* xa_stream_finished: a line begun longer ago is over */
 
 static int is_fading; /* the picture being made is fade_run_frames'; until its wait */
@@ -83,6 +94,32 @@ static int talk_is_hurrying(void) {
         port_log("[interact] a spoken line skipped at vblank %u\n", port_vblank_count);
     }
     return pace == PORT_TALK_HURRIES;
+}
+
+/* The next line, as creature_talk begins one: its loop, which would end with the last line's words gone, plays this one */
+static void begin_line(int voice) {
+    const int line = (int)game_progress.talk_counts[voice];
+
+    if (game_settings.subtitles == 1) {
+        talk_load_image(voice * PICTURES_A_VOICE + line, 0);
+    }
+    xa_start_stream((u8)voice, line);
+    game_progress.talk_counts[voice]++;
+    SsSetSerialVol(0, 64, 64);
+    world_state.talk_overlay_state = PORT_TALK_CARD_IN;
+    world_state.talk_frame = 0;
+    port_log("[interact] the talk goes on with line %d of voice %d at vblank %u\n", line, voice, port_vblank_count);
+}
+
+int st_talk_run_frame(VECTOR *position, SVECTOR *rotation, int arg) {
+    const int result = world_run_frame(position, rotation, arg);
+
+    if (world_state.talk_overlay_state == PORT_TALK_CARD_DONE && world_state.talk_overlay_mode == SPEECH_MODE &&
+        port_quick_interactions() && talk_stream_file < ARRAY_COUNT(game_progress.talk_counts) &&
+        port_quick_talk_goes_on(talk_stream_file, (int)game_progress.talk_counts[talk_stream_file])) {
+        begin_line(talk_stream_file);
+    }
+    return result;
 }
 
 int st_quick_interactions_tick(void) {

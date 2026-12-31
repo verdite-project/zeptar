@@ -262,7 +262,8 @@ such packet; nothing is left out then).
 | `quick_interactions` (settings.ini) | `--quick-interactions 0\|1` | Gameplay, "Quick Interactions" | 1 with a window; 0 headless unless given |
 
 Picking up an item, talking, reading a sign and warping each take the controls away for a transition. With the setting on
-those pass four times as fast at Game Speed 100, a spoken line can be skipped, and a menu does not wait for an area's title.
+those pass four times as fast at Game Speed 100, a spoken line can be skipped, a person says everything in one talk, and a menu
+does not wait for an area's title.
 
 | | The game (decomp names) | Off, at 100% | On |
 | --- | --- | --- | --- |
@@ -281,12 +282,20 @@ those pass four times as fast at Game Speed 100, a spoken line can be skipped, a
 - **Skipping a line**: Examine or Cancel (`PAD_ACTION_EVENT`, `PAD_ACTION_MAGIC_MENU`) once the line has begun, the shops' too. A press from
   before it does not count. The game is told that the line began over 3600 vblanks ago (`viewer.xa_start_tick`), its own
   test for one that never ends, and stops the voice itself.
+- **Whole conversations**: six people have a conversation the game gives one line per talk (`game_progress.talk_counts`). With
+  the setting on the next line follows in the same talk, the screen kept dark between them, as King's Field III's
+  conversations run through their pages; skipping goes to the next line. The people, by voice (`CreatureType.talk_id`): 0 area
+  1's man by the altar (4 lines), 5 Auriel in area 11 (3), 24 and 25 (Akryal) in area 10, 21 in area 17, 34 in area 26 (2 each).
+  A talk begun half way goes on from there. No area event runs within a talk, so what follows a conversation (a gift, a
+  person leaving) comes after its last line, as it does after the last talk without the setting.
+  Every other voice with several lines speaks them on events (a boss's death, a door, an attack) and is left alone: the
+  table is `conversations` in port/platform/quick_interactions.c.
 - **The title**: the menu buttons, or examining a save point, end it once nothing loads (`entry_fade_start` -1, as the
   game leaves it).
 - Off in a replay of retail (`--input`, `--timing`), as Instant Menus is, and while the cinematic camera has the game in slow motion.
 
 Code: `game/st_quick_interactions.c`, `port/platform/quick_interactions.c`; the decomp is unedited. Tests:
-`st_quick_interactions_test`, and with the disc `quick_interactions_item`, `_back`, `_talk`, `_skip`, `_sign`, `_warp`, `_title`
+`st_quick_interactions_test`, and with the disc `quick_interactions_item`, `_back`, `_talk`, `_skip`, `_conversation`, `_sign`, `_warp`, `_title`
 (`cmake/quick_interactions_check.cmake`: the vblanks without the controls, with it off and on).
 
 ## No loading screens in the pause menu

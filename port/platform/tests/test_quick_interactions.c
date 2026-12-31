@@ -1,4 +1,4 @@
-/* Which moments of a talk pass quickly (port/include/port/quick_interactions.h). */
+/* Which moments of a talk pass quickly, and which talks go on (port/include/port/quick_interactions.h). */
 #include <stdio.h>
 
 #include <port/quick_interactions.h>
@@ -35,10 +35,24 @@ static void test_no_talk(void) {
     expect("no such state", port_quick_talk_pace(99, 0, 1), PORT_TALK_PLAYS);
 }
 
+static void test_conversation(void) {
+    expect("the man by the altar has more to say", port_quick_talk_goes_on(0, 1), 1);
+    expect("his last line but one", port_quick_talk_goes_on(0, 3), 1);
+    expect("his last line", port_quick_talk_goes_on(0, 4), 0);
+    expect("Auriel's last line", port_quick_talk_goes_on(5, 3), 0);
+    expect("the challenger, before the line for an attack", port_quick_talk_goes_on(21, 2), 0);
+    expect("the challenger, attacked", port_quick_talk_goes_on(21, 3), 0);
+    expect("a gatekeeper, whose next line is another's", port_quick_talk_goes_on(30, 1), 0);
+    expect("a boss", port_quick_talk_goes_on(18, 1), 0);
+    expect("no line yet", port_quick_talk_goes_on(0, 0), 0);
+    expect("no such voice", port_quick_talk_goes_on(-1, 1), 0);
+}
+
 int main(void) {
     test_spoken_line();
     test_sign();
     test_no_talk();
+    test_conversation();
     if (failures == 0) {
         printf("quick interactions: ok\n");
     }

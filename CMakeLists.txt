@@ -255,6 +255,9 @@ set_source_files_properties(${ST_TU_DIR}/st_menu.c PROPERTIES
 # (game/st_quick_interactions.c)
 set_source_files_properties(${ST_TU_DIR}/st_objects.c PROPERTIES
     COMPILE_DEFINITIONS "world_render_frame=st_fade_render_frame")
+# creature_talk's frames, between which a talk goes on with the speaker's next line (game/st_quick_interactions.c)
+set_source_files_properties(${ST_TU_DIR}/st_xa_talk.c PROPERTIES
+    COMPILE_DEFINITIONS "world_run_frame=st_talk_run_frame")
 
 # ---- The FDAT overlays --------------------------------------------------------------------------
 # Every overlay defines the same names (maps/common's 21 creature functions, map_restore_progress, ...).
@@ -1282,7 +1285,7 @@ add_executable(st_enemy_tracking_test port/platform/tests/test_enemy_tracking.c 
 target_include_directories(st_enemy_tracking_test PRIVATE port/include)
 target_compile_options(st_enemy_tracking_test PRIVATE -Wall -Wextra)
 add_test(NAME st_enemy_tracking_test COMMAND st_enemy_tracking_test)
-# Quick Interactions: which moments of a talk pass quickly (docs/GAMEPLAY.md)
+# Quick Interactions: which moments of a talk pass quickly, and which talks go on (docs/GAMEPLAY.md)
 add_executable(st_quick_interactions_test port/platform/tests/test_quick_interactions.c port/platform/quick_interactions.c)
 target_include_directories(st_quick_interactions_test PRIVATE port/include)
 target_compile_options(st_quick_interactions_test PRIVATE -Wall -Wextra)
@@ -2661,7 +2664,7 @@ st_disc_test(mouse_whip_ps1 COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar>
     -DEXTRA=--ps1-look -P ${CMAKE_SOURCE_DIR}/cmake/mouse_whip_check.cmake)
 # Instant WASD (docs/CONTROLS.md): the walk keys at full speed at once, and the game's own walking without it
 # Quick Interactions (docs/GAMEPLAY.md): how long each scene keeps the player waiting, with it and without
-foreach(scene item back talk skip sign warp title)
+foreach(scene item back talk skip conversation sign warp title)
     st_disc_test(quick_interactions_${scene} COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
         -DDIR=${CMAKE_BINARY_DIR}/test_quick_interactions -DSCENE=${scene}
         -P ${CMAKE_SOURCE_DIR}/cmake/quick_interactions_check.cmake)

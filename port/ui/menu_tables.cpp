@@ -211,8 +211,8 @@ const Row gameplay_rows[] = {
      "Removes loading screens from ARRANGE ITEMS, CREATURE BOOK, EQUIP INFO and versus mode's menus.",
      RowKind::toggle},
     {"quick_interactions", "Quick Interactions",
-     "Faster item pickup, dialogue, sign and warp animations. Examine or Cancel skips dialogue. Menus and save points "
-     "work while an area's title is shown.",
+     "Faster item pickup, dialogue, sign and warp animations. Dialogue plays through without talking again. "
+     "Examine or Cancel skips a line. Menus and save points work while an area's title is shown.",
      RowKind::toggle},
     {nullptr, "Enemies", "", RowKind::heading},
     {"enemy_tracking", "Enemy Tracking",
