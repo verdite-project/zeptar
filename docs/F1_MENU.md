@@ -127,6 +127,7 @@ live; none needs a restart.
 | | Map and Minimap | Automap, Pause While Open, Map Opacity, Trail, Minimap, Position, Size, Range, Opacity | `automap`, `automap_*` | see [AUTOMAP.md](AUTOMAP.md) | yes |
 | | Item Screens | Potions First | `potions_first` | 0, 1 | yes, either renderer, not part of the PS1 look |
 | | | Item Categories | `item_categories` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
+| | | Merged Equipment | `merged_equipment` (new) | 0, 1 | yes, either renderer, not part of the PS1 look ([GAMEPLAY.md](GAMEPLAY.md)) |
 | | | Item Stats | `stats_overlay` (new) | 0, 1 | yes, native renderer ([STATS.md](STATS.md)) |
 | | | Special | `stats_special` (new) | 0, 1 | yes |
 | | | Spoilers | `stats_spoilers` (new) | 0, 1, 2 | yes |

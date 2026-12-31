@@ -52,6 +52,7 @@ static const struct {
     { "automap", { "0", "0", "0" } },
     { "automap_minimap", { "1", "1", "1" } }, /* (shown once the automap is on) */
     { "item_categories", { "0", "0", "0" } },
+    { "merged_equipment", { "0", "0", "0" } },
     { "stats_overlay", { "0", "0", "0" } },
     { "stats_special", { "1", "1", "1" } }, /* (what the pages show once they are on) */
     { "shot_leading", { "0", "0", "0" } },

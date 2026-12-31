@@ -140,6 +140,7 @@ static void frame_open(int i) {
     f->front_end = (r_u8)(port_program_current >= 0 && port_program_current != 3 && !vs_scene);
     f->versus = (r_u8)vs_scene;
     f->message_dim = 0;
+    f->wide_page = 0;
     f->entry_fade_dark = -1;
     f->texanim_count = 0;
     f->flight.flight = 0;
@@ -500,6 +501,12 @@ void render_rec_hud(const void *records, int count) {
     }
     hud_count = count < HUD_RECORDS ? count : HUD_RECORDS;
     memcpy(hud_records, records, (size_t)hud_count * HUD_RECORD_BYTES);
+}
+
+void render_rec_wide_page(void) {
+    if (building >= 0) {
+        ring[building]->wide_page = 1;
+    }
 }
 
 void render_rec_message_dim(int on) {
@@ -1093,6 +1100,7 @@ RFrame *render_record_unpack(const void *data, size_t size) {
     f->clip_empty = 0;
     f->front_end = 0;
     f->message_dim = 0;
+    f->wide_page = 0;
     f->entry_fade_dark = -1;
     f->dropped = 0;
     f->vram_valid = 1;

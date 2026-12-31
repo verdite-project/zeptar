@@ -259,7 +259,7 @@ half a second, then is dropped. None of it runs in an `--input` replay.
 | Swap a hand with its reserve | A, then the hand's button | Swap Right Hand, Swap Left Hand |
 | Quick items | B opens, the hands' buttons choose, A uses, B closes | Next, Previous, Use Quick Item |
 | Level the view | both triggers | Level View |
-| The menu | Back, or B twice | Game Menu |
+| The menu | Back, or B twice (the second within 40 vblanks) | Game Menu |
 
 **While the cinematic camera flies** the game gets only the menu and the pause: walking, stepping, turning, looking and
 the mouse move the camera, and every other key waits. So the actions that act only in flight (`fly_up` to `land_here`) may share a key with an action that
@@ -350,7 +350,7 @@ The decomp's `src/game/input/pad.c` (`pad_read`) makes the combinations; the res
 
 | What | Retail | Action |
 | --- | --- | --- |
-| The main menu (`PAD_COMBO_MENU`, `player_update`) | CIRCLE twice, or SELECT | `menu` |
+| The main menu (`PAD_COMBO_MENU`, `player_update`) | CIRCLE twice, or SELECT. The game wants the second CIRCLE within 20 vblanks; the port takes it up to 40 after the first, the quick items put away (`slow_menu_press`, `port/platform/double_press.c`; test `menu_twice`) | `menu` |
 | Swap a hand with its reserve (`PAD_COMBO_SWAP_*`) | CROSS, then the hand | `swap_right`, `swap_left` |
 | A hand's magic (`PAD_COMBO_CAST_*`) | CIRCLE, then the hand | `cast_right`, `cast_left` |
 | Level the view (`player_update_look`) | L2 and R2 together | `look_center` |
@@ -602,6 +602,7 @@ Motion in the first 3 vblanks after it goes free is SDL's own and ignored. The F
 | Equip: an item list | one item at a time; the arrows at (24, 100), (160, 100); the item from (20, 40) | `list_index` | - | arrows LEFT / RIGHT; the item CROSS (equips) | LEFT / RIGHT |
 | Equip info: slot grid (`menu_equip_info_draw`, 640) | the 21 slot rectangles; the page arrows | `cursor` 0..21 | jump (the loop's own sound) | CROSS; arrows R1 / L1 | L1 / R1 (pages) |
 | Equip info: an item list | one item at a time; arrows at (16, 72), (300, 72); the pictures | `choice_index` | - | arrows LEFT / RIGHT; the pictures CROSS | LEFT / RIGHT |
+| Equip info with Merged Equipment, the gear page (`game/st_merged_equip.c`) | 16 rows of the slots, y 13 + 12i; an item list, 7 rows, y 27 + 12i; the page arrows; x 312..630, wider in a widescreen picture | `cursor`; the list's row | jump | CROSS; arrows R1 / L1 | UP / DOWN |
 | Equip info: ring magic grid | 6 x 2 cells 48 x 24 at (11 + 49c, 12 + 25r) | `choice_index` | jump | CROSS | LEFT / RIGHT |
 | Arrange items, icons (`menu_arrange_icons_draw`, 640) | hand and bag grids, 4 x 5 cells each (only the grid shown beside the details) | `cursor` 0..39 | jump | CROSS (the move prompt; a click on the prompt confirms) | UP / DOWN x3 (scrolls at the ends); 5 or more waiting: L1 / L2 or R1 / R2 (5 rows of the cursor's side) |
 | Arrange items, list (`menu_arrange_list_draw`, 640) | hand and bag lists, 11 rows, y 33 + 16i | `cursor`, `arrange_list_state.grid` | LEFT / RIGHT (the other list, a step), then a jump | CROSS, as above | UP / DOWN x3; 11 or more waiting: L1 / L2 or R1 / R2 (11 rows of the cursor's list) |

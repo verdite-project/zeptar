@@ -1,0 +1,28 @@
+# Merged Equipment by the mouse (CMakeLists.txt, merged_equip_mouse) in a 16:9 picture, 1280x720: the 640x240 screen's column x
+# is at 160 + 1.5x, its line y at 3y, and the page has 853 columns. A click on the right hand's row opens its list, the
+# pointer on the third sword goes to it, a click wears it; the right arrow turns the page, the left one turns it back; the
+# figure's bracelet, at the picture's left edge, is under the pointer; a right click leaves
+400 key down Tab
+404 key up Tab
+450 key down S
+454 key up S
+490 key down E
+494 key up E
+1100 move 700 54
+1140 button down Mouse Left
+1144 button up Mouse Left
+1210 move 700 173
+1280 button down Mouse Left
+1284 button up Mouse Left
+1350 move 1264 357
+1390 button down Mouse Left
+1394 button up Mouse Left
+1460 move 466 357
+1500 button down Mouse Left
+1504 button up Mouse Left
+1570 move 60 160
+1610 move 700 54
+1650 button down Mouse Left
+1654 button up Mouse Left
+1720 button down Mouse Right
+1724 button up Mouse Right

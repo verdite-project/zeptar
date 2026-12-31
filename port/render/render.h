@@ -132,6 +132,7 @@ typedef struct {
     int potions_first;    /* the item use page lists the healing and magic potions first (1, default; gameplay;
                              game/st_use_item.c); 0: retail's item id order */
     int item_categories;  /* the item use page opens on categories (port/item_categories.h; 0, default) */
+    int merged_equipment; /* EQUIP and EQUIP INFO are one screen (port/merged_equip.h; 0, default) */
     /* the CRT filter (docs/M2_FEATURES.md, "CRT filter"): native, the PS1 look too; the whole game picture (the HUD
      * included) through a tube as it is presented, the F1 menu and the OSD over it untouched */
     int crt;              /* RENDER_CRT_*: off (default), subtle, strong, or custom (the crt_* values below) */
@@ -273,6 +274,7 @@ typedef struct {
     int base_rect[4];     /* R_BASE_VRAM: x, y, w, h (x in halfwords, w in pixels) */
     r_u8 base_24;         /* M2f: R_BASE_VRAM is a 24-bit display (the movies) */
     r_u8 front_end;       /* M2g: a front-end program's record (its pictures are 4:3: pillarboxed) */
+    r_u8 wide_page;       /* a 640-wide page laid out for the whole widescreen picture (render_rec_wide_page) */
     r_u8 versus;          /* a frame of versus mode's fight (render_rec_vs_begin) */
     r_u8 message_dim;     /* the tick shows an inscription's text (render_rec_message_dim): modern dims behind it */
     short entry_fade_dark; /* the level of the area entry fade's black quad the tick drew (render_rec_entry_fade_dark),

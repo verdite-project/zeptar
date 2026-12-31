@@ -250,7 +250,12 @@ endif()
 set_source_files_properties(${ST_TU_DIR}/st_main.c PROPERTIES COMPILE_DEFINITIONS "main=st_main")
 # the item page, which Item Categories opens (game/st_item_categories.c has the function the pause menu calls)
 set_source_files_properties(${ST_TU_DIR}/st_menu.c PROPERTIES
-    COMPILE_DEFINITIONS "menu_use_item_run=menu_use_item_page_run")
+    COMPILE_DEFINITIONS "menu_use_item_run=menu_use_item_page_run;menu_equip_info_run=menu_equip_info_page_run")
+# EQUIP's screen and the equip info's frame, which Merged Equipment stands in for (game/st_merged_equip.c)
+set_source_files_properties(${ST_TU_DIR}/st_menu_equip_arrange.c PROPERTIES
+    COMPILE_DEFINITIONS "menu_equip_run=menu_equip_slots_run")
+set_source_files_properties(${ST_TU_DIR}/st_render.c PROPERTIES
+    COMPILE_DEFINITIONS "menu_equip_info_draw=menu_equip_info_page_draw")
 # fade_run_frames' pictures (its unit's one call of world_render_frame), which Quick Interactions hurries
 # (game/st_quick_interactions.c)
 set_source_files_properties(${ST_TU_DIR}/st_objects.c PROPERTIES
@@ -522,6 +527,8 @@ add_library(st_sdk STATIC
     game/st_item_categories.c
     game/st_quick_interactions.c
     port/menu/item_categories.c
+    game/st_merged_equip.c
+    port/menu/merged_equip.c
     game/st_fx_test.c
     game/st_duel_test.c
     game/st_void_hall.c
@@ -816,7 +823,7 @@ if(ST_SDL3)
     target_sources(st_platform PRIVATE port/platform/platform_sdl.c port/platform/disc_ahead.c port/platform/display_gl.c port/platform/present_gl.c
         port/platform/card_icon.c port/platform/window_icon.c
         port/platform/controls.c port/platform/controls_menu.c port/platform/controls_synth.c
-        port/platform/control_schemes.c port/platform/fuzz.c)
+        port/platform/control_schemes.c port/platform/double_press.c port/platform/fuzz.c)
     target_compile_definitions(st_platform PRIVATE ST_HAVE_GL=1)
     if(ZEPTAR_VERSION)
         # a release: the developers' keys (F12's renderer switch) do nothing
@@ -1100,6 +1107,11 @@ add_executable(st_control_schemes_test port/platform/tests/test_control_schemes.
 target_include_directories(st_control_schemes_test PRIVATE port/include)
 target_compile_options(st_control_schemes_test PRIVATE -Wall -Wextra)
 add_test(NAME st_control_schemes_test COMMAND st_control_schemes_test ${CMAKE_SOURCE_DIR}/docs/CONTROLS.md)
+# a button pressed twice in a row (port/include/port/double_press.h)
+add_executable(st_double_press_test port/platform/tests/test_double_press.c port/platform/double_press.c)
+target_include_directories(st_double_press_test PRIVATE port/include)
+target_compile_options(st_double_press_test PRIVATE -Wall -Wextra)
+add_test(NAME st_double_press_test COMMAND st_double_press_test)
 # the cinematic camera's arithmetic (port/platform/cinematic_math.c, docs/CONTROLS.md): the easing the same at any step,
 # the directions, the speed kept through the ticks between two pictures
 add_executable(st_cinematic_test port/platform/tests/test_cinematic.c port/platform/cinematic_math.c)
@@ -1385,6 +1397,11 @@ add_executable(st_item_categories_test port/menu/tests/test_item_categories.c po
 target_include_directories(st_item_categories_test PRIVATE port/include)
 target_compile_options(st_item_categories_test PRIVATE -Wall -Wextra)
 add_test(NAME st_item_categories_test COMMAND st_item_categories_test)
+# Merged Equipment: the page's rows and moves, its list's window, the words (port/include/port/merged_equip.h)
+add_executable(st_merged_equip_test port/menu/tests/test_merged_equip.c port/menu/merged_equip.c)
+target_include_directories(st_merged_equip_test PRIVATE port/include)
+target_compile_options(st_merged_equip_test PRIVATE -Wall -Wextra)
+add_test(NAME st_merged_equip_test COMMAND st_merged_equip_test)
 # the pages of figures over an item screen (port/include/port/stats.h, port_stats_offer): the Stats key and Back
 add_executable(st_stats_pages_test port/stats/tests/test_stats_pages.c port/stats/stats_options.c)
 target_include_directories(st_stats_pages_test PRIVATE port/include)
@@ -2006,7 +2023,7 @@ if(ST_SDL3)
         --renderer native --window 1280x720 --render-settings none --first-start
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/setup_at_launch.txt)
     set_tests_properties(setup_at_launch PROPERTIES PASS_REGULAR_EXPRESSION
-        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset original .44 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset original\n"
+        "running STR.EXE\n.*setup opens .the first start, page welcome, vblank [0-9]\\)\n.*preset original .45 settings.\n.*sound confirm .the disc's bank.: [1-9][0-9]* samples, peak [1-9][0-9]*\n.*setup done: setup_version 1, preset original\n"
         FAIL_REGULAR_EXPRESSION "RmlUi:|running TITLE.EXE")
     # the setup's Audio and Gameplay pages (tools/kbm/setup_audio.txt): the volume turned
     # down; then on Map and HUD a feature turned on and its own option, which shows only then, changed
@@ -3042,6 +3059,34 @@ st_disc_test(item_categories_mouse COMMAND zeptar --disc ${ST_TEST_DISC} ${item_
 set_tests_properties(item_categories_mouse PROPERTIES
     ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_item_categories/mouse"
     PASS_REGULAR_EXPRESSION "screen use_item cursor 2 scroll 0 target 2 .*focus use_item 268 .*vblank 601 pad 2000 menu\n.*screen use_item cursor 2 .*vblank 665 pad 4000 menu\n.*vblank 741 pad 2000 menu\n.*screen main .*pad 0000 play\n")
+# Merged Equipment (docs/GAMEPLAY.md): EQUIP on the gear page, an item from the right hand's list worn and marked as it is
+# opened again, a helm left alone, the pages, a ring and its magic grid, Back to the pause menu; by the mouse in a 16:9
+# picture; quick taps, none lost; and
+# EQUIP as the game has it with the setting off
+set(merged_equip_run --headless --no-audio --renderer native --window 960x720 --skip-frontend
+    --stats-test 300:own:23,301:own:7,302:own:77,303:own:196 --stats-log --kbm-log)
+st_disc_test(merged_equip COMMAND zeptar --disc ${ST_TEST_DISC} ${merged_equip_run} --merged-equipment 1 --max-vblanks 2700
+    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/merged_equip_events.txt)
+set_tests_properties(merged_equip PROPERTIES ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_merged_equip/keys"
+    PASS_REGULAR_EXPRESSION "screen equip_info cursor 3 .*focus equip_info_item 0 .*focus equip_info_item 7 .*screen equip_info cursor 3 .*screen equip_info cursor 1 .*focus equip_info_item 7 .*screen equip_info cursor 8 .*focus equip_info_item -1 .*focus equip_info_item 77 .*screen equip_info cursor 8 .*focus status 0 .*screen equip_info cursor 0 .*focus equip_info_item 196 .*focus ring_magic 0 .*screen equip_info cursor 6 .*screen main cursor 1 ")
+st_disc_test(merged_equip_mouse COMMAND zeptar --disc ${ST_TEST_DISC} ${merged_equip_run} --window 1280x720 --merged-equipment 1
+    --max-vblanks 1900 --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/merged_equip_mouse_events.txt)
+set_tests_properties(merged_equip_mouse PROPERTIES ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_merged_equip/mouse"
+    PASS_REGULAR_EXPRESSION "focus equip_info_item 0 .*jump .hover. to 2\n.*focus equip_info_item 23 .*focus status 0 .*jump .hover. to 1\n.*jump .hover. to 3\n.*focus equip_info_item 23 ")
+st_disc_test(merged_equip_taps COMMAND zeptar --disc ${ST_TEST_DISC} ${merged_equip_run} --merged-equipment 1 --max-vblanks 1400
+    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/merged_equip_taps_events.txt)
+set_tests_properties(merged_equip_taps PROPERTIES ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_merged_equip/taps"
+    PASS_REGULAR_EXPRESSION "focus equip_info_item 0 .*screen equip_info cursor 3 [^\n]*\n.*focus equip_info_item 7 ")
+# the Original layout's CIRCLE twice, the second press later than the game's own window (tools/kbm/menu_twice_events.txt)
+st_disc_test(menu_twice COMMAND zeptar --disc ${ST_TEST_DISC} --headless --no-audio --skip-frontend --controller-layout classic
+    --stats-test 200:give:290,200:equip:5:290 --kbm-log --max-vblanks 760
+    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/menu_twice_events.txt)
+set_tests_properties(menu_twice PROPERTIES PASS_REGULAR_EXPRESSION "vblank 43[0-9] pad 0001 play\n.*vblank 4[3-5][0-9] screen main "
+    FAIL_REGULAR_EXPRESSION "vblank (6[5-9]|7[0-9])[0-9] screen main ")
+st_disc_test(merged_equip_off COMMAND zeptar --disc ${ST_TEST_DISC} ${merged_equip_run} --max-vblanks 700
+    --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/merged_equip_events.txt)
+set_tests_properties(merged_equip_off PROPERTIES ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_merged_equip/off"
+    PASS_REGULAR_EXPRESSION "screen equip cursor 0 " FAIL_REGULAR_EXPRESSION "screen equip_info ")
 # Back and Confirm (tools/kbm/back_and_confirm_events.txt, every press held on past the change it makes): Escape,
 # Backspace and Tab back out a page at a time and out of the menu, Enter confirms, Escape, Enter, P and B leave the
 # pause screen, Escape closes the map; none of them does a second thing

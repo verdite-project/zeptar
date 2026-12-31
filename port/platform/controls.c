@@ -27,6 +27,7 @@
 #include <port/cinematic.h>
 #include <port/control_schemes.h>
 #include <port/controls.h>
+#include <port/double_press.h>
 #include <port/host.h>
 #include <port/menu.h>
 #include <port/platform.h>
@@ -1437,6 +1438,31 @@ static void close_combo_window(unsigned int bits, unsigned int ps1) {
     combo_last = bits & mask;
 }
 
+/* CIRCLE twice opens the menu (the Original layout's), the second press within 20 vblanks in pad_read. A slower second one
+ * would open the quick items, close them or do nothing: it opens the menu too. `bits` with SELECT in CIRCLE's place then */
+static unsigned int slow_menu_press(unsigned int bits, unsigned int ps1, int play) {
+    static PortDoublePress twice;
+    static unsigned int last;
+    static int is_menu; /* the button held now is that second press */
+    unsigned int button = st_controls_game_button(GAME_MAGIC_MENU);
+    unsigned int others = st_controls_game_button(GAME_RIGHT_HAND) | st_controls_game_button(GAME_LEFT_HAND) |
+                          st_controls_game_button(GAME_EVENT) | PAD_SELECT | PAD_START;
+    unsigned int risen = bits & ~last;
+
+    last = bits;
+    if (!play || port_options.input != NULL || port_program_current != 3) {
+        twice.is_waiting = is_menu = 0;
+        return bits;
+    }
+    if (port_double_press(&twice, risen & others ? PORT_PRESS_OTHER : risen & ps1 & button ? PORT_PRESS_BUTTON : PORT_PRESS_NONE,
+            port_vblank_count) && !st_controls_combo_open()) {
+        is_menu = 1;
+        st_controls_quick_strip_close();
+    }
+    is_menu = is_menu && (bits & button) != 0;
+    return is_menu ? (bits & ~button) | PAD_SELECT : bits;
+}
+
 /* ---- the mouse in menus ------------------------------------------------------------------------------ */
 
 static const char *const menu_screen_names[PORT_MENU_COUNT] = { "none", "main", "use_item", "soul_pod", "area_info",
@@ -2076,6 +2102,7 @@ unsigned int port_controls_pad_buttons(void) {
     for (c = 0; c < COMBOS; c++) {
         bits |= combo(c, play, action_held(combos[c].action));
     }
+    bits = slow_menu_press(bits, ps1, play);
     close_combo_window(bits, ps1);
     if (play && action_held(PORT_ACT_QUICK_ITEMS)) {
         quick_menu_vblank = port_vblank_count;

@@ -607,3 +607,31 @@ A mod's item goes with the disc's item it is a copy of. Potions First orders the
 What is in which is `port/menu/item_categories.c`; the list is `game/st_item_categories.c`, which has the
 `menu_use_item_run` the pause menu calls (the game's is built as `menu_use_item_page_run`). It reads nothing from the
 disc. Tests: `st_item_categories_test`, `item_categories`, `item_categories_mouse`.
+
+## Merged Equipment
+
+F1 > Interface > Merged Equipment (`merged_equipment`, `--merged-equipment`, off in every preset): EQUIP and EQUIP INFO are
+one screen, EQUIP INFO's, with a page more. EQUIP opens it on the gear page, EQUIP INFO on the stats.
+
+- **Moving.** On every page up and down walk the slots, round the ends, and left and right (or L1 / R1) turn the page: gear,
+  stats, attributes, as the arrows at its sides say.
+- **Gear page.** Every slot by name beside the figure: the hands, the armour, the jewels, the quick items. The box on the
+  figure and the one in the list are the same cursor. 16 of the 20 rows show, and a small arrow says there are more. A name
+  in red has a durability under 4. At the foot, the durability of what is under the cursor and the weight worn against what
+  can be carried.
+- **Choosing.** Confirm on a slot lists what fits it, with durability, NO EQUIP last and what is worn now in yellow; the
+  picture and the words stay on the left. Under the list, the 14 attributes with the item worn, each with how much more or
+  less that is (with TRIANGLE held, the item's own figures), and the weight. L1 / R1 show the other pages meanwhile. Back, or
+  the item worn, returns to the page before.
+- **Quick presses count.** The game drops what is pressed while it loads an item's picture. The list's cursor is the page's
+  own: it moves at once, the picture loads when it rests (8 vblanks), and a confirm on the way takes the row it is on.
+- **A ring's magic** is the game's grid, the slots beside it.
+- **Widescreen.** The page has the whole picture, not the 4:3 box: the figure at its left edge and the page out to the right
+  one, up to 21:9 (a wider picture has it in the middle). From 16:10 the slots' rows show durability, from 16:9 the slots and
+  the attributes have their full names. It follows the window (`render_page_columns`, `render_rec_wide_page`).
+
+The loop, its lists and every rule of what goes with what are the game's (`menu_equip_info_run`).
+`game/st_merged_equip.c` has the three functions round it (`menu_equip_run`, `menu_equip_info_run`, `menu_equip_info_draw`; the
+game's are built as `menu_equip_slots_run`, `menu_equip_info_page_run`, `menu_equip_info_page_draw`): it draws the page and
+gives the loop the buttons it knows. The rows and the moves are `port/menu/merged_equip.c`. Tests: `st_merged_equip_test`,
+`merged_equip`, `merged_equip_mouse`, `merged_equip_taps`, `merged_equip_off`.
