@@ -231,6 +231,9 @@ static void test_record_shape(void) {
     CHECK(render_record_pillar(menu, 0, -1) == 1, "shape: a menu over the game's own copy (a state loaded in it) is 4:3");
     menu->screen_w = 640;
     CHECK(render_record_pillar(menu, 0, 0) == 1, "shape: a 640-wide menu page is pillarboxed");
+    menu->wide_page = 1;
+    CHECK(render_record_pillar(menu, 1, 1) == 0, "shape: a page laid out for the whole picture is widescreen");
+    menu->wide_page = 0;
     menu->screen_w = 320;
     menu->base = R_BASE_KEEP;
     CHECK(render_record_pillar(menu, 0, 1) == 0 && render_record_pillar(menu, 1, 0) == 1,

@@ -1,0 +1,24 @@
+# Merged Equipment, quick taps (CMakeLists.txt, merged_equip_taps): the right hand's list of three swords and NO EQUIP, five
+# taps down 8 vblanks apart (while pictures load) and at once E: round the end to the second sword, which is worn
+400 key down Tab
+404 key up Tab
+450 key down S
+454 key up S
+490 key down E
+494 key up E
+1100 key down E
+1104 key up E
+1200 key down S
+1204 key up S
+1208 key down S
+1212 key up S
+1216 key down S
+1220 key up S
+1224 key down S
+1228 key up S
+1232 key down S
+1236 key up S
+1240 key down E
+1244 key up E
+1340 key down E
+1344 key up E

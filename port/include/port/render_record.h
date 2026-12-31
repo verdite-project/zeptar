@@ -223,6 +223,13 @@ void render_rec_vs_end(const void *ot);
  * line's card (mode 0) but not behind an inscription's; the native renderer adds the same dim in
  * modern. Called by the world hook every tick (0 at frame_begin). */
 void render_rec_message_dim(int on);
+/* the open record is a 640-wide page laid out for the whole widescreen picture, not the 4:3 box */
+void render_rec_wide_page(void);
+/* the open record is a page with the port's words on it (port/page_words.h) */
+void render_rec_page_words(void);
+/* the 640-wide screen's columns the whole picture shows, the 640 in its middle: 640 in a 4:3 picture, 852 in a 16:9 one.
+ * As the last picture was shown, so a page that asks each frame follows the window */
+int render_page_columns(void);
 /* The area entry's blackout (docs/GAMEPLAY.md "No blackout between areas"): the level (0..238) of the black quad
  * area_draw_entry_fade drew this tick, -1 for none. The native renderer leaves that quad out when
  * render_settings.skip_area_blackout is on. Called by the world hook every tick (-1 at frame_begin). */

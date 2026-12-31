@@ -317,6 +317,8 @@ int st_controls_menu_open(void);
  * end it), and a hand's action is under way (viewer.action_timers.word != -1: player_update_hands swaps no
  * hand then) */
 int st_controls_combo_open(void);
+/* the PS1's quick item strip, if it is up, is put away */
+void st_controls_quick_strip_close(void);
 /* (game side) closes that window: the next press starts a new one */
 void st_controls_combo_close(void);
 int st_controls_hands_busy(void);
@@ -397,6 +399,8 @@ typedef struct {
 
 /* the screen's logical width (320, or 640 for the equip info, arrange and creature book screens); 240 high */
 int st_menu_mouse_width(int screen);
+/* `screen` draws its frames while it still loads: the equip info, whose pictures come one at a time */
+int st_menu_mouse_loading(int screen);
 /* (x, y): the pointer in the screen's coordinates */
 void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q);
 

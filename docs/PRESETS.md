@@ -171,6 +171,7 @@ the setup must write for that key (`-`: the preset does not touch it).
 | `auto_key` | Gameplay > Auto Unlock | b | 0 | 0 | 1 | |
 | `potions_first` | Interface > Potions First | b | 0 | 0 | 1 | |
 | `item_categories` | Interface > Item Categories | d | 0 | 0 | 0 | One more step in the menu: taste, as in Holyland. |
+| `merged_equipment` | Interface > Merged Equipment | d | 0 | 0 | 0 | One equipment screen instead of two: taste. |
 | `fast_menu_loads` | Gameplay > Instant Menus | b | 0 | 1 | 1 | |
 | `quick_interactions` | Gameplay > Quick Interactions | b | 0 | 1 | 1 | Only removes waits. |
 | `shield_size` | Graphics > Shield Size | a\* | 100 | 100 | 100 | Borderline: a smaller shield shows more of the screen while blocking. |

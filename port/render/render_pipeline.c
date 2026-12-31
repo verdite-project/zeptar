@@ -75,6 +75,9 @@ void render_map_point(double aspect, int win_w, int win_h, double x, double y, i
 }
 
 int render_record_pillar(const RFrame *f, int last, int saved) {
+    if (f != NULL && f->wide_page) {
+        return 0;
+    }
     if (f == NULL || f->front_end || f->base == R_BASE_VRAM || f->screen_w != 320) {
         return 1;
     }

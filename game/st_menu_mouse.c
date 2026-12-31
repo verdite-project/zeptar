@@ -29,6 +29,8 @@
 #include <game/sound/sound.h>
 #include <port/controls.h>
 
+#include "st_merged_equip.h"
+
 #define UP PAD_BUTTON_UP
 #define DOWN PAD_BUTTON_DOWN
 #define LEFT PAD_BUTTON_LEFT
@@ -188,6 +190,10 @@ static void arrange_prompt(StMenuMouse *q, int x, int y) {
     if (in(x, y, 168, 144, 487, 188)) {
         button(q, CROSS);
     }
+}
+
+int st_menu_mouse_loading(int screen) {
+    return screen == PORT_MENU_EQUIP_INFO && !menu_page_arrow_shown;
 }
 
 int st_menu_mouse_width(int screen) {
@@ -371,6 +377,10 @@ void st_menu_mouse_query(int screen, int x, int y, StMenuMouse *q) {
         }
         break;
     case PORT_MENU_EQUIP_INFO:
+        if (st_merged_equip_mouse(x, y, q)) {
+            break;
+        }
+        x = st_merged_equip_figure_x(x);
         /* the page arrows (menu_equip_info_draw: L1 and R1, read in every mode) */
         if (menu_page_arrow_shown && !menu_second_page && in(x, y, 614, 104, 640, 134)) {
             button(q, R1);

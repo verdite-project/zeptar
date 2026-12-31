@@ -27,6 +27,7 @@
 #include <port/cinematic.h>
 #include <port/control_schemes.h>
 #include <port/controls.h>
+#include <port/double_press.h>
 #include <port/host.h>
 #include <port/menu.h>
 #include <port/platform.h>
@@ -1437,6 +1438,31 @@ static void close_combo_window(unsigned int bits, unsigned int ps1) {
     combo_last = bits & mask;
 }
 
+/* CIRCLE twice opens the menu (the Original layout's), the second press within 20 vblanks in pad_read. A slower second one
+ * would open the quick items, close them or do nothing: it opens the menu too. `bits` with SELECT in CIRCLE's place then */
+static unsigned int slow_menu_press(unsigned int bits, unsigned int ps1, int play) {
+    static PortDoublePress twice;
+    static unsigned int last;
+    static int is_menu; /* the button held now is that second press */
+    unsigned int button = st_controls_game_button(GAME_MAGIC_MENU);
+    unsigned int others = st_controls_game_button(GAME_RIGHT_HAND) | st_controls_game_button(GAME_LEFT_HAND) |
+                          st_controls_game_button(GAME_EVENT) | PAD_SELECT | PAD_START;
+    unsigned int risen = bits & ~last;
+
+    last = bits;
+    if (!play || port_options.input != NULL || port_program_current != 3) {
+        twice.is_waiting = is_menu = 0;
+        return bits;
+    }
+    if (port_double_press(&twice, risen & others ? PORT_PRESS_OTHER : risen & ps1 & button ? PORT_PRESS_BUTTON : PORT_PRESS_NONE,
+            port_vblank_count) && !st_controls_combo_open()) {
+        is_menu = 1;
+        st_controls_quick_strip_close();
+    }
+    is_menu = is_menu && (bits & button) != 0;
+    return is_menu ? (bits & ~button) | PAD_SELECT : bits;
+}
+
 /* ---- the mouse in menus ------------------------------------------------------------------------------ */
 
 static const char *const menu_screen_names[PORT_MENU_COUNT] = { "none", "main", "use_item", "soul_pod", "area_info",
@@ -2076,6 +2102,7 @@ unsigned int port_controls_pad_buttons(void) {
     for (c = 0; c < COMBOS; c++) {
         bits |= combo(c, play, action_held(combos[c].action));
     }
+    bits = slow_menu_press(bits, ps1, play);
     close_combo_window(bits, ps1);
     if (play && action_held(PORT_ACT_QUICK_ITEMS)) {
         quick_menu_vblank = port_vblank_count;
@@ -2119,14 +2146,47 @@ void port_hook_menu_page_flip(void) {
     pages_seen = 1;
 }
 
+static unsigned int load_begun_vblank;
+static int load_running; /* no screen has drawn complete since */
+
 void port_hook_menu_load(void) {
     menu_load_begin(port_vblank_count);
+    load_begun_vblank = port_vblank_count;
+    load_running = 1;
+}
+
+/* the pages that read pictures as you move in them; a frame of one follows each read */
+static int reads_as_it_goes(int screen) {
+    return screen == PORT_MENU_EQUIP_INFO || screen == PORT_MENU_ARRANGE_ICONS || screen == PORT_MENU_ARRANGE_LIST ||
+           screen == PORT_MENU_CREATURE_BOOK;
+}
+
+void port_hook_disc_read(void) {
+    if (!load_running && reads_as_it_goes(menu_screen) && menu_screen_up(MENU_VBLANKS)) {
+        port_hook_menu_load();
+    }
+}
+
+int port_menu_load_running(void) {
+    return menu_load_hiding(port_vblank_count);
+}
+
+/* `screen` draws, its pictures all loaded: the load before it is over */
+static void end_menu_load(int screen) {
+    menu_load_screen();
+    if (load_running && port_controls_log) {
+        port_log("[menu] vblank %u screen %d loaded in %u vblanks\n", port_vblank_count, screen,
+            port_vblank_count - load_begun_vblank);
+    }
+    load_running = 0;
 }
 
 void port_hook_menu_screen(int screen) {
     int kind = jump_request, x, y, moved;
 
-    menu_load_screen();
+    if (!st_menu_mouse_loading(screen)) {
+        end_menu_load(screen);
+    }
     if (screen <= PORT_MENU_NONE || screen >= PORT_MENU_COUNT) {
         return;
     }
@@ -2158,6 +2218,10 @@ void port_controls_take_look(int *yaw, int *pitch) {
     *yaw = *pitch = 0;
     last_look_vblank = port_vblank_count;
     look_seen = 1;
+    if (load_running) { /* (play goes on without a menu's frame after its load: nothing stays hidden) */
+        load_running = 0;
+        menu_load_reset();
+    }
     if (port_options.input != NULL) {
         port_input_take_look(port_vblank_count, yaw, pitch); /* a replay: its `look` lines */
         return;

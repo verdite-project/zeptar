@@ -22,6 +22,7 @@
 #include <port/controls.h>
 #include <port/gameplay.h>
 #include <port/item_categories.h>
+#include <port/merged_equip.h>
 #include <port/quick_interactions.h>
 #include <port/hud_fade.h>
 #include <port/status_hud.h>
@@ -162,6 +163,7 @@ RenderSettings render_settings = {
     RENDER_GPU_UNSET, /* gpu: vulkan with a window, gl headless (render_options_done) */
     1,             /* potions_first: on */
     0,             /* item_categories: off */
+    0,             /* merged_equipment: off */
     RENDER_CRT_OFF, /* crt: off */
     CRT_SCANLINES_DEFAULT, /* crt_scanlines */
     CRT_MASK_DEFAULT, /* crt_mask */
@@ -529,6 +531,8 @@ static int set_option(const char *key, const char *value) {
         return on_off(value, &render_settings.potions_first);
     } else if (strcmp(key, "item_categories") == 0) {
         return on_off(value, &render_settings.item_categories);
+    } else if (strcmp(key, "merged_equipment") == 0) {
+        return on_off(value, &render_settings.merged_equipment);
     } else if (strcmp(key, "pad_glyphs") == 0) {
         /* ("game": an older version's word for the game's own PlayStation buttons) */
         return name_index(strcmp(value, "game") == 0 ? "playstation" : value, pad_glyphs_names,
@@ -638,7 +642,7 @@ static const char *const option_names[] = {
     "smooth_shading", "texture_deband", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "crt", "crt_scanlines", "crt_mask", "crt_mask_kind", "crt_curvature", "crt_glow",
     "fov", "auto_key", "fast_menu_loads", "quick_interactions", "seamless_doors", "geometry_fixes", "run_button", "walk_speed", "skip_area_blackout", "status_display", "hud_fade", "game_speed", "gpu",
-    "potions_first", "item_categories",
+    "potions_first", "item_categories", "merged_equipment",
     /* the controller's button pictures (port/ui/pad_glyphs.h) */
     "pad_glyphs",
     /* the controller's layout (port/include/port/control_schemes.h) and its sticks (port/include/port/sticks.h) */
@@ -734,6 +738,15 @@ int port_potions_first_enabled(void) {
 /* the item use page by categories (game/st_item_categories.c) */
 int port_item_categories_enabled(void) {
     return render_settings.item_categories;
+}
+
+/* EQUIP and EQUIP INFO as one screen (game/st_merged_equip.c) */
+int port_merged_equipment_enabled(void) {
+    return render_settings.merged_equipment && render_settings.mode == RENDER_NATIVE; /* (its words are that picture's) */
+}
+
+int port_menu_loads_hidden(void) {
+    return render_settings.fast_menu_loads > 0;
 }
 
 /* the controller's sticks (game/st_controls.c): how the game plays, not the PS1 look's business */
@@ -911,6 +924,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->potions_first);
     } else if (strcmp(key, "item_categories") == 0) {
         snprintf(out, (size_t)size, "%d", s->item_categories);
+    } else if (strcmp(key, "merged_equipment") == 0) {
+        snprintf(out, (size_t)size, "%d", s->merged_equipment);
     } else if (strcmp(key, "pad_glyphs") == 0) {
         snprintf(out, (size_t)size, "%s", pad_glyphs_names[s->pad_glyphs]);
     } else if (strcmp(key, "controller_layout") == 0) {
@@ -1021,6 +1036,7 @@ static const struct {
     { "--status-display", "status_display" },
     { "--hud-fade", "hud_fade" },
     { "--potions-first", "potions_first" }, { "--item-categories", "item_categories" },
+    { "--merged-equipment", "merged_equipment" },
     { "--pad-glyphs", "pad_glyphs" },
     { "--controller-layout", "controller_layout" },
     { "--stick-controls", "stick_controls" }, { "--stick-turn-speed", "stick_turn_speed" },
@@ -1354,6 +1370,9 @@ static const char settings_template[] =
     "potions_first = 1\n"
     "# the item use menu groups items by category (1); 0: one list, as on the PS1\n"
     "item_categories = 0\n"
+    "# EQUIP and EQUIP INFO are one screen: the figure, every slot by name, and a list to choose from (1);\n"
+    "# 0: two screens, as on the PS1\n"
+    "merged_equipment = 0\n"
     "# gameplay (docs/GAMEPLAY.md): pause-menu pages (arrange items, creature book, equip info) switch at once:\n"
     "# the load's pictures are hidden and its vblanks not paced (1); 0: the loading picture and the wait, as on the\n"
     "# PS1. The game runs every vblank either way\n"
@@ -2934,6 +2953,8 @@ static int lay_over(const RHudPicture *hud, double hor) {
     return LAYERED;
 }
 
+static double shown_aspect = 4.0 / 3.0; /* the last picture's (render_page_columns) */
+
 /* M2g: the picture's shape for a window of target_w x target_h: the setting's ratio, or (auto) the
  * window's when wider than 4:3, up to 32:9; the PS1 look: 4:3 */
 static double picture_aspect(int target_w, int target_h) {
@@ -2944,6 +2965,12 @@ static double picture_aspect(int target_w, int target_h) {
     }
     a = render_settings.aspect > 0.0f ? (double)render_settings.aspect : (double)target_w / (double)target_h;
     return a < 4.0 / 3.0 ? 4.0 / 3.0 : a > 32.0 / 9.0 ? 32.0 / 9.0 : a;
+}
+
+int render_page_columns(void) {
+    double aspect = render_settings.mode == RENDER_NATIVE && !render_settings.ps1_look ? shown_aspect : 4.0 / 3.0;
+
+    return (int)(640.0 * aspect * 3.0 / 4.0) & ~1;
 }
 
 void render_window_picture(int win_w, int win_h, double *left, double *top, double *width, double *height) {
@@ -3198,7 +3225,7 @@ void render_present(unsigned int fbo, int target_w, int target_h, uint64_t now_n
         t0 = stats_now_ms();
     }
     /* the picture: 4:3, or (M2g) wider, Hor+, fitted into the window */
-    a = picture_aspect(target_w, target_h);
+    a = shown_aspect = picture_aspect(target_w, target_h);
     if ((double)target_w > (double)target_h * a + 0.5) {
         vh = target_h;
         vw = (int)((double)target_h * a + 0.5);

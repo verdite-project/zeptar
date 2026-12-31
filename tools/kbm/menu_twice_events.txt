@@ -1,0 +1,12 @@
+# The Original layout's menu, CIRCLE twice (CMakeLists.txt, menu_twice; docs/CONTROLS.md): 30 vblanks apart, slower than the
+# game's own window and with its quick items up in between, opens the menu; Backspace closes it; 60 apart does not
+400 pad down Pad b
+405 pad up Pad b
+430 pad down Pad b
+435 pad up Pad b
+530 key down Backspace
+534 key up Backspace
+650 pad down Pad b
+655 pad up Pad b
+710 pad down Pad b
+715 pad up Pad b

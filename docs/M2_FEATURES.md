@@ -118,7 +118,8 @@ picture is N x 240 lines at that shape.
   - the front end's records (`RFrame.front_end`: movies, the title, the logos, the opening text,
     the ending; their `DrawPrim` items stay inside the box, over their picture);
   - a picture shown from VRAM (`R_BASE_VRAM`: the loading picture, the warp's arrival picture);
-  - the 640x240 menu pages;
+  - the 640x240 menu pages, but for one that lays itself out for the whole picture (`render_rec_wide_page`: Merged
+    Equipment);
   - any other record without the world (the memory card screens, the window after a game over).
   A record drawn over the last picture (`R_BASE_KEEP`, or a 0x0 clip) without the world keeps the
   last picture's shape. Play, dialogue over the live world and the quick item menu are widescreen.

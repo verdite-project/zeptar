@@ -22,6 +22,13 @@ int port_potions_first_enabled(void);
 /* KF_PORT_HOOK(menu_load): a pause-menu page's load starts (menu_show_loading_screen, menu_reload_assets,
  * menu_equip_info_run, menu_equip_close's reload of changed equipment). Hides the load's pictures until the next menu screen draws (port/sdk/menu_load.c). */
 void port_hook_menu_load(void);
+/* such a load is hidden and takes no time (render_settings.fast_menu_loads) */
+int port_menu_loads_hidden(void);
+/* the game is about to read the disc and wait for it (game/st_menu_reads.c): on a page of the pause menu that has pictures
+ * to read as you move in it (the creature book, the arrange icons, the equipment) that is such a load too */
+void port_hook_disc_read(void);
+/* a hidden load runs: its vblanks take no time */
+int port_menu_load_running(void);
 /* KF_PORT_HOOK(void_hall_loaded, &hall, &knight_scene, &lizard_beaten) (src/maps/302_void/map.c, end of
  * map_restore_progress) and KF_PORT_HOOK(void_hall_back, &hall) (map_update_events, after the hall moves
  * forward): the Void hall's two fixes and its door's, always on (game/st_void_hall.c) */

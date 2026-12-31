@@ -223,6 +223,12 @@ int st_controls_combo_open(void) {
     return pad_state.combo_timer != 0;
 }
 
+void st_controls_quick_strip_close(void) {
+    if (viewer.state == VIEWER_STATE_QUICK_ITEM) {
+        viewer.state = VIEWER_STATE_NORMAL; /* (as the magic/menu button closes it, player_update) */
+    }
+}
+
 void st_controls_combo_close(void) {
     pad_state.combo_timer = 0;
     pad_state.combo_first = 0;

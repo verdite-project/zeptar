@@ -9,6 +9,7 @@
 #include "hud_art.h"
 #include "hud_canvas.h"
 #include "pad_glyphs.h"
+#include "page_words_view.h"
 #include "player_menu.h"
 #include "stats_view.h"
 #include "versus_view.h"
@@ -39,6 +40,7 @@ void reset_for(Canvas &canvas, double aspect, int screen_w) {
 }
 
 void draw_page_screen(Canvas &canvas, float fps) {
+    page_words_view_draw(canvas); // (part of the game's page: under the rest)
     if (!port_cinematic_flying()) {
         stats_view_draw(canvas);
     }
