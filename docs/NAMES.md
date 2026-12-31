@@ -111,3 +111,4 @@ Each of the Japanese STAT.T's five fonts has its own kana and kanji at its own c
 write down. `port/platform/names_glyphs.c` knows each character by a hash of its picture (no picture is in the repo), and
 `names.c` reads which code draws which character off the disc. `japanese_names` checks that every code the names use is
 known. `st_names_font_glyph` takes Unicode, and `st_names_font_characters` lists what a font has beyond ASCII.
+A character the disc's font has not is drawn from `port/text/pixel_glyphs.c` (docs/F1_MENU.md, "Languages").

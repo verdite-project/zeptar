@@ -17,8 +17,10 @@
 #include "key_caps.h"
 #include "game_look.h"
 #include "ui_files.h"
+#include "ui_text.h"
 
 extern "C" {
+#include <port/line_breaks.h>
 #include <port/names.h>
 #include <port/utf8.h>
 void port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
@@ -213,7 +215,7 @@ void draw_icon(ArtImage &image, int x0, int y0, const Drawing &d, bool small, bo
 
 // ---- The sheet: the font's glyphs and the icons in one texture -----------------------------------------------------
 const int CELL = 14, COLUMNS = 16, FIRST = 32, ASCII = 96; // (a glyph's 12 and air)
-const int SHEET_W = 256, ICONS_H = ICON_CELL * 4 + 2, MOST_PAST_ASCII = 1024;
+const int SHEET_W = 256, ICONS_H = ICON_CELL * 4 + 2, MOST_PAST_ASCII = ST_NAMES_MOST_PAST_ASCII;
 std::vector<int> advance; // each place's glyph's width in the font's pixels, 0: not in the font. ASCII, then `others`
 std::vector<unsigned> others; // the disc's characters past ASCII (a Japanese disc's)
 int icons_y, sheet_h;
@@ -324,19 +326,27 @@ int next_place(const char *&s) {
 } // namespace
 
 // ---- Set up ------------------------------------------------------------------------------------------------------
-void load_fonts() {
-    cabin = nullptr;
+// a font carried in the program, added to the atlas or to the font added last; nullptr: it did not load
+static ImFont *add_font(const char *file, bool merges) {
     for (int i = 0; i < ui_file_count; i++) {
-        if (std::strcmp(ui_files[i].name, "Cabin-Regular.ttf") == 0) {
+        if (std::strcmp(ui_files[i].name, file) == 0) {
             ImFontConfig config;
             config.FontDataOwnedByAtlas = false; // (the program's own bytes)
-            std::strncpy(config.Name, "Cabin", sizeof config.Name - 1);
-            cabin = ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<unsigned char *>(ui_files[i].data),
-                                                               (int)ui_files[i].size, 18.0f, &config);
+            config.MergeMode = merges;
+            std::snprintf(config.Name, sizeof config.Name, "%s", file);
+            return ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<unsigned char *>(ui_files[i].data),
+                                                              (int)ui_files[i].size, 18.0f, &config);
         }
     }
+    return nullptr;
+}
+
+void load_fonts() {
+    cabin = add_font("Cabin-Regular.ttf", false);
     if (cabin == nullptr) {
         port_log("[automap] Cabin did not load: the map's sentences are in the menu's font\n");
+    } else if (add_font("NotoSansJP-Regular.ttf", true) == nullptr) { // (kana and kanji)
+        port_log("[automap] Noto Sans JP did not load: the map's Japanese sentences have no letters\n");
     }
 }
 
@@ -377,7 +387,9 @@ ImU32 faded(ImU32 c, float alpha) {
 }
 
 // ---- Text --------------------------------------------------------------------------------------------------------
-float text_width(const char *s, float scale) {
+float text_width(const char *english, float scale) {
+    const std::string words = ui_text::shown(english);
+    const char *s = words.c_str();
     sheet();
     float w = 0.0f;
     while (*s != 0) {
@@ -386,7 +398,9 @@ float text_width(const char *s, float scale) {
     return w * scale;
 }
 
-void text(float x, float y, float scale, ImU32 colour, const char *s, Edge edge) {
+void text(float x, float y, float scale, ImU32 colour, const char *english, Edge edge) {
+    const std::string words = ui_text::shown(english);
+    const char *s = words.c_str();
     Texture *t = sheet();
     if (!font_read) { // (no disc's font: there is no map either)
         note(x, y, 12.0f * scale, colour, s);
@@ -426,32 +440,39 @@ void text(float x, float y, float scale, ImU32 colour, const char *s, Edge edge)
     dl->PopTexture();
 }
 
-std::vector<std::string> wrapped(const char *s, float scale, float width) {
+std::vector<std::string> wrapped(const char *english, float scale, float width) {
+    const std::string words = ui_text::shown(english);
     std::vector<std::string> out;
-    std::string line, word;
-    auto put_word = [&]() {
-        if (word.empty()) {
-            return;
-        }
-        std::string longer = line.empty() ? word : line + " " + word;
-        if (!line.empty() && text_width(longer.c_str(), scale) > width) {
+    std::string line, word, between; // (what stands between them: a space, or nothing in Japanese)
+    const auto put_word = [&] {
+        const std::string longer = line + (line.empty() ? "" : between) + word;
+        if (!word.empty() && !line.empty() && text_width(longer.c_str(), scale) > width) {
             out.push_back(line);
             line = word;
-        } else {
+        } else if (!word.empty()) {
             line = longer;
         }
         word.clear();
     };
-    for (; *s != 0; s++) {
-        if (*s == ' ') {
+    unsigned before = 0;
+    for (size_t at = 0; at < words.size();) {
+        int bytes = 1;
+        const unsigned c = port_utf8_character(words.data() + at, unsigned(words.size() - at), &bytes);
+        if (c == ' ' || c == '\n') {
             put_word();
-        } else if (*s == '\n') {
+            between = " ";
+        } else if (before != 0 && port_line_may_break(before, c)) {
             put_word();
+            between = before == ' ' ? " " : "";
+        }
+        if (c == '\n') {
             out.push_back(line);
             line.clear();
-        } else {
-            word += *s;
+        } else if (c != ' ') {
+            word.append(words, at, size_t(bytes));
         }
+        before = c;
+        at += size_t(bytes);
     }
     put_word();
     out.push_back(line);
@@ -459,12 +480,14 @@ std::vector<std::string> wrapped(const char *s, float scale, float width) {
 }
 
 // ---- Sentences ---------------------------------------------------------------------------------------------------
-ImVec2 note_size(const char *s, float size, float wrap) {
+ImVec2 note_size(const char *english, float size, float wrap) {
     ImFont *font = cabin != nullptr ? cabin : ImGui::GetFont();
-    return font->CalcTextSizeA(size, FLT_MAX, wrap, s);
+    return font->CalcTextSizeA(size, FLT_MAX, wrap, ui_text::shown(english).c_str());
 }
 
-void note(float x, float y, float size, ImU32 colour, const char *s, float wrap) {
+void note(float x, float y, float size, ImU32 colour, const char *english, float wrap) {
+    const std::string words = ui_text::shown(english);
+    const char *s = words.c_str();
     ImFont *font = cabin != nullptr ? cabin : ImGui::GetFont();
     bool was = smooth;
     sampler(true);

@@ -14,7 +14,9 @@
 
 #include <port/cheats.h>
 #include <port/cinematic.h>
+#include <port/line_breaks.h>
 #include <port/names.h>
+#include <port/ui_text.h>
 #include <port/utf8.h>
 #include <port/savestate.h>
 #include <port/screen_pictures.h>
@@ -108,7 +110,8 @@ typedef struct {
 
 static Glyph glyphs[CHARS];
 /* the Japanese disc's kana and kanji, as they are first drawn */
-#define WIDE_KEPT 512
+#define MESSAGE_ROOM 512
+#define WIDE_KEPT ST_NAMES_MOST_PAST_ASCII
 static struct {
     unsigned int character;
     Glyph glyph;
@@ -234,12 +237,15 @@ static int scale_of(int w, int h) {
     return s < 1 ? 1 : s;
 }
 
-/* the message to show now: none in a take (cheats.h, Hide HUD; the camera path). In a free flight they show: they answer
+/* the message to show now, in the menus' language (docs/F1_MENU.md, "Languages"): none in a take (cheats.h, Hide HUD; the camera path). In a free flight they show: they answer
  * the keys pressed */
 static const char *message(void) {
     int take = port_cinematic_playing() || (port_cheat_hud_hidden() && !port_cinematic_flying());
 
-    return take ? NULL : port_state_osd_text();
+    static char shown[MESSAGE_ROOM];
+    const char *english = take ? NULL : port_state_osd_text();
+
+    return english != NULL ? port_ui_text(shown, sizeof shown, english) : NULL;
 }
 
 /* the mods' texts: one line each, inside the message's margins */
@@ -291,10 +297,11 @@ void port_osd_draw(unsigned char *rgba, int w, int h) {
 #define LINE_H 13
 #define LINES 4
 
-/* how many bytes of s make a line no wider than `most`: up to its last space (or Japanese letter) that fits, or as many
- * letters as do */
+/* how many bytes of s make a line no wider than `most`: up to the last place in it a line may end (a space, or
+ * port/line_breaks.h's), or as many letters as fit */
 static int line_length(const char *s, int most) {
     const int all = (int)strlen(s);
+    unsigned int before = 0;
     int i, bytes, space = 0;
 
     for (i = 0; i < all; i += bytes) {
@@ -303,7 +310,8 @@ static int line_length(const char *s, int most) {
         if (width_of(s, i + bytes) > most) {
             break;
         }
-        space = c == ' ' ? i : port_utf8_is_wide(c) ? i + bytes : space;
+        space = c == ' ' || (before != 0 && port_line_may_break(before, c)) ? i : space;
+        before = c;
     }
     return s[i] == 0 || s[i] == ' ' || space == 0 ? i : space;
 }

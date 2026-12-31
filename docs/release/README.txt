@@ -14,6 +14,10 @@ FIRST START
   3. The game opens Setup. Choose a preset (Original, Balanced or Modern), check
      Controls and Display, then choose Finish. Later starts go straight into the game.
 
+UNDUB (JAPANESE VOICES, ENGLISH TEXT)
+  Needs both releases. With the North American disc as the game's disc, run zeptar-launcher --launcher and choose the
+  Japanese disc (.cue or .bin) under Undub. With the Japanese disc it is the reverse: English voices, Japanese text.
+
 KEYS (rebind or reset them in F1 > Key Bindings)
   F1                 Options (all settings; General > Run Setup runs Setup again)
   W A S D, mouse     Move, turn and look (or the arrow keys, PageUp, PageDown)

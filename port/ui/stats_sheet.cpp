@@ -17,6 +17,7 @@
 #include <cstring>
 
 #include "stats_names.h"
+#include "ui_text.h"
 
 extern "C" {
 #include <port/magic.h>
@@ -1089,6 +1090,28 @@ bool read_game() {
     return true;
 }
 
+// `sheet` in the menus' language (docs/F1_MENU.md, "Languages"); its log is written in English before
+void translate_sheet(StatsSheet &sheet) {
+    const auto translate = [](std::string &text) { text = ui_text::shown(text); };
+    translate(sheet.title);
+    translate(sheet.against);
+    for (StatsFigure &figure : sheet.figures) {
+        translate(figure.label);
+        translate(figure.value);
+    }
+    for (StatsNote &note : sheet.notes) {
+        translate(note.text);
+    }
+    for (StatsNote &note : sheet.special) {
+        translate(note.text);
+    }
+    for (hud::Row &row : sheet.held) {
+        for (hud::Words &words : row) {
+            translate(words.text);
+        }
+    }
+}
+
 } // namespace
 
 StatsSheet stats_sheet_now() {
@@ -1104,6 +1127,7 @@ StatsSheet stats_sheet_now() {
     Writer w(sheet);
     write_focus(w, f);
     log_sheet(f, w);
+    translate_sheet(sheet);
     if (f.pick_up) {
         sheet.layout = StatsSheet::Layout::held; // (its name, with nothing else to say too)
     } else if (!sheet.blank()) {

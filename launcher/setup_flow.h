@@ -19,6 +19,10 @@ enum class PageAnswer {
 class SetupPage {
 public:
     virtual ~SetupPage() = default;
+    // Its name in the sidebar and the heading ("DISC")
+    [[nodiscard]] virtual const char *name() const = 0;
+    // The game's own SETUP follows it (the first start)
+    [[nodiscard]] virtual bool before_game_setup() const = 0;
     // A frame of the page, in the window's #page under the logo.
     virtual PageAnswer draw(Window &window) = 0;
 };

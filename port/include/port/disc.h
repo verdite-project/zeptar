@@ -21,8 +21,16 @@ int port_disc_read_raw(unsigned int lba, unsigned char out[2340]);
 /* finds a file by its ISO 9660 path ("\ST\COM\FDAT.T;1"): its first sector and size; 0 on success */
 int port_disc_find(const char *path, unsigned int *lba, unsigned int *size);
 
+/* The files of a disc: port_disc_find and port_disc_read_raw, or another image's */
+typedef struct {
+    int (*find)(const char *path, unsigned int *lba, unsigned int *size); /* 0 on success */
+    int (*read_raw)(unsigned int lba, unsigned char out[2340]);          /* 0 on success */
+} PortDiscFiles;
+
 /* How many sectors the image has (0: none is open) */
 unsigned int port_disc_sectors(void);
+/* The first sector after the image and what is added to it (port_disc_add) */
+unsigned int port_disc_end(void);
 
 /* the image file that is open ("" : none) and its bytes a sector */
 const char *port_disc_image(unsigned int *sector_bytes);
@@ -47,6 +55,17 @@ typedef struct {
     int (*sector)(unsigned int lba, const unsigned char **data, unsigned int *disc_lba);
 } PortDiscOver;
 void port_disc_put_over(const PortDiscOver *over);
+
+/* Another disc's files in place of the image's (port/platform/voice_disc.c), their sectors right after its last. Asked
+ * after what is put over the disc. NULL: nothing */
+typedef struct {
+    unsigned int sectors;
+    /* the file at `path` is one of these: 1 with its size and its first sector, from the start of these; 0: it is not */
+    int (*find)(const char *path, unsigned int *lba, unsigned int *size);
+    /* as port_disc_read_raw, from the start of these */
+    int (*read_raw)(unsigned int lba, unsigned char out[2340]);
+} PortDiscAddition;
+void port_disc_add(const PortDiscAddition *addition);
 
 #ifdef __cplusplus
 }

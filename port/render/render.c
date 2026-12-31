@@ -27,6 +27,7 @@
 #include <port/hud_fade.h>
 #include <port/status_hud.h>
 #include <port/stats.h>
+#include <port/ui_text.h>
 #include <port/versus.h>
 #include <port/host.h>
 #include <port/platform.h>
@@ -420,6 +421,8 @@ static int set_option(const char *key, const char *value) {
         }
     } else if (strcmp(key, "show_fps") == 0) {
         render_settings.show_fps = atoi(value) != 0;
+    } else if (strcmp(key, "menu_language") == 0) {
+        return port_menu_language_set(value);
     } else if (strcmp(key, "ui_scale") == 0) {
         int n = atoi(value);
 
@@ -641,7 +644,7 @@ static int set_option(const char *key, const char *value) {
 static const char *const option_names[] = {
     "renderer", "ps1_look", "window", "fullscreen", "aspect", "scale", "msaa", "supersample", "filter",
     "draw_distance", "debug", "interpolate", "vsync", "frame_cap",
-    "display_hz", "volume", "music_volume", "sfx_volume", "video_volume", "mute_footsteps", "show_fps", "ui_scale", "texture_aa", "shield_size", "shield_ghost",
+    "display_hz", "volume", "music_volume", "sfx_volume", "video_volume", "mute_footsteps", "show_fps", "ui_scale", "menu_language", "texture_aa", "shield_size", "shield_ghost",
     "smooth_shading", "texture_deband", "fog_shape", "darkness", "ssao", "vignette", "film_grain",
     "crt", "crt_scanlines", "crt_mask", "crt_mask_kind", "crt_curvature", "crt_glow",
     "fov", "auto_key", "fast_menu_loads", "quick_interactions", "seamless_doors", "geometry_fixes", "run_button", "walk_speed", "skip_area_blackout", "status_display", "hud_fade", "game_speed", "gpu",
@@ -867,6 +870,8 @@ int render_get_option(const char *key, char *out, int size) {
         snprintf(out, (size_t)size, "%d", s->video_volume);
     } else if (strcmp(key, "show_fps") == 0) {
         snprintf(out, (size_t)size, "%d", s->show_fps);
+    } else if (strcmp(key, "menu_language") == 0) {
+        snprintf(out, (size_t)size, "%s", port_menu_language_setting());
     } else if (strcmp(key, "ui_scale") == 0) {
         snprintf(out, (size_t)size, "%d", s->ui_scale);
     } else if (strcmp(key, "texture_aa") == 0) {
@@ -1407,6 +1412,8 @@ static const char settings_template[] =
     "# the F1 menu: a pictures-a-second counter (show_fps), its size in percent (ui_scale)\n"
     "show_fps = 0\n"
     "ui_scale = 100\n"
+    "# the language of Zeptar's menus and messages: auto (the disc's), en or ja\n"
+    "menu_language = auto\n"
     "# the controller's button pictures in the prompts (the F1 menu, the save screens, the setup, the hint, the\n"
     "# automap): auto (the controller in use: a PlayStation's, a Switch's, any other the Xbox's; the keys while the\n"
     "# keyboard or mouse is in use), or always playstation (the game's own buttons), xbox or switch (drawn in the\n"

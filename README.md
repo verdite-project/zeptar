@@ -54,6 +54,8 @@ To report a problem, use **F1 > Report a Problem > Create Report** in the game.
 
 A dump of the North American (`SLUS-00863`) or Japanese (`SLPS-01420`) PlayStation release in `.cue` / `.bin` or `.iso` format. Convert a `.chd` with `chdman extractcd -i game.chd -o game.cue`.
 
+To undub (Japanese voices, English text), you need both releases: run `zeptar-launcher --launcher` and choose the Japanese disc under Undub. The Japanese release can have English voices the same way. The menus are in English or Japanese (F1 > General > Language).
+
 Windows (x64) or Linux (x86-64, glibc 2.35 or newer). A Vulkan 1.1 or OpenGL 3.3 GPU.
 
 ## Install
@@ -80,6 +82,6 @@ Saves and settings are in `%APPDATA%\zeptar` on Windows and `~/.local/share/zept
 
 Made by the verdite-project team: Acranon, Fatalis and Voicedrew11, with PerdueEgg. The launcher, problem reports and setup come from the other Verdite ports: [Verdite1](https://github.com/verdite-project/verdite1), [Holyland](https://github.com/verdite-project/holyland) and Citadel.
 
-Built with SDL3, RmlUi, FreeType, Dear ImGui, cJSON, Monocypher and the Cabin font.
+Built with SDL3, RmlUi, FreeType, Dear ImGui, cJSON, Monocypher and the fonts Cabin, Noto Sans JP and Fusion Pixel.
 
 Zeptar is [MIT-licensed](LICENSE). *Shadow Tower* is the property of FromSoftware; this project ships no game data.

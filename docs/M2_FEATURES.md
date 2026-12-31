@@ -189,6 +189,7 @@ Every key of `set_option` (`render.c`) is a command-line option and a line of th
 | `crt_mask_kind` | `--crt-mask-kind` | aperture, slot, shadow (with `crt = custom`) | aperture |
 | `debug` | `--render-debug` | none, vram, lighting, albedo, occlusion ([M2_LIGHTING.md](M2_LIGHTING.md)) | none |
 | `volume` | (the F1 menu) | 0..100 | 100 |
+| `menu_language` | (the F1 menu) | auto, en, ja | auto |
 | `show_fps`, `ui_scale` | (the F1 menu) | 0/1, 50..300 | 0, 100 |
 
 - **The file:** `settings.ini` in the port's data folder (the save states' folder): Windows

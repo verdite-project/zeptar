@@ -46,6 +46,7 @@
 #include <port/menu.h>
 #include <port/platform.h>
 #include <port/quicksave.h>
+#include <port/ui_text.h>
 
 extern "C" {
 #include "../platform/osd.h"
@@ -1071,6 +1072,10 @@ extern "C" int menu_parse_option(int argc, char **argv, int *i) {
         pause_headless = true;
         return 1;
     }
+    if (std::strcmp(arg, "--ui-text-log") == 0) {
+        port_ui_text_on_missing([](const char *english) { port_log("[text] not translated: %s\n", english); });
+        return 1;
+    }
     if (next == nullptr) {
         return 0;
     }
@@ -1189,6 +1194,7 @@ extern "C" const char *menu_usage(void) {
            "                    mod-page@VBLANK: the page a mod shows then, DIR/ui_mod-page_VBLANK.png;\n"
            "                    game@VBLANK: the game's picture alone, DIR/ui_game_VBLANK.png)\n"
            "  --ui-shot-dir DIR where --ui-shot writes (default .)\n"
+           "  --ui-text-log     log each of Zeptar's words shown without a translation (menu_language, docs/F1_MENU.md)\n"
            "  --menu-pause-headless  a menu that holds the game holds it headless too, as with a window (the save\n"
            "                    screens' test); --kbm-events' clock goes on through the pause\n"
            "  --setup-preview-test loading|fail  the setup's lighting preview never comes, or cannot be made (tests)\n"

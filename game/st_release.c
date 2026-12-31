@@ -13,6 +13,7 @@
 #include <port/controls.h>
 #include <port/disc_release.h>
 #include <port/host.h>
+#include <port/voice_disc.h>
 
 #include "release_text.h"
 
@@ -208,7 +209,7 @@ void st_release_start(void) {
     int file, channel;
 
     _Static_assert(sizeof lengths == sizeof xa_stream_lengths, "the voices' lengths");
-    if (!port_disc_voice_lengths(lengths)) {
+    if (!port_voice_lengths(lengths)) {
         return;
     }
     for (file = 0; file < PORT_VOICE_FILES; file++) {
@@ -216,7 +217,7 @@ void st_release_start(void) {
             xa_stream_lengths[file][channel] = lengths[file][channel];
         }
     }
-    port_log("[disc] the voices' lengths are the disc's own\n");
+    port_log("[disc] the voices' lengths are their disc's own\n");
 }
 
 void st_release_boot_movies(void) {

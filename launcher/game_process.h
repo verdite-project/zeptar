@@ -1,5 +1,5 @@
 // The game, run by the launcher: the zeptar beside it (docs/LAUNCHER.md). Either one of the game's commands for the
-// launcher (port/platform/main.c: --data-status, --check-disc), whose report lines (report_lines.h) the window shows
+// launcher (port/platform/main.c: --data-status, --check-disc, --check-voice-disc), whose report lines (report_lines.h) the window shows
 // as they come, or the game itself, played to its end with its output kept in the data folder's zeptar.log. The
 // commands' other output goes on to the launcher's own. From Verdite1's launcher/game_process.h. Main thread.
 #pragma once
@@ -78,6 +78,10 @@ struct DataStatus {
     std::string disc;        // the remembered disc, "" when none was chosen yet
     bool disc_ok = false;    // it is still the game's disc
     std::string disc_error;  // why not, when it is not
+    std::string disc_language;    // of its text: "en" or "ja", "" while it is not ok
+    std::string voice_disc;       // the remembered voice disc, "" none (docs/DISCS.md)
+    std::string voice_disc_error; // why its voices cannot be heard, "" when they can
+    std::string menu_language;    // "en" or "ja"; "" when neither a setting nor a disc says it
     [[nodiscard]] bool ready() const { return !disc.empty() && disc_ok; }
     [[nodiscard]] std::filesystem::path log() const;           // zeptar.log in the user folder
     [[nodiscard]] std::filesystem::path update_request() const; // update-request.json in it

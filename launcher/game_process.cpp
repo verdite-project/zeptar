@@ -169,6 +169,10 @@ std::optional<DataStatus> data_status_from(const FinishedCommand &finished) {
     status.disc = finished.report.first("disc").value_or("");
     status.disc_ok = finished.report.first("disc-ok").has_value();
     status.disc_error = finished.report.first("disc-error").value_or("");
+    status.disc_language = finished.report.first("disc-language").value_or("");
+    status.voice_disc = finished.report.first("voice-disc").value_or("");
+    status.voice_disc_error = finished.report.first("voice-disc-error").value_or("");
+    status.menu_language = finished.report.first("menu-language").value_or("");
     return status;
 }
 

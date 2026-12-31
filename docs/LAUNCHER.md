@@ -34,8 +34,13 @@ reads files; Zeptar reads the `.cue`/`.bin` itself (`port/platform/disc.c`), so 
 when one is already remembered plays once and is not remembered.
 
 The launcher's setup is only the disc: the game's SETUP follows in the game, unchanged, so the sidebar shows DISC lit
-and then "then, in the game: PRESETS / CONTROLS / DISPLAY". There is no translation page (the disc is the North
-American release).
+and then "then, in the game: PRESETS / CONTROLS / DISPLAY".
+
+The home page also has Undub (docs/DISCS.md): "Undub (Japanese voices)" with the North American disc, "English voices" with
+the Japanese one, a button for the disc it needs, and Turn off. `launcher/undub.h` has its words.
+
+Its pages are in the language of the game's menus, English or Japanese (docs/F1_MENU.md, "Languages"), and in the
+system's while there is no disc and no setting. The pages are written in English; `Window` translates every text it shows.
 
 ## The game's commands
 
@@ -44,8 +49,10 @@ escaped; `launcher/report_lines.h`, Verdite1's) on stdout, mixed with its ordina
 
 | Command | Answer |
 |---|---|
-| `zeptar --data-status` | `@user-folder` (the data folder), then, with a remembered disc, `@disc PATH` and `@disc-ok` or `@disc-error WHY`; `@done` |
+| `zeptar --data-status` | `@user-folder` (the data folder), then, with a remembered disc, `@disc PATH` and `@disc-ok` and `@disc-language en` or `ja`, or `@disc-error WHY`, with a remembered voice disc `@voice-disc PATH` (and `@voice-disc-error WHY`), `@menu-language en` or `ja` when a setting or the disc says it; `@done` |
 | `zeptar --check-disc PATH` | `@progress 0.5 Checking the disc`, then `@disc FULLPATH` and `@done` (exit 0) or `@error WHY` (exit 1) |
+| `zeptar --check-voice-disc PATH` | the same with `@voice-disc FULLPATH`; the disc is remembered as the voice disc |
+| `zeptar --forget-voice-disc` | `@done`; no voice disc is remembered |
 
 The check (`port/platform/disc_check.c`, `port_disc_check`) is the game's own: the image opened by `port_disc_open`,
 SYSTEM.CNF's `BOOT` line must name `SLUS_008.63` (Shadow Tower, North America) or `SLPS_014.20` (Japan; docs/DISCS.md), and `\ST\COM\FDAT.T` must be there. A
@@ -71,7 +78,7 @@ RmlUi 6.3 (`cmake/rmlui.cmake`, the F1 menu's copy) drawn straight onto SDL3's r
 `Rml::RenderInterface` over `SDL_RenderGeometryRaw`, premultiplied alpha), so no GL or Vulkan context: Direct3D 11 on
 Windows, whatever SDL picks elsewhere, SDL's software renderer as the last resort (which blends textured triangles only
 with straight alpha, so there the colours and textures are made straight). 900 x 640 at a display scale of 1,
-resizable. The pages and the style sheet (`launcher/res/`) and Cabin are carried inside the program
+resizable. The pages and the style sheet (`launcher/res/`) and the fonts (Cabin, Noto Sans JP) are carried inside the program
 (`launcher_files.h`, written by CMake).
 
 **The look** is the F1 menu's as it was until that menu went to one font (docs/F1_MENU.md, "Its look"): the sidebar with ZEPTAR over the lit lens, SHADOW TOWER under

@@ -1,6 +1,8 @@
 // The Guide's topics and their drawing (port/ui/guide.h)
 #include "guide.h"
 
+#include "ui_text.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -293,7 +295,14 @@ std::string title_case(const char *name) {
 }
 
 // {A0}..{A13}, {E0}..{E5}, {D0}..{D2} put in; {K:..} and marks left; `bad` gets what is not a name
-std::string expand(const char *text, std::string *bad) {
+// a topic's words as written, or in the menus' language (docs/F1_MENU.md, "Languages")
+using Words = std::string (*)(std::string_view);
+
+std::string as_written(std::string_view english) {
+    return std::string(english);
+}
+
+std::string expand(const char *text, Words words, std::string *bad) {
     std::string out;
     for (const char *p = text; *p != 0; p++) {
         int n = 0, len = 0;
@@ -307,8 +316,8 @@ std::string expand(const char *text, std::string *bad) {
                 n = 0;
             }
             out += p[1] == 'A' ? std::string(names_now.attribute(n))
-                   : p[1] == 'E' ? title_case(names_now.element(n))
-                                 : title_case(names_now.damage_kind(n));
+                   : p[1] == 'E' ? words(title_case(names_now.element(n)))
+                                 : words(title_case(names_now.damage_kind(n)));
             p += 1 + len;
             continue;
         }
@@ -335,10 +344,10 @@ std::vector<std::string> cells_of(const std::string &row) {
     }
 }
 
-std::vector<GuideBlock> blocks_of(const Topic &t, std::string *bad) {
+std::vector<GuideBlock> blocks_of(const Topic &t, Words words, std::string *bad) {
     std::vector<GuideBlock> out;
     for (int i = 0; i < t.count; i++) {
-        std::string line = expand(t.lines[i], bad);
+        std::string line = expand(words(t.lines[i]).c_str(), words, bad);
         if (line.rfind("|", 0) == 0) {
             bool header = line.rfind("|!", 0) == 0;
             std::vector<std::string> cells = cells_of(line.substr(header ? 2 : 1));
@@ -448,7 +457,14 @@ std::vector<GuideBlock> guide_blocks(int topic) {
     if (topic < 0 || topic >= topic_total) {
         return {};
     }
-    return blocks_of(topics[topic], nullptr);
+    return blocks_of(topics[topic], as_written, nullptr);
+}
+
+std::vector<std::string> guide_lines(int topic) {
+    if (topic < 0 || topic >= topic_total) {
+        return {};
+    }
+    return {topics[topic].lines, topics[topic].lines + topics[topic].count};
 }
 
 std::string guide_topic_rml(int topic, GuideKeyRml key) {
@@ -457,11 +473,11 @@ std::string guide_topic_rml(int topic, GuideKeyRml key) {
         return out;
     }
     out += "<gtitle>";
-    for (const char *p = topics[topic].title; *p != 0; p++) {
-        escape_into(out, *p);
+    for (char c : ui_text::shown(topics[topic].title)) {
+        escape_into(out, c);
     }
     out += "</gtitle>";
-    for (const GuideBlock &b : guide_blocks(topic)) {
+    for (const GuideBlock &b : blocks_of(topics[topic], ui_text::shown, nullptr)) {
         switch (b.kind) {
         case GuideBlockKind::summary:
             out += "<gsum>" + inline_rml(b.text, key) + "</gsum>";
@@ -523,7 +539,7 @@ std::string guide_check() {
     auto problem = [&](const Topic &t, const std::string &what) { problems += std::string(t.id) + ": " + what + "\n"; };
     for (const Topic &t : topics) {
         std::string bad;
-        std::vector<GuideBlock> blocks = blocks_of(t, &bad);
+        std::vector<GuideBlock> blocks = blocks_of(t, ui_text::shown, &bad);
         if (!bad.empty()) {
             problem(t, "unknown names " + bad);
         }

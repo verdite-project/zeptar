@@ -354,13 +354,13 @@ static void english_words(void) {
 
 /* kana and kanji, each known by its picture (names_glyphs.c): the names are in them, and both fonts draw one of each */
 static void japanese_words(void) {
-    unsigned int characters[1024];
+    unsigned int characters[ST_NAMES_MOST_PAST_ASCII];
     unsigned short pixels[ST_NAMES_GLYPH_SIDE * ST_NAMES_GLYPH_SIDE];
     int member, w, h;
 
     CHECK((unsigned char)st_names_area(4)[0] >= 0xe3 && (unsigned char)st_names_item(273)[0] >= 0xe3);
     for (member = 0; member < 2; member++) {
-        CHECK(st_names_font_characters(member, characters, 1024) > 100);
+        CHECK(st_names_font_characters(member, characters, ST_NAMES_MOST_PAST_ASCII) > 100);
         CHECK(st_names_font_glyph(member, characters[0], pixels, &w, &h) == 0 && w > 0 && h > 0);
         CHECK(st_names_font_glyph(member, 'A', pixels, &w, &h) == 0);
     }

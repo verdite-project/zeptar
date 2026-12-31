@@ -3,6 +3,7 @@
 
 #include "bound_key.h"
 #include "save_text.h"
+#include "ui_text.h"
 
 #include <SDL3/SDL.h>
 
@@ -98,6 +99,31 @@ SaveRow place_row(SaveLine first, int area, std::string at_right, bool focused) 
     const hud::Ink ink = focused ? hud::Ink::text : hud::Ink::dim;
     const SavePlace place = save_place_lines(area);
     return {{std::move(first), {place.first, std::move(at_right), ink, hud::Ink::good}, {place.second, "", ink}}};
+}
+
+// `sheet` in the menus' language (docs/F1_MENU.md, "Languages"); what is typed stays as it is typed
+SaveSheet in_menu_language(SaveSheet sheet) {
+    const auto translate = [](std::string &text) { text = ui_text::shown(text); };
+    const auto translate_line = [&](SaveLine &line) {
+        translate(line.left);
+        translate(line.right);
+    };
+    translate(sheet.where);
+    translate(sheet.help.text);
+    for (SaveRow &row : sheet.rows) {
+        std::for_each(row.lines.begin(), row.lines.end(), translate_line);
+    }
+    std::for_each(sheet.facts.begin(), sheet.facts.end(), translate_line);
+    if (sheet.question) {
+        translate(sheet.question->ask);
+        for (hud::Words &line : sheet.question->lines) {
+            translate(line.text);
+        }
+    }
+    for (SavePrompt &prompt : sheet.prompts) {
+        translate(prompt.words);
+    }
+    return sheet;
 }
 
 SaveRow words_row(SaveLine first, std::string words, bool focused) {
@@ -820,7 +846,7 @@ SaveSheet SaveScreen::sheet(bool pad) {
         sheet.question = question();
     }
     sheet.prompts = prompts(pad);
-    return sheet;
+    return in_menu_language(std::move(sheet));
 }
 
 } // namespace player_menu

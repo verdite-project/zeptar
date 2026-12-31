@@ -18,12 +18,20 @@
 		<div id="heading"><span class="big">LAUNCHER</span></div>
 		<h2>Disc</h2>
 		<p id="disc"></p>
+		<div class="disc-buttons">
+			<span class="button" data-action="change-disc">Change disc</span>
+		</div>
+		<h2 id="undub-title"></h2>
+		<p id="voice-disc"></p>
+		<p id="voice-disc-error" class="error"></p>
+		<div class="disc-buttons">
+			<span id="choose-voice-disc" class="button" data-action="choose-voice-disc"></span>
+			<span id="remove-voice-disc" class="button hidden" data-action="remove-voice-disc">Turn off</span>
+		</div>
+		<p id="undub-hint" class="dim"></p>
 		<div class="buttons">
 			<span class="button main" data-action="play">Play</span>
-			<span class="button" data-action="change-disc">Change disc</span>
 			<span class="button" data-action="open-folder">Open data folder</span>
-		</div>
-		<div class="buttons">
 			<span id="update" class="button hidden" data-action="update"></span>
 		</div>
 		<p class="dim">Settings, saves and logs are in the data folder. Game options are in the F1 menu.</p>

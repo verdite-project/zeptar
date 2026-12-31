@@ -61,6 +61,7 @@
 #include <port/scripts.h>
 #include <port/seam.h>
 #include <port/replay.h>
+#include <port/voice_disc.h>
 #include <audio.h>
 
 #include "../gte/gte.h"
@@ -560,7 +561,7 @@ static int save(int slot, const char *file, int quick, int64_t stamp) {
     w->header.version = STATE_VERSION;
     w->header.header_size = sizeof(StateHeader);
     w->header.build_id = port_build_id();
-    w->header.mods = port_mods_fingerprint() ^ port_disc_release_mark();
+    w->header.mods = port_mods_fingerprint() ^ port_disc_release_mark() ^ port_voice_disc_mark();
     w->header.time = quick ? stamp : port_run_time();
     w->header.vblank = port_vblank_count;
     w->header.frames = port_frame_hook_calls;
@@ -628,7 +629,7 @@ static int load(int slot, const char *file, const char *quick_name) {
         port_state_notify("Cannot load %s: it was saved by another build", name);
         return 0;
     }
-    if (header.mods != (port_mods_fingerprint() ^ port_disc_release_mark())) {
+    if (header.mods != (port_mods_fingerprint() ^ port_disc_release_mark() ^ port_voice_disc_mark())) {
         free(body);
         if (quick_name != NULL) {
             port_quick_exact_failed("state with other mods");

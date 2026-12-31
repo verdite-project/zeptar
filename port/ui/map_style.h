@@ -38,6 +38,7 @@ const ImU32 LENS_BLUE = IM_COL32(0, 64, 128, 255), LENS_ORANGE = IM_COL32(150, 7
 
 ImU32 faded(ImU32 c, float alpha);
 
+// (the words of all of these are English, shown in the menus' language: port/text/ui_text.h)
 // ---- Text in the game's font ---------------------------------------------------------------------------------------
 const float LINE = 14.0f; // a line's height, in the font's pixels (its cells are 12, their capitals 9: rows 2 .. 10)
 

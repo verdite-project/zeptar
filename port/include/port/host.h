@@ -26,6 +26,7 @@ void port_install_crash_handler(void);
 
 typedef struct {
     const char *disc; /* the retail disc image (.bin or .cue) */
+    const char *voice_disc; /* another release's, for its voices (port/voice_disc.h), "none", or NULL: the remembered one */
     int frames; /* stop after this many main-loop frames (0: never) */
     int max_vblanks; /* stop with an error after this many vblanks (0: never) */
     int verbose;

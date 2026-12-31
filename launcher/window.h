@@ -30,7 +30,7 @@ public:
     // The page shown: a document of launcher/res/ ("setup.rml"), loaded the first time and kept.
     void show_page(std::string_view document);
     // A part of the page shown, by its id: its inner RML, its text (escaped) or its classes. A part the page does
-    // not have is left alone.
+    // not have is left alone. English is given, and shown in the menus' language (port/include/port/ui_text.h).
     void set_rml(std::string_view id, std::string_view rml);
     void set_text(std::string_view id, std::string_view text);
     void set_classes(std::string_view id, std::string_view classes);

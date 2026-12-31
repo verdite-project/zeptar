@@ -61,7 +61,7 @@ void test_words() {
     CHECK(hud::text_width(Font::page, "M$") == 11 + 6);
     CHECK(hud::text_width(Font::wide, "A%") == 22); // (the percent sign is the canvas's own)
     CHECK(hud::text_width(Font::page, "\xc3\xa9") == 6); // (a letter no font has: a space)
-    CHECK(hud::text_width(Font::page, "\xe3\x82\xa2") == 11); // (a wide one, less its last column)
+    CHECK(hud::text_width(Font::page, "\xe3\x82\xa2") == 12); // (kana and kanji fill their cell)
 
     const auto lines = hud::wrap(Font::page, "ONE  TWO THREEFOUR F", 42);
     CHECK(lines.size() == 3 && lines[0] == "ONE TWO" && lines[1] == "THREEFOUR" && lines[2] == "F");

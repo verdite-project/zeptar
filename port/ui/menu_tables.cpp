@@ -239,8 +239,13 @@ const Row gameplay_rows[] = {
      "Creatures always face each other.", RowKind::toggle},
 };
 
+const Choice languages[] = {{"Auto", "auto"}, {"English", "en"}, {"日本語", "ja"}};
+
 const Row menu_rows[] = {
     {nullptr, "Menu", "", RowKind::heading},
+    {"menu_language", "Language",
+     "Language of Zeptar's menus and messages. Auto uses the disc's language. The game's own text always comes from the disc.",
+     RowKind::choice, languages, COUNT(languages)},
     {"ui_scale", "Menu Size",
      "Text size in this menu.",
      RowKind::slider, nullptr, 0, 50, 200, 10, "%d%%"},

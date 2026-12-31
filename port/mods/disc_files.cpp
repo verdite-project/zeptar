@@ -91,7 +91,7 @@ std::optional<std::vector<std::uint8_t>> disc_member(const Changed &from, int me
 
 // Each changed archive after the disc's end, one after another
 void place_all() {
-    unsigned at = port_disc_sectors();
+    unsigned at = port_disc_end();
     for (Changed &c : changed()) {
         c.lba = at;
         at += c.archive.sectors();
@@ -100,7 +100,7 @@ void place_all() {
 
 // Whether a disc's numbers reach `more` sectors past everything there is now
 bool room_for(std::size_t more) {
-    std::size_t all = std::size_t{port_disc_sectors()} + kLeadIn + more;
+    std::size_t all = std::size_t{port_disc_end()} + kLeadIn + more;
     for (const Changed &c : changed()) {
         all += c.archive.sectors();
     }

@@ -150,7 +150,7 @@ static const struct {
     [PORT_ACT_VERSUS_##P##_LEFT] = { ID "_left", "Turn Left / Left", GAME_NONE, PAD_LEFT },    \
     [PORT_ACT_VERSUS_##P##_RIGHT] = { ID "_right", "Turn Right / Right", GAME_NONE, PAD_RIGHT }, \
     [PORT_ACT_VERSUS_##P##_ATTACK] = { ID "_attack", "Attack", GAME_NONE, PAD_TRIANGLE },      \
-    [PORT_ACT_VERSUS_##P##_SPECIAL] = { ID "_special", "Special", GAME_NONE, PAD_SQUARE },     \
+    [PORT_ACT_VERSUS_##P##_SPECIAL] = { ID "_special", "Special Attack", GAME_NONE, PAD_SQUARE },     \
     [PORT_ACT_VERSUS_##P##_GUARD] = { ID "_guard", "Guard (Hold)", GAME_NONE, PAD_CIRCLE },    \
     [PORT_ACT_VERSUS_##P##_SWITCH] = { ID "_switch", "Switch Attack", GAME_NONE, PAD_CROSS },     \
     [PORT_ACT_VERSUS_##P##_FACE] = { ID "_face", "Face Opponent (Hold)", GAME_NONE, PAD_R1 },  \
