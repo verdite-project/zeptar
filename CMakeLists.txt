@@ -912,6 +912,7 @@ if(ST_SDL3)
         port/ui/menu_model.cpp port/ui/save_text.cpp
         port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/text_fonts.cpp port/ui/key_caps.cpp port/ui/button_art.cpp port/ui/button_letters.cpp port/ui/rml_imgui.cpp
         port/ui/logo_art.cpp
+        port/ui/flag_art.cpp
         port/ui/pad_glyphs.cpp port/ui/map_style.cpp port/ui/setup.cpp port/ui/setup_preview.cpp port/ui/save_screen.cpp port/ui/save_view.cpp
         port/ui/hud_canvas.cpp port/ui/hud_art.cpp port/ui/hud_view.cpp port/ui/stats_sheet.cpp port/ui/stats_names.cpp
         port/ui/stats_view.cpp port/ui/page_words_view.cpp port/ui/versus_view.cpp
@@ -1385,7 +1386,7 @@ if(ST_SDL3)
     target_compile_options(st_button_art_test PRIVATE -Wall -Wextra)
     add_test(NAME st_button_art_test COMMAND st_button_art_test)
     # the menu's logo (port/ui/logo_art.h): the carried pictures, cut files, and the picture made smaller
-    add_executable(st_logo_art_test port/ui/tests/test_logo_art.cpp port/ui/logo_art.cpp
+    add_executable(st_logo_art_test port/ui/tests/test_logo_art.cpp port/ui/logo_art.cpp port/ui/flag_art.cpp
         ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     target_include_directories(st_logo_art_test PRIVATE port/include port/ui)
     set_target_properties(st_logo_art_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)

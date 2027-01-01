@@ -47,6 +47,7 @@ enum : unsigned {
 struct Choice {
     const char *label;
     const char *value;
+    const char *(*flag)() = nullptr; // the player menu's flag before the label ("us", port/ui/flag_art.h)
 };
 
 struct Row {

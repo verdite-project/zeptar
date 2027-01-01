@@ -13,6 +13,7 @@
 #include "imgui_internal.h" // (RegisterUserTexture)
 
 #include "button_art.h"
+#include "flag_art.h"
 #include "game_art.h"
 #include "game_font.h"
 #include "logo_art.h"
@@ -50,7 +51,7 @@ ArtImage upscaled(const ArtImage &image, int by) {
     return out;
 }
 
-// The image a source names (the game's art, the font, the logo) as it is drawn, and the size RmlUi is told; none
+// The image a source names (the game's art, the font, the logo, a flag) as it is drawn, and the size RmlUi is told; none
 struct Loaded {
     ArtImage image;
     int width, height;
@@ -76,9 +77,11 @@ std::optional<Loaded> image_of(std::string_view source) {
         int w = atlas->width, h = atlas->height;
         return Loaded{std::move(*atlas), w, h};
     }
-    if (std::optional<ArtImage> logo = logo_art(source)) {
-        const int w = logo->width, h = logo->height;
-        return Loaded{std::move(*logo), w, h};
+    for (const auto &carried : {logo_art, flag_art}) {
+        if (std::optional<ArtImage> picture = carried(source)) {
+            const int w = picture->width, h = picture->height;
+            return Loaded{std::move(*picture), w, h};
+        }
     }
     return std::nullopt;
 }

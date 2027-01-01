@@ -18,6 +18,7 @@
 #include "imgui.h"
 
 #include "bound_key.h"
+#include "flag_art.h"
 #include "game_art.h"
 #include "game_font.h"
 #include "general_rows.h"
@@ -1006,6 +1007,17 @@ std::string sections_rml() {
     return out;
 }
 
+// The flag before a choice's label, where it has one, at the height the style sheet draws it (menu.rcss, flag)
+void flag_rml(std::string &out, const std::string &country) {
+    constexpr float flag_em = 0.95f;
+    if (country.empty()) {
+        return;
+    }
+    const float px_per_dp = menu.context->GetDensityIndependentPixelRatio() * ImGui::GetIO().DisplayFramebufferScale.x;
+    const float text_px = text_dp * std::max(menu.text_size, 0.5f) * px_per_dp;
+    out += "<flag><img src=\"" + flag_source(country, std::max(1, int(std::lround(flag_em * text_px)))) + "\"/></flag>";
+}
+
 void value_rml(std::string &out, const ViewRows &rows, int s, int r, const RowShape &shape, bool focused) {
     // the focused row's arrows, `spent` where the value is at its end. The left one stands before the value's own
     // column (menu.rcss arrow.left), so the value does not move as the focus comes and goes
@@ -1029,6 +1041,7 @@ void value_rml(std::string &out, const ViewRows &rows, int s, int r, const RowSh
     }
     case RowKind::choice: {
         std::string right = arrows(shape.current == 0, shape.current == shape.choice_count - 1);
+        flag_rml(out, rows.choice_flag(s, r, shape.current));
         words(out, rows.value_text(s, r));
         out += right;
         break;
@@ -1132,6 +1145,7 @@ std::string rows_rml() {
                 out += c == model.list_choice() ? "lit " : "";
                 out += c == shape.current ? "taken" : "";
                 out += "\">";
+                flag_rml(out, rows.choice_flag(s, r, c));
                 words(out, rows.choice_label(s, r, c));
                 out += "</choice>";
             }

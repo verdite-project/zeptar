@@ -623,6 +623,9 @@ the Load and Save screens, the map, Item Stats, Merged Equipment, Item Categorie
 and the launcher. Auto is the disc's language. What the game itself writes (names, its pages, its talk) is the disc's
 always. The developers' menu and the log are in English.
 
+- **Flags:** each language shows its flag before its name, in the row and in its list, so a player who picked a language they
+  cannot read still finds their own; Auto shows the disc's language's. `port/ui/flag_art.h`; the pictures are
+  `port/ui/art/flag_*.svg` (Wikimedia Commons, public domain), made into `port/ui/res/flag_*.rgba` by `tools/ui_flags.py`.
 - **The code stays English.** What draws a text asks `ui_text::shown` (`port/text/ui_text.h`; `port_ui_text` in C) for it, and the
   tables `port/text/japanese_*.cpp` have the Japanese, a table for each screen. A text put together while running is one entry
   with places in it: `{0}` any text, `{#0}` a number. A text no table has is shown as it is.
@@ -658,6 +661,7 @@ always. The developers' menu and the log are in English.
 | `port/ui/game_art.h`, `.cpp` | The disc's menu art: the image stream into a VRAM, the pieces cut from it; the stone; the drawn arrows |
 | `port/ui/logo_art.h`, `.cpp` | The sidebar's logo, with or without Rurufon, at the size it is drawn at |
 | `port/text/`, `port/include/port/ui_text.h` | The menus' words in Japanese, and the language setting ("Languages") |
+| `port/ui/flag_art.h`, `.cpp` | The Language row's flags |
 | `port/ui/text_fonts.h`, `.cpp` | Cabin and Noto Sans JP through RmlUi's FreeType engine, for this menu and the launcher |
 | `port/ui/menu_fonts.h`, `.cpp` | RmlUi's font engine: Cabin through `text_fonts.h`, any other family the game's font |
 | `port/ui/game_font.h`, `.cpp` | The game's font for RmlUi |

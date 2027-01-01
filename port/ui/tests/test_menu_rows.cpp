@@ -7,6 +7,7 @@
 #include <map>
 #include <string>
 
+#include <port/disc_release.h>
 #include <port/host.h>
 
 #include "menu_rows.h"
@@ -20,6 +21,12 @@ extern "C" int render_get_option(const char *key, char *out, int size) {
     }
     std::snprintf(out, size_t(size), "%s", it->second.c_str());
     return 0;
+}
+
+static PortDiscRelease disc = {};
+
+extern "C" const PortDiscRelease *port_disc_release(void) {
+    return &disc;
 }
 
 // the tabs' own drawings (not called here)
@@ -184,7 +191,42 @@ static void expect_parents() {
     }
 }
 
+// Each language has its flag, and Auto the flag of the disc's
+static void expect_flags() {
+    int options = 0;
+    const menu::Row *own = menu::menu_option_rows(&options);
+    const menu::Row *r = nullptr;
+    for (int i = 0; i < options; i++) {
+        if (own[i].key != nullptr && std::strcmp(own[i].key, "menu_language") == 0) {
+            r = &own[i];
+        }
+    }
+    if (r == nullptr) {
+        std::printf("FAIL: no row menu_language\n");
+        failures++;
+        return;
+    }
+    const auto expect_flag = [&](const char *value, const char *flag) {
+        for (int i = 0; i < r->choice_count; i++) {
+            const menu::Choice &c = r->choices[i];
+            if (std::strcmp(c.value, value) == 0 && c.flag != nullptr && std::strcmp(c.flag(), flag) == 0) {
+                return;
+            }
+        }
+        std::printf("FAIL: the language %s should have the flag %s\n", value, flag);
+        failures++;
+    };
+    expect_flag("en", "us");
+    expect_flag("ja", "jp");
+    disc.language = PORT_LANGUAGE_ENGLISH;
+    expect_flag("auto", "us");
+    disc.language = PORT_LANGUAGE_JAPANESE;
+    expect_flag("auto", "jp");
+    disc.language = PORT_LANGUAGE_ENGLISH;
+}
+
 int main() {
+    expect_flags();
     expect_sub_rows();
     expect_parents();
     expect_run_hidden();

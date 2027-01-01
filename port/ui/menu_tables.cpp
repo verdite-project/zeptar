@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "menu_rows.h"
+#include <port/disc_release.h>
 #include "guide_tab.h"
 
 extern "C" {
@@ -239,7 +240,20 @@ const Row gameplay_rows[] = {
      "Creatures always face each other.", RowKind::toggle},
 };
 
-const Choice languages[] = {{"Auto", "auto"}, {"English", "en"}, {"日本語", "ja"}};
+const char *english_flag() {
+    return "us";
+}
+
+const char *japanese_flag() {
+    return "jp";
+}
+
+const char *disc_flag() { // (what Auto comes to)
+    return port_disc_release()->language == PORT_LANGUAGE_JAPANESE ? japanese_flag() : english_flag();
+}
+
+const Choice languages[] = {
+    {"Auto", "auto", disc_flag}, {"English", "en", english_flag}, {"日本語", "ja", japanese_flag}};
 
 const Row menu_rows[] = {
     {nullptr, "Menu", "", RowKind::heading},

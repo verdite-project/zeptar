@@ -1077,6 +1077,15 @@ std::string PlayerRows::choice_label(int section, int row, int choice) const {
     return l.setting->choices[choice].label;
 }
 
+std::string PlayerRows::choice_flag(int section, int row, int choice) const {
+    const Line &l = line(section, row);
+    if (l.kind != RowKind::choice || l.setting == nullptr || choice < 0 || choice >= l.setting->choice_count) {
+        return "";
+    }
+    const menu::Choice &c = l.setting->choices[choice];
+    return c.flag != nullptr ? c.flag() : "";
+}
+
 std::string PlayerRows::help(int section, int row) const {
     const Line &l = line(section, row);
     if (l.setting != nullptr) {

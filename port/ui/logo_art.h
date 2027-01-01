@@ -25,6 +25,9 @@ std::optional<ArtImage> logo_art(std::string_view source);
 // A carried picture ("ZRGB", width, height, straight RGBA); nullopt when it is not one or its size is not its pixels'
 std::optional<ArtImage> read_carried_picture(std::span<const uint8_t> file);
 
+// The picture in the program's file of that name ("logo.rgba"); nullopt when it has none
+std::optional<ArtImage> carried_picture(std::string_view name);
+
 // The picture at `width_px`, its shape kept, each pixel the average of what it covers; as it is when no larger
 ArtImage shrunk_to_width(ArtImage image, int width_px);
 
