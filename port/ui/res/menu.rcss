@@ -424,6 +424,17 @@ row.focused value {
 	color: #ffffff;
 }
 
+/* the Language row's flags, before each choice's name (player_menu.cpp flag_rml makes the picture as high) */
+flag {
+	display: inline-block;
+	margin-right: 0.45em;
+}
+
+flag img {
+	height: 0.95em;
+	vertical-align: -0.1em;
+}
+
 /* a toggle that is off */
 off {
 	color: #b2c2bc;

@@ -27,6 +27,7 @@ A release is known by the program its SYSTEM.CNF boots. An unknown one is refuse
 | `game/st_release_pages.c` | the pages laid out as the Japanese program has them: the areas, the creature book, EQUIP INFO |
 | `game/units/vs/vs_release_hud.c` | versus mode's banners and the fighters' names |
 | `port/platform/names_glyphs.h` | the characters of its fonts (docs/NAMES.md) |
+| `port/include/port/voice_disc.h` | the voices of the other disc ("Undub") |
 | `port/sdk/cd.c`, `find_absent` | the files it has not: AGETEC.STR is passed over, the staff roll's extra pages are empty |
 
 The coordinates in the tables are the Japanese program's own, read from its ST.EXE and VS.EXE. Every page of the pause
@@ -49,14 +50,29 @@ STAT.T's missing member 10.
 - The controls: Cross confirms and examines, Circle goes back and has the quick items. F1 > Controls > Japanese Controls
   changes them over, as the Japanese program has them (docs/CONTROLS.md section 1).
 - The colours of words, and the layout of zeptar's own screens, such as Merged Equipment.
-- zeptar's own menus, which are in English. They show the disc's names in Japanese.
 - The memory card's file names, so a save made with one disc loads with the other.
 
 Weights are shown in kilograms, as the disc's words say; the North American program shows pounds.
 
+zeptar's own menus are in the disc's language unless F1 > General > Language says otherwise (docs/F1_MENU.md, "Languages").
+
+## Undub
+
+The voices of one release with the text of the other: Japanese voices with the North American disc, or English voices with
+the Japanese disc. The second disc (the "voice disc" in the code) gives the voices, the first everything else. Both discs are needed. It is chosen in the launcher (`zeptar-launcher --launcher`: "Undub (Japanese voices)", or "English voices" with the Japanese disc) and
+remembered in the data folder; `--voices-from FILE` plays one once and `--voices-from none` plays without.
+
+- It gives the files of `\ST\XA0` and `\ST\XA1` and its ST.EXE's table of the voices' lengths (the two releases' lines differ in
+  length). `port/platform/voice_disc.c` puts its sectors after the first disc's, so the game finds them as its own.
+- The ending movie has its sound in it, so its voice is the first disc's.
+- The two must be different releases, and the voice disc a `.cue`/`.bin`: an `.iso` lacks the voices' raw sectors.
+- The remembered voice disc is used with the remembered disc only. A disc played once by `--disc` has its own voices.
+- When it cannot be read the game starts with its own voices, and the launcher's home page says why.
+
 ## Save states and mods
 
-A save state holds pictures and words of the disc, so it loads only with the release it was made with. Ordinary saves
+A save state holds pictures and words of the disc, so it loads only with the release it was made with, and with the
+same voice disc or none. Ordinary saves
 and quick saves have no such limit; a quick save made with the other disc loads without its exact state.
 
 Mods' texts are written with the Japanese fonts' Latin letters, which are wider in the 320-wide pages: a long name may

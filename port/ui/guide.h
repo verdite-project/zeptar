@@ -46,10 +46,12 @@ const char *guide_topic_id(int topic);
 // the topic of that id, or -1
 int guide_topic_of(const char *id);
 std::vector<GuideBlock> guide_blocks(int topic);
+// its lines as written, in English (the translations' test, port/text/tests/)
+std::vector<std::string> guide_lines(int topic);
 
 // a key's picture for an action (PORT_ACT_*): the player menu's key_rml of its binding; empty for none
 typedef std::string (*GuideKeyRml)(int action);
-// the topic's page as RML for the player menu (menu.rcss "The Guide"): its title, summary, subheadings, bullets and
+// the topic's page in the menus' language (port/include/port/ui_text.h) as RML for the player menu (menu.rcss "The Guide"): its title, summary, subheadings, bullets and
 // tables, keys as pictures (key)
 std::string guide_topic_rml(int topic, GuideKeyRml key);
 // a line as plain text: marks dropped, a key as its first binding's name in brackets ("[F6]") through `binding`
@@ -57,7 +59,7 @@ std::string guide_topic_rml(int topic, GuideKeyRml key);
 typedef const char *(*GuideBinding)(int action);
 std::string guide_plain(const std::string &text, GuideBinding binding);
 
-// what is wrong with the topics' markup (a table's rows of different lengths, a topic without its summary first, an
+// what is wrong with the topics' markup in the menus' language (a table's rows of different lengths, a topic without its summary first, an
 // unknown name or key, a mark left open), one problem a line; empty when every topic is well formed (the unit test)
 std::string guide_check();
 

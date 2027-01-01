@@ -7,6 +7,8 @@
 #ifndef PORT_DISC_RELEASE_H
 #define PORT_DISC_RELEASE_H
 
+#include <port/disc.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -39,8 +41,8 @@ const PortDiscRelease *port_disc_release_by_boot(const char *boot);
 
 /* The program SYSTEM.CNF's text boots ("SLUS_008.63"), into `out`; 0 when it names one */
 int port_disc_boot_program(const char *system_cnf, unsigned int size, char *out, unsigned int out_size);
-/* The same of the open disc: 0, -1 without a SYSTEM.CNF, -2 when it names no program */
-int port_disc_boot_program_read(char *out, unsigned int out_size);
+/* The same of a disc's files: 0, -1 without a SYSTEM.CNF, -2 when it names no program */
+int port_disc_boot_program_read(const PortDiscFiles *files, char *out, unsigned int out_size);
 
 /* Looks which release the open disc is, once it is opened: 0, or -1 when it is none of the table's */
 int port_disc_release_read(void);
@@ -54,9 +56,10 @@ unsigned int port_disc_hash(const unsigned char *bytes, unsigned int size);
  * (save states); 0 with North America's */
 unsigned int port_disc_release_mark(void);
 
-/* The voices' lengths of the open disc's release, in the XA's sectors: 1 when the disc has its own and they are the
- * known ones, 0 when the program's hold (`out` is left alone) */
-int port_disc_voice_lengths(unsigned int out[PORT_VOICE_FILES][PORT_VOICE_CHANNELS]);
+/* The voices' lengths of `release`, read from its disc's files, in the XA's sectors: 1 when the disc has its own and
+ * they are the known ones, 0 when the program's hold (`out` is left alone) */
+int port_disc_voice_lengths(const PortDiscFiles *files, const PortDiscRelease *release,
+    unsigned int out[PORT_VOICE_FILES][PORT_VOICE_CHANNELS]);
 
 #ifdef __cplusplus
 }

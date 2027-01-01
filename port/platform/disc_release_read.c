@@ -10,12 +10,12 @@
 #define SECTOR_DATA 12u /* where port_disc_read_raw's bytes have the sector's data */
 #define VOICE_BYTES (PORT_VOICE_FILES * PORT_VOICE_CHANNELS * 4u)
 
-int port_disc_boot_program_read(char *out, unsigned int out_size) {
+int port_disc_boot_program_read(const PortDiscFiles *files, char *out, unsigned int out_size) {
     unsigned char raw[2340];
     unsigned int lba, size;
 
     /* (its first sector: SYSTEM.CNF is a few dozen bytes) */
-    if (port_disc_find("\\SYSTEM.CNF;1", &lba, &size) != 0 || port_disc_read_raw(lba, raw) != 0) {
+    if (files->find("\\SYSTEM.CNF;1", &lba, &size) != 0 || files->read_raw(lba, raw) != 0) {
         return -1;
     }
     size = size > SECTOR_BYTES ? SECTOR_BYTES : size;
@@ -23,10 +23,11 @@ int port_disc_boot_program_read(char *out, unsigned int out_size) {
 }
 
 int port_disc_release_read(void) {
+    static const PortDiscFiles open_disc = { port_disc_find, port_disc_read_raw };
     char boot[64];
     const PortDiscRelease *found = NULL;
 
-    if (port_disc_boot_program_read(boot, sizeof boot) == 0) {
+    if (port_disc_boot_program_read(&open_disc, boot, sizeof boot) == 0) {
         found = port_disc_release_by_boot(boot);
     }
     port_disc_release_use(found != NULL ? found : port_disc_release_at(0));
@@ -39,10 +40,10 @@ int port_disc_release_read(void) {
 }
 
 /* `size` bytes of a file at `at`; 0 when all were read */
-static int read_part(const char *path, unsigned int at, unsigned char *out, unsigned int size) {
+static int read_part(const PortDiscFiles *files, const char *path, unsigned int at, unsigned char *out, unsigned int size) {
     unsigned int lba, file_size;
 
-    if (port_disc_find(path, &lba, &file_size) != 0 || at > file_size || size > file_size - at) {
+    if (files->find(path, &lba, &file_size) != 0 || at > file_size || size > file_size - at) {
         return -1;
     }
     while (size > 0) {
@@ -50,7 +51,7 @@ static int read_part(const char *path, unsigned int at, unsigned char *out, unsi
         unsigned int from = at % SECTOR_BYTES;
         unsigned int part = size < SECTOR_BYTES - from ? size : SECTOR_BYTES - from;
 
-        if (port_disc_read_raw(lba + at / SECTOR_BYTES, raw) != 0) {
+        if (files->read_raw(lba + at / SECTOR_BYTES, raw) != 0) {
             return -1;
         }
         memcpy(out, raw + SECTOR_DATA + from, part);
@@ -61,8 +62,8 @@ static int read_part(const char *path, unsigned int at, unsigned char *out, unsi
     return 0;
 }
 
-int port_disc_voice_lengths(unsigned int out[PORT_VOICE_FILES][PORT_VOICE_CHANNELS]) {
-    const PortDiscRelease *release = port_disc_release();
+int port_disc_voice_lengths(const PortDiscFiles *files, const PortDiscRelease *release,
+    unsigned int out[PORT_VOICE_FILES][PORT_VOICE_CHANNELS]) {
     unsigned char bytes[VOICE_BYTES];
     const unsigned char *b = bytes;
     int file, channel;
@@ -70,7 +71,7 @@ int port_disc_voice_lengths(unsigned int out[PORT_VOICE_FILES][PORT_VOICE_CHANNE
     if (release->voice_lengths_at == 0) {
         return 0;
     }
-    if (read_part("\\ST.EXE", release->voice_lengths_at, bytes, sizeof bytes) != 0 ||
+    if (read_part(files, "\\ST.EXE", release->voice_lengths_at, bytes, sizeof bytes) != 0 ||
         port_disc_hash(bytes, sizeof bytes) != release->voice_lengths_hash) {
         port_log("[disc] the voices' lengths are not where %s has them: North America's are used\n", release->serial);
         return 0;

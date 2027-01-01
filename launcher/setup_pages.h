@@ -16,5 +16,10 @@ namespace launcher {
 // in; then checked and remembered by the game (zeptar --check-disc). `first_disc`, if given (--disc), is checked as
 // the page opens. Answers next once the game has a disc it can play.
 std::unique_ptr<SetupPage> make_disc_page(DataStatus &status, std::string first_disc);
+// Another disc in place of the one the game has. Cancel answers next with `status` as it was.
+std::unique_ptr<SetupPage> make_change_disc_page(DataStatus &status);
+// Undub: the other release's disc, for its voices (docs/DISCS.md; undub.h; zeptar --check-voice-disc). Cancel answers
+// next with `status` as it was.
+std::unique_ptr<SetupPage> make_voice_disc_page(DataStatus &status);
 
 } // namespace launcher

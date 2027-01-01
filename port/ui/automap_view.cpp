@@ -35,6 +35,7 @@
 
 extern "C" {
 extern unsigned int port_vblank_count;
+#include <port/ui_text.h>
 #include <port/automap.h>
 #include <port/cheats.h>
 #include <port/cinematic.h>
@@ -1320,6 +1321,11 @@ void draw_markers(ImDrawList *dl, const PortAutomapPlan *p, const View &v, ImVec
             label.resize(dash);
         }
         float indent = text_width("To ", t);
+        if (port_menu_language() == PORT_LANGUAGE_JAPANESE && !second.empty()) {
+            label.erase(0, 3); // ("FIRE WORLD" / "to BURNING CAVERN": the word for "to" comes last)
+            second.insert(0, "To ");
+            indent = 0.0f;
+        }
         float line_h = 12.0f * t;
         ImVec2 ext(text_width(label.c_str(), t), line_h);
         if (!second.empty()) {

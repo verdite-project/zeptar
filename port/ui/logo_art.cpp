@@ -22,15 +22,6 @@ uint32_t read_u32(std::span<const uint8_t> bytes, size_t at) {
            uint32_t(bytes[at + 3]) << 24;
 }
 
-std::optional<ArtImage> carried_picture(std::string_view name) {
-    for (int i = 0; i < ui_file_count; i++) {
-        if (name == ui_files[i].name) {
-            return read_carried_picture({ui_files[i].data, ui_files[i].size});
-        }
-    }
-    return std::nullopt;
-}
-
 bool take_prefix(std::string_view &text, std::string_view prefix) {
     if (text.substr(0, prefix.size()) != prefix) {
         return false;
@@ -90,6 +81,15 @@ std::optional<ArtImage> logo_art(std::string_view source) {
         return std::nullopt;
     }
     return shrunk_to_width(std::move(*picture), width_px);
+}
+
+std::optional<ArtImage> carried_picture(std::string_view name) {
+    for (int i = 0; i < ui_file_count; i++) {
+        if (name == ui_files[i].name) {
+            return read_carried_picture({ui_files[i].data, ui_files[i].size});
+        }
+    }
+    return std::nullopt;
 }
 
 std::optional<ArtImage> read_carried_picture(std::span<const uint8_t> file) {

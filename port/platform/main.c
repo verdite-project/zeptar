@@ -23,6 +23,8 @@
 #include <port/disc_check.h>
 #include <port/disc_fixes.h>
 #include <port/disc_release.h>
+#include <port/ui_text.h>
+#include <port/voice_disc.h>
 #include <port/gameplay.h>
 #include <port/cheats.h>
 #include <port/fuzz.h>
@@ -63,6 +65,9 @@ int port_timing_load(const char *path);
 static void usage(void) {
     fprintf(stderr,
         "usage: zeptar --disc <Shadow Tower (USA).cue|.bin|.iso> [options]\n"
+        "  --voices-from FILE|none  undub: the voices of this disc (.cue or .bin), the other release's, with the text\n"
+        "                    of --disc (docs/DISCS.md). Default: the one chosen in the launcher, when the disc is\n"
+        "                    the remembered one too\n"
         "  --frames N        stop after N main-loop frames (default 0: run on)\n"
         "  --max-vblanks N   stop with exit code 2 if N vblanks pass first (default 0: never)\n"
         "  -v, --verbose     log each SDK stub's first call and the images\n"
@@ -108,7 +113,9 @@ static void usage(void) {
         "accepted by --check-disc is played (disc.txt in the data folder).\n"
         "For the launcher (docs/LAUNCHER.md), each printing \"@key value\" lines and exiting:\n"
         "  --data-status     the data folder and the remembered disc, and whether it is still the game's\n"
-        "  --check-disc PATH is PATH the game's disc (Shadow Tower, SLUS-00863 or SLPS-01420); if so, remember it\n");
+        "  --check-disc PATH is PATH the game's disc (Shadow Tower, SLUS-00863 or SLPS-01420); if so, remember it\n"
+        "  --check-voice-disc PATH  is PATH another release than the remembered disc; if so, remember it for its voices\n"
+        "  --forget-voice-disc  the disc's own voices again\n");
     fputs(audio_usage(), stderr);
     fputs(port_mods_usage(), stderr);
     fputs("  --invincible      the player is not hurt (a fall still kills): for looking at an area from the editor\n", stderr);
@@ -256,19 +263,45 @@ static void absolute_path(const char *path, char *out, size_t size) {
 #endif
 }
 
-/* --data-status: the data folder, the remembered disc and whether it still is the game's */
+/* The remembered voice disc and whether it still is one for the open disc (docs/LAUNCHER.md) */
+static void report_voice_disc(void) {
+    char disc[1100], why[512];
+
+    if (port_voice_disc_remembered(disc, sizeof disc) != 0) {
+        return;
+    }
+    report_line("voice-disc", disc);
+    port_disc_release_read();
+    if (port_voice_disc_open(disc, why, sizeof why) != 0) {
+        report_line("voice-disc-error", why);
+    }
+    port_voice_disc_close();
+}
+
+/* --data-status: the data folder, the remembered disc and whether it still is the game's, the menus' language */
 static int command_data_status(void) {
-    char folder[1100], disc[1100], why[512];
+    char folder[1100], disc[1100], why[512], settings[1200];
+    int language_known;
 
     port_data_folder(folder, sizeof folder, NULL, 1);
     report_line("user-folder", folder);
+    snprintf(settings, sizeof settings, "%s/settings.ini", folder);
+    port_menu_language_read(settings);
+    language_known = strcmp(port_menu_language_setting(), "auto") != 0;
     if (port_disc_remembered(disc, sizeof disc) == 0) {
         report_line("disc", disc);
         if (port_disc_check(disc, why, sizeof why) == 0) {
             report_line("disc-ok", "");
+            port_disc_release_read();
+            report_line("disc-language", port_disc_release()->language == PORT_LANGUAGE_JAPANESE ? "ja" : "en");
+            language_known = 1;
         } else {
             report_line("disc-error", why);
         }
+        report_voice_disc();
+    }
+    if (language_known) { /* (else the launcher asks the system) */
+        report_line("menu-language", port_menu_language() == PORT_LANGUAGE_JAPANESE ? "ja" : "en");
     }
     report_line("done", "");
     return 0;
@@ -293,6 +326,68 @@ static int command_check_disc(const char *path) {
     return 0;
 }
 
+/* --check-voice-disc PATH: can its voices be heard with the remembered disc; if so it is remembered for them */
+static int command_check_voice_disc(const char *path) {
+    char full[1100], disc[1100], why[512];
+
+    absolute_path(path, full, sizeof full);
+    report_line("progress", "0.5 Checking the disc");
+    if (port_disc_remembered(disc, sizeof disc) != 0) {
+        report_line("error", "Choose the game's disc first.");
+        return 1;
+    }
+    if (port_disc_check(disc, why, sizeof why) != 0) {
+        report_line("error", why);
+        return 1;
+    }
+    port_disc_release_read();
+    if (port_voice_disc_open(full, why, sizeof why) != 0) {
+        report_line("error", why);
+        return 1;
+    }
+    port_voice_disc_close();
+    if (port_voice_disc_remember(full) != 0) {
+        report_line("error", "The disc is the right one, but Zeptar's data folder cannot be written.");
+        return 1;
+    }
+    report_line("voice-disc", full);
+    report_line("done", "");
+    return 0;
+}
+
+/* --forget-voice-disc */
+static int command_forget_voice_disc(void) {
+    if (port_voice_disc_remember(NULL) != 0) {
+        report_line("error", "Zeptar's data folder cannot be written.");
+        return 1;
+    }
+    report_line("done", "");
+    return 0;
+}
+
+/* The voice disc given, else (`remembered`: the disc is the remembered one) the remembered one, opened; 0 when there is
+ * nothing wrong with one given */
+static int open_voice_disc(int remembered) {
+    static char path[1100];
+    char why[512];
+    const char *given = port_options.voice_disc;
+
+    if (given == NULL && remembered && port_voice_disc_remembered(path, sizeof path) == 0) {
+        if (port_voice_disc_open(path, why, sizeof why) != 0) {
+            port_log("[disc] %s: %s The disc's own voices are heard\n", path, why);
+        }
+        return 0;
+    }
+    if (given == NULL || strcmp(given, "none") == 0) {
+        return 0;
+    }
+    if (port_voice_disc_open(given, why, sizeof why) != 0) {
+        fprintf(stderr, "[disc] --voices-from %s: %s\n", given, why);
+        return -1;
+    }
+    return 0;
+}
+
 static void port_programs_run_entry(void) {
     port_programs_run();
 }
@@ -301,6 +396,7 @@ int main(int argc, char **argv) {
     const char *dump_names = NULL;
     const char *mod_changes = NULL;
     const char *area_export = NULL;
+    int disc_remembered = 0;
     int card_given[2] = {0, 0}; /* --card, --card2 was given (a file, or none) */
 
     if (getenv("ZEPTAR_LAUNCHER") != NULL) {
@@ -319,6 +415,12 @@ int main(int argc, char **argv) {
         if (strcmp(argv[i], "--check-disc") == 0 && i + 1 < argc) {
             return command_check_disc(argv[i + 1]);
         }
+        if (strcmp(argv[i], "--check-voice-disc") == 0 && i + 1 < argc) {
+            return command_check_voice_disc(argv[i + 1]);
+        }
+        if (strcmp(argv[i], "--forget-voice-disc") == 0) {
+            return command_forget_voice_disc();
+        }
     }
     if (argc == 3 && strcmp(argv[1], PORT_SETUP_PREVIEW_CHILD) == 0) {
         return port_setup_preview_run(argv[2], port_programs_run_entry);
@@ -329,6 +431,8 @@ int main(int argc, char **argv) {
 
         if (strcmp(arg, "--disc") == 0 && i + 1 < argc) {
             port_options.disc = argv[++i];
+        } else if (strcmp(arg, "--voices-from") == 0 && i + 1 < argc) {
+            port_options.voice_disc = argv[++i];
         } else if (strcmp(arg, "--frames") == 0 && i + 1 < argc) {
             port_options.frames = (int)strtol(argv[++i], NULL, 10);
         } else if (strcmp(arg, "--max-vblanks") == 0 && i + 1 < argc) {
@@ -464,6 +568,7 @@ int main(int argc, char **argv) {
 
         if (port_disc_remembered(remembered, sizeof remembered) == 0) {
             port_options.disc = remembered;
+            disc_remembered = 1;
         }
     }
     if (port_options.disc == NULL) {
@@ -487,6 +592,9 @@ int main(int argc, char **argv) {
     }
     if (area_export != NULL) {
         return port_area_export(area_export) == 0 ? 0 : 1;
+    }
+    if (open_voice_disc(disc_remembered) != 0) {
+        return 1;
     }
     port_disc_ahead_start(port_options.headless);
     port_mods_open(port_options.headless); /* (before anything reads the disc's files) */

@@ -747,6 +747,13 @@ enable_language(CXX)
 add_library(st_disc_release STATIC port/platform/disc_release.c)
 target_include_directories(st_disc_release PUBLIC port/include)
 target_compile_options(st_disc_release PRIVATE -Wall -Wextra)
+# the words of Zeptar's own screens in the player's language (port/include/port/ui_text.h, docs/F1_MENU.md "Languages")
+file(GLOB ST_TRANSLATIONS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/port/text/japanese*.cpp)
+add_library(st_ui_text STATIC port/text/ui_text.cpp port/text/menu_language.c port/text/pixel_glyphs.c ${ST_TRANSLATIONS})
+target_include_directories(st_ui_text PUBLIC port/include port/text)
+target_link_libraries(st_ui_text PUBLIC st_disc_release)
+set_target_properties(st_ui_text PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+target_compile_options(st_ui_text PRIVATE -Wall -Wextra -Wshadow)
 add_library(st_mods_core STATIC port/mods/archive.cpp port/mods/delta.cpp port/mods/disc_files.cpp port/mods/mod_list.cpp port/mods/mod_settings.cpp port/mods/mod_pages.cpp
     port/mods/added_textures.cpp port/mods/held_weapon.cpp port/mods/message_table.cpp port/mods/model_parts.cpp port/mods/mod_package.cpp port/mods/zip_file.cpp
     port/mods/new_items.cpp port/mods/kept_items.cpp port/mods/new_areas.cpp port/mods/new_magic.cpp port/mods/tim_colours.cpp port/mods/new_game.cpp
@@ -794,7 +801,9 @@ add_library(st_platform STATIC
     port/platform/disc.c
     port/platform/disc_check.c
     port/platform/disc_fixes.c
+    port/platform/disc_image.c
     port/platform/disc_release_read.c
+    port/platform/voice_disc.c
     port/platform/fiber.c
     port/platform/host.c
     port/platform/images.c
@@ -901,8 +910,9 @@ if(ST_SDL3)
     st_ui_files(${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     set(ST_PLAYER_MENU_SOURCES port/ui/player_menu.cpp port/ui/player_rows.cpp port/ui/general_rows.cpp port/ui/mod_page.cpp
         port/ui/menu_model.cpp port/ui/save_text.cpp
-        port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/key_caps.cpp port/ui/button_art.cpp port/ui/button_letters.cpp port/ui/rml_imgui.cpp
+        port/ui/game_art.cpp port/ui/game_font.cpp port/ui/menu_fonts.cpp port/ui/text_fonts.cpp port/ui/key_caps.cpp port/ui/button_art.cpp port/ui/button_letters.cpp port/ui/rml_imgui.cpp
         port/ui/logo_art.cpp
+        port/ui/flag_art.cpp
         port/ui/pad_glyphs.cpp port/ui/map_style.cpp port/ui/setup.cpp port/ui/setup_preview.cpp port/ui/save_screen.cpp port/ui/save_view.cpp
         port/ui/hud_canvas.cpp port/ui/hud_art.cpp port/ui/hud_view.cpp port/ui/stats_sheet.cpp port/ui/stats_names.cpp
         port/ui/stats_view.cpp port/ui/page_words_view.cpp port/ui/versus_view.cpp
@@ -913,8 +923,8 @@ if(ST_SDL3)
     set_source_files_properties(${ST_PLAYER_MENU_SOURCES} PROPERTIES
         COMPILE_OPTIONS "-std=c++20;-Wall;-Wextra"
         INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/port/ui")
-    # (menu_fonts.cpp makes RmlUi's FreeType font engine itself, from its source folder)
-    set_property(SOURCE port/ui/menu_fonts.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+    # (text_fonts.cpp makes RmlUi's FreeType font engine itself, from its source folder)
+    set_property(SOURCE port/ui/text_fonts.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
         "${CMAKE_SOURCE_DIR}/third_party/rmlui/Source/Core")
     target_link_libraries(st_platform PUBLIC st_rmlui)
     # the release check's kept answer (update.json) and the request for an update (update-request.json): the
@@ -982,7 +992,7 @@ add_subdirectory(${ST_VERDOT_SOURCE}/title ${CMAKE_BINARY_DIR}/verdot_title EXCL
 add_subdirectory(${ST_VERDOT_SOURCE}/pictures ${CMAKE_BINARY_DIR}/verdot_pictures EXCLUDE_FROM_ALL)
 target_link_libraries(verdot_title PRIVATE st_cjson)
 target_link_libraries(st_platform PRIVATE verdot_sound verdot_title verdot_pictures)
-target_link_libraries(st_platform PUBLIC st_disc_release st_mods_core st_area_core st_scripts_core st_plugins_core)
+target_link_libraries(st_platform PUBLIC st_ui_text st_disc_release st_mods_core st_area_core st_scripts_core st_plugins_core)
 # the save states' writer thread (port/platform/savestate.c)
 find_package(Threads REQUIRED)
 target_link_libraries(st_platform PUBLIC Threads::Threads)
@@ -1130,6 +1140,7 @@ endif()
 add_test(NAME st_automap_test COMMAND st_automap_test)
 add_executable(st_osd_test port/platform/tests/test_osd.c port/platform/osd.c port/platform/screen_texts.c)
 target_include_directories(st_osd_test PRIVATE port/include)
+target_link_libraries(st_osd_test PRIVATE st_ui_text)
 add_test(NAME st_osd_test COMMAND st_osd_test)
 # the HUD's fade when idle: its timing (port/platform/hud_fade.c)
 add_executable(st_hud_fade_test port/platform/tests/test_hud_fade.c port/platform/hud_fade.c)
@@ -1139,12 +1150,13 @@ add_test(NAME st_hud_fade_test COMMAND st_hud_fade_test)
 # the names decoder (port/platform/names.c, docs/NAMES.md) on a made-up STAT.T; st_names_disc below
 add_executable(st_names_test port/platform/tests/test_names.c
     port/platform/names.c port/platform/names_glyphs.c port/platform/disc_release.c port/platform/disc_release_read.c
-    port/menu/release_text.c port/platform/disc.c)
+    port/menu/release_text.c port/platform/disc.c port/platform/disc_image.c)
 target_include_directories(st_names_test PRIVATE port/include)
 target_compile_options(st_names_test PRIVATE -Wall -Wextra)
+target_link_libraries(st_names_test PRIVATE st_ui_text)
 add_test(NAME st_names_test COMMAND st_names_test)
 # the save picture that is the program's icon (port/platform/card_icon.c) on a made-up one; st_card_icon_disc below
-add_executable(st_card_icon_test port/platform/tests/test_card_icon.c port/platform/card_icon.c port/platform/disc.c
+add_executable(st_card_icon_test port/platform/tests/test_card_icon.c port/platform/card_icon.c port/platform/disc.c port/platform/disc_image.c
     port/platform/disc_release.c port/platform/disc_release_read.c)
 target_include_directories(st_card_icon_test PRIVATE port/include)
 target_compile_options(st_card_icon_test PRIVATE -Wall -Wextra)
@@ -1208,8 +1220,8 @@ function(st_fuzz_target name)
         set_tests_properties(fuzz_corpus_${name} PROPERTIES DISABLED ON) # (tools/fuzz/fuzz.py --targets runs them)
     endif()
 endfunction()
-st_fuzz_target(disc_image port/platform/disc.c)
-st_fuzz_target(names port/platform/names.c port/platform/names_glyphs.c port/platform/disc_release.c port/menu/release_text.c port/platform/disc.c)
+st_fuzz_target(disc_image port/platform/disc.c port/platform/disc_image.c)
+st_fuzz_target(names port/platform/names.c port/text/pixel_glyphs.c port/platform/names_glyphs.c port/platform/disc_release.c port/menu/release_text.c port/platform/disc.c port/platform/disc_image.c)
 st_fuzz_target(save_files port/tests/fuzz/save_files_stubs.c port/platform/save_file.c port/platform/state_file.c
     port/platform/mods_part.c port/platform/lz4_block.c port/platform/run_clock.c)
 add_library(fuzz_memory_card_game OBJECT port/tests/fuzz/memory_card_game.c)
@@ -1310,12 +1322,12 @@ target_link_libraries(st_scripts_project_test PRIVATE st_scripts_core)
 set_target_properties(st_scripts_project_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 add_test(NAME st_scripts_project_test COMMAND st_scripts_project_test ${CMAKE_CURRENT_BINARY_DIR}/scripts_project_test)
 # mods' files on a made-up disc; with the game's (st_mods_disc below), every archive of it
-add_executable(st_mods_disc_test port/mods/tests/test_disc_files.cpp port/platform/disc.c)
+add_executable(st_mods_disc_test port/mods/tests/test_disc_files.cpp port/platform/disc.c port/platform/disc_image.c)
 target_link_libraries(st_mods_disc_test PRIVATE st_mods_core)
 set_target_properties(st_mods_disc_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 add_test(NAME st_mods_disc_test COMMAND st_mods_disc_test)
 # an area's lists, made up; with the game's disc (st_area_disc below), every area's
-add_executable(st_area_test port/area_file/tests/test_area_file.cpp port/platform/disc.c)
+add_executable(st_area_test port/area_file/tests/test_area_file.cpp port/platform/disc.c port/platform/disc_image.c)
 target_link_libraries(st_area_test PRIVATE st_area_core st_mods_core)
 set_target_properties(st_area_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 add_test(NAME st_area_test COMMAND st_area_test)
@@ -1324,7 +1336,7 @@ target_link_libraries(st_area_new_test PRIVATE st_area_core)
 set_target_properties(st_area_new_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_compile_options(st_area_new_test PRIVATE -Wall -Wextra -Wshadow)
 add_test(NAME st_area_new_test COMMAND st_area_new_test)
-add_executable(st_area_map_test port/area_file/tests/test_area_map.cpp port/platform/disc.c)
+add_executable(st_area_map_test port/area_file/tests/test_area_map.cpp port/platform/disc.c port/platform/disc_image.c)
 target_link_libraries(st_area_map_test PRIVATE st_area_core st_mods_core)
 set_target_properties(st_area_map_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_compile_options(st_area_map_test PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wshadow>)
@@ -1357,7 +1369,7 @@ add_test(NAME st_quick_interactions_test COMMAND st_quick_interactions_test)
 if(ST_SDL3)
     add_executable(st_player_menu_test port/ui/tests/test_player_menu.cpp port/ui/menu_model.cpp port/ui/game_art.cpp
         port/ui/key_caps.cpp port/ui/button_art.cpp port/ui/button_letters.cpp port/ui/pad_glyphs.cpp
-        port/platform/disc.c port/platform/disc_release.c port/platform/menu_sound_finish.c)
+        port/platform/disc.c port/platform/disc_image.c port/platform/disc_release.c port/platform/menu_sound_finish.c)
     # (SDL3's headers for its controller types' numbers, pad_glyphs.cpp; nothing of SDL is linked)
     target_include_directories(st_player_menu_test PRIVATE port/include port/ui
         $<TARGET_PROPERTY:SDL3::SDL3,INTERFACE_INCLUDE_DIRECTORIES>)
@@ -1367,14 +1379,14 @@ if(ST_SDL3)
     # the button pictures in the game's style (port/ui/button_art.h): the blanks recovered from a made-up menu page,
     # and every key's, mouse button's and controller button's picture drawn on them
     add_executable(st_button_art_test port/ui/tests/test_button_art.cpp port/ui/button_art.cpp
-        port/ui/button_letters.cpp port/ui/key_caps.cpp port/ui/pad_glyphs.cpp port/ui/game_art.cpp port/platform/disc.c port/platform/disc_release.c)
+        port/ui/button_letters.cpp port/ui/key_caps.cpp port/ui/pad_glyphs.cpp port/ui/game_art.cpp port/platform/disc.c port/platform/disc_image.c port/platform/disc_release.c)
     target_include_directories(st_button_art_test PRIVATE port/include port/ui
         $<TARGET_PROPERTY:SDL3::SDL3,INTERFACE_INCLUDE_DIRECTORIES>)
     set_target_properties(st_button_art_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_button_art_test PRIVATE -Wall -Wextra)
     add_test(NAME st_button_art_test COMMAND st_button_art_test)
     # the menu's logo (port/ui/logo_art.h): the carried pictures, cut files, and the picture made smaller
-    add_executable(st_logo_art_test port/ui/tests/test_logo_art.cpp port/ui/logo_art.cpp
+    add_executable(st_logo_art_test port/ui/tests/test_logo_art.cpp port/ui/logo_art.cpp port/ui/flag_art.cpp
         ${CMAKE_BINARY_DIR}/gen/ui_files.cpp)
     target_include_directories(st_logo_art_test PRIVATE port/include port/ui)
     set_target_properties(st_logo_art_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
@@ -1403,7 +1415,16 @@ if(ST_SDL3)
     target_include_directories(st_guide_test PRIVATE port/include port/ui)
     set_target_properties(st_guide_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_guide_test PRIVATE -Wall -Wextra)
+    target_link_libraries(st_guide_test PRIVATE st_ui_text)
     add_test(NAME st_guide_test COMMAND st_guide_test)
+    # the translations (port/text/ui_text.h): how texts are looked up, the tables well formed, and none of the settings',
+    # presets' or Guide's words left out
+    add_executable(st_ui_text_test port/text/tests/test_ui_text.cpp port/ui/menu_tables.cpp port/ui/guide.cpp)
+    target_include_directories(st_ui_text_test PRIVATE port/include port/ui)
+    set_target_properties(st_ui_text_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_compile_options(st_ui_text_test PRIVATE -Wall -Wextra)
+    target_link_libraries(st_ui_text_test PRIVATE st_ui_text)
+    add_test(NAME st_ui_text_test COMMAND st_ui_text_test)
     # the game's font in the menu's ImGui atlas, over a switch of the Graphics API (port/ui/game_look.h)
     add_executable(st_game_look_test port/ui/tests/test_game_look.cpp port/ui/game_look.cpp)
     target_include_directories(st_game_look_test PRIVATE port/include port/ui)
@@ -1415,6 +1436,7 @@ if(ST_SDL3)
     target_include_directories(st_hud_canvas_test PRIVATE port/include port/ui)
     set_target_properties(st_hud_canvas_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_hud_canvas_test PRIVATE -Wall -Wextra)
+    target_link_libraries(st_hud_canvas_test PRIVATE st_ui_text)
     add_test(NAME st_hud_canvas_test COMMAND st_hud_canvas_test)
     # the Load, Save and New Game screens (port/ui/save_screen.h, save_view.h) on made-up saves
     add_executable(st_save_screen_test port/ui/tests/test_save_screen.cpp port/ui/save_screen.cpp port/ui/save_view.cpp
@@ -1423,6 +1445,7 @@ if(ST_SDL3)
         $<TARGET_PROPERTY:SDL3::SDL3,INTERFACE_INCLUDE_DIRECTORIES>)
     set_target_properties(st_save_screen_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_compile_options(st_save_screen_test PRIVATE -Wall -Wextra)
+    target_link_libraries(st_save_screen_test PRIVATE st_ui_text)
     add_test(NAME st_save_screen_test COMMAND st_save_screen_test)
     # the problem report's parts (port/report/tests/test_report.cpp): redaction, the issue link, a log's start and
     # end, a zip read back, a bundle's redaction; the update notice's logic on made-up update.json files
@@ -1462,6 +1485,15 @@ add_executable(st_disc_release_test port/platform/tests/test_disc_release.c port
 target_include_directories(st_disc_release_test PRIVATE port/include)
 target_compile_options(st_disc_release_test PRIVATE -Wall -Wextra)
 add_test(NAME st_disc_release_test COMMAND st_disc_release_test)
+# the image reader and the voice disc (docs/DISCS.md) on two made-up discs; voice_disc_real below
+add_executable(st_voice_disc_test port/platform/tests/test_voice_disc.c port/platform/voice_disc.c port/platform/disc.c
+    port/platform/disc_image.c port/platform/disc_check.c port/platform/disc_release.c port/platform/disc_release_read.c
+    port/platform/data_dir.c)
+target_include_directories(st_voice_disc_test PRIVATE port/include port/platform)
+target_compile_options(st_voice_disc_test PRIVATE -Wall -Wextra)
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test_voice_disc)
+add_test(NAME st_voice_disc_test COMMAND st_voice_disc_test ${CMAKE_BINARY_DIR}/test_voice_disc)
+set_tests_properties(st_voice_disc_test PROPERTIES ENVIRONMENT "ST_DATA_DIR=${CMAKE_BINARY_DIR}/test_voice_disc")
 add_executable(st_release_text_test port/menu/tests/test_release_text.c port/menu/release_text.c)
 target_include_directories(st_release_text_test PRIVATE port/include)
 target_compile_options(st_release_text_test PRIVATE -Wall -Wextra)
@@ -2531,6 +2563,17 @@ if(ST_SDL3)
     st_japanese_disc_test(japanese_menus COMMAND zeptar --disc ${ST_TEST_DISC_JP} --headless --no-audio --skip-frontend
         --max-vblanks 1220 --renderer native --stats-test 300:give:23,301:give:7,302:give:8
         --kbm-events ${CMAKE_SOURCE_DIR}/tools/kbm/stats_pages_equip_events.txt)
+endif()
+# Both discs: the words of one, the voices of the other (docs/DISCS.md)
+if(ST_HAVE_DISC)
+    st_japanese_disc_test(voice_disc_real COMMAND st_voice_disc_test --discs ${ST_TEST_DISC} ${ST_TEST_DISC_JP})
+    st_japanese_disc_test(voice_disc_real_english COMMAND st_voice_disc_test --discs ${ST_TEST_DISC_JP} ${ST_TEST_DISC})
+    st_japanese_disc_test(voice_disc_talk COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar> -DDISC=${ST_TEST_DISC}
+        -DVOICES=${ST_TEST_DISC_JP} -DDIR=${CMAKE_BINARY_DIR}/test_voice_disc/japanese
+        -P ${CMAKE_SOURCE_DIR}/cmake/voice_disc_check.cmake)
+    st_japanese_disc_test(voice_disc_talk_english COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:zeptar>
+        -DDISC=${ST_TEST_DISC_JP} -DVOICES=${ST_TEST_DISC} -DDIR=${CMAKE_BINARY_DIR}/test_voice_disc/english
+        -P ${CMAKE_SOURCE_DIR}/cmake/voice_disc_check.cmake)
 endif()
 # (these two run until their limit, which is no success of its own)
 if(ST_TEST_DISC_JP AND EXISTS "${ST_TEST_DISC_JP}")

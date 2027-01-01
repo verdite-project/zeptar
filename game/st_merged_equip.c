@@ -40,6 +40,7 @@
 #include <port/page_words.h>
 #include <port/release_text.h>
 #include <port/render_record.h>
+#include <port/ui_text.h>
 
 #include "st_merged_equip.h"
 #include "st_release.h"
@@ -80,6 +81,7 @@ void menu_equip_info_page_draw(void);
 
 /* the words are the 320-wide pages' (port/page_words.h): two of this screen's columns to one of theirs */
 #define LETTER 6
+#define KANJI 12 /* a kana or a kanji */
 #define FIGURE_ROOM 12
 
 typedef enum { PAGE_GEAR, PAGE_STATS, PAGE_ATTRIBUTES, PAGES } Page;
@@ -186,13 +188,19 @@ static int letter_width(void) {
     return port_font_cell(port_disc_release()->language, PORT_FONT_WIDE, 4).drawn_w / 2;
 }
 
+/* a label of the port's in the menus' language, and a space after it */
+static int label_width(int english_letters, int japanese_letters) {
+    return port_menu_language() == PORT_LANGUAGE_JAPANESE ? japanese_letters * KANJI + LETTER
+                                                          : (english_letters + 1) * letter_width();
+}
+
 /* DURA and an item's durability after it */
 static void write_labelled_durability(int item, int x, int y) {
     char text[2 * FIGURE_ROOM];
 
     __builtin_snprintf(text, sizeof text, "%d/%d", vis_table_c.types[item].durability, vis_table_c.types[item].max_durability);
     port_page_words(x, y, PORT_INK_DIM, "DURA");
-    port_page_words(x + 5 * letter_width(), y, item_ink(item, 0), text);
+    port_page_words(x + label_width(4, 3), y, item_ink(item, 0), text);
 }
 
 static int is_overloaded(void) {
@@ -218,7 +226,7 @@ static int write_load(int right, int y) {
 static void write_foot_load(void) {
     const int letters = write_load(words_end(), FOOT_Y);
 
-    port_page_words(words_end() - (letters + 4) * letter_width(), FOOT_Y, PORT_INK_DIM, "WGT");
+    port_page_words(words_end() - letters * letter_width() - label_width(3, 2), FOOT_Y, PORT_INK_DIM, "WGT");
 }
 
 static void draw_line(int y) {

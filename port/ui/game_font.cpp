@@ -24,9 +24,9 @@ constexpr int cell_px = 12;         // a cell's height (and a full-width cell's 
 constexpr int space_px = 6;         // a half-width cell
 constexpr int line_px = 14;         // the cell and a pixel above and below
 constexpr int atlas_cell = 14;      // a glyph's place in the atlas (12 and air, so no glyph bleeds into the next)
-constexpr int atlas_columns = 16;
+constexpr int atlas_columns = 32;
 constexpr int first_char = 32, ascii_count = 96; // ASCII 32 .. 127, then the disc's own past ASCII
-constexpr int most_past_ascii = 1024;
+constexpr int most_past_ascii = ST_NAMES_MOST_PAST_ASCII;
 constexpr int max_scale = 15;
 constexpr const char *atlas_prefix = "game-font:";
 

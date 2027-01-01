@@ -17,6 +17,7 @@
 #include "hud_canvas.h"
 #include "player_menu.h"
 #include "stats_sheet.h"
+#include "ui_text.h"
 
 extern "C" {
 #include <port/controls.h>
@@ -124,12 +125,12 @@ std::vector<EquipPage> equip_pages(const StatsSheet &sheet) {
     add_figure_pages(pages, "DEFENSES", "DEFENSES", of_groups(sheet, {StatsGroup::element, StatsGroup::magic}));
     add_figure_pages(pages, "ATTRIBUTES", "ATTRIBUTES", rest);
     add_line_pages(pages, "NOTES", "NOTES", sheet.notes);
-    add_line_pages(pages, "SPECIAL", "SPECIAL", sheet.special);
+    add_line_pages(pages, "Special", "Special", sheet.special); // (versus mode's "SPECIAL" is a move)
     return pages;
 }
 
 void draw_equip_page(Canvas &canvas, int left, const EquipPage &page) {
-    canvas.text_right(Font::page, left + 294, 27, page.heading, Ink::title);
+    canvas.text_right(Font::page, left + 294, 27, ui_text::shown(page.heading), Ink::title);
     int y = 46;
     for (const StatsFigure &figure : page.figures) {
         canvas.text(Font::page, left + 167, y, figure.label, Ink::dim);
@@ -153,7 +154,7 @@ void draw_equip(Canvas &canvas, const StatsSheet &sheet) {
         draw_equip_page(canvas, left, pages[size_t(shown) - 1]);
     }
     hud::prompt(canvas, left + 214, 200, stats_binding(sheet.screen),
-                size_t(shown) < pages.size() ? pages[size_t(shown)].name : "BACK");
+                ui_text::shown(size_t(shown) < pages.size() ? pages[size_t(shown)].name : "BACK"));
 }
 
 // ---- The other screens: a page of its own in the game's window ------------------------------------------------------
@@ -206,7 +207,7 @@ std::vector<PageRow> sheet_rows(const StatsSheet &sheet) {
     add_figures(rows, sheet.figures);
     add_words(notes, sheet.notes);
     if (!sheet.special.empty()) {
-        special.push_back({{}, {Ink::title, "SPECIAL"}});
+        special.push_back({{}, {Ink::title, ui_text::shown("Special")}});
         add_words(special, sheet.special);
     }
     append(rows, notes);
@@ -234,7 +235,7 @@ void draw_page(Canvas &canvas, const StatsSheet &sheet) {
         return;
     }
     if (shown == 0) {
-        hud::prompt(canvas, left + 214, 222, key, "FIGURES");
+        hud::prompt(canvas, left + 214, 222, key, ui_text::shown("FIGURES"));
         return;
     }
     hud::window(canvas, left + 16, 16, 288, 208, 235);
@@ -247,7 +248,7 @@ void draw_page(Canvas &canvas, const StatsSheet &sheet) {
     for (size_t i = from; i < std::min(rows.size(), from + page_rows); i++) {
         draw_page_row(canvas, left, 58 + 13 * int(i - from), rows[i]);
     }
-    hud::prompt(canvas, left + 226, 200, key, shown < count ? "MORE" : "CLOSE");
+    hud::prompt(canvas, left + 226, 200, key, ui_text::shown(shown < count ? "MORE" : "CLOSE"));
 }
 
 // ---- In play: the item held up --------------------------------------------------------------------------------------
@@ -311,7 +312,7 @@ void draw_shop_marks(Canvas &canvas) {
     const int right = screen_left(canvas) + (rows.trade ? 261 : 285);
     for (size_t i = 0; i < rows.worn.size(); i++) {
         if (rows.worn[i]) {
-            canvas.text_right(Font::page, right, 48 + 36 * int(i), "EQUIPPED", Ink::good);
+            canvas.text_right(Font::page, right, 48 + 36 * int(i), ui_text::shown("EQUIPPED"), Ink::good);
         }
     }
 }
@@ -324,7 +325,7 @@ void draw_two_handed(Canvas &canvas) {
     }
     int y = 171;
     for (const char *line : {"TWO-HANDED", "NO SHIELD"}) {
-        canvas.text_middle(Font::page, screen_left(canvas) + 241, y, line, Ink::text);
+        canvas.text_middle(Font::page, screen_left(canvas) + 241, y, ui_text::shown(line), Ink::text);
         y += 13;
     }
 }

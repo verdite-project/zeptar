@@ -27,7 +27,7 @@ typedef struct {
     uint32_t frames;       /* main-loop frames so far (port_frame_hook_calls) */
     int32_t program;       /* PSX.EXE's program index running (0 STR .. 3 ST .. 5 VS) */
     int32_t area;          /* the area whose overlay is installed, or -1 */
-    uint64_t mods;         /* port_mods_fingerprint ^ port_disc_release_mark: what the game may have read */
+    uint64_t mods;         /* port_mods_fingerprint ^ port_disc_release_mark ^ port_voice_disc_mark: what the game may have read */
     uint64_t body_size;
     uint64_t body_hash;    /* state_hash of the body, unpacked */
 } StateHeader;

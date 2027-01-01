@@ -2,6 +2,7 @@
 #include <port/disc_check.h>
 
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -57,10 +58,7 @@ static void releases_text(char *out, size_t size) {
     }
 }
 
-int port_disc_check(const char *path, char *why, size_t why_size) {
-    char program[64], serial[64], releases[128], text[320];
-    int boots;
-    unsigned int lba, bytes;
+int port_disc_check_file(const char *path, char *why, size_t why_size) {
     FILE *f;
 
     if (path == NULL || *path == '\0') {
@@ -77,26 +75,49 @@ int port_disc_check(const char *path, char *why, size_t why_size) {
         return -1;
     }
     fclose(f);
-    if (port_disc_open(path) != 0) {
-        say(why, why_size, ends_with(path, ".cue")
-                               ? "The .bin named in the .cue cannot be opened. Keep both in one folder."
-                               : "Unsupported file. Use a .bin/.cue or .iso disc image.");
-        return -1;
-    }
-    boots = port_disc_boot_program_read(program, sizeof program);
+    return 0;
+}
+
+const char *port_disc_unreadable(const char *path) {
+    return ends_with(path, ".cue") ? "The .bin named in the .cue cannot be opened. Keep both in one folder."
+                                   : "Unsupported file. Use a .bin/.cue or .iso disc image.";
+}
+
+const PortDiscRelease *port_disc_check_release(const PortDiscFiles *files, char *why, size_t why_size) {
+    const PortDiscRelease *release;
+    char program[64], serial[64], releases[128], text[320];
+    const int boots = port_disc_boot_program_read(files, program, sizeof program);
+
     if (boots == -1) {
         say(why, why_size, "That disc has no SYSTEM.CNF, so it is not a PS1 game disc.");
-        return -1;
+        return NULL;
     }
     if (boots != 0) {
         say(why, why_size, "That disc's SYSTEM.CNF names no program, so it is not a PS1 game disc.");
-        return -1;
+        return NULL;
     }
-    if (port_disc_release_by_boot(program) == NULL) {
+    release = port_disc_release_by_boot(program);
+    if (release == NULL) {
         serial_text(program, serial, sizeof serial);
         releases_text(releases, sizeof releases);
         snprintf(text, sizeof text, "Wrong disc (%s). Zeptar requires Shadow Tower for %s.", serial, releases);
         say(why, why_size, text);
+    }
+    return release;
+}
+
+int port_disc_check(const char *path, char *why, size_t why_size) {
+    static const PortDiscFiles files = { port_disc_find, port_disc_read_raw };
+    unsigned int lba, bytes;
+
+    if (port_disc_check_file(path, why, why_size) != 0) {
+        return -1;
+    }
+    if (port_disc_open(path) != 0) {
+        say(why, why_size, port_disc_unreadable(path));
+        return -1;
+    }
+    if (port_disc_check_release(&files, why, why_size) == NULL) {
         return -1;
     }
     if (port_disc_find("\\ST\\COM\\FDAT.T", &lba, &bytes) != 0 || bytes == 0) {
@@ -107,21 +128,26 @@ int port_disc_check(const char *path, char *why, size_t why_size) {
     return 0;
 }
 
-static void remembered_file(char *out, size_t size, int create) {
-    size_t n;
+/* ---- What is remembered ------------------------------------------------------------------------- */
 
-    port_data_folder(out, size - 16, NULL, create);
-    n = strlen(out);
-    snprintf(out + n, size - n, "/disc.txt");
+#define FILE_BYTES 1100
+
+/* the file `name` in the data folder; 0 when it fits */
+static int remembered_file(const char *name, char out[FILE_BYTES], int create) {
+    char folder[FILE_BYTES];
+    int n;
+
+    port_data_folder(folder, sizeof folder, NULL, create);
+    n = snprintf(out, FILE_BYTES, "%s/%s", folder, name);
+    return n > 0 && n < FILE_BYTES ? 0 : -1;
 }
 
-int port_disc_remembered(char *out, size_t size) {
-    char file[1100];
+int port_disc_path_remembered(const char *name, char *out, size_t size) {
+    char file[FILE_BYTES];
     FILE *f;
     size_t n;
 
-    remembered_file(file, sizeof file, 0);
-    f = fopen(file, "rb");
+    f = remembered_file(name, file, 0) == 0 ? fopen(file, "rb") : NULL;
     if (f == NULL) {
         return -1;
     }
@@ -134,16 +160,29 @@ int port_disc_remembered(char *out, size_t size) {
     return n > 0 ? 0 : -1;
 }
 
-int port_disc_remember(const char *path) {
-    char file[1100];
+int port_disc_path_remember(const char *name, const char *path) {
+    char file[FILE_BYTES];
     FILE *f;
     int ok;
 
-    remembered_file(file, sizeof file, 1);
+    if (remembered_file(name, file, 1) != 0) {
+        return -1;
+    }
+    if (path == NULL) {
+        return remove(file) == 0 || errno == ENOENT ? 0 : -1;
+    }
     f = fopen(file, "wb");
     if (f == NULL) {
         return -1;
     }
     ok = fprintf(f, "%s\n", path) > 0;
     return fclose(f) == 0 && ok ? 0 : -1;
+}
+
+int port_disc_remembered(char *out, size_t size) {
+    return port_disc_path_remembered("disc.txt", out, size);
+}
+
+int port_disc_remember(const char *path) {
+    return port_disc_path_remember("disc.txt", path);
 }

@@ -225,6 +225,10 @@ p {
 	margin: 18dp 0 4dp 0;
 }
 
+.disc-buttons {
+	margin: 4dp 0 10dp 0;
+}
+
 .link {
 	display: inline-block;
 	color: #c48460;

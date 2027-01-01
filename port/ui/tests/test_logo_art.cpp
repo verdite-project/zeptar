@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <vector>
 
+#include "flag_art.h"
 #include "logo_art.h"
 
 namespace {
@@ -41,6 +42,17 @@ void test_read() {
     bad = small_file;
     bad[8] = 0; // (no rows)
     CHECK(!read_carried_picture(bad));
+}
+
+void test_flags() {
+    for (const char *country : {"us", "jp"}) {
+        const std::optional<ArtImage> flag = flag_art(flag_source(country, 14));
+        CHECK(flag && flag->height == 14 && flag->width > 14 && flag->rgba.size() == size_t(flag->width) * 14 * 4);
+    }
+    CHECK(flag_source("jp", 14) == "flag:jp:14");
+    for (const char *none : {"flag:xx:14", "flag:us", "flag:us:", "flag:us:0", "flag:us:-3", "flag:us:14x", "logo:word:14", ""}) {
+        CHECK(!flag_art(none));
+    }
 }
 
 void test_shrink() {
@@ -109,6 +121,7 @@ void test_sources() {
 int main() {
     test_read();
     test_shrink();
+    test_flags();
     test_carried_logos();
     test_sources();
     if (failures == 0) {

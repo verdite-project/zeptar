@@ -7,6 +7,7 @@
 #include <string>
 
 #include "guide.h"
+#include <port/ui_text.h>
 
 static int failures;
 
@@ -65,6 +66,14 @@ int main() {
     CHECK(panels.find("<kc>") != std::string::npos);
     CHECK(guide_plain("Press {K:stats}.", [](int) { return "F6"; }) == "Press [F6].");
     CHECK(guide_plain("*x2* now", nullptr) == "x2 now");
+    // the Japanese page, as well formed (its words: port/text/tests/)
+    CHECK(port_menu_language_set("ja") == 0);
+    problems = guide_check();
+    std::printf("%s", problems.c_str());
+    CHECK(problems.empty());
+    std::string japanese = guide_topic_rml(guide_topic_of("attributes"), key_picture);
+    CHECK(japanese.find("<gtitle>能力値</gtitle>") == 0 && japanese.find("XX") != std::string::npos);
+    CHECK(guide_blocks(guide_topic_of("attributes"))[0].text.find("Each point") == 0); // (the developers' menu's)
     std::printf("%s\n", failures ? "guide test FAILED" : "guide test passed");
     return failures ? 1 : 0;
 }

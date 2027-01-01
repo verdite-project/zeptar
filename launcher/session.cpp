@@ -15,12 +15,15 @@
 #include "stopped_page.h"
 #include "update_check_thread.h"
 #include "update_offer.h"
+#include "ui_text.h"
+#include "undub.h"
 #include "update_page.h"
 #include "window.h"
 
 #include <port/card_icon.h>
 #include <port/disc.h>
 #include <port/disc_release.h>
+#include <port/ui_text.h>
 
 #include <SDL3/SDL.h>
 
@@ -30,6 +33,8 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #ifndef ZEPTAR_VERSION
 #define ZEPTAR_VERSION ""
@@ -43,6 +48,12 @@ enum class Closing { play, closed };
 std::string version_text() {
     const std::string version = ZEPTAR_VERSION;
     return version.empty() ? "Zeptar (developer build)" : "Zeptar " + version;
+}
+
+std::vector<std::unique_ptr<SetupPage>> one_page(std::unique_ptr<SetupPage> page) {
+    std::vector<std::unique_ptr<SetupPage>> pages;
+    pages.push_back(std::move(page));
+    return pages;
 }
 
 // The setup's pages, in order: a new page is a line here (setup_pages.h). The game's own SETUP (presets, controls,
@@ -72,43 +83,70 @@ Closing run_setup(Window &window, std::vector<std::unique_ptr<SetupPage>> pages)
         PageAnswer answer = PageAnswer::next;
         while (!flow.finished() && (answer = flow.page().draw(window)) == PageAnswer::next)
             flow.answer(answer);
+        if (!flow.finished()) {
+            window.set_text("step", flow.page().name());
+            window.set_text("step-heading", flow.page().name());
+            window.set_classes("later-steps", flow.page().before_game_setup() ? "" : "hidden");
+        }
         window.set_rml("dots", flow.page_count() > 1 ? dots_rml(flow) : "");
         window.end_frame();
     }
     return Closing::play;
 }
 
-// home.rml (--launcher): Play, Change disc, the data folder, and Update when a newer release is known
+// home.rml (--launcher): Play, the discs, the data folder, and Update when a newer release is known
 struct HomeEnd {
     Closing closing = Closing::closed;
     std::optional<std::string> update; // the release the player chose to update to
 };
+
+void show_home(Window &window, const DataStatus &status, const std::optional<UpdateRelease> &newer) {
+    window.show_page("home.rml");
+    window.set_text("disc", status.disc);
+    const UndubWords &undub = undub_words(status.disc_language);
+    window.set_text("undub-title", undub.title);
+    window.set_text("choose-voice-disc", undub.choose);
+    window.set_text("undub-hint", undub.hint);
+    window.set_text("voice-disc", status.voice_disc.empty() ? "Off" : status.voice_disc);
+    window.set_text("voice-disc-error", status.voice_disc_error);
+    window.set_classes("remove-voice-disc", status.voice_disc.empty() ? "button hidden" : "button");
+    window.set_classes("undub-hint", status.voice_disc.empty() ? "dim" : "hidden");
+    window.set_text("update", newer ? "Update to " + newer->tag : "");
+    window.set_classes("update", newer ? "button main" : "button hidden");
+    window.set_text("version", version_text());
+}
+
+// What the player pressed about the discs, done. False once the player closed the window on a disc's page
+bool change_discs(Window &window, DataStatus &status) {
+    if (window.take_action("change-disc"))
+        return run_setup(window, one_page(make_change_disc_page(status))) != Closing::closed;
+    if (window.take_action("choose-voice-disc"))
+        return run_setup(window, one_page(make_voice_disc_page(status))) != Closing::closed;
+    if (window.take_action("remove-voice-disc")) {
+        const std::string args[] = {"--forget-voice-disc"};
+        if (run_game_command(args).exit_code != 0)
+            std::fprintf(stderr, "[launcher] the voice disc could not be forgotten\n");
+        if (std::optional<DataStatus> now = read_data_status())
+            status = std::move(*now);
+    }
+    return true;
+}
 
 HomeEnd run_home(Window &window, DataStatus &status) {
     const std::optional<UpdateRelease> newer = known_newer_release(status.update_state(), ZEPTAR_VERSION);
     for (;;) {
         if (!window.begin_frame())
             return {};
-        window.show_page("home.rml");
-        window.set_text("disc", status.disc);
-        window.set_text("update", newer ? "Update to " + newer->tag : "");
-        window.set_classes("update", newer ? "button main" : "button hidden");
-        window.set_text("version", version_text());
+        show_home(window, status, newer);
         if (window.take_action("play"))
             return {Closing::play, std::nullopt};
         if (newer && window.take_action("update"))
             return {Closing::closed, newer->tag};
         if (window.take_action("open-folder"))
             open_folder(status.user_folder);
-        if (window.take_action("change-disc")) {
-            DataStatus asking = status;
-            asking.disc_ok = false; // (the page asks even though there is one)
-            asking.disc_error.clear();
-            if (run_setup(window, first_start_pages(asking, "")) == Closing::closed)
-                return {};
-            status = asking;
-            continue;
-        }
+        if (!change_discs(window, status))
+            return {};
+        show_home(window, status, newer);
         window.end_frame();
     }
 }
@@ -193,6 +231,22 @@ FoundInstallation prepare_updates() {
     return found;
 }
 
+// The system's first language is Japanese
+bool is_system_japanese() {
+    int count = 0;
+    SDL_Locale **locales = SDL_GetPreferredLocales(&count);
+    const bool japanese = locales != nullptr && count > 0 && std::string_view(locales[0]->language) == "ja";
+    SDL_free(static_cast<void *>(locales));
+    return japanese;
+}
+
+// The launcher's pages are in the language of the game's menus, or the system's while nothing says which that is
+void set_menu_language(const std::string &of_game) {
+    const std::string language = !of_game.empty() ? of_game : is_system_japanese() ? "ja" : "en";
+    if (port_menu_language_set(language.c_str()) != 0)
+        std::fprintf(stderr, "[launcher] no menus in %s\n", language.c_str());
+}
+
 // The remembered disc opened: the launcher's windows have the game's save icon then (window.cpp), and a release puts it
 // on the desktop. Nothing without a disc; asked again once the first one is chosen
 void show_game_icon(const DataStatus &status) {
@@ -213,9 +267,10 @@ int run_session(const LaunchOptions &options) {
     if (ZEPTAR_VERSION[0] != '\0') // (a developer's build leaves the links to the release the player has)
         register_mod_links();
     std::optional<DataStatus> status = read_data_status();
+    set_menu_language(status ? status->menu_language : "");
     if (!status) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Zeptar",
-                                 "The game could not be started. Reinstall Zeptar.", nullptr);
+                                 ui_text::shown("The game could not be started. Reinstall Zeptar.").c_str(), nullptr);
         return 1;
     }
     show_game_icon(*status);

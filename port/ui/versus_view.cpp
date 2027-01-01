@@ -18,6 +18,7 @@
 
 #include "hud_art.h"
 #include "hud_canvas.h"
+#include "ui_text.h"
 #include "player_menu.h"
 
 extern "C" {
@@ -131,13 +132,13 @@ void draw_prompts(Canvas &canvas, const std::vector<Prompt> &prompts) {
     }
     int width = gap * (int(prompts.size()) - 1);
     for (const Prompt &one : prompts) {
-        width += buttons_width(bindings_of(0, one.pad, Where::menu)) + 6 + hud::text_width(Font::wide, one.words);
+        width += buttons_width(bindings_of(0, one.pad, Where::menu)) + 6 + hud::text_width(Font::wide, ui_text::shown(one.words));
     }
     int x = (canvas.width() - width) / 2;
     canvas.fill(x - 16, y - 1, width + 32, hud::rows - y + 1, {0, 0, 0, 200});
     for (const Prompt &one : prompts) {
         x = draw_buttons(canvas, x, y, bindings_of(0, one.pad, Where::menu)) + 6;
-        x = canvas.text(Font::wide, x, y + 3, one.words, Ink::text) + gap;
+        x = canvas.text(Font::wide, x, y + 3, ui_text::shown(one.words), Ink::text) + gap;
     }
 }
 
@@ -179,12 +180,12 @@ void draw_controls(Canvas &canvas, int left, int creatures) {
         for (int player = 0; player < (two ? 2 : 1); player++) {
             draw_buttons(canvas, left + 44 + 100 * player, y, bindings_of(player, one.pad, Where::fight));
         }
-        canvas.text(Font::wide, words_x, y + 3, one.words, Ink::text);
-        canvas.text(Font::wide, note_x, y + 3, two ? one.short_note : one.note, Ink::dim);
+        canvas.text(Font::wide, words_x, y + 3, ui_text::shown(one.words), Ink::text);
+        canvas.text(Font::wide, note_x, y + 3, ui_text::shown(two ? one.short_note : one.note), Ink::dim);
         y += 20;
     }
     if (creatures == 0) {
-        canvas.text(Font::wide, left + 44, 192, "MOVES ARE IN CREATURE SELECT AND THE PAUSE MENU", Ink::dim);
+        canvas.text(Font::wide, left + 44, 192, ui_text::shown("MOVES ARE IN CREATURE SELECT AND THE PAUSE MENU"), Ink::dim);
     }
 }
 
@@ -211,7 +212,7 @@ void draw_move(Canvas &canvas, int x, int y, int player, int move, int number, i
         at = draw_then(canvas, at, y);
         at = draw_buttons(canvas, at, y, bindings_of(player, move % 3 == 1 ? PAD_CIRCLE : PAD_CROSS, Where::fight)) + 4;
     }
-    canvas.text(Font::wide, std::max(at + 4, x + 88), y + 3, move_name(move, number), Ink::text);
+    canvas.text(Font::wide, std::max(at + 4, x + 88), y + 3, ui_text::shown(move_name(move, number)), Ink::text);
     if (damage >= 0) { // (0: the opponent is immune to it)
         canvas.text_right(Font::wide, x + 262, y + 3, std::to_string(damage) + "%", Ink::text);
     }
@@ -231,7 +232,7 @@ void draw_moves(Canvas &canvas, int x, const PortVersusMoves &moves, int player,
             draw_move(canvas, x, y, player, i, number, moves.damage[i]);
         } else if (i % 3 == 0) {
             number = 0;
-            canvas.text(Font::wide, x, y + 3, i == 0 ? "NO ATTACK" : "NO SPECIAL", Ink::dim);
+            canvas.text(Font::wide, x, y + 3, ui_text::shown(i == 0 ? "NO ATTACK" : "NO SPECIAL"), Ink::dim);
         } else {
             continue;
         }
@@ -240,7 +241,7 @@ void draw_moves(Canvas &canvas, int x, const PortVersusMoves &moves, int player,
     if (moves.has[3]) {
         // the gauge fills by one a vblank, and a special takes its cost off a full one
         const int tenths = (moves.cost[3] * 10 + 30) / 60;
-        canvas.text(Font::wide, x, y + 3, "REFILLS IN " + std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + " S",
+        canvas.text(Font::wide, x, y + 3, ui_text::shown("REFILLS IN " + std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + " S"),
                     Ink::dim);
     }
 }
@@ -256,10 +257,10 @@ bool has_second(const PortVersusMoves &one) {
 
 void draw_moves_page(Canvas &canvas, int left, std::span<const PortVersusMoves> moves) {
     if (damage_known(moves)) { // (a special can hit more than once)
-        canvas.text(Font::wide, left + 130, 24, "DAMAGE IS FOR EACH HIT", Ink::dim);
+        canvas.text(Font::wide, left + 130, 24, ui_text::shown("DAMAGE IS FOR EACH HIT"), Ink::dim);
     }
     if (std::any_of(moves.begin(), moves.end(), has_second)) {
-        canvas.text(Font::wide, left + 44, 206, "PRESS THE SECOND BUTTON RIGHT AFTER THE FIRST", Ink::dim);
+        canvas.text(Font::wide, left + 44, 206, ui_text::shown("PRESS THE SECOND BUTTON RIGHT AFTER THE FIRST"), Ink::dim);
     }
     if (moves.size() == 2) {
         const bool two = port_versus_opponent() == PORT_VERSUS_2P;
@@ -275,7 +276,7 @@ void draw_window(Canvas &canvas, int page, std::span<const PortVersusMoves> move
     const bool controls = page == PORT_VERSUS_PAGE_CONTROLS;
     canvas.fill(0, 0, canvas.width(), hud::rows, {0, 0, 0, 120});
     hud::window(canvas, left + 24, 14, 592, 208, 235);
-    canvas.text(Font::wide, left + 40, 24, controls ? "CONTROLS" : "MOVES", Ink::title);
+    canvas.text(Font::wide, left + 40, 24, ui_text::shown(controls ? "CONTROLS" : "MOVES"), Ink::title);
     if (!moves.empty()) {
         canvas.text(Font::wide, left + 540, 24, controls ? "1 / 2" : "2 / 2", Ink::dim);
     }

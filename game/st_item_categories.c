@@ -8,7 +8,7 @@
  *
  * The list is drawn as menu_use_item_draw draws the page and keeps its cursor in the same words, so the mouse finds its
  * rows as it finds the items' (st_menu_mouse.c, PORT_MENU_USE_ITEM). Its letters are the main menu's font, which is
- * loaded, so nothing is read from the disc for it.
+ * loaded, so nothing is read from the disc for it; that font has no kanji for them, so in Japanese the port writes them.
  */
 #include <kf/lib/types.h>
 #include <sys/types.h>
@@ -27,6 +27,9 @@
 #include <port/controls.h>
 #include <port/item_categories.h>
 #include <port/items.h>
+#include <port/page_words.h>
+#include <port/render_record.h>
+#include <port/ui_text.h>
 
 #define ALL_ITEMS (-1)
 #define FIRST_USABLE 268 /* (menu_use_item_run lists from here) */
@@ -87,6 +90,10 @@ static int rows_held(Row rows[PORT_ITEM_CATEGORIES]) {
 static void draw_words(const char *words, int x, int y) {
     u16 codes[TEXT_ROOM];
 
+    if (port_menu_language() == PORT_LANGUAGE_JAPANESE) {
+        port_page_words(x, y, PORT_INK_TEXT, words);
+        return;
+    }
     port_menu_font_codes(words, codes, TEXT_ROOM);
     ui_draw_text(codes, (u16)x, (u16)y, &MENU_SCRATCH->style[0]);
 }
@@ -134,10 +141,13 @@ static void draw(const Row *rows, int count) {
     sp->style[0].cd = 57;
     sp->style[4].cd = 41;
     draw_cursor();
+    render_rec_page_words();
+    port_page_words_begin();
     for (i = 0; i < count; i++) {
         draw_words(port_item_category_name(rows[i].category), 32, i * ROW_HEIGHT + 76);
         ui_draw_number((u32)rows[i].kinds | DIGITS(2), 274, (u16)(i * ROW_HEIGHT + 76), &sp->style[4]);
     }
+    port_page_words_end();
     draw_title_word(70, 35, 624);
     draw_title_word(32, 30, 633);
     ui_draw_window(16, 36, 288, 192);

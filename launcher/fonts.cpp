@@ -4,13 +4,14 @@
 #include <RmlUi/Core/RenderManager.h>
 #include <RmlUi/Core/StringUtilities.h>
 
+#include <port/utf8.h>
+
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 
-#include "FontEngineDefault/FontEngineInterfaceDefault.h"
 #include "launcher_files.h"
 #include "pixel_font_glyphs.h"
 
@@ -68,8 +69,19 @@ int scale_of(Rml::FontFaceHandle handle) {
     return handle >= 1 && handle <= max_scale ? int(handle) : 1;
 }
 
-bool is_truetype_family(const Rml::String &family) {
-    return Rml::StringUtilities::ToLower(family) == "text";
+Rml::Span<const Rml::byte> carried_file(const char *name) {
+    const LauncherFile *file = launcher_file(name);
+    if (file == nullptr)
+        return {};
+    return {file->data, file->size};
+}
+
+bool has_wide(Rml::StringView string) {
+    for (Rml::StringIteratorU8 it(string); it; ++it) {
+        if (port_utf8_is_wide(unsigned(*it)))
+            return true;
+    }
+    return false;
 }
 
 } // namespace
@@ -203,35 +215,32 @@ std::optional<FontImage> pixel_font_atlas(std::string_view source) {
 
 // ---- Both, by family ---------------------------------------------------------------------------------------------
 
-LauncherFonts::LauncherFonts() : truetype_(std::make_unique<Rml::FontEngineInterfaceDefault>()) {}
+LauncherFonts::LauncherFonts() = default;
 
 LauncherFonts::~LauncherFonts() = default;
 
 void LauncherFonts::Initialize() {
     pixel_.Initialize();
-    truetype_->Initialize();
-    const LauncherFile *cabin = launcher_file("Cabin-Regular.ttf");
-    if (cabin == nullptr ||
-        !truetype_->LoadFontFace(Rml::Span<const Rml::byte>(cabin->data, cabin->size), 0, "text",
-                                 Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Normal, false))
-        std::fprintf(stderr, "[launcher] Cabin did not load: the text is in the heading font\n");
+    if (!text_.start(carried_file))
+        std::fprintf(stderr, "[launcher] a font did not load: its text is in the heading font, or has no letters\n");
 }
 
 void LauncherFonts::Shutdown() {
-    truetype_handles_.clear();
-    truetype_->Shutdown();
+    text_.stop();
     pixel_.Shutdown();
 }
 
-Rml::FontEngineInterface &LauncherFonts::engine(Rml::FontFaceHandle handle) {
-    return truetype_handles_.count(handle) != 0 ? *truetype_ : static_cast<Rml::FontEngineInterface &>(pixel_);
+Rml::FontFaceHandle LauncherFonts::face_of(Rml::FontFaceHandle handle, Rml::StringView string) {
+    if (text_.made(handle) || !has_wide(string))
+        return handle;
+    const Rml::FontFaceHandle japanese = text_.face(Rml::Style::FontWeight::Bold, cell_px * scale_of(handle));
+    return japanese != 0 ? japanese : handle;
 }
 
 Rml::FontFaceHandle LauncherFonts::GetFontFaceHandle(const Rml::String &family, Rml::Style::FontStyle style,
-                                                     Rml::Style::FontWeight weight, int size) {
-    if (is_truetype_family(family)) {
-        if (Rml::FontFaceHandle handle = truetype_->GetFontFaceHandle(family, style, weight, size)) {
-            truetype_handles_.insert(handle);
+                                                 Rml::Style::FontWeight weight, int size) {
+    if (TextFonts::is_family(family)) {
+        if (const Rml::FontFaceHandle handle = text_.face(weight, size)) {
             return handle;
         }
     }
@@ -239,35 +248,40 @@ Rml::FontFaceHandle LauncherFonts::GetFontFaceHandle(const Rml::String &family, 
 }
 
 Rml::FontEffectsHandle LauncherFonts::PrepareFontEffects(Rml::FontFaceHandle handle,
-                                                         const Rml::FontEffectList &font_effects) {
-    return engine(handle).PrepareFontEffects(handle, font_effects);
+                                                     const Rml::FontEffectList &font_effects) {
+    return text_.made(handle) ? text_.effects(handle, font_effects) : pixel_.PrepareFontEffects(handle, font_effects);
 }
 
 const Rml::FontMetrics &LauncherFonts::GetFontMetrics(Rml::FontFaceHandle handle) {
-    return engine(handle).GetFontMetrics(handle);
+    return text_.made(handle) ? text_.metrics(handle) : pixel_.GetFontMetrics(handle);
 }
 
 int LauncherFonts::GetStringWidth(Rml::FontFaceHandle handle, Rml::StringView string,
-                                  const Rml::TextShapingContext &text_shaping_context, Rml::Character prior_character) {
-    return engine(handle).GetStringWidth(handle, string, text_shaping_context, prior_character);
+                              const Rml::TextShapingContext &text_shaping_context, Rml::Character prior_character) {
+    const Rml::FontFaceHandle face = face_of(handle, string);
+    return text_.made(face) ? text_.width(face, string, text_shaping_context, prior_character)
+                              : pixel_.GetStringWidth(handle, string, text_shaping_context, prior_character);
 }
 
 int LauncherFonts::GenerateString(Rml::RenderManager &render_manager, Rml::FontFaceHandle face_handle,
-                                  Rml::FontEffectsHandle font_effects_handle, Rml::StringView string,
-                                  Rml::Vector2f position, Rml::ColourbPremultiplied colour, float opacity,
-                                  const Rml::TextShapingContext &text_shaping_context,
-                                  Rml::TexturedMeshList &mesh_list) {
-    return engine(face_handle)
-        .GenerateString(render_manager, face_handle, font_effects_handle, string, position, colour, opacity,
-                        text_shaping_context, mesh_list);
+                              Rml::FontEffectsHandle font_effects_handle, Rml::StringView string,
+                              Rml::Vector2f position, Rml::ColourbPremultiplied colour, float opacity,
+                              const Rml::TextShapingContext &text_shaping_context, Rml::TexturedMeshList &mesh_list) {
+    const Rml::FontFaceHandle face = face_of(face_handle, string);
+    if (text_.made(face)) {
+        return text_.draw(render_manager, face, font_effects_handle, string, position, colour, opacity,
+                          text_shaping_context, mesh_list);
+    }
+    return pixel_.GenerateString(render_manager, face_handle, font_effects_handle, string, position, colour, opacity,
+                                text_shaping_context, mesh_list);
 }
 
 int LauncherFonts::GetVersion(Rml::FontFaceHandle handle) {
-    return engine(handle).GetVersion(handle);
+    return text_.made(handle) ? text_.version(handle) : pixel_.GetVersion(handle);
 }
 
 void LauncherFonts::ReleaseFontResources() {
-    truetype_->ReleaseFontResources();
+    text_.release();
     pixel_.ReleaseFontResources();
 }
 

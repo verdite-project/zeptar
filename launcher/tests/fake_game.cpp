@@ -5,7 +5,8 @@
 // (packaging/windows/update_test.sh).
 //
 //   --data-status            @user-folder FAKE_GAME_FOLDER, @disc FAKE_GAME_DISC (if set), @disc-ok or
-//                            @disc-error FAKE_GAME_DISC_ERROR, @done
+//                            @disc-error FAKE_GAME_DISC_ERROR, @voice-disc FAKE_GAME_VOICE_DISC (if set),
+//                            @menu-language FAKE_GAME_MENU_LANGUAGE (if set), @done
 //   --check-disc PATH        @progress (20 s later when PATH has "slow"), then @disc PATH and @done, or @error "not it" and exit 1 when PATH has "wrong"
 //   --offered                "offered [TAG]": the release the launcher says it offered already
 //   --exit N [--lines K] [--sleep-ms M]  after M ms, K lines of output ("line 1" ...), then exit N
@@ -63,8 +64,12 @@ int main(int argc, char **argv) {
                 if (error && *error)
                     report("disc-error", error);
                 else
-                    std::printf("@disc-ok \n");
+                    std::printf("@disc-ok \n@disc-language en\n");
+                if (const char *voices = std::getenv("FAKE_GAME_VOICE_DISC"); voices && *voices)
+                    report("voice-disc", voices);
             }
+            if (const char *language = std::getenv("FAKE_GAME_MENU_LANGUAGE"); language && *language)
+                report("menu-language", language);
             std::printf("@done \n");
             return 0;
         }

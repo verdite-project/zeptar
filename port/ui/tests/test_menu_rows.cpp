@@ -7,6 +7,7 @@
 #include <map>
 #include <string>
 
+#include <port/disc_release.h>
 #include <port/host.h>
 
 #include "menu_rows.h"
@@ -20,6 +21,12 @@ extern "C" int render_get_option(const char *key, char *out, int size) {
     }
     std::snprintf(out, size_t(size), "%s", it->second.c_str());
     return 0;
+}
+
+static PortDiscRelease disc = {};
+
+extern "C" const PortDiscRelease *port_disc_release(void) {
+    return &disc;
 }
 
 // the tabs' own drawings (not called here)
@@ -82,7 +89,7 @@ static void expect_tabs() {
     } places[] = {{"interpolate", "display"},  {"show_fps", "display"},         {"game_speed", "gameplay"}, {"enemy_tracking", "gameplay"}, {"instant_wasd", "controls"},
                   {"scale", "graphics"},       {"status_display", "interface"}, {"automap", "interface"},
                   {"hud_fade", "interface"},   {"shield_size", "graphics"},     {"fast_menu_loads", "gameplay"}, {"quick_interactions", "gameplay"},
-                  {"ui_scale", "menu"},        {"versus_time", "gameplay"},
+                  {"ui_scale", "menu"}, {"menu_language", "menu"},       {"versus_time", "gameplay"},
                   {"stats_overlay", "interface"}, {"potions_first", "interface"}, {"item_categories", "interface"}, {"merged_equipment", "interface"}, {"texture_deband", "graphics"}};
     std::map<std::string, std::string> tab_of;
     auto add = [&tab_of](const menu::Row *rows, int count, const char *tab) {
@@ -100,7 +107,7 @@ static void expect_tabs() {
     }
     const menu::Row *own = menu::menu_option_rows(&options); // (General's Menu; the developers' Tools)
     add(own, options, "menu");
-    constexpr size_t settings_in_all = 88; // (a new setting: one more)
+    constexpr size_t settings_in_all = 89; // (a new setting: one more)
     if (tab_of.size() != settings_in_all) {
         std::printf("FAIL: %zu settings in the tables, not %zu\n", tab_of.size(), settings_in_all);
         failures++;
@@ -184,7 +191,42 @@ static void expect_parents() {
     }
 }
 
+// Each language has its flag, and Auto the flag of the disc's
+static void expect_flags() {
+    int options = 0;
+    const menu::Row *own = menu::menu_option_rows(&options);
+    const menu::Row *r = nullptr;
+    for (int i = 0; i < options; i++) {
+        if (own[i].key != nullptr && std::strcmp(own[i].key, "menu_language") == 0) {
+            r = &own[i];
+        }
+    }
+    if (r == nullptr) {
+        std::printf("FAIL: no row menu_language\n");
+        failures++;
+        return;
+    }
+    const auto expect_flag = [&](const char *value, const char *flag) {
+        for (int i = 0; i < r->choice_count; i++) {
+            const menu::Choice &c = r->choices[i];
+            if (std::strcmp(c.value, value) == 0 && c.flag != nullptr && std::strcmp(c.flag(), flag) == 0) {
+                return;
+            }
+        }
+        std::printf("FAIL: the language %s should have the flag %s\n", value, flag);
+        failures++;
+    };
+    expect_flag("en", "us");
+    expect_flag("ja", "jp");
+    disc.language = PORT_LANGUAGE_ENGLISH;
+    expect_flag("auto", "us");
+    disc.language = PORT_LANGUAGE_JAPANESE;
+    expect_flag("auto", "jp");
+    disc.language = PORT_LANGUAGE_ENGLISH;
+}
+
 int main() {
+    expect_flags();
     expect_sub_rows();
     expect_parents();
     expect_run_hidden();

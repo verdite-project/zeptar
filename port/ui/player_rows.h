@@ -32,6 +32,10 @@ public:
     // the value as shown: "On", "4x", "75%", a choice's label; empty for headings, notes, actions and bindings
     virtual std::string value_text(int section, int row) const = 0;
     virtual std::string choice_label(int section, int row, int choice) const = 0;
+    // the flag before that label (flag_art.h's country); empty: it has none
+    virtual std::string choice_flag(int /*section*/, int /*row*/, int /*choice*/) const {
+        return "";
+    }
     virtual std::string help(int section, int row) const = 0;
     // what the help column adds under the help: why the row is dimmed now, ...; empty for none
     virtual std::string help_note(int section, int row) const = 0;
@@ -100,6 +104,7 @@ public:
     std::string label(int section, int row) const override;
     std::string value_text(int section, int row) const override;
     std::string choice_label(int section, int row, int choice) const override;
+    std::string choice_flag(int section, int row, int choice) const override;
     // the row's help: the shared tables' whole help (what the developers' menu shows), or its own
     std::string help(int section, int row) const override;
     // why the row is dimmed now, a binding's key that another action shares, the preset last picked (Run Setup

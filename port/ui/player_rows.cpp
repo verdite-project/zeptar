@@ -192,7 +192,7 @@ std::string key_or_dash(int action) {
     const char *name = port_controls_first_key(action);
     return name[0] ? name : "-";
 }
-// every key of the action ("Tab or Escape"), mouse buttons and the wheel left out
+// every key of the action ("Tab / Escape"), mouse buttons and the wheel left out
 std::string keys_of(int action, const char *between) {
     std::string out;
     for (int slot = 0; slot < PORT_CONTROLS_KEY_BINDS; slot++) {
@@ -500,10 +500,10 @@ const OwnRow *const sub_rows[] = {&sensitivity,    &invert_y,       &flight_spee
 
 // the keys that fly the camera, as they are bound now
 std::string cinematic_keys() {
-    return keys_of(PORT_ACT_CINEMATIC, " or ") + " starts and stops the camera. " + keys_of(PORT_ACT_FLY_UP, " or ") + " and " +
-           keys_of(PORT_ACT_FLY_DOWN, " or ") + " go up and down, " + keys_of(PORT_ACT_FLY_FAST, " or ") + " goes faster. " + keys_of(PORT_ACT_ZOOM_IN, " or ") +
-           " and " + keys_of(PORT_ACT_ZOOM_OUT, " or ") + " zoom. " + keys_of(PORT_ACT_ADD_MARK, " or ") + " adds a mark to the path, " +
-           keys_of(PORT_ACT_PLAY_PATH, " or ") + " flies it. " + keys_of(PORT_ACT_LAND, " or ") + " puts you down here.";
+    return keys_of(PORT_ACT_CINEMATIC, " / ") + " starts and stops the camera. " + keys_of(PORT_ACT_FLY_UP, " / ") + " and " +
+           keys_of(PORT_ACT_FLY_DOWN, " / ") + " go up and down, " + keys_of(PORT_ACT_FLY_FAST, " / ") + " goes faster. " + keys_of(PORT_ACT_ZOOM_IN, " / ") +
+           " and " + keys_of(PORT_ACT_ZOOM_OUT, " / ") + " zoom. " + keys_of(PORT_ACT_ADD_MARK, " / ") + " adds a mark to the path, " +
+           keys_of(PORT_ACT_PLAY_PATH, " / ") + " flies it. " + keys_of(PORT_ACT_LAND, " / ") + " puts you down here.";
 }
 
 // a key on both actions does two things at one press (port_actions_clash; the camera's only count with its cheat on,
@@ -1075,6 +1075,15 @@ std::string PlayerRows::choice_label(int section, int row, int choice) const {
         return "";
     }
     return l.setting->choices[choice].label;
+}
+
+std::string PlayerRows::choice_flag(int section, int row, int choice) const {
+    const Line &l = line(section, row);
+    if (l.kind != RowKind::choice || l.setting == nullptr || choice < 0 || choice >= l.setting->choice_count) {
+        return "";
+    }
+    const menu::Choice &c = l.setting->choices[choice];
+    return c.flag != nullptr ? c.flag() : "";
 }
 
 std::string PlayerRows::help(int section, int row) const {

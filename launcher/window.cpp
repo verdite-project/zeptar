@@ -4,7 +4,11 @@
 #include <SDL3/SDL.h>
 
 #include <RmlUi/Core.h>
+#include <RmlUi/Core/ElementText.h>
 #include <RmlUi/Core/Elements/ElementFormControl.h>
+#include <RmlUi/Core/StringUtilities.h>
+
+#include <port/ui_text.h>
 
 #include <algorithm>
 #include <array>
@@ -20,6 +24,8 @@
 #include "game_art.h"
 #include "launcher_files.h"
 #include "rml_text.h"
+#include "text_fonts.h"
+#include "ui_text.h"
 #include "window_icon.h"
 
 namespace launcher {
@@ -384,7 +390,7 @@ struct ChooserAnswer {
     bool open = false;
     bool failed = false;
     std::optional<std::filesystem::path> file;
-    std::string what, extensions;
+    std::string what, all_files, extensions;
     std::array<SDL_DialogFileFilter, 2> filters{};
 };
 
@@ -586,6 +592,21 @@ void Window::end_frame() {
     SDL_RenderPresent(s.renderer);
 }
 
+namespace {
+// Every text in `element` in the menus' language, with the places its lines may end (port/ui/text_fonts.h)
+void put_in_menu_language(Rml::Element &element) {
+    if (auto *text = dynamic_cast<Rml::ElementText *>(&element)) {
+        const Rml::String english = Rml::StringUtilities::StripWhitespace(text->GetText());
+        const std::string shown = ui_text::shown(english);
+        if (shown != english)
+            text->SetText(with_line_breaks(shown));
+        return;
+    }
+    for (int i = 0; i < element.GetNumChildren(); ++i)
+        put_in_menu_language(*element.GetChild(i));
+}
+} // namespace
+
 void Window::show_page(std::string_view document) {
     State &s = *state_;
     if (s.page_name == document)
@@ -597,6 +618,8 @@ void Window::show_page(std::string_view document) {
             std::fprintf(stderr, "[launcher] the page %.*s did not load\n", int(document.size()), document.data());
             return;
         }
+        if (port_menu_language() == PORT_LANGUAGE_JAPANESE)
+            put_in_menu_language(*loaded);
         loaded->AddEventListener(Rml::EventId::Click, &s.actions);
         loaded->AddEventListener(Rml::EventId::Keydown, &s.actions);
         found = s.pages.emplace(std::string(document), loaded).first;
@@ -611,8 +634,11 @@ void Window::show_page(std::string_view document) {
 
 void Window::set_rml(std::string_view id, std::string_view rml) {
     Rml::Element *element = state_->part(id);
-    if (element && state_->changed(id, "rml", rml))
-        element->SetInnerRML(Rml::String(rml));
+    if (!element || !state_->changed(id, "rml", rml))
+        return;
+    element->SetInnerRML(Rml::String(rml));
+    if (port_menu_language() == PORT_LANGUAGE_JAPANESE)
+        put_in_menu_language(*element);
 }
 
 void Window::set_text(std::string_view id, std::string_view text) {
@@ -646,10 +672,11 @@ void Window::choose_file(const char *what, const char *extensions) {
         if (chooser->open)
             return;
         chooser->open = true;
-        chooser->what = what;
+        chooser->what = ui_text::shown(what);
+        chooser->all_files = ui_text::shown("All files");
         chooser->extensions = extensions;
         chooser->filters[0] = SDL_DialogFileFilter{chooser->what.c_str(), chooser->extensions.c_str()};
-        chooser->filters[1] = SDL_DialogFileFilter{"All files", "*"};
+        chooser->filters[1] = SDL_DialogFileFilter{chooser->all_files.c_str(), "*"};
     }
     // (unlocked: where SDL answers at once, on this thread, its callback takes the lock.) SDL holds a copy of the
     // shared answer, which chooser_done gives up; if it never calls back, that copy lasts to the end.

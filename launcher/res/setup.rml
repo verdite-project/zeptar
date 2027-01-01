@@ -11,16 +11,18 @@
 		<div id="name"><lens/>ZEPTAR</div>
 		<div id="subtitle">SHADOW TOWER</div>
 		<div id="sections">
-			<section class="lit"><lens/>DISC</section>
-			<div id="later">then, in the game:</div>
-			<section><lens/>PRESETS</section>
-			<section><lens/>CONTROLS</section>
-			<section><lens/>DISPLAY</section>
+			<section class="lit"><lens/><span id="step"></span></section>
+			<div id="later-steps">
+				<div id="later">then, in the game:</div>
+				<section><lens/>PRESETS</section>
+				<section><lens/>CONTROLS</section>
+				<section><lens/>DISPLAY</section>
+			</div>
 		</div>
 		<div id="version"></div>
 	</div>
 	<div id="main">
-		<div id="heading"><span class="big">SETUP</span><span class="sub">DISC</span></div>
+		<div id="heading"><span class="big">SETUP</span><span id="step-heading" class="sub"></span></div>
 		<div id="page"></div>
 	</div>
 	<div id="rule"></div>

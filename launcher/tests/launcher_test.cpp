@@ -37,6 +37,7 @@
 #include "report_lines.h"
 #include "setup_flow.h"
 #include "sha256.h"
+#include "undub.h"
 #include "update_check.h"
 #include "update_check_thread.h"
 #include "report_bundle.hpp"
@@ -96,6 +97,19 @@ void test_commands(const fs::path &scratch) {
     status = read_data_status();
     CHECK(status && status->disc == "D:/games/Shadow Tower (USA).cue" && status->ready());
     CHECK(status && status->log() == scratch / "zeptar.log");
+    CHECK(status && status->voice_disc.empty());
+    CHECK(status && status->disc_language == "en");
+    CHECK(std::string(undub_words("en").choose) == "Choose Japanese disc");
+    CHECK(std::string(undub_words("ja").choose) == "Choose North American disc");
+    set_env("FAKE_GAME_VOICE_DISC", "D:/games/Shadow Tower (Japan).cue");
+    status = read_data_status();
+    CHECK(status && status->voice_disc == "D:/games/Shadow Tower (Japan).cue" && status->voice_disc_error.empty());
+    set_env("FAKE_GAME_VOICE_DISC", "");
+    CHECK(status && status->menu_language.empty());
+    set_env("FAKE_GAME_MENU_LANGUAGE", "ja");
+    status = read_data_status();
+    CHECK(status && status->menu_language == "ja");
+    set_env("FAKE_GAME_MENU_LANGUAGE", "");
 
     set_env("FAKE_GAME_DISC_ERROR", "That file cannot be opened.");
     status = read_data_status();
@@ -214,6 +228,8 @@ void test_crash_report(const fs::path &scratch) {
 
 class Asking final : public SetupPage {
 public:
+    const char *name() const override { return "ASKING"; }
+    bool before_game_setup() const override { return false; }
     PageAnswer draw(Window &) override { return PageAnswer::stay; }
 };
 

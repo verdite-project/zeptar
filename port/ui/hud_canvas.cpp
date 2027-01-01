@@ -8,7 +8,10 @@
 #include <optional>
 #include <unordered_map>
 
+#include "ui_text.h"
+
 extern "C" {
+#include <port/line_breaks.h>
 #include <port/names.h>
 #include <port/utf8.h>
 }
@@ -23,8 +26,9 @@ struct Glyph {
     int width = 0, height = 0;
     std::array<unsigned short, ST_NAMES_GLYPH_SIDE * ST_NAMES_GLYPH_SIDE> texels{};
 
-    // (the letters of a full cell stand a texel closer)
-    int advance() const { return width >= 12 ? width - 1 : width; }
+    bool is_wide = false; // kana or a kanji: it fills its cell
+    // (the other letters of a full cell stand a texel closer)
+    int advance() const { return width >= 12 && !is_wide ? width - 1 : width; }
 };
 
 // versus mode's font has no percent sign: this one is drawn in its strokes and its shades, light at the top
@@ -34,7 +38,7 @@ constexpr std::array<std::string_view, 10> percent_rows = {
 };
 
 Glyph percent_sign() {
-    Glyph glyph{12, 10, {}};
+    Glyph glyph{12, 10, {}, false};
     for (size_t y = 0; y < percent_rows.size(); y++) {
         const unsigned shade = 22 - unsigned(y);
         for (size_t x = 0; x < percent_rows[y].size(); x++) {
@@ -76,6 +80,7 @@ const Glyph *glyph_of(Font font, unsigned c) {
             slot = percent_sign();
         } else if (st_names_font_glyph(font == Font::wide ? 1 : 0, code, glyph.texels.data(), &glyph.width, &glyph.height) == 0 &&
                    glyph.width > 0 && glyph.width <= ST_NAMES_GLYPH_SIDE && glyph.height > 0 && glyph.height <= ST_NAMES_GLYPH_SIDE) {
+            glyph.is_wide = port_utf8_is_wide(code);
             slot = glyph;
         }
     }
@@ -124,6 +129,23 @@ static size_t fitting(Font font, std::string_view text, int width) {
     return count;
 }
 
+// ... of them, ending where a line may end (port/line_breaks.h); one character at least
+static size_t fitting_line(Font font, std::string_view text, int width) {
+    const size_t most = fitting(font, text, width), first = character_at(text, 0).bytes;
+    size_t end = first;
+    for (size_t at = first; at < text.size() && at <= most;) {
+        size_t before = at - 1;
+        while (before > 0 && (static_cast<unsigned char>(text[before]) & 0xc0) == 0x80) {
+            before--;
+        }
+        if (port_line_may_break(character_at(text, before).code, character_at(text, at).code)) {
+            end = at;
+        }
+        at += character_at(text, at).bytes;
+    }
+    return end > first ? end : std::max(most, first);
+}
+
 static bool has_wide(std::string_view text) {
     for (size_t at = 0; at < text.size();) {
         const Character c = character_at(text, at);
@@ -151,9 +173,9 @@ std::vector<std::string> wrap(Font font, std::string_view text, int width) {
             lines.push_back(line);
             longer = std::string(word);
         }
-        // (Japanese has no spaces: its lines break between any two letters)
+        // (Japanese has no spaces: its lines break between two letters)
         while (has_wide(longer) && text_width(font, longer) > width) {
-            const size_t fits = std::max(fitting(font, longer, width), character_at(longer, 0).bytes);
+            const size_t fits = fitting_line(font, longer, width);
             if (fits >= longer.size()) {
                 break;
             }
@@ -216,7 +238,7 @@ Row shortened(Font font, const Row &words, int width) {
     for (size_t kept = words.size(); kept > 0 && row_width(font, row) > width;) {
         kept--;
         row.assign(words.begin(), words.begin() + std::ptrdiff_t(kept));
-        row.push_back({Ink::text, "+" + std::to_string(words.size() - kept) + " MORE"});
+        row.push_back({Ink::text, ui_text::shown("+" + std::to_string(words.size() - kept) + " MORE")});
     }
     return row;
 }

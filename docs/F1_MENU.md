@@ -133,6 +133,7 @@ live; none needs a restart.
 | | | Special | `stats_special` (new) | 0, 1 | yes |
 | | | Spoilers | `stats_spoilers` (new) | 0, 1, 2 | yes |
 | General | Menu | Menu Size | `ui_scale` (new) | 50..200 % (the developers' menu: over the display's scaling; the player menu: its rows' and help's text) | yes |
+| | | Language | `menu_language` (new) | auto, en, ja | yes ("Languages" below) |
 | Tools | | Save / Load (F2 / F4) | | the save slot's number and its newest quick save's time | the keys' own functions (`port_quick_request_save` / `_load`) |
 | | | Teleport: Area, Place, Teleport (F9 / F10) | | every area's arrival points | `port_teleport_select` + `port_teleport_go` |
 | | | Copy Position, Paste Position | | where you stand, to and from the clipboard (one line: `area 0 pos 250160 263616 258048 heading 3072  # SHADOW TOWER (load: Shift+F1 > Tools > Paste Position)`) | `port_teleport_exact` |
@@ -615,6 +616,31 @@ The game asks for the screen (`menu_saves_open`) and waits on it; the F1 menu do
 backing out of the save screens. A release (key, mouse or controller button up) the menu takes also reaches the
 controls, so a key let go in a menu is not left held for the game.
 
+### Languages
+
+General > Language (`menu_language`) sets the language of zeptar's own screens: the player menu, the setup, the Guide,
+the Load and Save screens, the map, Item Stats, Merged Equipment, Item Categories, the prompts in versus mode, the messages
+and the launcher. Auto is the disc's language. What the game itself writes (names, its pages, its talk) is the disc's
+always. The developers' menu and the log are in English.
+
+- **Flags:** each language shows its flag before its name, in the row and in its list, so a player who picked a language they
+  cannot read still finds their own; Auto shows the disc's language's. `port/ui/flag_art.h`; the pictures are
+  `port/ui/art/flag_*.svg` (Wikimedia Commons, public domain), made into `port/ui/res/flag_*.rgba` by `tools/ui_flags.py`.
+- **The code stays English.** What draws a text asks `ui_text::shown` (`port/text/ui_text.h`; `port_ui_text` in C) for it, and the
+  tables `port/text/japanese_*.cpp` have the Japanese, a table for each screen. A text put together while running is one entry
+  with places in it: `{0}` any text, `{#0}` a number. A text no table has is shown as it is.
+- **Adding a text:** its line in the screen's table, then `tools/fonts/japanese.py`, which makes the fonts below again with the
+  characters the tables use. `st_ui_text_test` fails for a setting, a choice or a line of the Guide without Japanese, and for a
+  character without a glyph. `--ui-text-log` logs each text shown without a translation.
+- **Fonts:** Noto Sans JP beside Cabin (`third_party/noto_sans_jp`, cut to the common kanji; `port/ui/text_fonts.h`), and for the
+  screens in the disc's pixel fonts Fusion Pixel (`third_party/fusion_pixel`, `port/text/pixel_glyphs.c`) where the disc has not
+  the character itself.
+- **Lines** end between characters by `port/include/port/line_breaks.h`: none begins with a full stop or a small kana, and a word in
+  katakana stays whole.
+- **The words** are the Japanese game's own where it has one (耐久度, クーン, ソウルポット). Labels are nouns; help lines are short
+  sentences ending in ます.
+- **The launcher** asks the game (`@menu-language`, docs/LAUNCHER.md); before the first disc it takes the system's language.
+
 ## 3. Files
 
 | File | What |
@@ -634,7 +660,10 @@ controls, so a key let go in a menu is not left held for the game.
 | `port/ui/menu_model.h`, `.cpp` | Moving about the rows (focus, lists, slots), without RmlUi or settings (from KF4 holyland) |
 | `port/ui/game_art.h`, `.cpp` | The disc's menu art: the image stream into a VRAM, the pieces cut from it; the stone; the drawn arrows |
 | `port/ui/logo_art.h`, `.cpp` | The sidebar's logo, with or without Rurufon, at the size it is drawn at |
-| `port/ui/menu_fonts.h`, `.cpp` | RmlUi's font engine: Cabin through RmlUi's FreeType engine, any other family the game's font |
+| `port/text/`, `port/include/port/ui_text.h` | The menus' words in Japanese, and the language setting ("Languages") |
+| `port/ui/flag_art.h`, `.cpp` | The Language row's flags |
+| `port/ui/text_fonts.h`, `.cpp` | Cabin and Noto Sans JP through RmlUi's FreeType engine, for this menu and the launcher |
+| `port/ui/menu_fonts.h`, `.cpp` | RmlUi's font engine: Cabin through `text_fonts.h`, any other family the game's font |
 | `port/ui/game_font.h`, `.cpp` | The game's font for RmlUi |
 | `port/ui/rml_imgui.h`, `.cpp` | RmlUi's drawing through a Dear ImGui draw list |
 | `port/ui/res/menu.rml`, `menu.rcss` | The player menu's page and look (the sidebar, the rows, the help column, the keys) |

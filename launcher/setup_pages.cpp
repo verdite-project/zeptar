@@ -1,9 +1,13 @@
 // The setup's pages (setup_pages.h)
 #include "setup_pages.h"
 
+#include "undub.h"
+
 #include "window.h"
 
 #include <cstdio>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -81,24 +85,50 @@ const std::string disc_page_rml = std::string(R"(
 <div id="ask" class="column">
 	<div id="drop" data-action="choose-disc">
 		<div class="disc"><div></div></div>
-		<h2 id="drop-heading">Drop your disc here</h2>
-		<p id="drop-sub" class="dim">)") + drop_sub + R"(</p>
+		<h2 id="drop-heading"></h2>
+		<p id="drop-sub" class="dim"></p>
 	</div>
-	<p>Requires a disc image of Shadow Tower: SLUS-00863 (North America) or SLPS-01420 (Japan).</p>
+	<p id="requires"></p>
 	<p id="disc-error" class="error"></p>
 	<div id="path-row" class="row hidden">
 		<input id="path" type="text" data-enter="use-path"/>
 		<span class="button" data-action="use-path">Use this</span>
 	</div>
+	<div class="buttons">
+		<span id="cancel" class="button hidden" data-action="cancel">Cancel</span>
+	</div>
 </div>
-)" + std::string(working_rml);
+)") + std::string(working_rml);
+
+// What a disc page asks for
+struct DiscAsked {
+    const char *name;
+    const char *heading;
+    const char *formats;
+    const char *requires_text;
+    const char *check; // the game's command that checks and remembers it
+};
+
+constexpr DiscAsked game_disc = {
+    "DISC", "Drop your disc here", drop_sub,
+    "Requires a disc image of Shadow Tower: SLUS-00863 (North America) or SLPS-01420 (Japan).", "--check-disc"};
+DiscAsked undub_disc(const DataStatus &status) {
+    const UndubWords &words = undub_words(status.disc_language);
+    return {words.page_name, words.drop, "or click to find it: .bin/.cue", words.requires_text, "--check-voice-disc"};
+}
 
 class DiscPage final : public SetupPage {
 public:
-    DiscPage(DataStatus &status, std::string first_disc) : status_(status), first_disc_(std::move(first_disc)) {
-        if (!status_.disc.empty() && !status_.disc_ok)
+    enum class When { first_start, later };
+
+    DiscPage(DataStatus &status, const DiscAsked &asked, When when, std::string first_disc)
+        : status_(status), asked_(asked), when_(when), first_disc_(std::move(first_disc)) {
+        if (when_ == When::first_start && !status_.disc.empty() && !status_.disc_ok)
             error_ = "The disc was moved, deleted or damaged. Choose the disc again.";
     }
+
+    const char *name() const override { return asked_.name; }
+    bool before_game_setup() const override { return when_ == When::first_start; }
 
     PageAnswer draw(Window &window) override {
         if (done_)
@@ -110,19 +140,11 @@ public:
             check(window, std::exchange(first_disc_, std::string()));
             return PageAnswer::stay;
         }
-        if (window.take_chooser_failure()) {
-            typing_ = true;
-            error_ = "No file chooser available. Type the disc's path instead.";
-        }
-        if (std::optional<std::filesystem::path> given = window.take_file()) {
-            check(window, utf8(*given));
-            return PageAnswer::stay;
-        }
         const bool choosing = window.choosing_file();
-        if (window.take_action("choose-disc") && !choosing)
-            window.choose_file("Shadow Tower disc image", "cue;bin;iso;CUE;BIN;ISO");
-        if (window.take_action("use-path") && !window.field("path").empty()) {
-            check(window, window.field("path"));
+        if (when_ == When::later && window.take_action("cancel") && !choosing)
+            return PageAnswer::next;
+        if (std::optional<std::string> disc = take_disc(window, choosing)) {
+            check(window, *disc);
             return PageAnswer::stay;
         }
         show_asking(window, choosing);
@@ -130,10 +152,25 @@ public:
     }
 
 private:
+    // The disc the player gave this frame: dropped, chosen or typed
+    std::optional<std::string> take_disc(Window &window, bool choosing) {
+        if (window.take_chooser_failure()) {
+            typing_ = true;
+            error_ = "No file chooser available. Type the disc's path instead.";
+        }
+        if (std::optional<std::filesystem::path> given = window.take_file())
+            return utf8(*given);
+        if (window.take_action("choose-disc") && !choosing)
+            window.choose_file("Shadow Tower disc image", "cue;bin;iso;CUE;BIN;ISO");
+        if (window.take_action("use-path") && !window.field("path").empty())
+            return window.field("path");
+        return std::nullopt;
+    }
+
     void check(Window &window, const std::string &disc) {
         window.set_field("path", disc); // (kept to fix, should the player type it instead)
         std::printf("[launcher] checking the disc %s\n", disc.c_str());
-        work_.start({"--check-disc", disc});
+        work_.start({asked_.check, disc});
         error_ = work_.error();
         show_working(window, work_.running());
     }
@@ -158,13 +195,17 @@ private:
     void show_asking(Window &window, bool choosing) {
         const bool over = window.file_over();
         window.set_classes("drop", over ? "over" : choosing ? "choosing" : "");
-        window.set_text("drop-heading", over ? "Let go to use it" : choosing ? "Choosing..." : "Drop your disc here");
-        window.set_text("drop-sub", choosing ? "in the window that opened" : drop_sub);
+        window.set_text("drop-heading", over ? "Let go to use it" : choosing ? "Choosing..." : asked_.heading);
+        window.set_text("drop-sub", choosing ? "in the window that opened" : asked_.formats);
+        window.set_text("requires", asked_.requires_text);
         window.set_text("disc-error", error_);
         window.set_classes("path-row", typing_ ? "row" : "row hidden");
+        window.set_classes("cancel", when_ == When::later ? "button" : "button hidden");
     }
 
     DataStatus &status_;
+    DiscAsked asked_;
+    When when_;
     std::string first_disc_;
     PageWork work_;
     std::string error_;
@@ -175,7 +216,15 @@ private:
 } // namespace
 
 std::unique_ptr<SetupPage> make_disc_page(DataStatus &status, std::string first_disc) {
-    return std::make_unique<DiscPage>(status, std::move(first_disc));
+    return std::make_unique<DiscPage>(status, game_disc, DiscPage::When::first_start, std::move(first_disc));
+}
+
+std::unique_ptr<SetupPage> make_change_disc_page(DataStatus &status) {
+    return std::make_unique<DiscPage>(status, game_disc, DiscPage::When::later, "");
+}
+
+std::unique_ptr<SetupPage> make_voice_disc_page(DataStatus &status) {
+    return std::make_unique<DiscPage>(status, undub_disc(status), DiscPage::When::later, "");
 }
 
 } // namespace launcher

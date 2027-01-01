@@ -18,6 +18,7 @@
 #include "imgui.h"
 
 #include "bound_key.h"
+#include "flag_art.h"
 #include "game_art.h"
 #include "game_font.h"
 #include "general_rows.h"
@@ -35,13 +36,16 @@
 #include "setup.h"
 #include "setup_preview.h"
 #include "guide_tab.h"
+#include "text_fonts.h"
 #include "ui_files.h"
+#include "ui_text.h"
 
 #include <port/mod_pages.h>
 #include <port/controls.h>
 #include <port/menu_sounds.h>
 #include <port/presets.h>
 #include <port/story.h>
+#include <port/ui_text.h>
 #include <port/update_notice.h>
 
 // the build this is (CMakeLists.txt: git describe), for the sidebar's foot
@@ -974,6 +978,16 @@ std::string attr(const char *name, int value) {
     return std::string(" ") + name + "=\"" + std::to_string(value) + "\"";
 }
 
+// `english` in the menus' language (port/text/ui_text.h), as RML
+void words(std::string &out, std::string_view english) {
+    escaped(out, ui_text::shown(english));
+}
+
+// ... for an element that wraps its text
+void wrapped_words(std::string &out, std::string_view english) {
+    escaped(out, with_line_breaks(ui_text::shown(english)));
+}
+
 // the sections, or in the setup its pages (those not reached yet dim)
 std::string sections_rml() {
     std::string out;
@@ -987,10 +1001,21 @@ std::string sections_rml() {
                                               std::strcmp(id, "quit") == 0);
         out += "<section" + attr("data-section", s) + " class=\"" + (lit ? "lit " : ahead ? "ahead " : "") +
                (apart ? "apart" : "") + "\">";
-        escaped(out, rows.section_title(s));
+        words(out, rows.section_title(s));
         out += "</section>";
     }
     return out;
+}
+
+// The flag before a choice's label, where it has one, at the height the style sheet draws it (menu.rcss, flag)
+void flag_rml(std::string &out, const std::string &country) {
+    constexpr float flag_em = 0.95f;
+    if (country.empty()) {
+        return;
+    }
+    const float px_per_dp = menu.context->GetDensityIndependentPixelRatio() * ImGui::GetIO().DisplayFramebufferScale.x;
+    const float text_px = text_dp * std::max(menu.text_size, 0.5f) * px_per_dp;
+    out += "<flag><img src=\"" + flag_source(country, std::max(1, int(std::lround(flag_em * text_px)))) + "\"/></flag>";
 }
 
 void value_rml(std::string &out, const ViewRows &rows, int s, int r, const RowShape &shape, bool focused) {
@@ -1008,13 +1033,16 @@ void value_rml(std::string &out, const ViewRows &rows, int s, int r, const RowSh
     switch (shape.kind) {
     case RowKind::toggle: {
         std::string right = arrows(shape.current == 0, shape.current != 0);
-        out += shape.current != 0 ? "On" : "<off>Off</off>";
+        out += shape.current != 0 ? "" : "<off>";
+        words(out, shape.current != 0 ? "On" : "Off");
+        out += shape.current != 0 ? "" : "</off>";
         out += right;
         break;
     }
     case RowKind::choice: {
         std::string right = arrows(shape.current == 0, shape.current == shape.choice_count - 1);
-        escaped(out, rows.value_text(s, r));
+        flag_rml(out, rows.choice_flag(s, r, shape.current));
+        words(out, rows.value_text(s, r));
         out += right;
         break;
     }
@@ -1026,7 +1054,7 @@ void value_rml(std::string &out, const ViewRows &rows, int s, int r, const RowSh
                       double(4.0f + at * 83.0f));
         out += "<slider" + attr("data-row", r) + attr("data-bar", 1) + "><img class=\"bar\" src=\"game-art:slider\"/>" +
                std::string(knob) + "</slider><number>";
-        escaped(out, rows.value_text(s, r));
+        words(out, rows.value_text(s, r));
         out += "</number>";
         out += right;
         break;
@@ -1045,7 +1073,7 @@ void value_rml(std::string &out, const ViewRows &rows, int s, int r, const RowSh
                 char wait[32];
                 std::snprintf(wait, sizeof wait, "%s %d", PlayerRows::slot_is_pad(slot) ? "Button" : "Key",
                               (rows.listen_left_ms() + 999) / 1000);
-                out += wait;
+                words(out, wait);
             } else if (name.empty()) {
                 out += "-";
             } else {
@@ -1077,8 +1105,14 @@ std::string rows_rml() {
             const bool columns = shape.kind == RowKind::heading && r + 1 < rows.row_count(s) &&
                                  rows.shape(s, r + 1).kind == RowKind::binding;
             out += columns ? "<group>" : "";
-            escaped(out, rows.label(s, r));
-            out += columns ? "</group><cols><col>Keyboard and Mouse</col><col>Controller</col></cols>" : "";
+            wrapped_words(out, rows.label(s, r));
+            if (columns) {
+                out += "</group><cols><col>";
+                words(out, "Keyboard and Mouse");
+                out += "</col><col>";
+                words(out, "Controller");
+                out += "</col></cols>";
+            }
             out += shape.kind == RowKind::heading ? "</heading>" : "</note>";
             continue;
         }
@@ -1095,10 +1129,10 @@ std::string rows_rml() {
             out += "<glow/>";
         }
         out += "<label>";
-        escaped(out, rows.label(s, r));
+        words(out, rows.label(s, r));
         if (std::string detail = rows.row_detail(s, r); !detail.empty()) {
             out += "<detail>";
-            escaped(out, detail);
+            words(out, detail);
             out += "</detail>";
         }
         out += shape.kind == RowKind::number ? "</label><value class=\"number\">" : "</label><value>";
@@ -1111,7 +1145,8 @@ std::string rows_rml() {
                 out += c == model.list_choice() ? "lit " : "";
                 out += c == shape.current ? "taken" : "";
                 out += "\">";
-                escaped(out, rows.choice_label(s, r, c));
+                flag_rml(out, rows.choice_flag(s, r, c));
+                words(out, rows.choice_label(s, r, c));
                 out += "</choice>";
             }
             out += "</list>";
@@ -1123,16 +1158,14 @@ std::string rows_rml() {
 // The page's head: its name in the game's carved title letters (in the menu's own font where they lack one: a mod's
 // name)
 std::string heading_rml() {
-    std::string_view name = view().section_title(model().section());
-    if (name == "Key Bindings") {
-        name = "Bindings"; // (the game's titles have no K)
-    }
+    const std::string_view title = view().section_title(model().section());
+    const std::string_view name = title == "Key Bindings" ? "Bindings" : title; // (the game's titles have no K)
     // (another language's disc has its titles in its own letters)
-    if (port_disc_release()->language == PORT_LANGUAGE_ENGLISH && has_carved_letters(name)) {
+    if (port_menu_language() == PORT_LANGUAGE_ENGLISH && port_disc_release()->language == PORT_LANGUAGE_ENGLISH && has_carved_letters(name)) {
         return "<img class=\"carved\" src=\"game-art:" + std::string(carved_prefix) + std::string(name) + "\"/>";
     }
     std::string out = "<plain>";
-    escaped(out, std::string(name));
+    words(out, port_menu_language() == PORT_LANGUAGE_ENGLISH ? name : title);
     return out + "</plain>";
 }
 
@@ -1152,9 +1185,9 @@ std::string help_rml() {
         return out;
     }
     out += "<h>";
-    escaped(out, rows.label(s, r));
+    wrapped_words(out, rows.label(s, r));
     out += "</h><p>";
-    escaped(out, rows.help(s, r));
+    wrapped_words(out, rows.help(s, r));
     out += "</p>";
     std::string note = rows.help_note(s, r);
     if (model().list_open() && r == model().row()) {
@@ -1164,7 +1197,7 @@ std::string help_rml() {
     }
     if (!note.empty()) {
         out += "<n>";
-        escaped(out, note);
+        wrapped_words(out, note);
         out += "</n>";
     }
     return out;
@@ -1177,32 +1210,38 @@ std::string status_rml() {
         bool good = std::strncmp(status, "Saved", 5) == 0 || std::strncmp(status, "Applied (", 9) == 0;
         if (!good) {
             out += "<status>";
-            escaped(out, status);
+            words(out, status);
             out += "</status>";
         }
     }
     return out;
 }
 
+std::string prompt_of(const std::string &pictures, const char *what) {
+    std::string out = "<prompt>" + pictures;
+    words(out, what);
+    return out + "</prompt>";
+}
+
 // A prompt: the keyboard's keys (binding names, key_caps.h) or the controller's pictures (binding names too:
 // "Pad a"), whichever the prompts show now (prompts_on_pad), then what they do
 std::string prompt_rml(std::initializer_list<const char *> keys, std::initializer_list<const char *> pad,
                        const char *what) {
-    std::string out = "<prompt>";
+    std::string pictures;
     for (const char *name : prompts_on_pad() ? pad : keys) {
-        out += key_rml(name);
+        pictures += key_rml(name);
     }
-    return out + what + "</prompt>";
+    return prompt_of(pictures, what);
 }
 
 // while a binding's slot waits for its press: what ends the wait
 std::string listen_prompts_rml() {
     const bool pad_slot = PlayerRows::slot_is_pad(model().slot());
-    std::string out = std::string("<prompt class=\"wait\">") + (pad_slot ? "Press a Button" : "Press a Key") + "</prompt>";
-    out += "<prompt>" + key_rml("Delete") + "Clear</prompt>";
-    out += "<prompt>" + key_rml("F1") + key_rml("Escape") + "Cancel</prompt>";
+    std::string out = "<prompt class=\"wait\">";
+    words(out, pad_slot ? "Press a Button" : "Press a Key");
+    out += "</prompt>" + prompt_of(key_rml("Delete"), "Clear") + prompt_of(key_rml("F1") + key_rml("Escape"), "Cancel");
     if (!pad_slot && prompts_on_pad()) {
-        out += "<prompt>" + key_rml(port_controls_back_button()) + "Cancel</prompt>";
+        out += prompt_of(key_rml(port_controls_back_button()), "Cancel");
     }
     return out;
 }
@@ -1316,7 +1355,7 @@ bool guide_press(MenuInput input) {
 void write_guide_page() {
     int topic = view().guide_topic(model().section(), model().row());
     stats_guide_use_disc_names();
-    set_part("help", menu.help_rml, guide_topic_rml(topic, guide_key));
+    set_part("help", menu.help_rml, rml_with_line_breaks(guide_topic_rml(topic, guide_key)));
     if (topic != menu.guide_topic) {
         menu.guide_topic = topic;
         menu.guide_scroll_logged = -1.0f;
@@ -1382,7 +1421,7 @@ std::string version_rml() {
     const char *newer = port_update_newer();
     if (newer[0] != 0) {
         out += "<br/><span class=\"update-out\">";
-        escaped(out, "Update: " + std::string(newer));
+        words(out, "Update: " + std::string(newer));
         out += "</span>";
     }
     return out;
@@ -2372,7 +2411,9 @@ void draw_hint(int w, int h) {
     const std::string keys =
         prompts_on_pad() ? key_rml("Pad leftstick") + "<plus>+</plus>" + key_rml("Pad rightstick") : key_rml("F1");
     log_prompts("hint", prompts_kind(keys));
-    if (std::string rml = keys + "<what>Settings</what>"; rml != menu.hint_rml) {
+    std::string what;
+    words(what, "Settings");
+    if (std::string rml = keys + "<what>" + what + "</what>"; rml != menu.hint_rml) {
         plate->SetInnerRML(rml);
         menu.hint_rml = std::move(rml);
     }

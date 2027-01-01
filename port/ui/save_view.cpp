@@ -11,6 +11,9 @@
 #include <string_view>
 
 #include "hud_art.h"
+#include "ui_text.h"
+
+#include <port/ui_text.h>
 
 extern "C" {
 #include "../platform/save_file.h"
@@ -149,13 +152,24 @@ void draw_arrow(Canvas &canvas, int x, int y, bool up, Colour colour) {
     }
 }
 
-const char *title_name(SaveTitle title) {
+struct Title {
+    const char *art, *words;
+};
+
+Title title_of(SaveTitle title) {
     switch (title) {
-    case SaveTitle::load: return "title-load";
-    case SaveTitle::save: return "title-save";
-    case SaveTitle::new_game: return "title-new-game";
+    case SaveTitle::load: return {"title-load", "Load"};
+    case SaveTitle::save: return {"title-save", "Save"};
+    case SaveTitle::new_game: return {"title-new-game", "New Game"};
     }
-    return "";
+    return {"", ""};
+}
+
+// the disc's carved title where it is in the menus' language, else words
+void draw_title(Canvas &canvas, int left, const Title &title) {
+    if (port_menu_language() != port_disc_release()->language || !hud::art_at(canvas, left + title_x, title_y, title.art)) {
+        canvas.text(Font::page, left + title_x, where_y, ui_text::shown(title.words), Ink::text);
+    }
 }
 
 void draw_facts(Canvas &canvas, int left, const std::vector<SaveLine> &facts) {
@@ -196,7 +210,7 @@ void draw_question(Canvas &canvas, int left, const SaveQuestion &question, uint6
     }
     for (int i = 0; i < 2 && !question.typed; i++) {
         const Box choice = moved(places.choices[i], left);
-        canvas.text_middle(Font::page, choice.x + choice.w / 2, choice.y + 2, i == 0 ? "YES" : "NO",
+        canvas.text_middle(Font::page, choice.x + choice.w / 2, choice.y + 2, ui_text::shown(i == 0 ? "YES" : "NO"),
                            question.choice == i ? Ink::hot : Ink::dim);
     }
 }
@@ -312,7 +326,7 @@ void SaveView::draw_picture(Canvas &canvas, int left, const SavePicture &picture
     if (picture_) {
         canvas.picture(*picture_, box.x + (box.w - picture_->width) / 2, box.y + (box.h - picture_->height) / 2);
     } else {
-        canvas.text_middle(Font::page, box.x + box.w / 2, box.y + box.h / 2 - line_h / 2, "NO PICTURE", Ink::dim);
+        canvas.text_middle(Font::page, box.x + box.w / 2, box.y + box.h / 2 - line_h / 2, ui_text::shown("NO PICTURE"), Ink::dim);
     }
     outline(canvas, box, idle);
 }
@@ -325,9 +339,7 @@ void SaveView::draw(Canvas &canvas, const SaveSheet &sheet, uint64_t now_ms) {
     canvas.fill(left + panel.x, panel.y + panel.h, panel.w, hud::rows - panel.y - panel.h, behind_prompts); // (the pause menu)
     canvas.fill(left + panel.x, panel.y, panel.w, panel.h, border);
     canvas.fill(left + panel.x + 2, panel.y + 1, panel.w - 4, panel.h - 2, inside);
-    if (!hud::art_at(canvas, left + title_x, title_y, title_name(sheet.title)) && sheet.title == SaveTitle::new_game) {
-        canvas.text(Font::page, left + title_x, where_y, "NEW GAME", Ink::text); // (a Japanese disc has no such title)
-    }
+    draw_title(canvas, left, title_of(sheet.title));
     const int count_w = sheet.count.empty() ? 0 : hud::text_width(Font::page, sheet.count) + 12;
     canvas.text_right(Font::page, left + right_edge, where_y, sheet.count, Ink::text);
     canvas.text_right(Font::page, left + right_edge - count_w, where_y,

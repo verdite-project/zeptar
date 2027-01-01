@@ -6,7 +6,8 @@
 //         font-size of N px draws at max(1, round(N / 12)) times a 12-pixel cell. Small letters are drawn as
 //         capitals; a character it does not have as '?'. Each glyph has a lighter top, a darker foot and a drop
 //         shadow baked in; the text's colour multiplies them.
-//   text  Cabin (third_party/cabin, SIL Open Font License), RmlUi's FreeType engine: what is read.
+//         Text with kana or kanji in it is in the text font's Bold, at the size of the cell.
+//   text  what is read: Cabin, and Noto Sans JP for kana and kanji (port/ui/text_fonts.h).
 //
 // The heading font's glyphs come as an image the renderer loads by name (pixel_font_atlas: "pixel-font:2"). Main thread.
 #pragma once
@@ -14,11 +15,11 @@
 #include <RmlUi/Core/FontEngineInterface.h>
 
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <string_view>
-#include <unordered_set>
 #include <vector>
+
+#include "text_fonts.h"
 
 namespace launcher {
 
@@ -49,13 +50,13 @@ struct FontImage {
 };
 std::optional<FontImage> pixel_font_atlas(std::string_view source);
 
-// The engine RmlUi is given: `text` to FreeType's, every other family to the heading font
+// The engine RmlUi is given: `text` to the text fonts, every other family to the heading font
 class LauncherFonts final : public Rml::FontEngineInterface {
 public:
     LauncherFonts();
     ~LauncherFonts() override;
 
-    // starts FreeType and loads Cabin from the launcher's carried files (launcher_files.h)
+    // starts FreeType and loads the text fonts from the launcher's carried files (launcher_files.h)
     void Initialize() override;
     void Shutdown() override;
 
@@ -74,11 +75,11 @@ public:
     void ReleaseFontResources() override;
 
 private:
-    Rml::FontEngineInterface &engine(Rml::FontFaceHandle handle);
+    // the face `string` is written in: `handle`, or the text font's for Japanese in the heading font
+    Rml::FontFaceHandle face_of(Rml::FontFaceHandle handle, Rml::StringView string);
 
     PixelFont pixel_;
-    std::unique_ptr<Rml::FontEngineInterface> truetype_;
-    std::unordered_set<Rml::FontFaceHandle> truetype_handles_;
+    TextFonts text_;
 };
 
 } // namespace launcher

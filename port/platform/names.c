@@ -47,6 +47,7 @@
 #include <port/items.h>
 #include <port/magic.h>
 #include <port/names.h>
+#include <port/pixel_glyphs.h>
 #include <port/release_text.h>
 #include <port/utf8.h>
 
@@ -470,7 +471,8 @@ static void draw_narrowed(const Member *m, int u, int v, int w, int h, int narro
     }
 }
 
-int st_names_font_glyph(int member, unsigned int c, unsigned short *out, int *w, int *h) {
+/* st_names_font_glyph's of the disc's own font */
+static int disc_glyph(int member, unsigned int c, unsigned short *out, int *w, int *h) {
     const Member *m;
     unsigned int code;
     char character[4];
@@ -500,32 +502,66 @@ int st_names_font_glyph(int member, unsigned int c, unsigned short *out, int *w,
     return 0;
 }
 
-int st_names_font_characters(int member, unsigned int *out, int room) {
+int st_names_font_glyph(int member, unsigned int c, unsigned short *out, int *w, int *h) {
+    if (disc_glyph(member, c, out, w, h) == 0) {
+        return 0;
+    }
+    if (st_names_load() != 0 || member < 0 || member >= MEMBERS || port_pixel_glyph(c, out) != 0) {
+        return -1;
+    }
+    *w = *h = PORT_PIXEL_GLYPH_SIDE;
+    return 0;
+}
+
+/* `character` after the `count` in `out`, unless it is one of them or there is no room; how many there are then */
+static int with_character(unsigned int *out, int count, int room, unsigned int character) {
+    int i;
+
+    for (i = 0; i < count; i++) {
+        if (out[i] == character) {
+            return count;
+        }
+    }
+    if (count < room) {
+        out[count++] = character;
+    }
+    return count;
+}
+
+/* the disc's own */
+static int disc_characters(int member, unsigned int *out, int room) {
     int count = 0, table;
 
-    if (st_names_load() != 0 || member < 0 || member >= MEMBERS || !is_japanese()) {
+    if (!is_japanese()) {
         return 0;
     }
     for (table = 0; table < 2; table++) {
-        /* (as st_names_font_glyph looks for them) */
+        /* (as disc_glyph looks for them) */
         const int of = table == 0 ? member : members[member].font != FONT_LOW ? -1 : member == 0 ? 3 : 0;
         unsigned int code;
 
         for (code = 1; of >= 0 && code < CODES; code++) {
             const char *e = table_entry(&members[of], code);
-            unsigned int character;
-            int bytes, i;
+            int bytes;
 
             if (e == NULL || (unsigned char)e[0] < 0x80) {
                 continue;
             }
-            character = port_utf8_character(e, (unsigned int)strlen(e), &bytes);
-            for (i = 0; i < count && out[i] != character; i++) {
-            }
-            if (i == count && count < room) {
-                out[count++] = character;
-            }
+            count = with_character(out, count, room, port_utf8_character(e, (unsigned int)strlen(e), &bytes));
         }
+    }
+    return count;
+}
+
+int st_names_font_characters(int member, unsigned int *out, int room) {
+    int count, i;
+
+    if (st_names_load() != 0 || member < 0 || member >= MEMBERS) {
+        return 0;
+    }
+    count = disc_characters(member, out, room);
+    for (i = 0; i < port_pixel_glyph_count(); i++) {
+        count = with_character(out, count, room, port_pixel_glyph_character(i));
     }
     return count;
 }
